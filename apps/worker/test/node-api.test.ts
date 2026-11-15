@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { circleFixture } from './fixtures/circle.ts';
+import { MachineRepository } from '../src/repositories/machines.ts';
+import { digest } from '../src/services/setup.ts';
+import { nodeCreatedSchema } from '@palsproxy/contracts';
+import type { Principal } from '../src/services/principal.ts';
+
+test('node HTTP create enforces owner/key scope, paired state, revisions and idempotency',async(t)=>{
+ const f=await circleFixture(t),machine=crypto.randomUUID();
+ const p:Principal={id:f.ids.alice,role:'member',kind:'session',hash:await digest(f.cookies.alice.split('=')[1]),created_at:100};
+ await new MachineRepository(f.db).create(p,machine,{name:'test'});
+ const path='/machines/'+machine+'/nodes';
+ const input={name:'node',settings:{protocol:'trojan',listen:'127.0.0.1',port:8443,server:'node.example.invalid',server_port:443,server_name:'node.example.invalid',certificate_ref:'main'}};
+ assert.equal((await f.request(path,'alice','POST',{...input,member_ids:[f.ids.bob]},{'If-Match':'"1"','Idempotency-Key':'explicit-members-rejected'})).status,400);
+ const headers={'If-Match':'"1"','Idempotency-Key':'create-node-api-0001'};
+ assert.equal((await f.request(path,'alice','POST',input,headers)).status,409);
+ await f.db.prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?").bind(machine).run();
+ for(const who of ['owner','bob'])assert.equal((await f.request(path,who,'POST',input,headers)).status,409);
+ assert.equal((await f.request(path,'alice','POST',input,{'If-Match':'"1"','Idempotency-Key':''})).status,400);
+ assert.equal((await f.request(path,'alice','POST',input,{'Idempotency-Key':headers['Idempotency-Key'],'If-Match':''})).status,400);
+ const key=await f.createKey('alice',['machines:read'],{...f.policy,machines:{existing_ids:[machine],allow_create:false}});
+ assert.equal((await f.request(path,'alice','POST',input,{...headers,Authorization:'Bearer '+key.token})).status,403);
+ const scoped=await f.createKey('alice',['machines:write'],{...f.policy,machines:{existing_ids:[],allow_create:false}});
+ assert.equal((await f.request(path,'alice','POST',input,{...headers,Authorization:'Bearer '+scoped.token})).status,409);
+ const response=await f.request(path,'alice','POST',input,headers);assert.equal(response.status,201);
+ const created=nodeCreatedSchema.parse(await response.json());assert.equal(created.machine_revision,2);assert.equal(created.member_count,1);
+ assert.equal(await f.db.prepare('SELECT sharing_managed FROM node_instances WHERE id=?').bind(created.node_id).first('sharing_managed'),1);
+ const replay=await f.request(path,'alice','POST',input,headers);assert.equal(replay.status,201);assert.deepEqual(await replay.json(),created);
+ assert.equal((await f.request(path,'alice','POST',{...input,settings:{...input.settings,private_key:'not-accepted'}},headers)).status,400);
+ const collision=await f.request(path,'alice','POST',input,{'If-Match':'"2"','Idempotency-Key':'create-node-api-0002'});assert.equal(collision.status,409);
+ assert.equal(await f.db.prepare('SELECT count(*) AS n FROM node_instances').first('n'),1);
+ const openapi=await (await f.request('/openapi.json','alice')).json() as {paths:Record<string,any>};
+ const operation=openapi.paths['/api/v1/machines/{id}/nodes'].post;
+ assert.equal(operation.operationId,'createNode');assert.equal(operation['x-required-scope'],'machines:write');
+ assert.ok(operation.responses['201']);
+ for(const name of ['If-Match','Idempotency-Key'])assert.ok(operation.parameters.some((p:{name:string;required:boolean})=>p.name===name&&p.required));
+});

@@ -1,0 +1,142 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fixture } from "./fixtures/certificate-task.ts";
+test("Worker exchange returns current configuration without acknowledging an older applied presence", async (t) => {
+  const x = await fixture(t, true),
+    f = x.f,
+    auth = { Authorization: "Bearer " + x.token };
+  const configuration = await (
+    await f.request("/agent/configuration", "unknown", "GET", undefined, auth)
+  ).json();
+  const heartbeat = {
+    boot_id: crypto.randomUUID(),
+    sequence: 1,
+    sampled_at: new Date().toISOString(),
+    agent_version: "test",
+    applied_revision: configuration.revision,
+    core_state: "running",
+  };
+  const presence = {
+    boot_id: heartbeat.boot_id,
+    sequence: 1,
+    sampled_at: heartbeat.sampled_at,
+    applied_revision: heartbeat.applied_revision,
+    coverage: "core_excludes_loopback",
+    nodes: configuration.nodes.map((n: any) => ({
+      node_id: n.node_id,
+      revision: n.revision,
+      members: n.members.map((m: any) => ({
+        member_id: m.member_id,
+        active_ips: 0,
+      })),
+    })),
+  };
+  const send = (h = heartbeat, p: any = presence) =>
+    f.request(
+      "/agent/exchange",
+      "unknown",
+      "POST",
+      { heartbeat: h, presence: p },
+      auth,
+    );
+  assert.equal(
+    (await send(heartbeat, { ...presence, sequence: 9 })).status,
+    400,
+  );
+  assert.equal(
+    await f.db
+      .prepare("SELECT count(*) n FROM machine_heartbeat_journal")
+      .first("n"),
+    0,
+  );
+  const r = await send();
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("Cache-Control"), "no-store");
+  const reply = await r.json();
+  assert.equal(reply.presence_status, "accepted");
+  assert.equal(reply.configuration.revision, configuration.revision);
+  assert.equal((await (await send()).json()).presence_status, "ignored");
+  const previewBody = {
+    sharing: { visibility: "private", groups: [], excluded_member_ids: [] },
+    distribution: null,
+  };
+  const pre = await f.request(
+    `/sources/${x.machine}/sharing/preview`,
+    "alice",
+    "POST",
+    previewBody,
+  );
+  assert.equal(pre.status, 200);
+  const v = await pre.json();
+  assert.equal(
+    (
+      await f.request(
+        `/sources/${x.machine}/sharing`,
+        "alice",
+        "PUT",
+        { ...previewBody, preview_token: v.preview_token },
+        { "If-Match": `"${v.revision}"` },
+      )
+    ).status,
+    200,
+  );
+  const h2 = {
+      ...heartbeat,
+      sequence: 2,
+      sampled_at: new Date().toISOString(),
+    },
+    p2 = { ...presence, sequence: 2, sampled_at: h2.sampled_at };
+  const changed = await send(h2, p2);
+  assert.equal(changed.status, 200);
+  const c = await changed.json();
+  assert.equal(c.presence_status, "configuration_changed");
+  assert.ok(c.configuration.revision > heartbeat.applied_revision);
+  assert.equal(c.configuration.nodes[0].members.length, 1);
+  assert.equal(
+    await f.db
+      .prepare("SELECT sequence FROM machine_presence_runtime WHERE machine_id=?")
+      .bind(x.machine)
+      .first("sequence"),
+    1,
+  );
+  const observed=await(await f.request(`/machines/${x.machine}/presence`,'alice')).json();
+  assert.equal(observed.state,'unavailable');
+  const current = {
+    ...h2,
+    sequence: 3,
+    applied_revision: c.configuration.revision,
+    sampled_at: new Date().toISOString(),
+  };
+  const actual = {
+    ...p2,
+    sequence: 3,
+    applied_revision: current.applied_revision,
+    sampled_at: current.sampled_at,
+    nodes: c.configuration.nodes.map((n: any) => ({
+      node_id: n.node_id,
+      revision: n.revision,
+      members: n.members.map((m: any) => ({
+        member_id: m.member_id,
+        active_ips: 0,
+      })),
+    })),
+  };
+  assert.equal(
+    (await (await send(current, actual)).json()).presence_status,
+    "accepted",
+  );
+  await f.db
+    .prepare("UPDATE machine_credentials SET revoked_at=1 WHERE token_hash=?")
+    .bind(x.hash)
+    .run();
+  assert.equal(
+    (await send({ ...current, sequence: 4 }, { ...actual, sequence: 4 }))
+      .status,
+    401,
+  );
+  const spec = await (await f.request("/openapi.json")).json();
+  assert.equal(
+    spec.paths["/api/v1/agent/exchange"].post.operationId,
+    "exchangeAgentControl",
+  );
+});

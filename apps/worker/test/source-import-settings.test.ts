@@ -1,0 +1,369 @@
+import {runSyncAfterInterval,requestAfterSourceInterval,refreshAfterInterval} from "./fixtures/source-interval.ts";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  sourceSchema,
+  sourceCreateSchema,
+  type SourceImportFormat,
+} from "@palsproxy/contracts";
+import { circleFixture } from "./fixtures/circle.ts";
+import { migrationStatements } from "./fixtures/migration-statements.ts";
+import { SourceService } from "../src/services/sources.ts";
+import { SourceFetcher } from "../src/adapters/source-fetch.ts";
+import { digest } from "../src/services/setup.ts";
+import type { Principal } from "../src/services/principal.ts";
+type Fixture = Awaited<ReturnType<typeof circleFixture>>;
+const uri =
+  "ss://" +
+  btoa("aes-128-gcm:synthetic-import-settings") +
+  "@edge.example.invalid:443#Node";
+const input = {
+  name: "Import settings",
+  kind: "subscription_url",
+  url: "https://upstream.example.invalid/sub?token=synthetic-import-settings",
+};
+const yaml =
+  "proxies:\n - name: Node\n   type: ss\n   server: edge.example.invalid\n   port: 443\n   cipher: aes-128-gcm\n   password: synthetic-import-settings\n";
+async function create(f: Fixture, format?: SourceImportFormat) {
+  const r = await requestAfterSourceInterval(f,"/sources", "alice", "POST", {
+    ...input,
+    ...(format ? { input_format: format } : {}),
+  });
+  assert.equal(r.status, 201, await r.clone().text());
+  return sourceSchema.parse(await r.json());
+}
+async function current(f: Fixture, id: string) {
+  return sourceSchema.parse(
+    await (await requestAfterSourceInterval(f,`/sources/${id}`, "alice")).json(),
+  );
+}
+function adapter(f: Fixture, action: () => Promise<string> = async () => uri) {
+  const fetcher = new SourceFetcher(f.env);
+  fetcher.fetch = action;
+  return fetcher;
+}
+function save(
+  f: Fixture,
+  id: string,
+  revision: number,
+  format: SourceImportFormat,
+  who = "alice",
+) {
+  return requestAfterSourceInterval(f,
+    `/sources/${id}/import-settings`,
+    who,
+    "PUT",
+    { input_format: format },
+    { "If-Match": `"${revision}"` },
+  );
+}
+
+test("creation persists the requested format for first sync and does not change legacy default request normalization", async (t) => {
+  const f = await circleFixture(t);
+  assert.equal("input_format" in sourceCreateSchema.parse(input), false);
+  for (const [format, text] of [
+    ["auto", uri],
+    ["uri", uri],
+    ["base64-uri", btoa(uri)],
+    ["clash", yaml],
+  ] as const) {
+    const s = await create(f, format);
+    assert.equal(s.remote!.input_format, format);
+    assert.equal(s.remote!.format, null);
+    await runSyncAfterInterval(
+      f.env,
+      s.remote!.sync!.id,
+      adapter(f, async () => text),
+    );
+    const after = await current(f, s.id);
+    assert.equal(after.nodes.length, 1);
+    assert.equal(after.remote!.input_format, format);
+    assert.equal(after.remote!.format, format === "auto" ? "uri" : format);
+  }
+  const mismatch = await create(f, "clash");
+  await assert.rejects(
+    () =>
+      runSyncAfterInterval(f.env, mismatch.remote!.sync!.id, adapter(f)),
+    { code: "source_format_mismatch" },
+  );
+  const failed = await current(f, mismatch.id);
+  assert.equal(failed.remote!.input_format, "clash");
+  assert.equal(failed.remote!.format, null);
+  assert.deepEqual(failed.nodes, []);
+});
+
+test("saving import settings changes only the next sync, cancels queued work and preserves the last snapshot and encrypted URL", async (t) => {
+  const f = await circleFixture(t),
+    s = await create(f);
+  await runSyncAfterInterval(f.env, s.remote!.sync!.id, adapter(f));
+  const before = await current(f, s.id),
+    remote = await f.db
+      .prepare("SELECT * FROM source_remote WHERE source_id=?")
+      .bind(s.id)
+      .first<any>();
+  assert.equal((await save(f, s.id, before.revision, "clash")).status, 200);
+  let after = await current(f, s.id);
+  assert.equal(after.revision, before.revision + 1);
+  assert.equal(after.snapshot_id, before.snapshot_id);
+  assert.deepEqual(after.nodes, before.nodes);
+  assert.equal(after.remote!.input_format, "clash");
+  assert.equal(after.remote!.format, "uri");
+  assert.equal(after.remote!.last_success_at, before.remote!.last_success_at);
+  const p: Principal = {
+    id: f.ids.alice,
+    role: "member",
+    kind: "session",
+    hash: await digest(f.cookies.alice.split("=")[1]),
+    created_at: 0,
+  };
+  const service = new SourceService(f.env, p, adapter(f));
+  await assert.rejects(() => refreshAfterInterval(service,s.id, after.revision), {
+    code: "source_format_mismatch",
+  });
+  after = await current(f, s.id);
+  assert.equal(after.snapshot_id, before.snapshot_id);
+  assert.equal(after.revision, before.revision + 1);
+  assert.equal(after.remote!.format, "uri");
+  assert.equal(after.remote!.last_error, "source_format_mismatch");
+  assert.equal(
+    (await f.db
+      .prepare("SELECT sealed_url FROM source_remote WHERE source_id=?")
+      .bind(s.id)
+      .first<any>())!.sealed_url,
+    remote.sealed_url,
+  );
+  assert.equal((await save(f, s.id, after.revision, "auto")).status, 200);
+  after = await current(f, s.id);
+  await refreshAfterInterval(service,s.id, after.revision);
+  after = await current(f, s.id);
+  assert.equal(after.remote!.sync!.state, "succeeded");
+  assert.equal(after.remote!.last_error, null);
+  const queued = await create(f);
+  assert.equal((await save(f, queued.id, queued.revision, "uri")).status, 200);
+  const job = await f.db
+    .prepare("SELECT * FROM source_sync_jobs WHERE id=?")
+    .bind(queued.remote!.sync!.id)
+    .first<any>();
+  assert.equal(job.state, "cancelled");
+  assert.equal(job.authorization_sealed, null);
+  assert.equal(job.error_code, "source_import_settings_changed");
+  assert.equal(
+    await runSyncAfterInterval(f.env, job.id, adapter(f)),
+    false,
+  );
+});
+
+test("settings changed during an in-flight replacement prevent any old snapshot or URL from committing", async (t) => {
+  const f = await circleFixture(t),
+    s = await create(f);
+  await runSyncAfterInterval(f.env, s.remote!.sync!.id, adapter(f));
+  const before = await current(f, s.id),
+    sealedBefore = await f.db
+      .prepare("SELECT sealed_url FROM source_remote WHERE source_id=?")
+      .bind(s.id)
+      .first("sealed_url"),
+    p: Principal = {
+      id: f.ids.alice,
+      role: "member",
+      kind: "session",
+      hash: await digest(f.cookies.alice.split("=")[1]),
+      created_at: 0,
+    };
+  let fetched = 0;
+  const service = new SourceService(
+    f.env,
+    p,
+    adapter(f, async () => {
+      fetched++;
+      assert.equal((await save(f, s.id, before.revision, "clash")).status, 200);
+      return uri.replace("#Node", "#Stale%20replacement");
+    }),
+  );
+  await assert.rejects(
+    () => refreshAfterInterval(service,s.id, before.revision, input.url + "&replacement=1"),
+    { code: "revision_conflict" },
+  );
+  const after = await current(f, s.id);
+  assert.equal(fetched, 1);
+  assert.equal(after.revision, before.revision + 1);
+  assert.equal(after.snapshot_id, before.snapshot_id);
+  assert.equal(after.remote!.input_format, "clash");
+  assert.equal(after.remote!.sync!.state, "cancelled");
+  assert.deepEqual(after.nodes, before.nodes);
+  assert.equal(
+    await f.db
+      .prepare("SELECT sealed_url FROM source_remote WHERE source_id=?")
+      .bind(s.id)
+      .first("sealed_url"),
+    sealedBefore,
+  );
+  const job = await f.db
+    .prepare(
+      "SELECT authorization_sealed,replacement_sealed FROM source_sync_jobs WHERE id=?",
+    )
+    .bind(after.remote!.sync!.id)
+    .first<any>();
+  assert.equal(job.authorization_sealed, null);
+  assert.equal(job.replacement_sealed, null);
+  assert.equal(
+    await f.db
+      .prepare("SELECT COUNT(*) n FROM source_snapshots WHERE source_id=?")
+      .bind(s.id)
+      .first("n"),
+    2,
+  );
+});
+
+test("import settings enforce ownership, write scope, resource IDs, kind, lifecycle and stale revisions", async (t) => {
+  const f = await circleFixture(t),
+    s = await create(f);
+  const read = await f.createKey("alice", ["sources:read"], {
+      ...f.policy,
+      sources: { existing_ids: [s.id], allow_create: false },
+    }),
+    write = await f.createKey("alice", ["sources:write"], {
+      ...f.policy,
+      sources: { existing_ids: [s.id], allow_create: false },
+    }),
+    outside = await f.createKey("alice", ["sources:write"], {
+      ...f.policy,
+      sources: { existing_ids: [], allow_create: false },
+    });
+  assert.equal((await save(f, s.id, 1, "uri", "bob")).status, 404);
+  assert.equal((await save(f, s.id, 1, "uri", "owner")).status, 404);
+  assert.equal((await save(f, s.id, 1, "uri", read.token)).status, 403);
+  assert.equal((await save(f, s.id, 1, "uri", outside.token)).status, 403);
+  assert.equal((await save(f, s.id, 1, "uri", write.token)).status, 200);
+  assert.equal((await save(f, s.id, 1, "auto", write.token)).status, 409);
+  for (const body of [
+    { input_format: "unknown" },
+    { input_format: "auto", url: "synthetic-secret" },
+    { input_format: null },
+  ]) {
+    const r = await requestAfterSourceInterval(f,
+      `/sources/${s.id}/import-settings`,
+      "alice",
+      "PUT",
+      body,
+      { "If-Match": '"2"' },
+    );
+    assert.equal(r.status, 400);
+    assert.ok(!(await r.text()).includes("synthetic-secret"));
+  }
+  await f.db
+    .prepare("UPDATE sources SET refresh_paused=1 WHERE id=?")
+    .bind(s.id)
+    .run();
+  assert.equal((await save(f, s.id, 2, "auto")).status, 200);
+  await f.db
+    .prepare("UPDATE sources SET status='archived' WHERE id=?")
+    .bind(s.id)
+    .run();
+  assert.equal((await save(f, s.id, 3, "uri")).status, 409);
+  const manual = await (
+    await requestAfterSourceInterval(f,"/sources", "alice", "POST", {
+      name: "Manual",
+      kind: "manual",
+      nodes: [
+        {
+          name: "Node",
+          protocol: "ss",
+          server: "edge.example.invalid",
+          port: 443,
+          cipher: "aes-128-gcm",
+          password: "synthetic-manual",
+        },
+      ],
+    })
+  ).json();
+  assert.equal((await save(f, manual.id, 1, "auto")).status, 400);
+  const schema = await (await requestAfterSourceInterval(f,"/openapi.json", "alice")).json();
+  const operation = schema.paths["/api/v1/sources/{id}/import-settings"].put;
+  assert.equal(operation.operationId, "updateSourceImportSettings");
+  assert.equal(operation["x-required-scope"], "sources:write");
+  assert.ok(
+    operation.parameters.some((p: any) => p.name === "If-Match" && p.required),
+  );
+});
+
+test("revoking write scope after preparation rolls back settings, source revision, task cancellation and audit", async (t) => {
+  const f = await circleFixture(t),
+    s = await create(f),
+    policy = {
+      ...f.policy,
+      sources: { existing_ids: [s.id], allow_create: false },
+    },
+    key = await f.createKey("alice", ["sources:write"], policy);
+  const p: Principal = {
+    id: f.ids.alice,
+    role: "member",
+    kind: "key",
+    hash: await digest(key.token),
+    key_id: key.key.id,
+    created_at: 0,
+    scopes: ["sources:write"],
+    policy: {
+      ...policy,
+      subscriptions: { existing_ids: [], allow_create: false },
+      machines: { existing_ids: [], allow_create: false },
+      recipes: { existing_ids: [], allow_create: false },
+    },
+  };
+  const service = new SourceService(f.env, p),
+    original = service.repo.importSettings.bind(service.repo);
+  service.repo.importSettings = async (...args) => {
+    await f.db
+      .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+      .bind(key.key.id)
+      .run();
+    return original(...args);
+  };
+  await assert.rejects(
+    () => service.importSettings(s.id, 1, { input_format: "clash" }),
+    { code: "revision_conflict" },
+  );
+  const after = await current(f, s.id);
+  assert.equal(after.revision, 1);
+  assert.equal(after.remote!.input_format, "auto");
+  assert.equal(after.remote!.sync!.state, "queued");
+  assert.equal(
+    await f.db
+      .prepare(
+        "SELECT COUNT(*) n FROM audit_events WHERE action='source.import_settings_updated' AND resource_id=?",
+      )
+      .bind(s.id)
+      .first("n"),
+    0,
+  );
+});
+
+test("format migration preserves populated and pending source records, defaulting both to auto without changing snapshots or sharing", async (t) => {
+  const f = await circleFixture(t),
+    ready = await create(f),
+    pending = await create(f);
+  await runSyncAfterInterval(f.env, ready.remote!.sync!.id, adapter(f));
+  const before = await Promise.all([
+    current(f, ready.id),
+    current(f, pending.id),
+  ]);
+  await f.db
+    .prepare("ALTER TABLE source_remote DROP COLUMN input_format")
+    .run();
+  const sql = await readFile(
+    new URL(
+      "../../../packages/database/migrations/0039_source_import_format.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  await f.db.batch(migrationStatements(sql).map((s) => f.db.prepare(s)));
+  assert.deepEqual(
+    await Promise.all([current(f, ready.id), current(f, pending.id)]),
+    before,
+  );
+  assert.equal(
+    (await f.db.prepare("PRAGMA foreign_key_check").all()).results.length,
+    0,
+  );
+});

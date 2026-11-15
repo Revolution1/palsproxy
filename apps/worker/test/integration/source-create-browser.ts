@@ -1,0 +1,242 @@
+import { activateWithKeyboard, launchBrowser, spaContext, assertAuditSurface } from "../fixtures/spa-browser.ts";
+import { keyPresets } from "../../../web/src/features/circle/key-presets.ts";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { circleFixture } from "../fixtures/circle.ts";
+
+
+test("source creation preserves kind drafts, validates hidden advanced fields and confirms a lost response without duplicate resources", async (t) => {
+  const origin = "http://127.0.0.1:18803",
+    f = await circleFixture(t, { runtime: true, origin }),
+    browser = await launchBrowser();
+  t.after(() => browser.close());
+  for (const lang of ["zh-CN", "en"]) {
+    const en = lang === "en",
+      context = await spaContext(browser, f, origin, lang),
+      page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    const errors: string[] = [],
+      requests: { input: any; key: string }[] = [];
+    let savedId = "",
+      drop = true;
+    page.on("pageerror", (e: Error) => errors.push(e.message));
+    await page.route(origin + "/api/v1/sources", async (route: any) => {
+      const req = route.request();
+      if (req.method() !== "POST") return route.fallback();
+      const headers = await req.allHeaders();
+      requests.push({
+        input: req.postDataJSON(),
+        key: headers["idempotency-key"],
+      });
+      if (!drop) return route.fallback();
+      drop = false;
+      const response = await f.dispatch(req.url(), {
+        method: req.method(),
+        headers,
+        body: req.postData(),
+      });
+      assert.equal(response.status, 201);
+      savedId = (await response.json()).id;
+      return route.abort("failed");
+    });
+    await page.goto(`${origin}/#/sources/new`);
+    const save = page.getByRole("button", {
+        name: en ? "Save source" : "保存来源",
+        exact: true,
+      }),
+      name = page.getByRole("textbox", {
+        name: en ? "Source name" : "来源名称",
+        exact: true,
+      });
+    await activateWithKeyboard(save);
+    assert.equal(requests.length, 0);
+    assert.equal(await name.getAttribute("aria-invalid"), "true");
+    await name.fill("Create recovery " + lang);
+    const hiddenURL =
+      "http://private.example.invalid/sub?token=synthetic-inactive-url-" + lang;
+    await page.locator("#upstream-url").fill(hiddenURL);
+    const kind = page.getByRole("combobox", {
+      name: en ? "Source type" : "来源类型",
+      exact: true,
+    });
+    const choose = async (label: string) => {
+      await activateWithKeyboard(kind);
+      await activateWithKeyboard(
+        page.getByRole("option", { name: label, exact: true }),
+      );
+    };
+    await choose(en ? "Enter nodes manually" : "手动填写节点");
+    await page
+      .getByRole("textbox", {
+        name: en ? "Node name" : "节点名称",
+        exact: true,
+      })
+      .fill("Synthetic create node");
+    await page
+      .getByRole("textbox", {
+        name: en ? "Server address" : "服务器地址",
+        exact: true,
+      })
+      .fill("edge.example.invalid");
+    await page
+      .getByLabel(en ? "Node password" : "节点密码", { exact: true })
+      .fill("synthetic-create-browser-" + lang);
+    const port = page.getByRole("spinbutton", {
+      name: en ? "Port" : "端口",
+      exact: true,
+    });
+    await port.fill("0");
+    await activateWithKeyboard(save);
+    assert.equal(requests.length, 0);
+    assert.equal(await port.getAttribute("aria-invalid"), "true");
+    await port.fill("443");
+    await choose(en ? "Import subscription URL" : "导入订阅链接");
+    assert.equal(await page.locator("#upstream-url").inputValue(), hiddenURL);
+    await choose(en ? "Enter nodes manually" : "手动填写节点");
+    assert.equal(
+      await page
+        .getByLabel(en ? "Node password" : "节点密码", { exact: true })
+        .inputValue(),
+      "synthetic-create-browser-" + lang,
+    );
+    const policy = page.getByRole("button", {
+      name: en ? "Optional: distribution IP policy" : "可选：分发 IP 策略",
+      exact: true,
+    });
+    await activateWithKeyboard(policy);
+    await page
+      .getByRole("checkbox", {
+        name: en ? "Enable distribution IP limit" : "启用分发 IP 限制",
+        exact: true,
+      })
+      .check();
+    const max = page.getByRole("spinbutton", {
+      name: en ? "Maximum distinct network IPs" : "最多不同出口 IP 数",
+      exact: true,
+    });
+    await max.fill("0");
+    await activateWithKeyboard(policy);
+    await activateWithKeyboard(save);
+    await max.waitFor();
+    assert.equal(requests.length, 0);
+    assert.equal(await max.getAttribute("aria-invalid"), "true");
+    await max.fill("5");
+    const record = page.getByRole("button", {
+      name: en ? "Monthly cost and traffic record" : "月度成本与流量记录",
+      exact: true,
+    });
+    await activateWithKeyboard(record);
+    const cost = page.getByRole("spinbutton", {
+      name: en ? "Monthly cost" : "月度成本",
+      exact: true,
+    });
+    await cost.fill("-1");
+    await activateWithKeyboard(record);
+    await activateWithKeyboard(save);
+    await cost.waitFor();
+    assert.equal(requests.length, 0);
+    assert.equal(await cost.getAttribute("aria-invalid"), "true");
+    await cost.fill("0");
+    // Leaving is a draft decision, and cancelling it performs no write.
+    await activateWithKeyboard(
+      page.getByRole("button", { name: en ? "Cancel" : "取消", exact: true }),
+    );
+    await activateWithKeyboard(
+      page.getByRole("alertdialog").getByRole("button", {
+        name: en ? "Keep editing" : "继续编辑",
+        exact: true,
+      }),
+    );
+    assert.equal(requests.length, 0);
+    await activateWithKeyboard(save);
+    const retry = page.getByRole("button", {
+      name: en ? "Retry the same request" : "重试同一请求",
+      exact: true,
+    });
+    await retry.waitFor();
+    assert.ok(savedId);
+    assert.equal(requests.length, 1);
+    assert.equal(await name.inputValue(), "Create recovery " + lang);
+    assert.equal(await name.isDisabled(), true);
+    assert.equal("url" in requests[0].input, false);
+    assert.equal(JSON.stringify(requests[0].input).includes(hiddenURL), false);
+    assert.equal(requests[0].input.sharing.visibility, "private");
+    assert.equal(requests[0].input.distribution.max_unique_ips, 5);
+    if (process.env.PALSPROXY_SCREENSHOT_DIR) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.screenshot({
+        path: resolve(
+          process.env.PALSPROXY_SCREENSHOT_DIR,
+          `source-create-recovery-${lang}.png`,
+        ),
+        fullPage: true,
+      });
+    }
+    await activateWithKeyboard(retry);
+    await page.waitForURL(new RegExp("#/sources/" + savedId + "$"));
+    assert.equal(requests.length, 2);
+    assert.equal(requests[0].key, requests[1].key);
+    assert.deepEqual(requests[0].input, requests[1].input);
+    assert.equal(
+      await f.db
+        .prepare("SELECT COUNT(*) n FROM source_snapshots WHERE source_id=?")
+        .bind(savedId)
+        .first("n"),
+      1,
+    );
+    const current = await (
+      await f.request(`/sources/${savedId}`, "alice")
+    ).json();
+    assert.equal(current.record.monthly_cost, 0);
+    const key = await f.createKey("alice", [...keyPresets.sources], {
+      ...f.policy,
+      sources: { existing_ids: [savedId], allow_create: false },
+    } as Parameters<typeof f.createKey>[2]);
+    assert.deepEqual(
+      await (await f.request("/sources/" + savedId, key.token)).json(),
+      current,
+    );
+    const renamed = "Maintained via API " + lang;
+    const edit = await f.request(
+      "/sources/" + savedId,
+      key.token,
+      "PATCH",
+      {
+        name: renamed,
+        sharing: current.sharing,
+        record: current.record,
+        status: current.status,
+      },
+      { "If-Match": JSON.stringify(String(current.revision)) },
+    );
+    assert.equal(edit.status, 200, await edit.clone().text());
+    await page.reload();
+    await page.getByRole("heading", { name: renamed, exact: true }).waitFor();
+    const afterKey = await (
+      await f.request("/sources/" + savedId, key.token)
+    ).json();
+    assert.deepEqual(
+      afterKey,
+      await (await f.request("/sources/" + savedId, "alice")).json(),
+    );
+    assert.deepEqual(afterKey.nodes, current.nodes);
+    assert.deepEqual(afterKey.record, current.record);
+
+    const budget = await (
+      await f.request(`/sources/${savedId}/distribution`, "alice")
+    ).json();
+    assert.equal(budget.enabled, true);
+    assert.equal(budget.max_unique_ips, 5);
+    assert.equal(budget.active_ip_count, 0);
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      true,
+    );
+    assert.deepEqual(errors, []);
+    await assertAuditSurface(page);
+    await context.close();
+  }
+});

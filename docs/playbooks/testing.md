@@ -1,0 +1,121 @@
+# 测试 Playbook
+
+2026-11-12 数据库部署参数与写入保护见[配置与边界](../database-deployment.md)：私有SQLite预算DO、三池准入、Cron同步与可选PostgreSQL边界；D1为默认完整后端，PG/RPC阶段覆盖以[数据库部署](../database-deployment.md)及最新状态为准。
+验收范围必须覆盖[目标与约束](../project-constraints.md)中的部署架构和预算，不只覆盖业务响应。证据注明本地/Cloudflare、Free/Paid、模拟/真实、网络路径及外置helper；Cloudflare原生验收必须证明停用外部中央helper后流程仍可完成。预算记录目标负载、CPU/请求/D1/调度及余量，无法测量就明确未验证。
+
+用于本地开发和批次验收。先读 [操作索引](README.md)；环境准备见 [开发流程](../development.md)、[本地实例](../local-instance.md)。所有命令从仓库根目录执行，标明例外的除外。
+
+网络超时专项应覆盖子阶段早于总context截止的情形：DNS、响应头和正文独立超时均需返回稳定错误码，不能仅测试总context取消。Cloudflare容器实验的实例列表可能滞后，清理需分别核对应用、Worker、namespace和镜像；失败路径也尽量先保存指标，明确未执行用例，不用本地RSS替代云端观测。一次实验授权不延伸到追加复验。证据见来源实验。
+
+## 选择最小有效验证
+
+| 改动 | 开发中 | 批次结束 |
+| --- | --- | --- |
+| 文档、说明与导航 | 链接、命令与差异核对 | 文档检查；涉及下载内容则重打 skill 包 |
+| Worker/共享契约/权限 | 相关 `node --test` 文件，含正负例 | `pnpm check`、`pnpm test`、`pnpm build` |
+| 页面/交互/双语 | 对应浏览器流程、语言及错误状态 | 上述检查，加定稿页面截图对照 |
+| Agent/协议/计量 | 相关 Go 包与跨进程测试 | 在 `apps/agent` 执行 `go test ./...`，相关 JS/原生联调 |
+| 部署绑定、原生 Workers API | 本地检查及无生产绑定的受控远端预览 | 按部署 playbook 验证真实环境 |
+
+先完成一个相关业务批次再集中验收；同一时间最多一套完整回归。没有新改动或新风险，不重复全套。`pnpm dev:web` 是演示，真实前端使用 `pnpm dev:live` 加独立 Worker；不能把演示数据当实现证据。
+
+单文件专项设置与预期耗时匹配的 `--test-timeout`；没有进展时检查本轮进程和依赖，不无限等待或叠加新测试。中断记为 cancelled/未完成，不能算通过；只停止已确认属于本轮的进程。
+
+## 常用定向入口
+
+```sh
+# 例：探测诊断、GitHub 诊断、备份恢复；按当前改动选文件
+node --test --test-timeout=90000 apps/worker/test/probe-diagnostics.test.ts
+node --test --test-timeout=90000 apps/worker/test/github-diagnostics.test.ts
+node --test --test-timeout=90000 apps/worker/test/local-backup.test.ts
+
+# 跨进程真实 Go ↔ Worker，使用独立临时数据库
+node --test --test-timeout=90000 apps/worker/test/integration/usage-agent.ts
+node --test --test-timeout=240000 apps/worker/test/integration/managed-agent.ts
+```
+
+原生客户端入口与环境变量见 [开发流程](../development.md)。二进制从官方来源获取并核对摘要；测试不会替你下载安装。`subscription-client.ts` 配置校验与启动客户端实际传输是不同证据层级，后者读 [Agent 与客户端](agent-and-clients.md)。模板/脚本本地计划测试也不代表实际连接通过。
+
+临时Worker验收也须带上产品入口所需的WASM加载规则；即使本轮不开启脚本，入口静态导入仍需要CompiledWasm规则。复用supabase-rpc-worker夹具和source-subscription-http共同流程，区分本地HTTP、真实Worker与Free验收。不要把同Worker自引用下载链接当成普通外部URL来源的成功抓取证据；该夹具曾返回source_http_error，具体平台原因未断言。后续使用公共HTTP回显服务的纯合成Trojan URI完成真实URL导入/刷新；仅隔离数据回拨上次尝试时间模拟间隔到期，不降低生产刷新限额，不向回显服务发送真实订阅或凭据。见公开入口验收记录。
+
+## 权限与用户流程
+
+原生 ACME：先运行 `acme-client.test.ts`、`acme-client-runtime.test.ts`、`native-acme-orders.test.ts`；签名在无 Node 兼容层的 workerd 执行，D1 验证先持久领取再发请求、并发单次提交和重启恢复。可选真实 CA 只读检查用 `PALSPROXY_TEST_ACME_LIVE=1 node --test --test-timeout=60000 apps/worker/test/integration/native-acme-live.ts`；本地网络需代理时显式设置 `NODE_USE_ENV_PROXY=1`、`HTTPS_PROXY` 和环回 `NO_PROXY`。该测试只查找不存在的临时账户，不注册、不接受条款、不签发；必须核对真实 CA 的 `accountDoesNotExist`，不能把任意网络失败算成功。见验证记录。
+
+对照 [信息架构](../information-architecture.md)、[页面规格](../page-specifications.md)、逐页审计。覆盖所有者、可见成员和无权成员；检查一次提交生成默认链接、分享范围变化、旧链接失效、版本冲突、幂等重试、部分失败。来源分发 IP 窗口不能当作真实设备在线数。
+
+UI 验收包含桌面/移动端、深链接刷新、zh-CN/en、键盘和慢网下的加载/空/错误状态。API 通过不能代替视觉和操作验收；截图一致不能代替真实授权与数据。测试账号只用于隔离环境，不导入正式站点。
+
+## 结果与收尾
+
+记录执行命令、代码/部署身份、通过/失败/跳过、耗时及未覆盖范围。保留失败对照，不用后一次成功覆盖前一次失败；条件不满足的可选客户端测试必须写成跳过。停止本轮创建的进程、清理合成夹具，保留用户正在手测的实例与真实来源。证据按 [索引维护规则](README.md) 收入同批记录。
+
+## 后台SQLite DO与Free预算
+
+分步服务测试使用`native-acme-issuance.test.ts`，DO运行边界使用`background-durable.test.ts`；后者运行真实workerd SQLite namespace并经正式API创建Trojan来源/订阅。inline用于本地对照不能替代durable模式。云端分别采集父Worker与DO的CPU/墙钟，注明对应版本和样本数；DO等待I/O也可能计duration，估算按128MB及全日调用频率，并核对账户其他用量。DO默认CPU与普通Free Worker不同，不能用同一10ms覆盖值测出错误结论。合成校验证明计算边界，真实D1/CA与实际Free套餐仍需独立验证。依据见[ADR0012](../decisions/0012-sqlite-durable-background.md)及分步记录。
+
+## 首版观测与预算验证
+
+使用heartbeat-journal、agent-presence、presence-retention、resource-history专项验证同一日志、boot栅栏、最新head与每轮10000有界清理；用agent-telemetry/exchange验证匹配观测整体回滚、配置变化不采信旧版本证据与撤权。Go测试只模拟当前exchange/control-snapshot/telemetry，不模拟旧端点回退。
+
+packed-usage、derived-usage与agent-usage-storage验证原批次不可变、未知ACK重放、最新采样而非到达时间、计数倒退/同时点冲突、大整数和无关epoch索引边界。生产汇总先按机器/时间筛批次再展开，不全表聚合。旧存储表应不存在，不保留混合读取验证。
+
+跨进程managed-agent.ts使用真实Go与workerd验证Trojan TLS、稳定单控制请求、分享撤权/重入、暂停恢复、断网停机、SIGKILL后原批次原内容重放和机器撤销。浏览器集中验证容量、列表、详情、双语/手机/桌面/键盘。预算来自正式API D1 meta并包含限流与索引；区分冷/暖态、清理、规划预留和实测，CPU/长期存储及真实Free不因本地通过而签收。证据见写入记录。
+
+用量频率/时间索引改动须验证300秒有效区间、390秒抖动边界、真实断档与纳秒from,to)边界；machine-traffic.test.ts保留owner/Key撤权及过密采样的有界拒绝。`node --test --test-timeout=180000 apps/worker/test/integration/usage-storage-budget.ts`以本地D1四Agent/四成员/31天35712条历史测meta与EXPLAIN，并对比相同payload的rowid/聚簇布局；必须记录真实成员数、增量JSON和物理size_after，不能以单成员或字符串字节冒充完整存储。此测试不证明云端CPU/Free或整日运行。默认五分钟页面用economy-traffic-browser.ts从正式API上报并检查双语精确区间表；监控曲线位于服务器详情overview中的监控区。见[写入记录。
+
+自动retention用storage-retention.test.ts验证真实物理size_after下降、80/60滞回、时间槽重派抑制、旧epoch head下128候选游标、本月/近8天/最新基线、在途策略撤销、哈希冲突和清理后继续增量。不要仅把JSON设空或量逻辑字节后宣称释放物理空间。长历史入口usage-storage-budget.ts另验证四Agent/31天原明细回收与月总量；storage-retention-browser.ts验证新管理区域、明细截断提示、真实数据表和保护告警。旧usage-browser的保存/取消定位到有名称的原表单，不跨两个独立表单取同名按钮。清理读写、租约/状态及新增索引纳入预算；每15分钟最多32条且时间槽去重，不能用并行手动调用冒充正常调度吞吐。见记录。
+
+写入保护专项使用真实workerd/SQLite DO并发预占和D1 meta，不只测内存计数。必须从SPA启动验证普通池熔断后仍可打开管理员恢复页面：system/status也是恢复依赖。修改保留间隔时使用绝对时间桶，验证快→慢切换无长期停摆；并将DO自身请求/行写成本纳入Agent容量，勿只看D1。原记录见数据库预算批次。
+
+## 双数据库定向验证
+
+D1保持常规本地回归。PG身份阶段使用`test/fixtures/identity-contract.ts`的同口径契约；真实PG测试单独显式提供`PALSPROXY_TEST_POSTGRES_ENV`私密文件路径，不将连接串放命令行。只用随机项目schema，迁移前校验SHA256和归属，清理只触及自建schema。云端Hyperdrive测试须显式`PALSPROXY_TEST_HYPERDRIVE=1`，会创建/删除独立短期Worker、受限角色及Hyperdrive/公共CA；核对环境和既有授权，不误部署正式实例。
+
+Supabase可能默认OrioleDB beta；本项目迁移局部使用heap，不能以关闭FK/降低隔离绕过事务错误。Node连接成功不代表Workers能使用相同CA：当前自定义CA直连明确拒绝，云端使用已验证的Hyperdrive verify-full路径并关闭查询缓存。仅服务器确认40001/40P01终止的SQL-only事务可有限重试，未知COMMIT不重放。原文对照、失败保留、清理和验收范围见双后端批次。
+
+Supabase HTTPS验收入口为`test/integration/supabase-rpc-http.ts`，显式环境PALSPROXY_TEST_POSTGRES_ENV指向忽略的私密文件；加PALSPROXY_TEST_RPC_WORKER=1才创建短期Worker。它会创建唯一public包装函数及随机schema，原子撤销公开角色权限，仅service_role调用，按归属评论精确清理；没有通用SQL执行函数。fixture依赖的public包装函数必须在测试主体finally清理，不能排到schema/连接after钩子之后。Workers不支持redirect:error；使用manual并显式拒绝3xx，不能跟随跨源携带Secret。实测证据见同批记录。
+
+正式身份RPC契约入口为`test/integration/supabase-identity.ts`；产品入口云端验收为`supabase-identity-worker.ts`（显式PALSPROXY_TEST_RPC_WORKER=1）。三种后端共用identity-contract，不创建万能会话；会话夹具必须符合64位hex格式。标准fetch保存为对象属性时保留globalThis接收者。准备/上传阶段先核对Wrangler授权，短期Worker发布后仅只读就绪有界等待，写请求保留原幂等身份。
+
+本地PG直连不稳时可显式PALSPROXY_TEST_PG_PROXY=127.0.0.1:10808；测试夹具用系统nc承载严格TLS原始字节，指定原目标SNI/官方CA。该可选路线只为本机验收，不进入Worker或正式适配器，不等于Workers原生支持Supabase CA。最终用独立连接核对已记录函数/schema不存在，不能只信fixture清理标记。见本批证据。
+
+安全设置共同契约为`test/fixtures/security-contract.ts`，由D1/原生PG/RPC专项复用，云端在产品入口测试中验证会话撤销和访问策略。特别检查原请求重放后新会话存活、50+条稳定游标、防所有者锁死，以及真实数据库会话时间变旧而缓存Principal仍新鲜的情况；服务检查不能替代数据库原子条件。测试调用app.request须带与APP_ORIGIN一致的完整URL，不因夹具相对地址失败而放宽产品Origin校验。见安全设置记录。
+
+邀请三后端共同契约位于`test/fixtures/invitation-contract.ts`。覆盖同服务实例并发命令的独立回执、密文存储、消费/撤销/权限变化后原链接不可恢复、owner不能恢复他人链接、请求预算按数据库UTC日计数。提取服务时不能把内部策略读取错误改成site:manage，从而破坏普通成员受限邀请Key；完整D1回归需保留该反例。PG公开能力/规范须按真实支持收敛；在Key未适配的历史阶段session_or_key应为session，0006之后才按已实测操作开放Key，不能只改顶层api_keys布尔值。证据见同批记录。
+
+成员三后端契约位于`test/fixtures/member-contract.ts`，入口为member-contract.test.ts、integration/postgres-members.ts及supabase-members.ts，云端复用supabase-identity-worker.ts。检查管理员不能升权/编辑所有者、最后所有者保护、真实分组筛选/Key计数、并发revision、停用及恢复后旧凭据不复活；头像检查规范化、错误hash、删除和非法图片的原子拒绝。造数Key仅用于统计/撤销，不作为Key认证成功证据。RPC大图边界测试须同时验证普通动作仍64KiB，不能因支持头像全局放宽；公开目录须等来源授权迁移。见同批记录。
+
+凭据/站点、审计及公告共同契约分别是`test/fixtures/{credential,audit,notice}-contract.ts`，D1与原生PG/RPC用相同正反例。检查创建命令并发的receipt独立性、原Token密文、真实会话变旧、Key scope/名单/角色在服务对象创建后被撤回、20个Key上限；数量上限可批量填槽，最后溢出必须走正式服务。审计验证秒/毫秒同秒顺序、55条稳定游标、他人游标不可访问、请求/任务/版本关联及当前权限决定的目标。公告验证动态分组/归档、发布后禁止编辑、撤回立即收权、旧回执失效与可见游标；普通响应不得含作者/分组名单。
+
+云端夹具中的Wrangler上传可能刷新本地OAuth；清理前重读当前凭据，禁止沿用上传前缓存。清理失败记录安全HTTP状态与精确manifest，保留业务断言/整轮失败的区别；按唯一Worker名恢复清理并现场确认404，再重验集中流程。PG代理握手失败后的清理必须有界并释放nc，不让client.end无限悬挂。上述经验与失败保留见治理批次记录。
+
+## 原生来源与退役服务测试
+
+来源用source-fetch.test.ts验证边界，integration/source-fetch.ts及source-headers-fetch.ts使用真实workerd和合成上游；不再启动外置抓取器。多次刷新使用隔离source-interval夹具推进该来源窗口，不关闭产品限流。浏览器刷新后等待最新页面修订再提交，避免旧修订影响下一步。签发HTTP回执替身仅允许在test/fixtures/external-issuer.ts，产品使用原生ACME。见本批证据。
+
+Supabase隔离Worker测试若在上传前返回Cloudflare 401/10000，先使用官方Wrangler刷新现有OAuth会话；不要自行实现刷新或输出凭据。测试夹具已在401时执行一次官方刷新并重读凭据。新workers.dev域名的只读就绪检查可做有界网络重试，不能将TLS失败算业务通过。修改操作复用原幂等身份，结束按manifest核对清理。见双库记录。
+
+来源双数据库契约位于`test/fixtures/source-service-contract.ts`及`source-refresh-contract.ts`：复用实际SourceService验证节点加密/稳定ID、当前Key权限、分享撤权、URL任务租约与设置变更、周期委托版本/退避及受限Key身份合并。只在隔离夹具中调整到期时间和租约，不等待自然周期；数据库提交仍执行真实当前授权检查。
+
+`source-refresh-runtime.ts`运行实际`entry-supabase.ts`的workerd scheduled→SQLite后台DO→真实隔离RPC，不绑定D1；合成上游与代理转发仅属测试。来源任务需检查SQL状态和下一版本，不能仅凭scheduled调用成功断言业务完成。HTTP/定时/DO统一初始化RPC与QuickJS，打包同时检查D1和Supabase示例的WASM规则。此证据不能替代Cloudflare云端/Free预算及其余后台任务验收。见本批记录。
+
+资产与订阅绑定共用`test/fixtures/recipe-service-contract.ts`，D1及真实PG/RPC入口分别为`recipe-service.test.ts`与`integration/postgres-recipe-service.ts`。上传不执行脚本；订阅实际绑定指定版本，切换到脚本使用真实QuickJS和Trojan输入；校验后撤销资产读取权限必须使整个订阅写入失败。目录查询验证版本顺序/游标、按版本引用、绑定切换和当前Key撤权，不能以总引用数替代授权后的订阅详情。见双库批次。
+
+资产共享跨库契约为`recipe-sharing-contract.test.ts`和`integration/postgres-recipe-sharing.ts`，使用同一`fixtures/recipe-sharing-contract.ts`。检查发布版本固定、复制私有独立、撤回后的已成功回执重放，以及读取后撤回在最终复制事务回滚。PL/pgSQL行变量避免与表别名同名，42702需定位SQL而非放宽RPC错误处理；原失败及修复见双库记录。
+
+资产生命周期双库测试复用`recipe-service-contract.ts`：先绑定/发布验证拒删，再撤回后删除最高版本并追加，必须跳过已删除版本号；整体删除后原删除请求可重放、上传回执不可重放，撤销Key后删除回执也拒绝。另直接执行UPDATE/DELETE检查不可变约束，失败后读回原密文内容，防止仅服务层拒绝却数据库未保护。原生PG测试只使用随机schema，详见双库记录。
+
+订阅历史/恢复共用`subscription-service-contract.ts`的D1/PG/RPC契约：检查历史修订分页、解密详情、恢复确认、原子历史+回执和成功请求重放，再撤回来源分享验证预览阻塞、恢复失败且订阅修订不变。失败事件只收录确定业务错误，Key撤销及跨所有者历史读取必须拒绝；D1原有restore/history/failures专项保留，见双库记录。
+
+命名链接共同契约`subscription-links-contract.ts`覆盖默认/命名凭据隔离、回执重放、标签/状态/轮换、父暂停、跨所有者和Key撤销后最终Secret拒绝；入口为`subscription-links-contract.test.ts`及`integration/postgres-subscription-links.ts`。既有`subscription-links.test.ts`还验证D1最后容量槽的并发，必须按实际后端区分该证据；链接管理成功不能代替下载准入验证。见双库记录。
+
+下载身份共同契约为`subscription-delivery-identity-contract.ts`，入口`subscription-delivery-identity.test.ts`与`integration/postgres-subscription-delivery-identity.ts`。用真实Trojan来源与固定模板版本检查解析及准备，另建圈内可见但未选中的来源证明下载授权范围受inputs限制；暂停、轮换、父修订和分享撤回后旧身份必须拒绝。此专项不执行最终分发IP准入，不能报告完整下载通过；完整D1下载证据仍来自`subscription-download.test.ts`。见双库记录。
+
+分发准入共同契约`distribution-admission-contract.ts`由D1与`integration/postgres-distribution-admission.ts`复用，检查跨所有者重复凭据关联、共享IP账本、最后名额并发、规范化IP、未知IP拒绝、撤权和窗口到期。有效窗口取所有关联组的最大值，即使某组未启用限制，夹具也须显式配置其窗口；不能改业务规则迎合测试。当前模型只采用账户级IP摘要，不运行旧owner-salted升级兼容测试。证据见双库记录。
+
+最终交付共同契约`subscription-delivery-contract.ts`由D1及`integration/postgres-subscription-delivery.ts`复用。用共享Trojan+固定模板实际生成配置，读取分发计数与默认/命名链接下载时间；在admission返回后撤分享、更新策略或轮换链接，必须整体拒绝输出且不增加交付次数。IP准入账本与交付次数是不同事实，不要求已准入但未交付的IP名额退还。见双库记录。
+
+配置输出共同契约`subscription-configuration-contract.ts`区分脱敏预览与完整导出：预览不能泄露节点主机/密码或计分发，links-only Key可以按权限导出但不能冒充配置读取；在链接读取后、最终交付前撤销该Key，必须拒绝输出且计数不变。D1最终预览竞态hook使用SubscriptionHistoryRepository.assertCurrent，对应共用授权事实入口；不再hook旧RecipePreviewRepository。证据见双库记录。
+
+临时Cron验收需要给平台调度传播留出有界时间；以真实状态变化证明执行，不以已注册Cron证明任务运行。先关闭调度，再按exports删除声明退休本轮SQLite DO namespace，核对namespace和Worker都不存在。长测试清理遇401时可由官方Wrangler刷新既有OAuth并继续清理；保留测试失败与清理恢复的独立证据，不为恢复清理重跑业务。见云端后台记录。

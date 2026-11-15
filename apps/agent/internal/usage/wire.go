@@ -1,0 +1,42 @@
+package usage
+
+import (
+	"encoding/json"
+	"errors"
+	"regexp"
+	"strconv"
+	"time"
+)
+
+var idPattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,80}$`)
+
+// Encode emits decimal strings for byte counters, avoiding JavaScript's 2^53
+// integer precision boundary. Online snapshots are deliberately not included in
+// delayed accounting delivery; old online samples must not appear current.
+func Encode(batch Batch) ([]byte, error) {
+	if !idPattern.MatchString(batch.ID) || !idPattern.MatchString(batch.NodeID) || !idPattern.MatchString(batch.Usage.Epoch) || batch.Usage.Revision == 0 || batch.Usage.Revision > 9007199254740991 || batch.Usage.SampledAt.IsZero() || len(batch.Usage.Members) > 1000 {
+		return nil, errors.New("invalid usage batch")
+	}
+	type member struct {
+		ID       string `json:"member_id"`
+		Upload   string `json:"upload_bytes"`
+		Download string `json:"download_bytes"`
+	}
+	members := make([]member, 0, len(batch.Usage.Members))
+	seen := map[string]bool{}
+	for _, m := range batch.Usage.Members {
+		if !idPattern.MatchString(m.MemberID) || seen[m.MemberID] || m.UploadBytes < 0 || m.DownloadBytes < 0 {
+			return nil, errors.New("invalid usage member")
+		}
+		seen[m.MemberID] = true
+		members = append(members, member{m.MemberID, strconv.FormatInt(m.UploadBytes, 10), strconv.FormatInt(m.DownloadBytes, 10)})
+	}
+	return json.Marshal(struct {
+		ID       string   `json:"batch_id"`
+		Node     string   `json:"node_id"`
+		Epoch    string   `json:"epoch"`
+		Revision uint64   `json:"revision"`
+		At       string   `json:"sampled_at"`
+		Members  []member `json:"members"`
+	}{batch.ID, batch.NodeID, batch.Usage.Epoch, batch.Usage.Revision, batch.Usage.SampledAt.UTC().Format(time.RFC3339Nano), members})
+}

@@ -1,0 +1,31 @@
+import { mkdir, lstat, readFile, mkdtemp, cp, rm } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { resolve, dirname } from "node:path";
+import { tmpdir } from "node:os";
+const root = fileURLToPath(new URL("../", import.meta.url));
+// Explicit release contents only; never copy a workspace or credential directory.
+const files = [
+  ["skills/palsproxy/SKILL.md", "SKILL.md"],
+  ["skills/palsproxy/references/workflow.md", "references/workflow.md"],
+  ["skills/palsproxy/references/recipes.md", "references/recipes.md"],
+  ["skills/palsproxy/references/operations.md", "references/operations.md"],
+  ...["subscriptions", "agent-usage", "source-library"].map(name => ["docs/" + name + ".md", "docs/" + name + ".md"]),
+  ...["recipe.js", "context.json"].map(name => ["packages/subscriptions/examples/" + name, "packages/subscriptions/examples/" + name]),
+];
+const stage = await mkdtemp(resolve(tmpdir(), "palsproxy-skill-export-"));
+try {
+  for (const [source, target] of files) {
+    const path = resolve(root, source);
+    if (!(await lstat(path)).isFile() || !(await readFile(path, "utf8")).trim()) throw new Error("Invalid skill source: " + source);
+    const destination = resolve(stage, "palsproxy", target);
+    await mkdir(dirname(destination), { recursive: true });
+    await cp(path, destination);
+  }
+  const out = resolve(root, "apps/web/public/downloads");
+  await mkdir(out, {recursive: true});
+  execFileSync("tar", ["-czf", resolve(out, "palsproxy-skill.tar.gz"), "-C", stage, ...files.map(([, target]) => "palsproxy/" + target)], {env: {...process.env, COPYFILE_DISABLE: "1"}});
+  console.log("Exported PalsProxy skill package");
+} finally {
+  await rm(stage, { recursive: true, force: true });
+}

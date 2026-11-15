@@ -1,0 +1,85 @@
+import {
+  z,
+  manualSourceCreateSchema,
+  nodesInputSchema,
+  sourceUrlSchema,
+  sourceImportFormatSchema,
+  sourceRefreshIntervalSchema,
+  sourceUpstreamHeadersSchema,
+  type SourceUpstreamHeaders,
+  type SourceInput,
+  type ManualNode,
+} from "@palsproxy/contracts";
+import { blankEdit, blankNode } from "./forms";
+
+// Keep both local drafts so changing kind never discards typed secrets. Only the
+// active branch is validated and projected into the shared API contract.
+export const sourceCreateDraftSchema = manualSourceCreateSchema
+  .omit({ kind: true, nodes: true })
+  .extend({
+    kind: z.enum(["manual", "subscription_url"]),
+    url: z.string(),
+    input_format: sourceImportFormatSchema.optional(),
+    refresh_interval_seconds: sourceRefreshIntervalSchema.nullable().optional(),
+    upstream_headers: z.custom<SourceUpstreamHeaders>().optional(),
+    nodes: z.array(z.custom<ManualNode>()),
+  })
+  .superRefine((value, context) => {
+    if (value.kind === "subscription_url") {
+      const headers = sourceUpstreamHeadersSchema
+        .optional()
+        .safeParse(value.upstream_headers);
+      if (!headers.success)
+        for (const issue of headers.error.issues)
+          context.addIssue({
+            ...issue,
+            path: ["upstream_headers", ...issue.path],
+          });
+    }
+    const field = value.kind === "manual" ? "nodes" : "url";
+    const parsed =
+      field === "nodes"
+        ? nodesInputSchema.shape.nodes.safeParse(value.nodes)
+        : sourceUrlSchema.safeParse(value.url);
+    if (!parsed.success)
+      for (const issue of parsed.error.issues)
+        context.addIssue({ ...issue, path: [field, ...issue.path] });
+  });
+export type SourceCreateDraft = z.infer<typeof sourceCreateDraftSchema>;
+export function blankSourceDraft(): SourceCreateDraft {
+  const { name, sharing, record } = blankEdit();
+  return {
+    name,
+    sharing,
+    record,
+    kind: "subscription_url",
+    url: "",
+    input_format: "auto",
+    nodes: [blankNode()],
+  };
+}
+export function sourceCreateInput(value: SourceCreateDraft): SourceInput {
+  const { name, sharing, record, distribution } = value;
+  const common = {
+    name,
+    sharing,
+    record,
+    ...(distribution === undefined ? {} : { distribution }),
+  };
+  return value.kind === "manual"
+    ? { ...common, kind: "manual", nodes: value.nodes }
+    : {
+        ...common,
+        kind: "subscription_url",
+        url: value.url,
+        ...(value.refresh_interval_seconds == null
+          ? {}
+          : { refresh_interval_seconds: value.refresh_interval_seconds }),
+        ...(value.upstream_headers === undefined
+          ? {}
+          : { upstream_headers: value.upstream_headers }),
+        ...(value.input_format && value.input_format !== "auto"
+          ? { input_format: value.input_format }
+          : {}),
+      };
+}

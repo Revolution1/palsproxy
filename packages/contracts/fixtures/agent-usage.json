@@ -1,0 +1,1 @@
+{"batch_id":"batch","node_id":"node","epoch":"epoch","revision":1,"sampled_at":"2026-10-31T00:00:00.123456789Z","members":[{"member_id":"alice","upload_bytes":"9223372036854775807","download_bytes":"9007199254740993"}]}

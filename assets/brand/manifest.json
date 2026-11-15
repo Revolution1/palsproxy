@@ -1,0 +1,862 @@
+{
+  "schema_version": 1,
+  "source": "source/mark.svg",
+  "reference": "../../docs/brand/approved-logo-reference.png",
+  "wordmark": "Inter ExtraBold 800 (OFL); paths, no runtime font dependency",
+  "color_space": "sRGB",
+  "files": [
+    {
+      "file": "svg/mark-black.svg",
+      "bytes": 711,
+      "sha256": "c2acec094bdcc942579b8a9877f9376fe24b7bd79996a89a623aa155d7d2f60a",
+      "width": 304,
+      "height": 294,
+      "format": "svg"
+    },
+    {
+      "file": "png/mark-black-32.png",
+      "bytes": 803,
+      "sha256": "2698929e5dbcce3c87dd15f892b04c5aba02ce550a8ac16cfa04f729869c7697",
+      "width": 32,
+      "height": 32,
+      "format": "png"
+    },
+    {
+      "file": "png/mark-black-64.png",
+      "bytes": 1497,
+      "sha256": "0307b6092e1732f1ae063e29517de441c331feece4b67985ceaa707c995c9db5",
+      "width": 64,
+      "height": 64,
+      "format": "png"
+    },
+    {
+      "file": "png/mark-black-128.png",
+      "bytes": 3064,
+      "sha256": "d8fec58182166ece806667309ad076590d6c591e7e0aa4f6d167d4afd7e446b0",
+      "width": 128,
+      "height": 128,
+      "format": "png"
+    },
+    {
+      "file": "png/mark-black-256.png",
+      "bytes": 7024,
+      "sha256": "c56d2916941283bb7bc92515715f5bb7e978e063dd954473682dbe5bce71d809",
+      "width": 256,
+      "height": 256,
+      "format": "png"
+    },
+    {
+      "file": "webp/mark-black-256.webp",
+      "bytes": 3192,
+      "sha256": "7a5017a4d0b5f7ae7c234714c76272a3e2475e5bd13f3e1c2136ecadb7b25e89",
+      "width": 256,
+      "height": 256,
+      "format": "webp"
+    },
+    {
+      "file": "png/mark-black-512.png",
+      "bytes": 16854,
+      "sha256": "ffe0a633821069fced6bfc82de04b9de3c93be6fd56d46ccb57c5347e6763f24",
+      "width": 512,
+      "height": 512,
+      "format": "png"
+    },
+    {
+      "file": "webp/mark-black-512.webp",
+      "bytes": 6322,
+      "sha256": "3ea362ce8d7a0d8eb289f32526fe22749bc656430db410e8614241eb89ffbbc0",
+      "width": 512,
+      "height": 512,
+      "format": "webp"
+    },
+    {
+      "file": "png/mark-black-1024.png",
+      "bytes": 43959,
+      "sha256": "4eddb9b042257a370da3b28f737294410c2f815f64a6fd24c4f04c82a1e680e2",
+      "width": 1024,
+      "height": 1024,
+      "format": "png"
+    },
+    {
+      "file": "webp/mark-black-1024.webp",
+      "bytes": 12798,
+      "sha256": "469a781a9ea48c78288f806a1bb3b9631c49e1d84bd9221d2876118425aedf9e",
+      "width": 1024,
+      "height": 1024,
+      "format": "webp"
+    },
+    {
+      "file": "svg/wordmark-black.svg",
+      "bytes": 5505,
+      "sha256": "ab4ce418fc1417850d106dac87cc0595ee5dd5f76fd7882e63e615a524a49476",
+      "width": 749,
+      "height": 142,
+      "format": "svg"
+    },
+    {
+      "file": "png/wordmark-black-256.png",
+      "bytes": 3549,
+      "sha256": "1554267a78f4166f67228232fa36df98141724283d66e188738148ae4d66a367",
+      "width": 256,
+      "height": 49,
+      "format": "png"
+    },
+    {
+      "file": "webp/wordmark-black-256.webp",
+      "bytes": 2040,
+      "sha256": "0f7e16a0af5e0ec283e848c2067d4aa25c26911ee8c3e2479e3239e540e56c4c",
+      "width": 256,
+      "height": 49,
+      "format": "webp"
+    },
+    {
+      "file": "png/wordmark-black-512.png",
+      "bytes": 7513,
+      "sha256": "dd804e522381263352cda870b3d8c10bb32e04c266f7b0d204cdae8e572661d8",
+      "width": 512,
+      "height": 97,
+      "format": "png"
+    },
+    {
+      "file": "webp/wordmark-black-512.webp",
+      "bytes": 3948,
+      "sha256": "64637aaafbf595fd017355f99ff116d9ae430aeb4f0606cf2962a93fb8ee7975",
+      "width": 512,
+      "height": 97,
+      "format": "webp"
+    },
+    {
+      "file": "png/wordmark-black-1024.png",
+      "bytes": 17596,
+      "sha256": "ddddbb8122c08018b17e8f2ba1bf22cc3d63cfd32332ada52af356481f30e84e",
+      "width": 1024,
+      "height": 194,
+      "format": "png"
+    },
+    {
+      "file": "webp/wordmark-black-1024.webp",
+      "bytes": 7820,
+      "sha256": "70a3dc2ebf265e658e1146550d6cec7c3d7f791a9ea90fd0978077daf09b6b8f",
+      "width": 1024,
+      "height": 194,
+      "format": "webp"
+    },
+    {
+      "file": "png/wordmark-black-2048.png",
+      "bytes": 45926,
+      "sha256": "729281ddec2eb367cb362df7443639eb4d3055deab69fc7581b6d663c0233bdf",
+      "width": 2048,
+      "height": 388,
+      "format": "png"
+    },
+    {
+      "file": "webp/wordmark-black-2048.webp",
+      "bytes": 15812,
+      "sha256": "39e6f2cc398e03e8c9f78e34bbebdda1ca43caa7d14cd0b5c020a88d97b642ef",
+      "width": 2048,
+      "height": 388,
+      "format": "webp"
+    },
+    {
+      "file": "svg/lockup-horizontal-black.svg",
+      "bytes": 6105,
+      "sha256": "df33c2a11fe72f1e677ceda98ca61a5c3a2b465bcc0a6678cb9d57b3ad9e5c3a",
+      "width": 1107,
+      "height": 294,
+      "format": "svg"
+    },
+    {
+      "file": "png/lockup-horizontal-black-256.png",
+      "bytes": 4032,
+      "sha256": "780a6461ee00eaf05dba9b0300a147379b4fca690952cc72422601cf5ea010e3",
+      "width": 256,
+      "height": 68,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-horizontal-black-256.webp",
+      "bytes": 2296,
+      "sha256": "920182fbfb9f4a7f7d3e321ca0b7e73e616f114d2aeb05223147702011e1d37f",
+      "width": 256,
+      "height": 68,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-horizontal-black-512.png",
+      "bytes": 8635,
+      "sha256": "c0fd6ca9f5548ce1b6b6033198fb1487f22b44ccb09ff2e61eff83b14fe5406d",
+      "width": 512,
+      "height": 136,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-horizontal-black-512.webp",
+      "bytes": 4396,
+      "sha256": "0ec5bb479bee019bf69ae927b1c6eb18a6d3b56502b1340d9c9de77f1527e1e5",
+      "width": 512,
+      "height": 136,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-horizontal-black-1024.png",
+      "bytes": 19992,
+      "sha256": "46ab55ce3e954e348118beb572fe82ea069e0286f9e9dfd0f244e6dc61f90e55",
+      "width": 1024,
+      "height": 272,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-horizontal-black-1024.webp",
+      "bytes": 8694,
+      "sha256": "b37a59c15b32c97aedde4c7673aca8dc5727d73f164620fec2ae2d1ac07b4450",
+      "width": 1024,
+      "height": 272,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-horizontal-black-2048.png",
+      "bytes": 48101,
+      "sha256": "f0f6b38a3f8663764179a294afa3f5eb2c201b8f390ce67f33973fe1f03eb74e",
+      "width": 2048,
+      "height": 544,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-horizontal-black-2048.webp",
+      "bytes": 17726,
+      "sha256": "f31b8186bfaa2f20ccc8f16413af0c6c28fe0367efe280e565ac01aef8410374",
+      "width": 2048,
+      "height": 544,
+      "format": "webp"
+    },
+    {
+      "file": "svg/lockup-stacked-black.svg",
+      "bytes": 6155,
+      "sha256": "facae48ff082d1c8c1e9b5db04ebc7dfc015c40bb671b737644e63a9646a7a72",
+      "width": 450,
+      "height": 424,
+      "format": "svg"
+    },
+    {
+      "file": "png/lockup-stacked-black-256.png",
+      "bytes": 8151,
+      "sha256": "a91cc2d27a4d32604298a596dec531de43c4f0314f0f7f5419cc3bd3cbd5ac39",
+      "width": 256,
+      "height": 241,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-stacked-black-256.webp",
+      "bytes": 4092,
+      "sha256": "43e9797f42546b0d3ef6206a7289b851a34fe301c76f159b5d3b104b02753627",
+      "width": 256,
+      "height": 241,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-stacked-black-512.png",
+      "bytes": 18550,
+      "sha256": "286b6a644b9112256528e9cf71c47b433bd1803d6d198e2fd0d8877bf193d5e1",
+      "width": 512,
+      "height": 482,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-stacked-black-512.webp",
+      "bytes": 8096,
+      "sha256": "5bbc3afb8d854e05e4d3e14eab2c89f96b0e90c978e970655688c40e82efb7f0",
+      "width": 512,
+      "height": 482,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-stacked-black-1024.png",
+      "bytes": 45726,
+      "sha256": "b0ed6f0e2c0025d59d6b6993daa89670fa1b7594b018ed059171d2a306e9a510",
+      "width": 1024,
+      "height": 965,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-stacked-black-1024.webp",
+      "bytes": 16564,
+      "sha256": "7188b83a99c7a7bb271edb6912045842f7476826f5714b79b603d5058fd3f509",
+      "width": 1024,
+      "height": 965,
+      "format": "webp"
+    },
+    {
+      "file": "svg/mark-white.svg",
+      "bytes": 711,
+      "sha256": "f0c8c31cc2e4f6af35a400411410d938b7c5ca67bc86d0e57739215a2a4e843d",
+      "width": 304,
+      "height": 294,
+      "format": "svg"
+    },
+    {
+      "file": "png/mark-white-32.png",
+      "bytes": 675,
+      "sha256": "d4228e77add7fbb1f805c3ee59abe7db9e5e17cd2042a2d05a1ae505ab63d3f7",
+      "width": 32,
+      "height": 32,
+      "format": "png"
+    },
+    {
+      "file": "png/mark-white-64.png",
+      "bytes": 1291,
+      "sha256": "5f6a00efa4f46ee518bd80df486456476f9044569a0f051d1386ed070fef3799",
+      "width": 64,
+      "height": 64,
+      "format": "png"
+    },
+    {
+      "file": "png/mark-white-128.png",
+      "bytes": 2664,
+      "sha256": "68af7b694e408c07354c48c0f22ef68443e45c512d7c9a2eab2d74c7d960d820",
+      "width": 128,
+      "height": 128,
+      "format": "png"
+    },
+    {
+      "file": "png/mark-white-256.png",
+      "bytes": 5614,
+      "sha256": "6fb73845d054a41c5f6d9cd1c936a8fdb4c1f8d7e8ca977871e1cb7a8a4411f0",
+      "width": 256,
+      "height": 256,
+      "format": "png"
+    },
+    {
+      "file": "webp/mark-white-256.webp",
+      "bytes": 3046,
+      "sha256": "ddb6052693fd519ce007f665cdabd748c2d73a64b25655d562fbae1a77543367",
+      "width": 256,
+      "height": 256,
+      "format": "webp"
+    },
+    {
+      "file": "png/mark-white-512.png",
+      "bytes": 13242,
+      "sha256": "ebe25b0fc89126722a40a02442faba0e1730d0ef85e6942b6202d73c94fc188b",
+      "width": 512,
+      "height": 512,
+      "format": "png"
+    },
+    {
+      "file": "webp/mark-white-512.webp",
+      "bytes": 6164,
+      "sha256": "bd8eebe1767508eea07bea64d748a6ae79e4c0533187f9c8c0adf5b395c9639b",
+      "width": 512,
+      "height": 512,
+      "format": "webp"
+    },
+    {
+      "file": "png/mark-white-1024.png",
+      "bytes": 30272,
+      "sha256": "b9c9778f52e181c80e8302a46609c7ad566b8e33afe93afce5e47be8bb9d8f2b",
+      "width": 1024,
+      "height": 1024,
+      "format": "png"
+    },
+    {
+      "file": "webp/mark-white-1024.webp",
+      "bytes": 12642,
+      "sha256": "e2a792b36ca4a61ee13f23956d0fdb7196c517ae2d86f819eb9c2b0a9960a725",
+      "width": 1024,
+      "height": 1024,
+      "format": "webp"
+    },
+    {
+      "file": "svg/wordmark-white.svg",
+      "bytes": 5505,
+      "sha256": "012267abce3a90bd6526f114276f5062141faa0382cd2b678cf07c709d8c7091",
+      "width": 749,
+      "height": 142,
+      "format": "svg"
+    },
+    {
+      "file": "png/wordmark-white-256.png",
+      "bytes": 3147,
+      "sha256": "4a500ca85d1748d7ad56e278a3a666cb5d0d58e09baf75390abac1a361ecff8a",
+      "width": 256,
+      "height": 49,
+      "format": "png"
+    },
+    {
+      "file": "webp/wordmark-white-256.webp",
+      "bytes": 1890,
+      "sha256": "eda628a56baef4542d1e4005f5bc84d2f448666cf303dede96cc381475a65bf1",
+      "width": 256,
+      "height": 49,
+      "format": "webp"
+    },
+    {
+      "file": "png/wordmark-white-512.png",
+      "bytes": 6739,
+      "sha256": "4d4f3c37b333a8c4138949b6c742a9dd1dfade901017caa4b9cf81a53a072cb2",
+      "width": 512,
+      "height": 97,
+      "format": "png"
+    },
+    {
+      "file": "webp/wordmark-white-512.webp",
+      "bytes": 3792,
+      "sha256": "10edc59e680cbf309d6591f0a1e881a1b4f4cbb7838fb34c941a94209e328e4c",
+      "width": 512,
+      "height": 97,
+      "format": "webp"
+    },
+    {
+      "file": "png/wordmark-white-1024.png",
+      "bytes": 14779,
+      "sha256": "7a933c3da21bd50a97e93342685d03117152117447e23f964196d52c60bf6210",
+      "width": 1024,
+      "height": 194,
+      "format": "png"
+    },
+    {
+      "file": "webp/wordmark-white-1024.webp",
+      "bytes": 7666,
+      "sha256": "c5dafe37206b0d387b28dd056b5eacef1096c2c552b2ff65ed62340b6bcab992",
+      "width": 1024,
+      "height": 194,
+      "format": "webp"
+    },
+    {
+      "file": "png/wordmark-white-2048.png",
+      "bytes": 37259,
+      "sha256": "6bf4d75102422d80ed0092a300cb97c57b8d86ec35af9a84326ed367fcb3ba87",
+      "width": 2048,
+      "height": 388,
+      "format": "png"
+    },
+    {
+      "file": "webp/wordmark-white-2048.webp",
+      "bytes": 15656,
+      "sha256": "e4db7bc06241c205b5650743f6d55e82a3af7a314500dafbd8bad4c68a616ce6",
+      "width": 2048,
+      "height": 388,
+      "format": "webp"
+    },
+    {
+      "file": "svg/lockup-horizontal-white.svg",
+      "bytes": 6105,
+      "sha256": "709a627158fdcbbcd0b11de4710468044aad7ec7e10941b71c11a64e88b761fb",
+      "width": 1107,
+      "height": 294,
+      "format": "svg"
+    },
+    {
+      "file": "png/lockup-horizontal-white-256.png",
+      "bytes": 3620,
+      "sha256": "1a50779edb31b07e555b900e94648d85105731fc083f99a50908124f2bfb66a9",
+      "width": 256,
+      "height": 68,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-horizontal-white-256.webp",
+      "bytes": 2144,
+      "sha256": "623cfedba15e70b1114fc0bf367dd413dea78b4bc1f0a46c60c291e6e2262c2a",
+      "width": 256,
+      "height": 68,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-horizontal-white-512.png",
+      "bytes": 7567,
+      "sha256": "59b10598ff513d2ce158a993a700c824639ec758edca00a1653ed9cd23c05883",
+      "width": 512,
+      "height": 136,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-horizontal-white-512.webp",
+      "bytes": 4238,
+      "sha256": "1f5118c35b3144f8bd097a266c450a248a7ab1614ddb71c35445af717c5f7b76",
+      "width": 512,
+      "height": 136,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-horizontal-white-1024.png",
+      "bytes": 16768,
+      "sha256": "7a0013b4cfe7b51a5536febb0324a4141acf448ad57ee530038c7cc56fd2f0eb",
+      "width": 1024,
+      "height": 272,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-horizontal-white-1024.webp",
+      "bytes": 8536,
+      "sha256": "4ef8dd027eeb8bb5fa5003cb81817f41b9eb8705a56ef950b2a5acbebb48a466",
+      "width": 1024,
+      "height": 272,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-horizontal-white-2048.png",
+      "bytes": 38748,
+      "sha256": "b075bfc300169a0d75ffcdb4f383f12961155a59ae358db41b9a858d0385063c",
+      "width": 2048,
+      "height": 544,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-horizontal-white-2048.webp",
+      "bytes": 17572,
+      "sha256": "9541bd09ed1aed962e1cc2b0b4e512d6ebc50527f0358ae29fb54e34a546c351",
+      "width": 2048,
+      "height": 544,
+      "format": "webp"
+    },
+    {
+      "file": "svg/lockup-stacked-white.svg",
+      "bytes": 6155,
+      "sha256": "987a8cfd420818bf32aed29e67546d564dc1c3de6a431797505ba39a09cf4687",
+      "width": 450,
+      "height": 424,
+      "format": "svg"
+    },
+    {
+      "file": "png/lockup-stacked-white-256.png",
+      "bytes": 7069,
+      "sha256": "977f24f0af568d51181c6206f0df9390e018abbefad2483a97b9596888cf3349",
+      "width": 256,
+      "height": 241,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-stacked-white-256.webp",
+      "bytes": 3942,
+      "sha256": "edda13ab6a4efa6d444aafafabe07fdedd4ee59c9348d71775327328e2d147fd",
+      "width": 256,
+      "height": 241,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-stacked-white-512.png",
+      "bytes": 15583,
+      "sha256": "3494b202a55e8a467a99934b271d5e26ae1a84226e8dde7c1f4f1f6aec7c02eb",
+      "width": 512,
+      "height": 482,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-stacked-white-512.webp",
+      "bytes": 8004,
+      "sha256": "2cb2875b3f699e4e2a3828c6d567dd6b275b979fc8e313f1c3acdae94716791c",
+      "width": 512,
+      "height": 482,
+      "format": "webp"
+    },
+    {
+      "file": "png/lockup-stacked-white-1024.png",
+      "bytes": 35768,
+      "sha256": "72d6671c79113ba2df6b7a4b5e14cf41761c15b50250dea1d62dff064fcd762e",
+      "width": 1024,
+      "height": 965,
+      "format": "png"
+    },
+    {
+      "file": "webp/lockup-stacked-white-1024.webp",
+      "bytes": 16412,
+      "sha256": "a0849807d3d52f6e8622aceb0a68f940971c11a5e34908cf39c202f62662522d",
+      "width": 1024,
+      "height": 965,
+      "format": "webp"
+    },
+    {
+      "file": "svg/app-icon-dark.svg",
+      "bytes": 806,
+      "sha256": "6e7116c791ea5063f27008eeae7d0936f210dd213fb3014458b676b0f1e832f8",
+      "width": 384,
+      "height": 384,
+      "format": "svg"
+    },
+    {
+      "file": "png/app-icon-dark-16.png",
+      "bytes": 427,
+      "sha256": "252208eb37db38dea75ee926723414b5ccdf9740a9d8e269570c4811ca21ed16",
+      "width": 16,
+      "height": 16,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-dark-24.png",
+      "bytes": 603,
+      "sha256": "62f42d75c5520f2a12c06c6e53b445a8da8fcb23a667638dc7bdcf99a914b86c",
+      "width": 24,
+      "height": 24,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-dark-32.png",
+      "bytes": 797,
+      "sha256": "836db81f5f8cf3fc4c73fec98bd9937f469a4c4cc1efa348aca57e1c133c5e06",
+      "width": 32,
+      "height": 32,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-dark-48.png",
+      "bytes": 1187,
+      "sha256": "aa017c7cc03da5ae5390d69ef0f83c0ffe5e7c7410bdb8d6add278ad2807203d",
+      "width": 48,
+      "height": 48,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-dark-64.png",
+      "bytes": 1545,
+      "sha256": "65d059a6e0aecf7fb4af3fc89c13f3b6a42c61996f8322d35a454f02085984ed",
+      "width": 64,
+      "height": 64,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-dark-128.png",
+      "bytes": 3100,
+      "sha256": "3322dcb8890380e8130d720244b93e3c115a28668ff8019395168a1f1ad543fb",
+      "width": 128,
+      "height": 128,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-dark-180.png",
+      "bytes": 4589,
+      "sha256": "451d62a83ae4e2f245efcf4fc966d4c170dc8b55d806466f7dccd3eca1995dcd",
+      "width": 180,
+      "height": 180,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-dark-192.png",
+      "bytes": 4955,
+      "sha256": "4cd997526a48e239a8522da30f3f186eeee063b14366aea26d678628daa1b3be",
+      "width": 192,
+      "height": 192,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-dark-256.png",
+      "bytes": 7075,
+      "sha256": "218cd842bd82ffe8a8a331945c24c977d98c86a6539f4dc142c33b325b65dc3d",
+      "width": 256,
+      "height": 256,
+      "format": "png"
+    },
+    {
+      "file": "webp/app-icon-dark-256.webp",
+      "bytes": 3004,
+      "sha256": "c3e6824bc5787e39b4dc973ec01ecbcd0c785daf7fa336e1ad3133338d33b54c",
+      "width": 256,
+      "height": 256,
+      "format": "webp"
+    },
+    {
+      "file": "png/app-icon-dark-512.png",
+      "bytes": 18073,
+      "sha256": "3e148996170ed53e346f9767b945850c124712858cae9fcb00910781869a91b6",
+      "width": 512,
+      "height": 512,
+      "format": "png"
+    },
+    {
+      "file": "webp/app-icon-dark-512.webp",
+      "bytes": 5918,
+      "sha256": "96632ced95947cb13d31b67e8d634e9c856711e59eec45649f326b5bd1ff66f7",
+      "width": 512,
+      "height": 512,
+      "format": "webp"
+    },
+    {
+      "file": "png/app-icon-dark-1024.png",
+      "bytes": 48758,
+      "sha256": "8c3d8e35f837eb70ff1b1dba2b378c61febcde997943ac34c9fcfac1237a8ba1",
+      "width": 1024,
+      "height": 1024,
+      "format": "png"
+    },
+    {
+      "file": "webp/app-icon-dark-1024.webp",
+      "bytes": 11464,
+      "sha256": "de4defa1a12fa846f09d8331a370d451e86e9a37241a94c4ee4b1645426886ae",
+      "width": 1024,
+      "height": 1024,
+      "format": "webp"
+    },
+    {
+      "file": "svg/app-icon-light.svg",
+      "bytes": 806,
+      "sha256": "904e01f6222789c2e29829a0ce6ebf39618cc6d0122732e063f936c0b5ddd952",
+      "width": 384,
+      "height": 384,
+      "format": "svg"
+    },
+    {
+      "file": "png/app-icon-light-16.png",
+      "bytes": 415,
+      "sha256": "24d818c72141bfad5d5f62c34198dea3ccd364e60b007e36bcc3a4f58a8e38e1",
+      "width": 16,
+      "height": 16,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-light-24.png",
+      "bytes": 590,
+      "sha256": "2d0d41a006a48d0c048ba026abfff55bf8e5ba1a0c1165def9d2a925dabed4e3",
+      "width": 24,
+      "height": 24,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-light-32.png",
+      "bytes": 792,
+      "sha256": "a97cbd8c61a2f443fac76feda57658c1313de8727009b9a29790d435b1c89b8a",
+      "width": 32,
+      "height": 32,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-light-48.png",
+      "bytes": 1119,
+      "sha256": "caae6489b6ac7dde2eb5e86d3555bdeae7cc74962bf513847bbd8a84a44e870d",
+      "width": 48,
+      "height": 48,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-light-64.png",
+      "bytes": 1468,
+      "sha256": "d9dcb03a2fb3dd1b7332757b70054660bdda108027cebd3873f3ca5550c02fc7",
+      "width": 64,
+      "height": 64,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-light-128.png",
+      "bytes": 2975,
+      "sha256": "54ad345f068d37fd753ce6fd3c4c6695f34ac0746f7e3fa13a735eb593870fb9",
+      "width": 128,
+      "height": 128,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-light-180.png",
+      "bytes": 4235,
+      "sha256": "502211bc93d86cb7dd6cd761dcbd07ec72ce17f92c415cd5cc6835d871043e9e",
+      "width": 180,
+      "height": 180,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-light-192.png",
+      "bytes": 4556,
+      "sha256": "aafc00895dfd8ec4cf805d4b6708d624f40cda9b16122f04260b6c51f5192505",
+      "width": 192,
+      "height": 192,
+      "format": "png"
+    },
+    {
+      "file": "png/app-icon-light-256.png",
+      "bytes": 6301,
+      "sha256": "55b446bf093d8ff2b104b9b940cfbb316a380e0d48a5e87242dd950201309e04",
+      "width": 256,
+      "height": 256,
+      "format": "png"
+    },
+    {
+      "file": "webp/app-icon-light-256.webp",
+      "bytes": 2678,
+      "sha256": "2001572902a0f4e31efb98beb052a7b68f9b7125509a305e8ee4dee6689757e0",
+      "width": 256,
+      "height": 256,
+      "format": "webp"
+    },
+    {
+      "file": "png/app-icon-light-512.png",
+      "bytes": 14989,
+      "sha256": "bfc0c2dd3f6ef6d358a11d6d8d30ca2796db89e89fc1213d5165825ce7604cc1",
+      "width": 512,
+      "height": 512,
+      "format": "png"
+    },
+    {
+      "file": "webp/app-icon-light-512.webp",
+      "bytes": 5784,
+      "sha256": "edaf1cbe41f353376152691ae4f2d58f9438294f1ee1a121f8d1f02ac5995226",
+      "width": 512,
+      "height": 512,
+      "format": "webp"
+    },
+    {
+      "file": "png/app-icon-light-1024.png",
+      "bytes": 36608,
+      "sha256": "7790448a6db8f98e043a8b67b591cef73ac25e727b00cea4cd857e7d41a173c0",
+      "width": 1024,
+      "height": 1024,
+      "format": "png"
+    },
+    {
+      "file": "webp/app-icon-light-1024.webp",
+      "bytes": 11496,
+      "sha256": "fe056c8752dccc836700d9b383e4d03d0a8a219bca13f21c452184fbe731181f",
+      "width": 1024,
+      "height": 1024,
+      "format": "webp"
+    },
+    {
+      "file": "favicon/favicon.ico",
+      "bytes": 15086,
+      "sha256": "0f49f1949b902ef5e6c626e39e9667fdbb3bd42c8616f4f61def52dc61de4c5f",
+      "format": "ico",
+      "sizes": [
+        16,
+        32,
+        48
+      ]
+    },
+    {
+      "file": "favicon/favicon.svg",
+      "bytes": 806,
+      "sha256": "6e7116c791ea5063f27008eeae7d0936f210dd213fb3014458b676b0f1e832f8",
+      "format": "svg",
+      "width": 384,
+      "height": 384
+    },
+    {
+      "file": "favicon/apple-touch-icon.png",
+      "bytes": 3707,
+      "sha256": "7a01c31639c59a2990f5db68a3061bf07c934006d245435cfe76c0b945e4702b",
+      "format": "png",
+      "width": 180,
+      "height": 180
+    },
+    {
+      "file": "favicon/android-chrome-192.png",
+      "bytes": 3944,
+      "sha256": "d91b38751d292daed072fb9c78ac517de0f0f8e7b43a697708a290f1f64d5226",
+      "format": "png",
+      "width": 192,
+      "height": 192
+    },
+    {
+      "file": "favicon/android-chrome-512.png",
+      "bytes": 12091,
+      "sha256": "e74c2c47b6ce2635baa4a2034567aeffb490b1e5ce2aa844a6e4aca311f91655",
+      "format": "png",
+      "width": 512,
+      "height": 512
+    },
+    {
+      "file": "favicon/site.webmanifest",
+      "bytes": 436,
+      "sha256": "650182b00c25931bbd21647235bb7f4ca3d8af6463284e6eab92e7d78c4dc872"
+    },
+    {
+      "file": "preview.html",
+      "bytes": 3296,
+      "sha256": "53eb702862fc0134c9b43861ceb30203bd114433e3302c9c7fba92609980ed12"
+    }
+  ]
+}

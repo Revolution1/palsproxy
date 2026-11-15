@@ -1,0 +1,202 @@
+import { agentConfigStores } from "../repositories/agent-config-store.ts";
+import { nodeDesiredMemberIds, serverXHTTPExtra } from "@palsproxy/contracts";
+import {
+  privateNodeConfigSchema,
+  usesManagedTLS,
+  agentConfigurationSchema,
+} from "@palsproxy/contracts";
+import type { Bindings } from "../types.ts";
+import { type StoredNodeConfig } from "../repositories/agent-configs.ts";
+import { type AudienceChange } from "../repositories/agent-audience.ts";
+import { seal, unseal } from "../crypto/secrets.ts";
+import { digest } from "./setup.ts";
+import { allocateNodeMembers } from "./node-credentials.ts";
+import { AppError } from "./errors.ts";
+
+// Machine-secret response. Never attach this to member-facing metadata routes.
+export class AgentConfigService {
+  private env: Bindings;
+  constructor(env: Bindings) {
+    this.env = env;
+  }
+  private async decode(machineId: string, row: StoredNodeConfig) {
+    try {
+      const config = privateNodeConfigSchema.parse(
+        JSON.parse(
+          await unseal(
+            this.env.DATA_ENCRYPTION_KEY,
+            row.config_ciphertext,
+            `node:${row.node_id}:${row.revision}`,
+          ),
+        ),
+      );
+      const grants = JSON.parse(row.member_ids) as string[];
+      if (
+        config.machine_id !== machineId ||
+        config.node_id !== row.node_id ||
+        config.revision !== row.revision ||
+        config.members.length !== grants.length ||
+        config.members.some((m) => !grants.includes(m.member_id))
+      )
+        throw new Error("mismatch");
+      return config;
+    } catch {
+      throw new AppError(
+        "node_configuration_unavailable",
+        409,
+        "节点配置无法安全读取。",
+      );
+    }
+  }
+  async read(authorization: string | undefined) {
+    return this.load(authorization, true);
+  }
+  // Only exchange calls this after shared telemetry admission. Authorization
+  // and final audience checks remain identical to the public configuration API.
+  async readForExchange(authorization: string | undefined) {
+    return this.load(authorization, false);
+  }
+  private async load(authorization: string | undefined, rateLimit: boolean) {
+    if (!authorization || !/^Bearer pm_[a-f0-9]{64}$/.test(authorization))
+      throw new AppError("authentication_required", 401, "需要有效机器凭证。");
+    const { repo, audience, publication } = agentConfigStores(this.env);
+    const hash = await digest(authorization.slice(7));
+    const identity = await repo.machineIdentity(hash);
+    if (!identity)
+      throw new AppError("authentication_required", 401, "机器凭证已失效。");
+    if (rateLimit)
+      await repo.limit(
+        await digest("machine-configuration:" + identity.machine_id),
+        Math.floor(Date.now() / 1000),
+        60,
+        12,
+      );
+    let snapshot = await repo.snapshot(hash);
+    if (
+      snapshot.nodes.length > 100 ||
+      snapshot.nodes.some((n) => n.inactive_members > 0 && !n.sharing_managed)
+    )
+      throw new AppError(
+        "node_configuration_unavailable",
+        409,
+        "节点授权需要更新。",
+      );
+    const changes: AudienceChange[] = [];
+    for (const row of snapshot.nodes) {
+      if (!row.sharing_managed) continue;
+      const config = await this.decode(snapshot.id, row),
+        desired = await audience.desiredMembers(row.node_id);
+      if (
+        JSON.stringify(nodeDesiredMemberIds(config)) === JSON.stringify(desired)
+      )
+        continue;
+      const retained = new Map(config.members.map((m) => [m.member_id, m]));
+      const {
+        issued_certificate: _binding,
+        pending_member_ids: _pending,
+        ...base
+      } = config;
+      const next = privateNodeConfigSchema.parse({
+        ...base,
+        revision: row.revision + 1,
+        ...allocateNodeMembers(config.settings, desired, retained),
+      });
+      changes.push({
+        node_id: row.node_id,
+        revision: row.revision,
+        members: next.members.map((m) => m.member_id),
+        desired_members: desired,
+        ciphertext: await seal(
+          this.env.DATA_ENCRYPTION_KEY,
+          JSON.stringify(next),
+          `node:${row.node_id}:${next.revision}`,
+        ),
+      });
+    }
+    if (changes.length) {
+      await publication.apply(hash, snapshot.id, snapshot.revision, changes);
+      snapshot = await repo.snapshot(hash);
+    }
+    if (
+      snapshot.nodes.length > 100 ||
+      snapshot.nodes.some((n) => n.inactive_members > 0)
+    )
+      throw new AppError(
+        "node_configuration_unavailable",
+        409,
+        "节点授权需要更新。",
+      );
+    const nodes = await Promise.all(
+      snapshot.nodes.map(async (row) => {
+        const { issued_certificate: _storedBinding, ...config } =
+          await this.decode(snapshot.id, row);
+        return privateNodeConfigSchema.parse({
+          ...config,
+          ...(row.issued_certificate
+            ? { issued_certificate: JSON.parse(row.issued_certificate) }
+            : {}),
+        });
+      }),
+    );
+    await publication.assertCurrent(
+      hash,
+      snapshot.id,
+      snapshot.revision,
+      nodes
+        .filter((n) =>
+          snapshot.nodes.some(
+            (r) => r.node_id === n.node_id && r.sharing_managed,
+          ),
+        )
+        .map((n) => ({
+          node_id: n.node_id,
+          members: nodeDesiredMemberIds(n),
+        })),
+      nodes.map((node) => ({
+        node_id: node.node_id,
+        revision: node.revision,
+        tls_required: usesManagedTLS(node.settings),
+      })),
+    );
+    const response = agentConfigurationSchema.safeParse({
+      machine_id: snapshot.id,
+      revision: snapshot.desired_revision,
+      nodes: nodes.map(({ pending_member_ids: _pending, ...node }) => node),
+    });
+    if (!response.success)
+      throw new AppError(
+        "node_configuration_unavailable",
+        409,
+        "节点配置无法安全读取。",
+      );
+    // Disabled obfuscation must retain the wire shape accepted by older Agents.
+    for (const node of response.data.nodes) {
+      if (
+        node.settings.protocol === "vless" ||
+        node.settings.protocol === "vmess" ||
+        node.settings.protocol === "trojan"
+      ) {
+        const extra = serverXHTTPExtra(node.settings.xhttp_extra);
+        if (extra) node.settings.xhttp_extra = extra;
+        else delete node.settings.xhttp_extra;
+      }
+      if (
+        (node.settings.protocol === "vless" ||
+          node.settings.protocol === "vmess" ||
+          node.settings.protocol === "trojan") &&
+        node.settings.security === "tls"
+      )
+        delete node.settings.security;
+      if (
+        node.settings.protocol === "hysteria" ||
+        node.settings.protocol === "hysteria2"
+      ) {
+        if (!node.settings.obfs_enabled) delete node.settings.obfs_enabled;
+        // Public ports are externally forwarded to the single runtime listener.
+        delete node.settings.ports;
+        delete node.settings.hop_interval;
+      }
+    }
+    return response.data;
+  }
+}

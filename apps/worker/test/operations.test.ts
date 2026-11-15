@@ -1,0 +1,23 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {circleFixture} from './fixtures/circle.ts';
+import {ScriptExecutionRepository} from '../src/repositories/script-executions.ts';
+test('operations are metadata only and sync cancellation is replay safe',async t=>{
+ const f=await circleFixture(t);const source=await(await f.request('/sources','alice','POST',{name:'Remote',kind:'subscription_url',url:'https://private.invalid/sub?token=NEVER-EXPOSE'})).json();
+ assert.equal((await f.request('/admin/operations','alice')).status,403);let list=await(await f.request('/admin/operations','owner')).json();assert.equal(list.items.length,1);assert.ok(!JSON.stringify(list).includes('NEVER-EXPOSE'));assert.ok(!JSON.stringify(list).includes('authorization_sealed'));assert.equal(list.items[0].can_cancel,true);
+ const path='/admin/operations/sync/'+source.remote.sync.id,headers={'Idempotency-Key':crypto.randomUUID()};for(let i=0;i<2;i++)assert.equal((await f.request(path,'owner','POST',{action:'cancel'},headers)).status,200);
+ assert.equal((await f.request(path,'owner','POST',{action:'retry'},headers)).status,409);const job=await f.db.prepare('SELECT state,authorization_sealed,lease_token FROM source_sync_jobs WHERE id=?').bind(source.remote.sync.id).first();assert.equal(job!.state,'cancelled');assert.equal(job!.authorization_sealed,null);
+ const audit=await f.db.prepare("SELECT count(*) AS n FROM audit_events WHERE action='operation.cancel'").first();assert.equal(audit!.n,1);
+ const runs=new ScriptExecutionRepository(f.db),id=await runs.start();await runs.finish(id,true);list=await(await f.request('/admin/operations?kind=script','owner')).json();assert.equal(list.items.length,1);assert.equal(list.items[0].state,'failed');assert.equal(list.items[0].can_retry,false);assert.equal(list.items[0].owner_name,null);
+});
+test('generation retry queues current configuration once without bypassing source or usage checks',async t=>{
+ const f=await circleFixture(t);const source=await(await f.request('/sources','alice','POST',{name:'Private source',kind:'manual',nodes:[{name:'Node',protocol:'ss',server:'private.invalid',port:443,cipher:'aes-128-gcm',password:'SECRET'}]})).json();const sub=await(await f.request('/subscriptions','alice','POST',{name:'Personal',target:'clash-meta',inputs:[{source_id:source.id,required:true,selector:{mode:'all'}}]})).json();
+ await f.db.prepare("INSERT INTO subscription_generation_state(subscription_id,status,error_code) VALUES(?,'failed','subscription_empty') ON CONFLICT(subscription_id) DO UPDATE SET status='failed',lease_until=0,error_code='subscription_empty'").bind(sub.id).run();
+ const path='/admin/operations/generation/'+sub.id,headers={'Idempotency-Key':crypto.randomUUID()};assert.equal((await f.request(path,'owner','POST',{action:'retry',revision:999},headers)).status,409);
+ const key={'Idempotency-Key':crypto.randomUUID()};assert.equal((await f.request(path,'owner','POST',{action:'retry',revision:sub.revision},key)).status,200);let state=await f.db.prepare('SELECT status,due_at FROM subscription_generation_state WHERE subscription_id=?').bind(sub.id).first();assert.equal(state!.status,'pending');assert.equal(state!.due_at,0);
+ await f.db.prepare("UPDATE subscription_generation_state SET status='failed',due_at=9999999999 WHERE subscription_id=?").bind(sub.id).run();assert.equal((await f.request(path,'owner','POST',{action:'retry',revision:sub.revision},key)).status,200);state=await f.db.prepare('SELECT due_at FROM subscription_generation_state WHERE subscription_id=?').bind(sub.id).first();assert.equal(state!.due_at,9999999999);
+});
+test('script observation failures do not replace runner results or errors',async t=>{
+ const {compileStoredRecipe}=await import('../src/services/recipe-compiler.ts');const f=await circleFixture(t);const plan={sdk_version:'1' as const,target:'clash-meta' as const,nodes:[],groups:[],rules:[]};const env={...f.env,RECIPE_RUNNER:async()=>plan};const payload={kind:'script' as const,language:'javascript' as const,source:'export default ()=>({})',sdk_version:'1' as const,target:'clash-meta' as const};
+ t.mock.method(ScriptExecutionRepository.prototype,'finish',async()=>{throw Error('observation unavailable');});assert.deepEqual((await compileStoredRecipe(env,payload,[])).plan,plan);
+ t.mock.method(ScriptExecutionRepository.prototype,'start',async()=>{throw Error('observation unavailable');});assert.deepEqual((await compileStoredRecipe(env,payload,[])).plan,plan);
+ const failure=new Error('runner failed');await assert.rejects(()=>compileStoredRecipe({...env,RECIPE_RUNNER:async()=>{throw failure;}},payload,[]),error=>error===failure);
+});

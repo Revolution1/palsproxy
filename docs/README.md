@@ -1,0 +1,67 @@
+# 文档入口
+
+当前开发顺序统一以[后端发布计划](backend-release-plan.md)的当前结果与剩余边界为准：节点撤权/回收、公网Trojan443及候选材料已完成，独立Free实测缺口保留。下列日期条目是历史记录，不追加独立工作包或重复验收。预算进一步重构已后置。候选安装与验收边界见[候选交付说明](backend-release-candidate.md)。
+
+2026-11-13 B1代码与本地集成已收敛：来源原生fetch、Agent上报健康、原生ACME，Worker数据库仅D1/Supabase RPC。旧中央探测和外置服务运行入口已退出。集中回归的7项旧夹具/断言失败已定向修复，类型、构建、打包及受影响双语页面通过；未部署，云端/Free声明仍待验证。下一步B2/B3补Supabase业务。见本批证据与[发布计划](backend-release-plan.md)。
+
+2026-11-13最新：用户已采纳进一步简化，按[后端发布计划](backend-release-plan.md)执行。先收敛默认路径，再适配Supabase来源/订阅与Agent/计量，闭合脚本部署，简化预算保护并集中验收。产品只保留D1/Supabase RPC；旧外置服务和其他连接路径待代码清理。本轮仅更新文档，未部署或改动运行逻辑。
+
+2026-11-13后端发布重新规划：以[后端首版发布计划](backend-release-plan.md)的六个工作包为当前执行口径，首版按D1与Supabase同版考虑；旧88.5%不代表新增双数据库目标的完成度。本计划供用户确认，未开始新部署。
+
+2026-11-13 双数据库目标已落实[ADR0016](decisions/0016-dual-database-backends.md)：D1默认完整；原生PG及无需Hyperdrive的Supabase HTTPS/RPC已接身份、安全、邀请、后台成员/资料、站点设置、API Key、活动/审计与公告。公开成员目录、分组变更、Agent和其余PG业务仍待迁移，Free预算未签收。配置见[数据库部署](database-deployment.md)，证据见本批记录。
+当前开发顺序和复杂度取舍见收敛计划。URL抓取改为Workers原生fetch；[容器方案已撤回](decisions/0017-cloudflare-native-source-fetching.md)，不再安排复验。
+跨模块目标、部署硬边界、Free预算与完成标准统一见[项目目标与约束](project-constraints.md)。先检查本批是否缩小目标差距；历史记录不能作为偏离目标的授权。
+
+站点统一托管节点域名：见[决策与实施边界](decisions/0010-site-managed-node-dns.md)和本批开发记录。
+
+Cloudflare 原生签发迁移：见[原生 ACME 决策](decisions/0011-cloudflare-native-acme.md)与实现验证记录；外置 Go 验收不能代替原生实现。
+
+后台SQLite DO的Free边界与恢复：见[ADR0012](decisions/0012-sqlite-durable-background.md)。
+
+按存储水位自动保留历史：见[ADR0014](decisions/0014-storage-watermark-retention.md)与实现验收。
+
+首版统一观测/批次累计派生与每日预算：见[ADR0013](decisions/0013-append-only-heartbeats.md)。
+
+先读 项目状态，再按任务选择最少必要文档。设计文件描述目标，代码和验证记录描述实际状态。
+
+测试、部署、线上调试及日常维护先读 **[Playbook 索引](playbooks/README.md)**，按任务选择流程；其中包含历史故障经验入口、验收标准和记录维护规则。
+
+| 任务                                     | 权威入口                                                                                                                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 第三方依赖、原文告知与发布缺口 | [依赖告知](dependency-notices.md) |
+| 设计与实现对齐的执行总览、逐页核对、批次与验收 | [设计与实现对齐计划](design-implementation-alignment-plan.md) |
+| 访问策略部署误配置恢复 | [访问恢复手册](access-recovery.md) |
+| 周期刷新的持续授权、状态转换与调度验收 | [周期刷新决策](decisions/0008-source-refresh-delegation.md) |
+| 产品怎么用、资源与操作定义、主导航       | [信息架构](information-architecture.md)                                                                                                                                    |
+| Cloudflare 部署配置与运行验收 | [部署准备](deployment.md) |
+| 本地 D1 备份与恢复 | [本地备份恢复](local-backup.md) |
+| 产品范围                                 | [产品约定](product.md)                                                                                                                                                     |
+| GitHub 登录、邮箱密码开关与自动化测试    | [实际认证配置](authentication.md)、[登录方式决策](decisions/0004-login-methods.md)                                                                                         |
+| 本地 owner / 普通成员账号密码            | [测试账号约定](test-accounts.md)                                                                                                                                           |
+| 真实成员、分组、管理与 API Key           | [圈子与权限](circle-access.md)                                                                                                                                             |
+| 真实手动/URL 来源、分享与节点摘要 | [来源库](source-library.md) |
+| 真实个人订阅管理 API 与权限 | [订阅管理](subscriptions.md) |
+| 来源分发名额、重复关联与实际 API | [分发名额实现](source-distribution.md) |
+| 中英文、文案与本地化                     | [多语言基础](internationalization.md)                                                                                                                                      |
+| 领域对象、授权、状态与流程               | [业务设计](business-design.md)                                                                                                                                             |
+| 自建节点健康、用量、在线成员、域名与证书 | [自建节点设计](self-hosted-nodes.md)                                                                                                                                       |
+| 页面、慢网与异步交互                     | [页面规划](pages-and-flows.md)                                                                                                                                             |
+| 页面字段、按钮和逐步操作                 | [页面操作规格](page-specifications.md)                                                                                                                                     |
+| API Key、版本化 API、agent 工作流        | [API 契约设计](agent-api-design.md)                                                                                                                                        |
+| 朋友圈分组、订阅节点、谁在使用我的分享   | [分组、节点与分享使用记录](groups-nodes-sharing-usage.md)                                                                                                                  |
+| 第三方来源分享范围、设备限制与名额       | [第三方来源共享与名额](source-sharing-capacity.md)                                                                                                                         |
+| 表结构、索引与权限矩阵                   | [数据与授权](data-and-access.md)                                                                                                                                           |
+| 模板、脚本 SDK 与输入输出                | [订阅引擎](subscription-engine.md)                                                                                                                                         |
+| 队列、并发、发布与撤销                   | [构建发布](build-and-release.md)                                                                                                                                           |
+| 技术边界与数据路径                       | [架构](architecture.md)                                                                                                                                                    |
+| 实施次序和阶段验收                       | [实施计划](implementation-plan.md)                                                                                                                                         |
+| 组件复用、前后端分层与质量约束           | [工程规范](engineering.md)                                                                                                                                                 |
+| 启动真实本地实例                         | [迁移与初始化](local-instance.md)                                                                                                                                          |
+| 如何开始一个变更                         | [开发流程](development.md)                                                                                                                                                 |
+| 源码位置与职责                           | [模块地图](module-map.md)                                                                                                                                                  |
+| 参考源码                                 | [参考代码指引](references.md)                                                                                                                                              |
+| 已确认架构取舍                           | [基础决策](decisions/0001-foundation.md)、[组件优先决策](decisions/0002-component-first-engineering.md)、[用户流程简化决策](decisions/0003-user-centered-subscriptions.md) |
+
+保持单一事实来源：产品约定写需求，业务设计写规则，页面文档写交互，API 文档写机器契约，status 只写已实现状态和下一步；其他位置链接而不重复详细定义。
+
+节点源手动录入、共享编辑及分发 IP 窗口：[调研与补充设计](source-distribution-policy.md)。

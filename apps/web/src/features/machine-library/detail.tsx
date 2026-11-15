@@ -1,0 +1,201 @@
+import {siteDateTimeFormat} from "../../i18n";
+import { MachineUsageSummary } from "./usage-summary";
+import { MachineAttention } from "./attention";
+import { Activity } from "../circle/activity";
+import { machineTab, machineTabs } from "./navigation";
+import { MachineSetup } from "./setup";
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from "../../components/ui/tabs";
+import { useSearchParams } from "react-router-dom";
+import { ResourcePage } from "../../components/resource-page";
+import { MachineMonitoring } from "./monitoring";
+import { MachineNodeSummary } from "./node-summary";
+import { MachineResources } from "./resources";
+import { MachineCertificates } from "./certificates";
+import { MachinePresence } from "./presence";
+import { MachineUsage } from "./usage";
+import { MachineNodes } from "./nodes";
+import { useTranslation } from "react-i18next";
+import { useEffect, useState } from "react";
+import { RevokeMachine } from "./revoke";
+import { PairMachine } from "./pair";
+import { useMachineClock } from "./clock";
+import { MachineRecord } from "./record";
+import { machineSchema, machineConnectionState } from "@palsproxy/contracts";
+import { useCircleQuery } from "../circle/hooks";
+import { QueryView, queryAccessDenied } from "../circle/common";
+import { Button } from "../../components/ui/button";
+import { Badge } from "../../components/ui/badge";
+import { VersionedNameEditor } from "../../components/versioned-name-editor";
+
+export function MachineDetail({
+  id,
+  close,
+}: {
+  id: string;
+  close: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const [pollUntil] = useState(() => Date.now() + 60_000);
+  const query = useCircleQuery("/machines/" + id, machineSchema, "", (data) =>
+    Boolean(
+      data && data.enrollment_state !== "revoked" && Date.now() < pollUntil,
+    ),
+  );
+  const denied = queryAccessDenied(query);
+  const machine = denied ? undefined : query.data;
+  const [search, setSearch] = useSearchParams();
+  const tab = machineTab(search.get("tab"));
+  const now = useMachineClock();
+  const [revoking, setRevoking] = useState(false);
+  const [pairing, setPairing] = useState(false);
+  useEffect(() => { setRevoking(false); setPairing(false); }, [denied, id]);
+  const date = siteDateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+  return (
+    <ResourcePage
+      className="machine-detail-page"
+      backTo="/machines"
+      title={machine?.name ?? t("machines.detail")}
+      description={t("machines.hint")}
+    >
+      <QueryView query={query}>
+        {machine && (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <Badge variant="outline">
+                {t("machines." + machineConnectionState(machine, now))}
+              </Badge>
+              <Button
+                variant="outline"
+                disabled={query.isFetching}
+                onClick={() => void query.refetch()}
+              >
+                {t("machines.refresh")}
+              </Button>
+            </div>
+            <MachineRecord machine={machine} compact />
+            <Tabs
+              className="min-w-0"
+              value={tab}
+              onValueChange={(value) => setSearch({ tab: value })}
+            >
+              <TabsList variant="line">
+                {machineTabs.map((value) => (
+                  <TabsTrigger key={value} value={value}>
+                    {t("machineDetail.tabs." + value)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+              <TabsContent
+                value="overview"
+                className="min-w-0 flex flex-col gap-6"
+              >
+                <MachineSetup
+                  key={search.get("setup") ?? "default"}
+                  machine={machine}
+                  now={now}
+                  expanded={search.get("setup") === "1"}
+                />
+                <MachineUsageSummary machineId={machine.id} />
+                <MachineAttention
+                  machine={machine}
+                  now={now}
+                  refreshMachine={query.refetch}
+                />
+                <section className="panel">
+                  <dl className="grid grid-cols-2 gap-3 text-sm mb-6">
+                    <dt>{t("machines.last")}</dt>
+                    <dd>
+                      {machine.last_received_at
+                        ? date.format(new Date(machine.last_received_at))
+                        : t("machines.never")}
+                    </dd>
+                    <dt>{t("machines.agent")}</dt>
+                    <dd>
+                      {machine.heartbeat?.agent_version ?? t("machines.never")}
+                    </dd>
+                  </dl>
+                  <MachineResources machine={machine} now={now} />
+                </section>
+                <MachineMonitoring machineId={machine.id} />
+                <MachineNodeSummary machine={machine} now={now} />
+              </TabsContent>
+              <TabsContent value="usage">
+                <section className="panel min-w-0 flex flex-col gap-6">
+                  <MachinePresence machineId={machine.id} />
+                  <MachineUsage machineId={machine.id} />
+                </section>
+              </TabsContent>
+              <TabsContent value="events">
+                <Activity resourceId={machine.id} embedded />
+              </TabsContent>
+              <TabsContent value="nodes">
+                <div className="machine-section-grid grid gap-6">
+                  <MachineNodes machine={machine} />
+                  <MachineCertificates machineId={machine.id} />
+                </div>
+              </TabsContent>
+              <TabsContent value="settings">
+                <section className="panel">
+                  <VersionedNameEditor
+                    value={machine.name}
+                    revision={machine.revision}
+                    path={"/machines/" + id}
+                    label={t("machines.name")}
+                    inputId="machine-edit-name"
+                    submitLabel={t("machines.save")}
+                  />
+                  {machine.enrollment_state === "pending" && (
+                    <Button
+                      className="mt-4"
+                      variant="outline"
+                      disabled={query.isFetching}
+                      onClick={() => setPairing(true)}
+                    >
+                      {t("machines.pair")}
+                    </Button>
+                  )}
+                  {pairing && (
+                    <PairMachine
+                      machine={machine}
+                      close={() => setPairing(false)}
+                    />
+                  )}
+                  <div className="mt-6 border-t pt-4">
+                    <p className="text-sm text-muted-foreground mb-3">
+                      {t("machines.revokeHint")}
+                    </p>
+                    {machine.enrollment_state === "revoked" ? (
+                      <p className="text-sm">{t("machines.revokeRecovery")}</p>
+                    ) : (
+                      <Button
+                        variant="destructive"
+                        disabled={query.isFetching}
+                        onClick={() => setRevoking(true)}
+                      >
+                        {t("machines.revoke")}
+                      </Button>
+                    )}
+                  </div>
+                  {revoking && (
+                    <RevokeMachine
+                      machine={machine}
+                      close={() => setRevoking(false)}
+                    />
+                  )}
+                </section>
+              </TabsContent>
+            </Tabs>
+          </>
+        )}
+      </QueryView>
+    </ResourcePage>
+  );
+}

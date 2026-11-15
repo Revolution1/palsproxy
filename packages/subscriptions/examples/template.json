@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "base": { "mixed-port": 7891, "allow-lan": false, "log-level": "error" },
+  "groups": [
+    { "id": "daily", "name": "Daily", "type": "select", "members": [{ "kind": "nodes" }] }
+  ],
+  "rules": [
+    { "type": "DOMAIN-SUFFIX", "value": "example.com", "policy": { "kind": "builtin", "name": "REJECT" } },
+    { "type": "MATCH", "policy": { "kind": "group", "id": "daily" } }
+  ]
+}

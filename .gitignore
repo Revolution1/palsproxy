@@ -1,0 +1,32 @@
+node_modules/
+.pnpm-store/
+dist/
+.wrangler/
+.dev.vars*
+.env*
+!.env.example
+coverage/
+.DS_Store
+apps/agent/bin/
+
+# Local references and scratch (never product dependencies)
+/references/
+/work/
+
+!apps/worker/.dev.vars.example
+
+# Deployment-specific account, database and domain configuration
+apps/worker/wrangler.deploy.jsonc
+
+# Generated from the versioned skill during web build/dev
+/apps/web/public/downloads/palsproxy-skill.tar.gz
+
+# Local Worker dry-run output (not source)
+/apps/worker/work/
+
+# Private deployment notes, screenshots and machine-specific checks
+/apps/worker/test/integration/supabase-node-cloud.ts
+/docs/records/
+/docs/status-history.md
+/docs/status.md
+/docs/third-party-sources/release-public-static-assets.json

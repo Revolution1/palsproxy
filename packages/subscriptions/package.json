@@ -1,0 +1,21 @@
+{
+  "name": "@palsproxy/subscriptions",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./selection": "./src/selection.ts",
+    "./import": "./src/import.ts",
+    "./render": "./src/render.ts",
+    "./managed": "./src/managed.ts",
+    "./recipe": "./src/recipe.ts",
+    "./template": "./src/template.ts",
+    "./changes": "./src/changes.ts",
+    "./sing-box": "./src/sing-box.ts",
+    "./output": "./src/output.ts"
+  },
+  "dependencies": {
+    "@palsproxy/contracts": "workspace:*",
+    "yaml": "^2.9.1"
+  }
+}

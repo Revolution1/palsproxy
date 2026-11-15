@@ -1,0 +1,452 @@
+import { clientCompatibilityError } from "./subscription-errors.ts";
+import { recordSubscriptionFailure } from "./subscription-failures.ts";
+import { secretDigest } from "../crypto/secrets.ts";
+import { RecipeService } from "./recipes.ts";
+import { compileStoredRecipe } from "./recipe-compiler.ts";
+import { renderSubscription } from "@palsproxy/subscriptions/output";
+import { prepareRecipe, RecipeError } from "@palsproxy/subscriptions/recipe";
+import { RenderError } from "@palsproxy/subscriptions/render";
+import {
+  subscriptionInputSchema,
+  subscriptionRecordSchema,
+  type SubscriptionInput,
+  type SubscriptionListFilters,
+  type KeyScope,
+} from "@palsproxy/contracts";
+import type { Bindings } from "../types.ts";
+import { type SubscriptionRow } from "../repositories/subscriptions.ts";
+import {
+  subscriptionStore,
+  type SubscriptionStore,
+} from "../repositories/subscription-store.ts";
+import { SubscriptionOutput } from "./subscription-output.ts";
+import { resource, type Principal } from "./principal.ts";
+import type { SubscriptionChecks } from "../repositories/subscription-checks.ts";
+
+import type { PrepareReceipt } from "./idempotency.ts";
+import { idempotent } from "./idempotency.ts";
+import {
+  createSubscriptionToken,
+  readSubscriptionToken,
+} from "./subscription-credentials.ts";
+import { AppError } from "./errors.ts";
+
+import { outputNodeSnapshot } from "./subscription-output-history.ts";
+import { readHistoricalOutput } from "./subscription-history-snapshot.ts";
+import { sealSubscriptionHistory } from "./subscription-history-snapshot.ts";
+import { subscriptionBinding } from "./subscription-binding.ts";
+
+const view = (row: SubscriptionRow) => ({
+  id: row.id,
+  name: row.name,
+  record: row.record ? JSON.parse(row.record) : null,
+  inputs: JSON.parse(row.inputs),
+  source_count: JSON.parse(row.inputs).length,
+  base_node_count: row.base_node_count ?? null,
+  base_generated_at: row.base_generated_at ?? null,
+  link_count: row.link_count ?? 1,
+  default_link_status: row.default_link_status ?? "active",
+  target: row.target,
+  template: subscriptionBinding(row, "template"),
+  script: subscriptionBinding(row, "script"),
+  status: row.status,
+  revision: row.revision,
+  created_at: row.created_at,
+  updated_at: row.updated_at,
+});
+export class SubscriptionService {
+  readonly repo: SubscriptionStore;
+  readonly output: SubscriptionOutput;
+  readonly env: Bindings;
+  readonly p: Principal;
+  constructor(env: Bindings, p: Principal) {
+    this.env = env;
+    this.p = p;
+    this.repo = subscriptionStore(env, p);
+    this.output = new SubscriptionOutput(env, p);
+  }
+  scope(scope: KeyScope) {
+    if (this.p.kind === "key" && !this.p.scopes?.includes(scope))
+      throw new AppError("forbidden", 403, "密钥没有所需权限。");
+  }
+  async owned(id: string) {
+    resource(this.p, "subscriptions", id);
+    const row = await this.repo.getOwned(this.p.id, id);
+    if (!row) throw new AppError("not_found", 404, "订阅不存在。");
+    return row;
+  }
+  async get(id: string) {
+    this.scope("subscriptions:read");
+    resource(this.p, "subscriptions", id);
+    const [row] = await this.repo.readOwned(this.p, "", id);
+    if (!row) throw new AppError("not_found", 404, "订阅不存在。");
+    return view(row);
+  }
+  async list(cursor: string, filters: SubscriptionListFilters = {}) {
+    this.scope("subscriptions:read");
+    const { rows, total } = await this.repo.listFiltered(
+      this.p,
+      cursor,
+      filters,
+    );
+    return {
+      items: rows.slice(0, 50).map((raw) => {
+        const { inputs, ...summary } = view(raw);
+        return summary;
+      }),
+      next_cursor: rows.length > 50 ? rows[49].id : null,
+      total,
+    };
+  }
+  async validate(raw: SubscriptionInput) {
+    const result = subscriptionInputSchema.safeParse(raw);
+    if (!result.success)
+      throw new AppError("invalid_input", 400, "订阅配置无效。");
+    this.scope("sources:read");
+    const prepared = await this.output.prepare(result.data.inputs);
+    // At save time every selected source/node must be accessible; optionality applies to later delivery.
+    if (prepared.omitted.length)
+      throw new AppError(
+        "subscription_inputs_unavailable",
+        409,
+        "选中的来源或节点已不可用。",
+      );
+    const checks: SubscriptionChecks = {
+      sources: prepared.candidates,
+      managed: prepared.managed,
+      recipes: [],
+    };
+    let outputNodes = prepared.nodes;
+    let nodeCount = outputNodes.length;
+    let processing: unknown = null;
+    const template = result.data.template
+      ? await new RecipeService(this.env, this.p).read(
+          result.data.template.recipe_id,
+          result.data.template.version,
+        )
+      : undefined;
+    const script = result.data.script
+      ? await new RecipeService(this.env, this.p).read(
+          result.data.script.recipe_id,
+          result.data.script.version,
+        )
+      : undefined;
+    if (script && script.kind !== "script")
+      throw new AppError(
+        "invalid_recipe_template",
+        400,
+        "处理脚本必须绑定脚本资产。",
+      );
+    const primary = template ?? script;
+    if (primary) {
+      try {
+        const compiled = await compileStoredRecipe(
+          this.env,
+          primary.bundle.payload,
+          prepared.nodes,
+          template ? script?.bundle.payload : undefined,
+          (result.data.template ?? result.data.script)?.params,
+          result.data.script?.params,
+        );
+        renderSubscription(
+          result.data.target,
+          prepared.nodes,
+          compiled.plan,
+          compiled.settings,
+        );
+        outputNodes = prepareRecipe(prepared.nodes, compiled.plan).nodes;
+        nodeCount = outputNodes.length;
+        processing = compiled;
+      } catch (error) {
+        const compatibility = clientCompatibilityError(error);
+        if (compatibility) throw compatibility;
+        if (error instanceof RecipeError || error instanceof RenderError)
+          throw new AppError(
+            "invalid_recipe_template",
+            400,
+            "模板或节点引用无效。",
+          );
+        throw error;
+      }
+      for (const binding of [result.data.template, result.data.script]) {
+        if (binding)
+          checks.recipes.push({
+            recipe_id: binding.recipe_id,
+            version: binding.version,
+          });
+      }
+    }
+    if (!primary) {
+      try {
+        renderSubscription(result.data.target, prepared.nodes);
+      } catch (error) {
+        const compatibility = clientCompatibilityError(error);
+        if (compatibility) throw compatibility;
+        if (error instanceof RenderError)
+          throw new AppError(
+            "subscription_render_failed",
+            409,
+            "当前节点无法用于所选客户端。",
+          );
+        throw error;
+      }
+    }
+    return {
+      input: result.data,
+      output: outputNodeSnapshot(outputNodes),
+      checks,
+      summary: { nodeCount, generatedAt: new Date().toISOString() },
+      fingerprint: await secretDigest(
+        this.env.DATA_ENCRYPTION_KEY,
+        JSON.stringify({
+          input: result.data,
+          candidates: prepared.candidates,
+          managed: prepared.managed,
+          nodes: prepared.nodes,
+          processing,
+        }),
+      ),
+    };
+  }
+  token(id: string) {
+    return createSubscriptionToken(this.env, id);
+  }
+  async create(input: SubscriptionInput, key?: string) {
+    this.scope("subscriptions:write");
+    if (this.p.kind === "key" && !this.p.policy!.subscriptions.allow_create)
+      throw new AppError("forbidden", 403, "密钥不能创建订阅。");
+    return idempotent(
+      this.env,
+      this.repo,
+      this.p,
+      "POST /subscriptions",
+      key,
+      input,
+      (prepare) => this.persistNew(input, prepare),
+    );
+  }
+  private async persistNew(
+    input: SubscriptionInput,
+    prepare: PrepareReceipt,
+    readSubscription?: SubscriptionChecks["readSubscription"],
+  ) {
+    const validated = await this.validate(input),
+      id = crypto.randomUUID(),
+      token = await this.token(id),
+      now = new Date().toISOString();
+    const row: SubscriptionRow = {
+      id,
+      owner_id: this.p.id,
+      ...validated.input,
+      inputs: JSON.stringify(validated.input.inputs),
+      template_recipe_id: validated.input.template?.recipe_id ?? null,
+      template_version: validated.input.template?.version ?? null,
+      script_recipe_id: validated.input.script?.recipe_id ?? null,
+      script_version: validated.input.script?.version ?? null,
+      template_params:
+        validated.input.template?.params === undefined
+          ? null
+          : JSON.stringify(validated.input.template.params),
+      script_params:
+        validated.input.script?.params === undefined
+          ? null
+          : JSON.stringify(validated.input.script.params),
+      status: "active",
+      revision: 1,
+      base_node_count: validated.summary.nodeCount,
+      base_generated_at: validated.summary.generatedAt,
+      token_hash: token.hash,
+      sealed_token: token.sealed,
+      created_at: now,
+      updated_at: now,
+    };
+    const response = view(row);
+    await prepare(response, "subscription", id);
+    const history = await sealSubscriptionHistory(
+      this.env,
+      {
+        subscription_id: id,
+        owner_id: this.p.id,
+        actor_id: this.p.id,
+        action: "created",
+        revision: 1,
+        created_at: now,
+        node_count: validated.summary.nodeCount,
+        restored_from: null,
+      },
+      validated.input,
+      validated.output,
+    );
+    await this.repo.create(
+      this.p,
+      row,
+      { ...validated.checks, readSubscription },
+      [history],
+    );
+    return response;
+  }
+  async clone(id: string, revision: number, name: string, key?: string) {
+    this.scope("subscriptions:write");
+    const original = await this.get(id);
+    if (this.p.kind === "key" && !this.p.policy!.subscriptions.allow_create)
+      throw new AppError("forbidden", 403, "密钥不能创建订阅。");
+    return idempotent(
+      this.env,
+      this.repo,
+      this.p,
+      "POST /subscriptions/" + id + "/clone",
+      key,
+      { revision, name },
+      async (prepare) => {
+        if (original.revision !== revision)
+          throw new AppError(
+            "revision_conflict",
+            409,
+            "订阅已改变，请重新读取。",
+          );
+        return this.persistNew(
+          {
+            name,
+            inputs: original.inputs,
+            target: original.target,
+            script: original.script,
+            template: original.template,
+          },
+          prepare,
+          { id, revision },
+        );
+      },
+    );
+  }
+  async remove(id: string, revision: number) {
+    this.scope("subscriptions:write");
+    await this.owned(id);
+    await this.repo.remove(this.p, id, revision);
+  }
+  async update(id: string, revision: number, input: SubscriptionInput) {
+    this.scope("subscriptions:write");
+    const existing = await this.owned(id);
+    try {
+      const validated = await this.validate({
+        ...input,
+        script:
+          input.script === undefined
+            ? subscriptionBinding(existing, "script")
+            : input.script,
+        template:
+          input.template === undefined
+            ? subscriptionBinding(existing, "template")
+            : input.template,
+      });
+      await this.saveUpdate(existing, revision, validated);
+    } catch (error) {
+      await recordSubscriptionFailure(this.env, this.p, id, "update", error);
+      throw error;
+    }
+  }
+  async saveUpdate(
+    existing: SubscriptionRow,
+    revision: number,
+    validated: Awaited<ReturnType<SubscriptionService["validate"]>>,
+    restoredFrom?: string,
+  ) {
+    const id = existing.id;
+    const previousHistory = await this.repo.latestHistory(this.p.id, id);
+    let previousOutput;
+    try {
+      previousOutput = previousHistory
+        ? await readHistoricalOutput(this.env, previousHistory)
+        : null;
+    } catch {
+      throw new AppError(
+        "encrypted_data_unavailable",
+        503,
+        "历史生成结果无法读取。",
+      );
+    }
+    await this.repo.update(
+      this.p,
+      id,
+      revision,
+      validated.input,
+      validated.checks,
+      validated.summary,
+      [
+        await sealSubscriptionHistory(
+          this.env,
+          {
+            subscription_id: id,
+            owner_id: this.p.id,
+            actor_id: null,
+            action: "baseline",
+            revision: existing.revision,
+            created_at: new Date().toISOString(),
+            node_count: existing.base_node_count ?? null,
+            restored_from: null,
+          },
+          {
+            name: existing.name,
+            inputs: JSON.parse(existing.inputs),
+            target: existing.target,
+            template: subscriptionBinding(existing, "template"),
+            script: subscriptionBinding(existing, "script"),
+          },
+        ),
+        await sealSubscriptionHistory(
+          this.env,
+          {
+            subscription_id: id,
+            owner_id: this.p.id,
+            actor_id: this.p.id,
+            action: restoredFrom ? "restored" : "updated",
+            revision: revision + 1,
+            created_at: validated.summary.generatedAt,
+            node_count: validated.summary.nodeCount,
+            restored_from: restoredFrom ?? null,
+          },
+          validated.input,
+          validated.output,
+          previousOutput,
+        ),
+      ],
+    );
+  }
+  async setRecord(id: string, revision: number, input: unknown) {
+    this.scope("subscriptions:write");
+    await this.owned(id);
+    const parsed = subscriptionRecordSchema.safeParse(input);
+    if (!parsed.success)
+      throw new AppError("invalid_input", 400, "记录格式无效。");
+    await this.repo.setRecord(
+      this.p,
+      id,
+      revision,
+      parsed.data === null ? null : JSON.stringify(parsed.data),
+    );
+  }
+  async status(id: string, revision: number, status: "active" | "paused") {
+    this.scope("subscriptions:write");
+    await this.owned(id);
+    await this.repo.setStatus(this.p, id, revision, status);
+  }
+  async rotate(id: string, revision: number) {
+    this.scope("subscriptions:links");
+    await this.owned(id);
+    const token = await this.token(id);
+    await this.repo.rotate(this.p, id, revision, token.hash, token.sealed);
+  }
+  async link(id: string) {
+    this.scope("subscriptions:links");
+    const row = await this.owned(id);
+    const token = await readSubscriptionToken(this.env, id, "default", row);
+    await this.repo.assertLink(this.p, id, row.revision);
+    return {
+      token,
+      revision: row.revision,
+      status:
+        row.status === "paused" || row.default_link_status === "paused"
+          ? ("paused" as const)
+          : ("active" as const),
+    };
+  }
+}

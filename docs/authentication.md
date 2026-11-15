@@ -1,0 +1,67 @@
+# 登录与邀请：v0.1-02a
+
+2026-10-30：真实代码已接入。GitHub 默认开启，密码登录默认关闭；GitHub 真实账号联调仍需部署者配置 OAuth App。成员管理、分组和受限 API Key 已在 v0.1-02b 接入，见 [圈子与权限](circle-access.md)。v0.1-02c 已补齐邀请管理、创建重试与业务限流。
+
+## 配置
+
+| Worker 配置                 | 默认         | 用途                                                            |
+| --------------------------- | ------------ | --------------------------------------------------------------- |
+| APP_ORIGIN                  | 仅本地可省略 | 正式站点的 HTTPS origin，不带路径；认证回调与 Origin 校验使用它 |
+| AUTH_GITHUB_ENABLED         | true         | GitHub 入口开关；缺少凭证时显示未就绪                           |
+| GITHUB_CLIENT_ID            | 无           | GitHub OAuth App 的 Client ID                                   |
+| GITHUB_CLIENT_SECRET        | 无           | 通过 Worker Secret 配置，不进入 Git                             |
+| AUTH_EMAIL_PASSWORD_ENABLED | false        | 测试环境可显式设置 true；不会开放匿名注册                       |
+| AUTH_CONFIG_REVISION        | 1            | 正整数；每次切换登录配置须递增，防止旧部署恢复权限              |
+| SETUP_SECRET                | 无           | 初始化及首次所有者绑定的部署凭证；绑定完成后可移除              |
+| DATA_ENCRYPTION_KEY | 无 | 32 字节随机密钥的小写十六进制（64 字符），加密含秘密的创建重试响应 |
+
+本地配置示例见 apps/worker/.dev.vars.example，仅包含非秘密设置。真实凭证保存在已忽略的 .dev.vars，不在命令参数、聊天或日志中传递。使用 pnpm dev:live 时 APP_ORIGIN 应为 Vite 输出的浏览器 origin（例如 http://127.0.0.1:5173）；直接使用 Worker 页面时使用其 origin（例如 http://127.0.0.1:8787）。不能混用 localhost 与 127.0.0.1。
+
+开关必须是 true/false；非法值、版本倒退、同一版本下修改开关返回配置错误，不静默回退。D1 持久化策略版本；任何新配置版本都使旧密码会话失效，包括未收到请求的中间关闭版本。GitHub 会话不会仅因密码配置版本变更而失效；观察到 GitHub 开关变化会增加其独立代次。第一版部署切换需按序生效，GitHub 关闭/重开应验证关闭版本已经应用；后续后台配置操作将把开关与撤销统一提交。
+
+例如测试启用为 password=true/revision=1；关闭为 false/2；重新开启为 true/3。不是仅隐藏登录表单，直接 API 也检查开关。两个入口都不可用时明确显示未就绪。
+
+## 首次使用
+
+1. 执行全部本地 D1 迁移并启动 Worker；初始化站点与待绑定的所有者。
+2. GitHub：创建 OAuth App，回调填写 APP_ORIGIN + /api/v1/auth/github/callback；在页面输入初始化密钥并使用 GitHub 登录。已验证的 GitHub 主邮箱须与初始化邮箱一致，且必须有初始化授权；不能仅凭邮箱认领 owner。
+3. 仅用于测试或显式开启的密码模式：页面或正式 bootstrap API 用初始化密钥、初始化邮箱和 12–128 字符密码完成首次所有者绑定。密码证明的是部署者授权，不把邮箱标为已验证。此入口只允许 pending owner 一次绑定，不是测试后门或通用注册/重置入口。
+4. 已绑定所有者/管理员可创建 72 小时一次性邀请；可限定接收邮箱。新朋友经 GitHub 登录后消费邀请；已有成员正常登录无需邀请。相同邮箱但不同 GitHub 身份不会自动合并。
+5. 已登录成员可在开启密码功能时设置密码；密码会话需当前密码且登录不超过 10 分钟，GitHub 会话需最近 10 分钟认证。改密撤销旧密码会话。找回密码尚未开放。
+
+邀请链接使用 fragment，网页读取后从地址栏移除；重载丢失待消费邀请时重新打开原邀请。邀请列表、撤销和创建重试已实现：需同一凭证及 Idempotency-Key；24 小时内可重试交付，已消费、撤销或过期后拒绝。邀请可由 owner/admin 会话或有 invitations:manage 的 Key 管理。单次消费、身份绑定和成员创建已经在数据库同一批次提交，失败回滚不会吞掉邀请。
+
+## 安全与会话
+
+- GitHub 使用 oauth4webapi、state、S256 PKCE、HttpOnly 浏览器绑定 cookie、10 分钟一次性事务；只请求 user:email，不申请仓库权限。上游 token 只用于读取身份，不保存或交付给前端。
+- 密码使用 @noble/hashes scrypt（N=16384,r=8,p=5，随机盐），与测试使用同一实现；每 isolate 最多同时两次派生，另有 D1 原子 IP/账户频率限制。密码限制 12–128 字符；未知用户同样进行哈希校验以避免廉价枚举。
+- 会话为随机 token，数据库仅保存摘要；7 天绝对期限。HTTPS 使用 __Host-palsproxy_session，HttpOnly/Secure/SameSite=Lax；本地 HTTP 使用不带 __Host 的开发 cookie。
+- 所有认证写 API 要求同源 Origin + JSON，CLI 测试也须提供 Origin。D1 每次校验成员状态、方法代次和凭证版本；不能从 cookie 缓存角色。
+- 已观察到停用的会话被撤销；管理切片停用/恢复必须同时持久化撤销，不能仅修改 status。管理 API 已在事务中实现停用与撤销，恢复不会复活旧凭证。
+- 登录页和数据查询不写密码、上游 token 或邀请原文日志。API 错误码稳定，网页按错误码本地化；不直接显示未知服务端错误细节。
+
+## 已实现 API
+
+以运行实例的 capabilities/OpenAPI 为准：auth/methods、auth/session、auth/password/login、auth/password/bootstrap、auth/password、auth/logout、auth/github/start、auth/github/callback，以及 GET/POST invitations、POST invitations/:id/revoke。普通写接口使用 JSON，cookie 认证与 Origin；密码 bootstrap 的 setup_secret 在 JSON 中，实例 setup 仍使用 Bearer。邀请使用统一业务认证，Bearer 调用可不带 Origin；其他认证端点仍要求会话/同源。API Key 已实现限定的圈子/管理操作，见 circle-access.md；不接受部署秘密替代用户 API Key。
+
+## 本地验证与上线边界
+
+pnpm test 在隔离 Miniflare D1 中执行真实认证与权限规则；GitHub 网络使用受控响应夹具验证协议，不冒充真实 GitHub 联调。浏览器在本地 workerd 验证初始化、密码登录、退出、语言切换及刷新保留。没有远程部署或真实 GitHub 凭证。
+
+密码派生是 CPU 密集操作。Cloudflare Workers Free 当前每请求 CPU 额度为 10ms；本地成功不证明密码模式能满足免费线上额度，部署前必须测真实 CPU，不能降低哈希成本换取“免费”。默认生产路径为 GitHub，密码主要用于本地/CI 自动化。参考 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)、[OWASP 密码存储](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)、[GitHub OAuth 流程](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)。
+
+固定的本地 owner 和普通成员账号见 [测试账号约定](test-accounts.md)，仅用于隔离开发环境。
+
+邀请入口会提示格式错误的空/损坏/重复参数，并在读取后清除地址片段；同一标签页打开新的邀请也会重新解析。格式正确但 GitHub 未就绪时，页面明确提示联系管理员，已有账号仍可使用已开启的密码登录。是否过期、撤销或已消费由 GitHub 加入流程的服务端事务验证，前端不把格式正确等同于邀请有效。
+
+## 本人会话列表
+
+迁移 0048 后 GET /api/v1/auth/sessions 返回最多 50 个有效本人登录会话，需浏览器会话，API Key 无权。响应只含独立公开 ID、登录方式、登录/到期时间、current 和全量计数，next_cursor 原样回传。公开 ID 与凭证哈希无关，不能用于登录。当前列表不代表在线设备，不提供 IP/位置/设备名称。退出其他会话见下节。
+
+## 退出其他会话
+
+迁移 0049 后，POST /api/v1/auth/sessions/revoke-others 接受空 JSON 对象与 Idempotency-Key，只允许最近 10 分钟认证的本人浏览器会话。服务端在同一事务重新检查凭证有效性和登录时间，撤销其他会话、保存结果并写入一次审计。返回 revoked_count 为首次执行时的其他有效会话数。其他已失效但未标记撤销的会话也一并收紧。
+
+请求键按当前会话隔离。同一键重试返回原计数，首次执行后新登录的会话继续有效；新的明确操作使用新键。回执保留到授权会话被清理，由外键级联删除，避免回执过期后重试变成新操作。重试仍需有效且近期认证的当前会话。API Key、订阅链接和其他成员的会话均保持原状态。
+
+网页提供确认、取消、错误保留与同键重试，成功后刷新本人会话列表。近期认证不足返回 reauthentication_required；网页提示取消确认窗口、从账户卡片退出并重新登录。邮箱密码恢复已通过真实浏览器验证，保留账户页地址；GitHub 外部恢复继续按 D25/A8 复核。

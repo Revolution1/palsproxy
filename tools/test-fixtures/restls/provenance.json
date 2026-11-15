@@ -1,0 +1,22 @@
+{
+  "upstream": "https://github.com/3andne/restls",
+  "commit": "d3d7c87ec2a52992b4fcca293d5854a90bae058a",
+  "original_files_sha256": {
+    "Cargo.toml": "b81e66f5f1be2a874f177842f2d93fd6636c07bebe4d052030683c2cf8942bfc",
+    "Cargo.lock": "2eb51f6934bdf789e901290ee6797d4761a7db463e8e1bfcee567223ab6cd9ec",
+    "src/main.rs": "bf3913ffddb36e26526a4611ac00bbad70db95384f810b3e636c1012fa6484b2",
+    "src/args.rs": "04b68e1107e704a828421392140617b87a46a7d409e543593162288f46f49980",
+    "src/restls.rs": "19bda0b028795e7251e185f39b406ea4367bc5db17b6fd3c6c37439bfe6a5b1b",
+    "src/common.rs": "d7a304dfda0eeb43e266a149ab5853f3c5301966655327efbbd49434fffb7246",
+    "src/client_hello.rs": "d0f8390e9ee39e31a71dd1becc5025729c475df4b4f8ff8b0e738388b6817119",
+    "src/server_hello.rs": "cc7ab10388a547788300df17bfdd371a5cb8cdcf531669ae776f68015417359e",
+    "src/client_key_exchange.rs": "21bc6a29f4b0324e724d63838d2679cfce612f83ee16743c0be7e7fe976c8bc1",
+    "src/utils.rs": "ebe6089db925eecdaec4c94a6d1b8b3b7b53f141d5fe642f4d12f6176e937516"
+  },
+  "adapter_sha256": "44afdf8283494da42c689e2f946bbe5ec562bf4bd64d4a38210120ee452a2446",
+  "license_sha256": "0c76947161e59130378501f246fbf7be3378ba5464c40b0db7cb363d3e48309c",
+  "actual_test_binary_sha256": "250925f71751e39f8c8df2a10dc644031673c7b32ca9a8213f42de93ee4592ea",
+  "cargo": "cargo 1.94.1 (29ea6fb6a 2026-03-24)",
+  "rustc": "rustc 1.94.1 (e408947bf 2026-03-25)",
+  "scope": "Optional local integration test server; only the entrypoint redirects the handshake to loopback high port. No production Rust dependency or modified upstream protocol source."
+}
