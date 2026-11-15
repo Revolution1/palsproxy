@@ -1,0 +1,33 @@
+# Non-secret example. Copy values into your ignored .dev.vars, never real secrets into Git.
+APP_ORIGIN="http://127.0.0.1:8787"
+AUTH_GITHUB_ENABLED="true"
+AUTH_EMAIL_PASSWORD_ENABLED="false"
+AUTH_CONFIG_REVISION="1"
+# Supply SETUP_SECRET (random 32+ characters) and GITHUB_CLIENT_ID / GITHUB_CLIENT_SECRET separately.
+# For local/CI password tests: enable password, disable GitHub, and increase revision if already initialized.
+# For Vite live mode use the actual browser origin, e.g. http://127.0.0.1:5173.
+
+# DATA_ENCRYPTION_KEY: generate 32 random bytes as 64 lowercase hex characters.
+# Store only in ignored .dev.vars (or a deployed Worker Secret), not in this example.
+# Required to create API keys/invitations with encrypted retry receipts; preserve across restarts.
+
+# Optional URL-source import service; manual sources do not require it.
+# Local development: SOURCE_FETCHER_URL="http://127.0.0.1:9790/v1/fetch"
+# SOURCE_FETCHER_TOKEN must match the Agent's PALSPROXY_FETCHER_TOKEN (random 32+ chars).
+# Remote endpoints must use HTTPS. Restart Worker after changing these values.
+
+# Distribution IP extraction for subscription downloads.
+# DISTRIBUTION_IP_MODE="local" only works with an HTTP loopback APP_ORIGIN; IP is fixed.
+# Use "cloudflare" only behind the direct Cloudflare edge; reject Worker subrequests
+# and Pseudo IPv4 overwrite. Missing/untrusted IP cannot admit restricted sources.
+
+# The local Wrangler configuration enables script execution for local validation.
+# Set SCRIPT_EXECUTION_ENABLED="false" to disable it explicitly.
+# Deployment configuration defaults to false until resource limits are verified there.
+
+# Probe task installation/revocation integration. External dispatch is pending.
+PROBE_TARGET_URL=
+PROBE_TARGET_IP=
+PROBE_DAILY_LIMIT=1000
+PROBE_EXECUTOR_URL=
+PROBE_EXECUTOR_TOKEN=

@@ -1,0 +1,137 @@
+import {backendOpenAPI,backendOperations,requireBackendOperation} from "./database/backend-capabilities.ts";
+import { withDatabaseBudget } from "./database/budget.ts";
+import {agentTelemetryRoutes} from './routes/agent-telemetry.ts';
+import {sourceProtocolNames} from "@palsproxy/contracts";
+import {certificateTaskRoutes} from "./routes/certificate-tasks.ts";
+import {dnsMutationRoutes} from "./routes/dns-mutations.ts";
+import {dnsBindingRoutes} from "./routes/dns-bindings.ts";
+import {dnsOperationRoutes} from "./routes/dns-operations.ts";
+import {nodeDNSPreviewRoutes} from "./routes/node-dns-previews.ts";
+import {dnsConnectionRoutes} from "./routes/dns-connections.ts";
+import {recipeRoutes} from "./routes/recipes.ts";
+import { scheduled } from "./scheduled.ts";
+import { agentPresenceRoutes } from "./routes/agent-presence.ts";
+import { apiRelease } from "@palsproxy/contracts";
+import { machineRoutes } from "./routes/machines.ts";
+import { machineHeartbeatRoutes } from "./routes/machine-heartbeats.ts";
+import { agentConfigRoutes } from "./routes/agent-configs.ts";
+import { agentUsageRoutes } from "./routes/agent-usage.ts";
+import { machineEnrollmentRoutes } from "./routes/machine-enrollment.ts";
+import { distributionRoutes } from "./routes/distribution.ts";
+import { sourceRoutes } from "./routes/sources.ts";
+import { subscriptionRoutes } from "./routes/subscriptions.ts";
+import { subscriptionDownloadRoutes } from "./routes/subscription-download.ts";
+import { Hono } from "hono";
+import {
+  implementedOperations,
+  type HealthResponse,
+} from "@palsproxy/contracts";
+import type { AppEnv } from "./types.ts";
+import { systemRoutes } from "./routes/system.ts";
+import { AppError, usageConstraintError, governanceConstraintError } from "./services/errors.ts";
+import { authRoutes } from "./routes/auth.ts";
+import { circleRoutes } from "./routes/circle.ts";
+const app = new Hono<AppEnv>();
+app.use("*", async (c, next) => {
+  c.set("requestId", crypto.randomUUID());
+  c.header("Cache-Control", "no-store");
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Referrer-Policy", "no-referrer");
+  c.header("X-Request-Id", c.get("requestId"));
+  requireBackendOperation(c.env,c.req.method,c.req.path);
+  const original = c.env;
+  const pool = c.req.path.startsWith("/api/v1/admin/") || c.req.path.startsWith("/api/v1/auth/") || c.req.path.startsWith("/api/v1/setup") || c.req.path === "/api/v1/system/status" ? "recovery" : "ordinary";
+  await withDatabaseBudget(original, pool, async env => {
+    c.env = env;
+    try { await next(); } finally { c.env = original; }
+  });
+});
+app.get("/api/health", (c) =>
+  c.json({
+    service: "palsproxy",
+    status: "ok",
+    apiVersion: "v1",
+  } satisfies HealthResponse),
+);
+app.get("/api/v1/capabilities", (c) =>
+  c.json({
+    api_version: "v1",
+    schema_version: 1,
+    release: apiRelease,
+    operations: backendOperations(c.env),
+    source_inputs: {
+      kinds: ["manual", "subscription_url"],
+      protocols: sourceProtocolNames,
+      shadowsocks_plugins: ["obfs", "v2ray-plugin", "shadow-tls", "restls"],
+      max_nodes_per_source: 100,
+    },
+    client_targets: ["clash-meta", "sing-box", "surge"],
+    script_sdk_versions: c.env.RECIPE_RUNNER ? ["1"] : [],
+    authentication: { sessions: true, api_keys: true },
+    size_limits: { setup_body_bytes: 4096, source_body_bytes: 131072 },
+  }),
+);
+app.get("/api/v1/openapi.json",(c)=>c.json(backendOpenAPI(c.env)));
+app.route("/api/v1", recipeRoutes);
+app.route("/api/v1", systemRoutes);
+app.route("/api/v1", circleRoutes);
+app.route("/api/v1", sourceRoutes);
+app.route("/api/v1", subscriptionRoutes);
+app.route("/api/v1", subscriptionDownloadRoutes);
+app.route("/api/v1", distributionRoutes);
+app.route("/api/v1", machineHeartbeatRoutes);
+app.route("/api/v1", agentTelemetryRoutes);
+app.route("/api/v1", agentConfigRoutes);
+app.route("/api/v1", certificateTaskRoutes);
+app.route("/api/v1", agentUsageRoutes);
+app.route("/api/v1", agentPresenceRoutes);
+app.route("/api/v1", machineEnrollmentRoutes);
+app.route("/api/v1", machineRoutes);
+app.route("/api/v1", dnsConnectionRoutes);
+app.route("/api/v1", nodeDNSPreviewRoutes);
+app.route("/api/v1", dnsBindingRoutes);
+app.route("/api/v1", dnsOperationRoutes);
+app.route("/api/v1", dnsMutationRoutes);
+app.route("/api/v1", authRoutes);
+app.notFound((c) =>
+  c.json(
+    {
+      error: {
+        code: "not_found",
+        message: "此接口尚未实现。",
+        retryable: false,
+        next_action: "读取 capabilities 确认当前可用操作。",
+      },
+      request_id: c.get("requestId"),
+    },
+    404,
+  ),
+);
+app.onError((originalError, c) => {
+  const error = governanceConstraintError(originalError) ?? usageConstraintError(originalError) ?? originalError;
+  const known = error instanceof AppError;
+  if (known && ["usage_budget_exceeded", "database_write_budget_exceeded"].includes(error.code))
+    c.header("Retry-After", String(86400 - Math.floor(Date.now() / 1000) % 86400));
+  if (known && error.code === "script_busy") c.header("Retry-After", "1");
+  return c.json(
+    {
+      error: {
+        code: known ? error.code : "internal_error",
+        message: known ? error.message : "请求未完成，请稍后重试。",
+        retryable: known ? error.retryable : true,
+        ...(known && error.fields?.length ? { fields: error.fields } : {}),
+        next_action:
+          known && error.status < 500
+            ? "检查请求或实例状态。"
+            : "检查部署配置后重试。",
+      },
+      request_id: c.get("requestId"),
+    },
+    known ? error.status : 500,
+  );
+});
+export default Object.assign(app, { scheduled });
+
+export { BackgroundTaskRunner } from "./adapters/background-task-runner.ts";
+
+export { DatabaseBudget } from "./adapters/database-budget.ts";

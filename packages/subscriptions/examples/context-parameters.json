@@ -1,0 +1,14 @@
+{
+  "sdkVersion": "1",
+  "target": "clash-meta",
+  "parameterDefinitions": {
+    "protocol": { "type": "string", "label": "Protocol", "enum": ["ss", "trojan"], "default": "ss" },
+    "limit": { "type": "number", "label": "Node limit", "integer": true, "minimum": 1, "maximum": 100, "default": 10 },
+    "groupName": { "type": "string", "label": "Group name", "minLength": 1, "maxLength": 40, "required": true }
+  },
+  "params": { "groupName": "My group" },
+  "nodes": [{
+    "ref": "10000000-0000-4000-8000-000000000001:20000000-0000-4000-8000-000000000001",
+    "name": "Example SS", "protocol": "ss"
+  }]
+}

@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parse,stringify} from 'yaml';
+import {manualNodeSchema,manualNodeEditSchema,manualNodeSettingsSchema} from '@palsproxy/contracts';
+import {parseSubscription} from '../src/import.ts';
+import {renderMihomo,renderRedactedMihomo} from '../src/render.ts';
+const credential='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const input={name:'VMess TLS',protocol:'vmess',server:'node.example.invalid',port:443,password:credential,security:'auto',sni:'tls.example.invalid',alpn:[],udp:true} as const;
+test('VMess TLS imports URI/Clash and renders UUID without a password field',()=>{
+ const node=manualNodeSchema.parse(input),entry={source_id:crypto.randomUUID(),node_id:crypto.randomUUID(),node};
+ const output=renderMihomo([entry]),proxy=parse(output).proxies[0];
+ assert.equal(proxy.uuid,credential);assert.equal(proxy.password,undefined);assert.equal(proxy.tls,true);assert.equal(proxy.alterId,0);
+ const imported=parseSubscription(output).nodes[0];assert.deepEqual({...imported,name:input.name},node);
+ const wire={v:'2',ps:input.name,add:input.server,port:'443',id:credential,aid:'0',net:'tcp',type:'none',tls:'tls',sni:input.sni,scy:'auto'};
+ assert.deepEqual(parseSubscription('vmess://'+btoa(JSON.stringify(wire))).nodes[0],node);
+ assert.equal(renderRedactedMihomo([entry]).includes(credential),false);
+ for(const change of [{tls:false},{network:'grpc','grpc-opts':{'grpc-service-name':'invalid/name'}},{alterId:1},{'skip-cert-verify':true},{password:'extra secret'}])assert.throws(()=>parseSubscription(stringify({proxies:[{...proxy,...change}]})));
+ const {password,...publicSettings}=node;
+ assert.equal(manualNodeSettingsSchema.safeParse(publicSettings).success,true);
+ assert.equal(manualNodeSettingsSchema.safeParse(node).success,false);
+ assert.equal(manualNodeEditSchema.safeParse(publicSettings).success,true);
+ assert.equal(manualNodeEditSchema.safeParse({...node,password:'not-a-uuid'}).success,false);
+});

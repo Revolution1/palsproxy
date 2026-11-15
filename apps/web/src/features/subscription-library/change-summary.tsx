@@ -1,0 +1,75 @@
+import { useTranslation } from "react-i18next";
+import type { SubscriptionInput } from "@palsproxy/contracts";
+import { subscriptionChanges } from "./node-preview";
+import { SubscriptionNodeChanges } from "./node-changes";
+
+export function SubscriptionChangeSummary({
+  saved,
+  draft,
+  includeNodeChanges = true,
+  title,
+  hint,
+}: {
+  saved: SubscriptionInput;
+  draft: SubscriptionInput;
+  includeNodeChanges?: boolean;
+  title?: string;
+  hint?: string;
+}) {
+  const { t } = useTranslation();
+  const changes = subscriptionChanges(saved, draft);
+  const changed =
+    changes.added.length + changes.removed.length + changes.changed.length >
+      0 ||
+    changes.name ||
+    changes.target ||
+    changes.template ||
+    changes.parameters ||
+    changes.order;
+  return (
+    <section
+      aria-label={title ?? t("subscriptionChanges.title")}
+      className="grid gap-3 rounded-lg border border-border bg-muted/30 p-4"
+    >
+      <h3 className="font-semibold">{title ?? t("subscriptionChanges.title")}</h3>
+      {changed ? (
+        <ul className="list-disc pl-5 space-y-1 text-sm">
+          {changes.added.length > 0 && (
+            <li>
+              {t("subscriptionChanges.added", { count: changes.added.length })}
+            </li>
+          )}
+          {changes.removed.length > 0 && (
+            <li>
+              {t("subscriptionChanges.removed", {
+                count: changes.removed.length,
+              })}
+            </li>
+          )}
+          {changes.changed.length > 0 && (
+            <li>
+              {t("subscriptionChanges.changed", {
+                count: changes.changed.length,
+              })}
+            </li>
+          )}
+          {changes.order && <li>{t("subscriptionChanges.order")}</li>}
+          {changes.name && (
+            <li>{t("subscriptionChanges.name", { name: draft.name })}</li>
+          )}
+          {changes.target && <li>{t("subscriptionChanges.target")}</li>}
+          {changes.parameters && <li>{t("subscriptionChanges.parameters")}</li>}
+          {changes.template && <li>{t("subscriptionChanges.template")}</li>}
+        </ul>
+      ) : (
+        <p className="text-sm">{t("subscriptionChanges.unchanged")}</p>
+      )}
+      <p className="text-sm text-muted-foreground">
+        {hint ?? t("subscriptionChanges.hint")}
+      </p>
+      {includeNodeChanges && (
+        <SubscriptionNodeChanges saved={saved.inputs} draft={draft.inputs} />
+      )}
+    </section>
+  );
+}

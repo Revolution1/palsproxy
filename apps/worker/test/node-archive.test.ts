@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { circleFixture } from './fixtures/circle.ts';
+import { MachineRepository } from '../src/repositories/machines.ts';
+import { NodeConfigService } from '../src/services/node-configs.ts';
+import { AgentConfigService } from '../src/services/agent-configs.ts';
+import { AgentUsageRepository } from '../src/repositories/agent-usage.ts';
+import { digest } from '../src/services/setup.ts';
+import type { Principal } from '../src/services/principal.ts';
+
+test('archive removes desired node and listener atomically while retaining history and late usage',async(t)=>{
+ const f=await circleFixture(t),machine=crypto.randomUUID();
+ const p:Principal={id:f.ids.alice,role:'member',kind:'session',hash:await digest(f.cookies.alice.split('=')[1]),created_at:100};
+ await new MachineRepository(f.db).create(p,machine,{name:'test'});
+ await f.db.prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?").bind(machine).run();
+ const input={name:'node',settings:{protocol:'trojan',listen:'127.0.0.1',port:8443,server:'node.example.invalid',server_port:443,server_name:'node.example.invalid',certificate_ref:'main'},member_ids:[f.ids.alice]};
+ const service=()=>new NodeConfigService(f.env,p);
+ const node=await service().createIdempotent(machine,1,input,'archive-creation-0001');
+ const token='pm_'+'a'.repeat(64),hash=await digest(token);
+ await f.db.prepare('INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)').bind(crypto.randomUUID(),machine,hash).run();
+ const usage=new AgentUsageRepository(f.db),sample={batch_id:'pre-archive',node_id:node.node_id,epoch:'test',revision:1,sampled_at:new Date().toISOString(),members:[{member_id:f.ids.alice,upload_bytes:'100',download_bytes:'200'}]};
+ await usage.receive(hash,sample);
+ const path='/machines/'+machine+'/nodes/'+node.node_id+'/archive',headers={'If-Match':'"2"'};
+ for(const who of ['owner','bob'])assert.equal((await f.request(path,who,'POST',{node_revision:1},headers)).status,409);
+ assert.equal((await f.request(path,'alice','POST',{node_revision:2},headers)).status,409);
+ const key=await f.createKey('alice',['machines:read'],{...f.policy,machines:{existing_ids:[machine],allow_create:false}});
+ assert.equal((await f.request(path,'alice','POST',{node_revision:1},{...headers,Authorization:'Bearer '+key.token})).status,403);
+ const replies=await Promise.all([f.request(path,'alice','POST',{node_revision:1},headers),f.request(path,'alice','POST',{node_revision:1},headers)]);
+ assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+ assert.deepEqual((await service().list(machine)).items,[]);
+ assert.equal(await f.db.prepare('SELECT count(*) AS n FROM node_listeners').first('n'),0);
+ assert.equal(await f.db.prepare('SELECT count(*) AS n FROM node_config_versions').first('n'),1);
+ assert.equal(await f.db.prepare('SELECT count(*) AS n FROM node_usage_batches').first('n'),1);
+ assert.equal(await f.db.prepare("SELECT count(*) AS n FROM audit_events WHERE action='node.archived'").first('n'),1);
+ const config=await new AgentConfigService(f.env).read('Bearer '+token);assert.deepEqual(config.nodes,[]);assert.equal(config.revision,2);
+ await assert.rejects(()=>service().createIdempotent(machine,1,input,'archive-creation-0001'),{code:'idempotency_unavailable'});
+ // Historical grants remain valid for bounded late samples; not renewed access.
+ await usage.receive(hash,{...sample,batch_id:'late',sampled_at:new Date().toISOString(),members:[{member_id:f.ids.alice,upload_bytes:'110',download_bytes:'220'}]});
+ assert.equal(await f.db.prepare('SELECT count(*) AS n FROM node_usage_batches').first('n'),2);
+ const replacement=await service().create(machine,3,input);assert.notEqual(replacement.node_id,node.node_id);
+ assert.equal(await f.db.prepare('SELECT count(*) AS n FROM node_listeners').first('n'),1);
+});

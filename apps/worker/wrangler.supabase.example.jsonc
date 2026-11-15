@@ -1,0 +1,33 @@
+{
+ "$schema":"../../node_modules/wrangler/config-schema.json",
+ "name":"palsproxy-supabase",
+ "account_id":"00000000000000000000000000000000",
+ "main":"src/entry-supabase.ts",
+ "compatibility_date":"2026-08-06",
+ "workers_dev":false,
+ "routes":[{"pattern":"palsproxy.example.com","custom_domain":true}],
+ "assets":{"directory":"../web/dist","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":["/api/*"]},
+ "rules":[{"type":"CompiledWasm","globs":["**/*.wasm","**/wasm"],"fallthrough":true}],
+ "durable_objects":{"bindings":[{"name":"BACKGROUND_RUNNER","class_name":"BackgroundTaskRunner"}]},
+ "exports":{"BackgroundTaskRunner":{"type":"durable-object","storage":"sqlite"}},
+ "triggers":{"crons":["*/2 * * * *","1-59/2 * * * *","2-59/10 * * * *","4-59/5 * * * *"]},
+ "vars":{
+  "DATABASE_PROVIDER":"postgres",
+  "DATABASE_WRITE_BUDGET_MODE":"off",
+  "BACKGROUND_EXECUTION_MODE":"durable",
+  "POSTGRES_FEATURE_SET":"identity-preview",
+  "POSTGRES_OPTIONS_JSON":"{\"transport\":\"supabase_rpc\"}",
+  "SUPABASE_URL":"https://replace-project-reference.supabase.co",
+  "SUPABASE_IDENTITY_FUNCTION":"palsproxy_identity_v1",
+  "AUTH_EMAIL_PASSWORD_ENABLED":"false",
+  "AUTH_GITHUB_ENABLED":"true",
+  "AUTH_CONFIG_REVISION":"1",
+  "DISTRIBUTION_IP_MODE":"cloudflare",
+  "SCRIPT_EXECUTION_ENABLED":"false",
+  "DEPLOYMENT_RESOURCE_PROFILE":"free",
+  "APP_ORIGIN":"https://palsproxy.example.com"
+ },
+ "observability":{"enabled":false}
+ // Private Worker Secrets: SUPABASE_SECRET_KEY, SETUP_SECRET, DATA_ENCRYPTION_KEY,
+ // GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET. DNS/ACME options follow docs/deployment.md.
+}

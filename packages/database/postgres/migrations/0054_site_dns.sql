@@ -1,0 +1,28 @@
+CREATE FUNCTION site_dns_v1(p_action TEXT,p_input JSONB) RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path FROM CURRENT SET statement_timeout TO '8s' AS $fn$
+DECLARE result JSONB;v_count INTEGER;v_node TEXT:=p_input->>'node_id';v_revision BIGINT:=(p_input->>'revision')::BIGINT;
+BEGIN
+ IF p_action IN('site_dns_pending','site_dns_cleanup_candidates') AND ((p_input->>'limit') IS NULL OR (p_input->>'limit')::INTEGER NOT BETWEEN 1 AND 256) THEN RETURN jsonb_build_object('error','invalid_input');END IF;
+ IF p_action='site_dns_cleanup_candidates' THEN
+  SELECT COALESCE(jsonb_agg(to_jsonb(row)),'[]'::JSONB) INTO result FROM(SELECT d.* FROM site_node_dns d JOIN node_instances n ON n.id=d.node_id WHERE d.instance_id=p_input->>'instance' AND d.zone_id=p_input->>'zone' AND n.archived_at IS NOT NULL AND d.state IN('configured','cleaning') ORDER BY d.last_attempt_at,d.node_id LIMIT (p_input->>'limit')::INTEGER)row;
+ ELSIF p_action='site_dns_pending' THEN
+  SELECT COALESCE(jsonb_agg(to_jsonb(row)),'[]'::JSONB) INTO result FROM(SELECT d.*,e.revision AS expectation_revision,COALESCE(d.operation_id,d.binding_id) AS id,CASE WHEN d.operation_kind='update' THEN d.desired_ipv4 ELSE COALESCE(e.ipv4,'[]') END AS ipv4,CASE WHEN d.operation_kind='update' THEN d.desired_ipv6 ELSE COALESCE(e.ipv6,'[]') END AS ipv6 FROM site_node_dns d LEFT JOIN node_dns_expectations e ON e.node_id=d.node_id WHERE d.instance_id=p_input->>'instance' AND d.zone_id=p_input->>'zone' AND d.state IN('waiting_address','pending','submitting','unconfirmed') AND EXISTS(SELECT 1 FROM node_instances n JOIN machines m ON m.id=n.machine_id JOIN members u ON u.id=m.owner_id WHERE n.id=d.node_id AND n.archived_at IS NULL AND m.enrollment_state='paired' AND u.status='active') AND (d.operation_kind='update' OR d.state IN('submitting','unconfirmed') OR (e.node_revision=(SELECT max(revision) FROM node_config_versions WHERE node_id=d.node_id AND sealed=1) AND jsonb_array_length(e.ipv4::JSONB)+jsonb_array_length(e.ipv6::JSONB)>0)) ORDER BY d.last_attempt_at,d.created_at,d.node_id LIMIT (p_input->>'limit')::INTEGER)row;
+ ELSIF p_action='site_dns_authorized' THEN
+  SELECT to_jsonb(EXISTS(SELECT 1 FROM site_node_dns d WHERE d.node_id=v_node AND d.state IN('submitting','unconfirmed') AND EXISTS(SELECT 1 FROM node_instances n JOIN machines m ON m.id=n.machine_id JOIN members u ON u.id=m.owner_id WHERE n.id=d.node_id AND n.archived_at IS NULL AND m.enrollment_state='paired' AND u.status='active'))) INTO result;
+ ELSE
+  IF p_action='site_dns_attempted' THEN UPDATE site_node_dns d SET last_attempt_at=(p_input->>'attempted_at')::BIGINT WHERE d.node_id=v_node AND TRUE;
+  ELSIF p_action='site_dns_activate' THEN UPDATE site_node_dns d SET state='pending',revision=revision+1 WHERE d.node_id=v_node AND d.revision=v_revision AND d.state='waiting_address' AND EXISTS(SELECT 1 FROM node_instances n JOIN machines m ON m.id=n.machine_id JOIN members u ON u.id=m.owner_id WHERE n.id=d.node_id AND n.archived_at IS NULL AND m.enrollment_state='paired' AND u.status='active');
+  ELSIF p_action='site_dns_claim' THEN UPDATE site_node_dns d SET state='submitting',intent=(p_input->'intent')::TEXT,authority_fingerprint=p_input->>'fingerprint',revision=revision+1 WHERE d.node_id=v_node AND d.revision=v_revision AND d.state='pending' AND EXISTS(SELECT 1 FROM node_dns_expectations e WHERE e.node_id=d.node_id AND e.revision=(p_input->>'expectation_revision')::BIGINT AND e.node_revision=(SELECT max(revision) FROM node_config_versions WHERE node_id=e.node_id AND sealed=1)) AND EXISTS(SELECT 1 FROM node_instances n JOIN machines m ON m.id=n.machine_id JOIN members u ON u.id=m.owner_id WHERE n.id=d.node_id AND n.archived_at IS NULL AND m.enrollment_state='paired' AND u.status='active');
+  ELSIF p_action='site_dns_claim_update' THEN UPDATE site_node_dns d SET state='submitting',intent=(p_input->'intent')::TEXT,revision=revision+1 WHERE d.node_id=v_node AND d.revision=v_revision AND d.state='pending' AND d.operation_kind='update' AND EXISTS(SELECT 1 FROM node_instances n JOIN machines m ON m.id=n.machine_id JOIN members u ON u.id=m.owner_id WHERE n.id=d.node_id AND n.archived_at IS NULL AND m.enrollment_state='paired' AND u.status='active');
+  ELSIF p_action='site_dns_finish' THEN UPDATE site_node_dns d SET state=p_input->>'state',records=CASE WHEN p_input->>'state'='configured' THEN (p_input->'records')::TEXT ELSE d.records END,revision=revision+1 WHERE d.node_id=v_node AND d.revision=v_revision;
+  ELSIF p_action='site_dns_claim_cleanup' THEN UPDATE site_node_dns d SET state='cleaning',cleanup_id=p_input->>'cleanup_id',revision=revision+1 WHERE d.node_id=v_node AND d.revision=v_revision AND d.state='configured' AND EXISTS(SELECT 1 FROM node_instances WHERE id=d.node_id AND archived_at IS NOT NULL);
+  ELSIF p_action='site_dns_finish_cleanup' THEN UPDATE site_node_dns d SET state=p_input->>'state',revision=revision+1 WHERE d.node_id=v_node AND d.revision=v_revision;
+  ELSE RETURN jsonb_build_object('error','invalid_input');END IF;
+  GET DIAGNOSTICS v_count=ROW_COUNT;result:=to_jsonb(v_count=1);
+ END IF;
+ RETURN jsonb_build_object('data',result);
+END $fn$;
+REVOKE ALL ON FUNCTION site_dns_v1(TEXT,JSONB) FROM PUBLIC;
+DO $roles$ DECLARE r TEXT;BEGIN
+ FOREACH r IN ARRAY ARRAY['anon','authenticated'] LOOP IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname=r) THEN EXECUTE format('REVOKE ALL ON FUNCTION site_dns_v1(TEXT,JSONB) FROM %I',r);END IF;END LOOP;
+ IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN GRANT EXECUTE ON FUNCTION site_dns_v1(TEXT,JSONB) TO service_role;END IF;
+END $roles$;

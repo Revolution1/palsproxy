@@ -1,0 +1,144 @@
+import{AgentCapacityNotice}from"./capacity";
+import {siteDateTimeFormat} from "../../i18n";
+import { useEffect, useRef, useState } from "react";
+import { useMachineClock } from "./clock";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import {
+  machineEnrollmentIssuedSchema,
+  type Machine,
+} from "@palsproxy/contracts";
+import { api } from "../../lib/api";
+import { Feedback } from "../circle/common";
+import { Modal } from "../../components/ui/common";
+import { Button } from "../../components/ui/button";
+import { Input } from "../../components/ui/input";
+import { Label } from "../../components/ui/label";
+
+export function PairMachine({
+  machine,
+  close,
+}: {
+  machine: Machine;
+  close: () => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const client = useQueryClient();
+  const now = useMachineClock();
+  const [expired, setExpired] = useState(false);
+  const request = useRef({
+    key: crypto.randomUUID(),
+    revision: machine.revision,
+  });
+  const [copied, setCopied] = useState(false),
+    [copyFailed, setCopyFailed] = useState(false);
+  const mutation = useMutation({
+    gcTime: 0,
+    retry: false,
+    mutationFn: () =>
+      api(
+        "/api/v1/machines/" + machine.id + "/enrollment",
+        machineEnrollmentIssuedSchema,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "If-Match": `"${request.current.revision}"`,
+            "Idempotency-Key": request.current.key,
+          },
+          body: "{}",
+        },
+      ),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ["circle"] });
+    },
+  });
+  const result = mutation.data;
+  const elapsed = !!result && now >= result.expires_at * 1000;
+  const stopped = machine.enrollment_state !== "pending";
+  const reset = mutation.reset;
+  useEffect(() => {
+    if (elapsed) {
+      setExpired(true);
+      reset();
+    } else if (stopped && result) {
+      reset();
+    }
+  }, [elapsed, stopped, result, reset]);
+  return (
+    <Modal
+      open
+      title={t("machines.pairTitle", { name: machine.name })}
+      description={t("machines.pairHint")}
+      onOpenChange={(open) => !open && !mutation.isPending && close()}
+    >
+      <AgentCapacityNotice />
+        <Feedback error={mutation.error} pending={mutation.isPending} />
+      {stopped ? (
+        <p role="status">
+          {t(
+            machine.enrollment_state === "paired"
+              ? "machines.pairComplete"
+              : "machines.pairRevoked",
+          )}
+        </p>
+      ) : expired || elapsed ? (
+        <p role="status">{t("machines.pairExpired")}</p>
+      ) : !result ? (
+        <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
+          {t("machines.issue")}
+        </Button>
+      ) : (
+        <div className="space-y-4">
+          <p>
+            {t("machines.expires", {
+              time: siteDateTimeFormat(i18n.language, {
+                dateStyle: "medium",
+                timeStyle: "short",
+              }).format(result.expires_at * 1000),
+            })}
+          </p>
+          <Label htmlFor="machine-pair-token">{t("machines.token")}</Label>
+          <Input
+            id="machine-pair-token"
+            type="password"
+            readOnly
+            value={result.token}
+            autoComplete="off"
+          />
+          <Button
+            variant="outline"
+            onClick={async () => {
+              if (Date.now() >= result.expires_at * 1000) {
+                setExpired(true);
+                reset();
+                return;
+              }
+              try {
+                await navigator.clipboard.writeText(result.token);
+                setCopied(true);
+                setCopyFailed(false);
+              } catch {
+                setCopyFailed(true);
+              }
+            }}
+          >
+            {t(copied ? "machines.copied" : "machines.copyToken")}
+          </Button>
+          {copyFailed && <p role="alert">{t("machines.copyFailed")}</p>}
+          <p className="text-sm">{t("machines.pairSteps")}</p>
+          <pre className="rounded-md bg-muted p-3 text-xs overflow-x-auto">
+            <code>
+              {
+                "palsproxy-agent enroll --identity-dir /var/lib/palsproxy/identity"
+              }
+            </code>
+          </pre>
+          <p className="text-sm text-muted-foreground">
+            {t("machines.localPair")}
+          </p>
+        </div>
+      )}
+    </Modal>
+  );
+}

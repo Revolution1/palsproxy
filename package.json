@@ -1,0 +1,40 @@
+{
+  "name": "palsproxy",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @palsproxy/web dev",
+    "dev:api": "pnpm --filter @palsproxy/web build && pnpm --filter @palsproxy/worker dev",
+    "check": "tsc --noEmit",
+    "test": "node --test --test-concurrency=4 packages/subscriptions/test/*.test.ts apps/worker/test/*.test.ts apps/web/test/*.test.ts",
+    "build": "pnpm --filter @palsproxy/web build",
+    "check:worker": "pnpm build && pnpm --filter @palsproxy/worker check:bundle",
+    "db:migrate:local": "pnpm --filter @palsproxy/worker db:migrate:local",
+    "dev:live": "pnpm --filter @palsproxy/web dev:live",
+    "template:check": "node packages/subscriptions/tools/template-check.ts",
+    "script:check": "node apps/worker/tools/script-check.ts",
+    "db:backup:local": "node apps/worker/tools/database-backup.ts",
+    "brand:export": "node tools/export-brand.mjs",
+    "licenses:export": "node tools/export-licenses.mjs",
+    "licenses:check": "node tools/export-licenses.mjs --check"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261028.1",
+    "@fontsource/inter": "^5.3.0",
+    "@types/node": "26.6.5",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "miniflare": "^4.20260730.0",
+    "opentype.js": "^2.0.0",
+    "png-to-ico": "^3.0.2",
+    "prettier": "^3.9.10",
+    "sharp": "^0.35.5",
+    "typescript": "7.0.2",
+    "wrangler": "4.161.0"
+  }
+}

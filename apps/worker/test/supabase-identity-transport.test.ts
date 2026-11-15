@@ -1,0 +1,240 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { z } from "@palsproxy/contracts";
+import { SupabaseIdentity } from "../src/adapters/supabase-identity.ts";
+const options = {
+  origin: "https://abcdefghijklmnopqrst.supabase.co",
+  key: "sb_secret_synthetic_test_only",
+};
+test("Supabase RPC never follows redirects or replays unknown network outcomes", async () => {
+  let calls = 0;
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async (url, init) => {
+      calls++;
+      assert.equal(init?.redirect, "manual");
+      assert.equal(new Headers(init?.headers).get("apikey"), options.key);
+      throw Error("secret response must not escape");
+    },
+  });
+  await assert.rejects(rpc.call("instance_read", {}, z.null()), (e) => {
+    assert.equal(
+      (e as Error).message,
+      "数据库操作结果未确认，请保留原请求标识。",
+    );
+    return true;
+  });
+  assert.equal(calls, 1);
+  const redirect = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => {
+      calls++;
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "https://untrusted.invalid" },
+      });
+    },
+  });
+  await assert.rejects(redirect.call("owner", {}, z.null()), {
+    code: "database_operation_failed",
+  });
+  assert.equal(calls, 2);
+});
+test("Supabase RPC retries only confirmed aborted transactions with identical payload", async () => {
+  const bodies: unknown[] = [];
+  let calls = 0;
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async (_url, init) => {
+      bodies.push(init?.body);
+      return ++calls === 1
+        ? Response.json(
+            { code: "40001", message: "private SQL detail" },
+            { status: 500 },
+          )
+        : Response.json(null);
+    },
+  });
+  await rpc.call("bootstrap", { audit_id: "original-id" }, z.null());
+  assert.equal(calls, 2);
+  assert.equal(bodies[0], bodies[1]);
+  const invalid = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => Response.json({ untrusted: "shape" }),
+  });
+  await assert.rejects(invalid.call("owner", {}, z.null()), {
+    code: "database_operation_failed",
+  });
+});
+test("Supabase RPC rejects untrusted origins, malformed configuration and unsupported actions", async () => {
+  for (const origin of [
+    "http://abcdefghijklmnopqrst.supabase.co",
+    "https://evil.invalid",
+    "https://abcdefghijklmnopqrst.supabase.co@evil.invalid",
+    "https://abcdefghijklmnopqrst.supabase.co/path",
+  ])
+    assert.throws(() => new SupabaseIdentity({ ...options, origin }), {
+      code: "database_configuration_invalid",
+    });
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => {
+      throw Error("must not fetch");
+    },
+  });
+  await assert.rejects(rpc.call("exec_sql" as never, {}, z.null()), {
+    code: "database_feature_unavailable",
+  });
+});
+
+test("default platform fetch retains its required global receiver", async () => {
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async function () {
+      assert.equal(
+        this,
+        globalThis,
+        "Platform fetch receiver must be retained",
+      );
+      return Response.json(null);
+    };
+    const rpc = new SupabaseIdentity(options);
+    await rpc.call("owner", {}, z.null());
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("RPC deployment rejects SQL settings that cannot take effect per HTTP request", async () => {
+  const { postgresOptions } =
+    await import("../src/database/postgres-config.ts");
+  const env = {
+    DATABASE_PROVIDER: "postgres",
+    POSTGRES_FEATURE_SET: "identity-preview",
+    SUPABASE_URL: options.origin,
+    SUPABASE_SECRET_KEY: options.key,
+    POSTGRES_OPTIONS_JSON: '{"transport":"supabase_rpc"}',
+  };
+  assert.equal(postgresOptions(env).transport, "supabase_rpc");
+  for (const extra of [
+    { schema: "palsproxy_other" },
+    { statement_timeout_ms: 5000 },
+    { lock_timeout_ms: 1000 },
+  ])
+    assert.throws(
+      () =>
+        postgresOptions({
+          ...env,
+          POSTGRES_OPTIONS_JSON: JSON.stringify({
+            transport: "supabase_rpc",
+            ...extra,
+          }),
+        }),
+      { code: "database_configuration_invalid" },
+    );
+});
+test("RPC installer refuses another instance ownership before modifying a public function", async () => {
+  const { PostgresDatabase } = await import("../src/database/postgres.ts");
+  const { installSupabaseIdentity } =
+    await import("../src/database/supabase-identity-install.ts");
+  const statements: string[] = [];
+  const db = new PostgresDatabase(
+    async () => ({
+      query: async <T extends Record<string, unknown>>(sql: string) => {
+        statements.push(sql);
+        return {
+          rows: (sql.includes("obj_description")
+            ? [{ marker: "another instance" }]
+            : []) as unknown as T[],
+          rowCount: 0,
+        };
+      },
+      close: async () => {},
+    }),
+    {
+      schema: "palsproxy_test_installer",
+      statementTimeoutMs: 8000,
+      lockTimeoutMs: 3000,
+    },
+  );
+  await assert.rejects(installSupabaseIdentity(db), {
+    code: "database_configuration_invalid",
+  });
+  assert.equal(
+    statements.some(
+      (s) => s.startsWith("CREATE OR REPLACE") || s.startsWith("REVOKE"),
+    ),
+    false,
+  );
+  await db.dispose();
+});
+
+test("member avatar transport preserves legitimate bounded payloads above the ordinary RPC limit", async () => {
+  const payload = "A".repeat(100000);
+  let calls = 0;
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async (_url, init) => {
+      calls++;
+      assert.ok(String(init?.body).length > 65536);
+      return Response.json(null);
+    },
+  });
+  await rpc.call(
+    "member_profile",
+    { avatar: { hash: "a".repeat(64), png: payload } },
+    z.null(),
+  );
+  await assert.rejects(
+    rpc.call("instance_read", { unexpected: payload }, z.null()),
+    { code: "invalid_input" },
+  );
+  assert.equal(calls, 1);
+  const response = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => Response.json({ png: payload }),
+  });
+  assert.equal(
+    (await response.call("member_avatar", {}, z.object({ png: z.string() })))
+      .png.length,
+    100000,
+  );
+});
+
+test("credential RPC payloads are bounded by fixed actions without widening ordinary calls", async () => {
+  const payload = "A".repeat(100000);
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => Response.json(null),
+  });
+  await rpc.call("key_create", { sealed: payload }, z.null());
+  await assert.rejects(
+    rpc.call("key_lookup", { unexpected: payload }, z.null()),
+    { code: "invalid_input" },
+  );
+  await assert.rejects(
+    rpc.call("key_create", { sealed: payload.repeat(2) }, z.null()),
+    { code: "invalid_input" },
+  );
+  const response = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => Response.json({ payload: payload.repeat(10) }),
+  });
+  assert.equal(
+    (await response.call("keys_list", {}, z.object({ payload: z.string() })))
+      .payload.length,
+    1000000,
+  );
+  await assert.rejects(response.call("key_lookup", {}, z.unknown()), {
+    code: "database_operation_failed",
+  });
+});
+
+
+test("notice pages allow the bounded contract size while ordinary responses retain their limit",async()=>{
+ const rpc=new SupabaseIdentity({...options,fetcher:async()=>Response.json({payload:"a".repeat(500000)})});
+ assert.equal((await rpc.call("notices_list",{},z.object({payload:z.string()}))).payload.length,500000);
+ await assert.rejects(rpc.call("notice_receipt",{},z.unknown()),{code:"database_operation_failed"});
+ const tooLarge=new SupabaseIdentity({...options,fetcher:async()=>Response.json({payload:"a".repeat(1100000)})});
+ await assert.rejects(tooLarge.call("notices_list",{},z.unknown()),{code:"database_operation_failed"});
+});

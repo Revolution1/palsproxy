@@ -1,0 +1,32 @@
+{
+  "name": "@palsproxy/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --config wrangler.local.jsonc --local --log-level warn",
+    "check:bundle": "wrangler deploy --dry-run --outdir dist",
+    "db:migrate:local": "wrangler d1 migrations apply DB --config wrangler.local.jsonc --local"
+  },
+  "dependencies": {
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
+    "@noble/hashes": "^2.4.0",
+    "@noble/post-quantum": "0.7.1",
+    "@palsproxy/contracts": "workspace:*",
+    "@palsproxy/subscriptions": "workspace:*",
+    "@peculiar/x509": "^3.1.0",
+    "cloudflare": "7.3.0",
+    "fast-png": "^8.0.0",
+    "hono": "4.13.14",
+    "ipaddr.js": "^2.5.0",
+    "jose": "6.2.17",
+    "oauth4webapi": "^3.8.8",
+    "pg": "8.23.1",
+    "pkijs": "4.0.1",
+    "quickjs-emscripten-core": "0.32.0",
+    "reflect-metadata": "0.2.2"
+  },
+  "devDependencies": {
+    "@types/pg": "8.23.1",
+    "yaml": "2.9.1"
+  }
+}

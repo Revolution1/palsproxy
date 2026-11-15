@@ -1,0 +1,154 @@
+import { useId } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  z,
+  nodeRegionSchema,
+  nodeTagsSchema,
+  sourceNodeChangedSchema,
+  type Source,
+} from "@palsproxy/contracts";
+import { useVersionedForm } from "../../lib/use-versioned-form";
+import { useCircleCommand } from "../circle/hooks";
+import { Feedback } from "../circle/common";
+import { Modal } from "../../components/ui/common";
+import { Input } from "../../components/ui/input";
+import { Textarea } from "../../components/ui/textarea";
+import { Label } from "../../components/ui/label";
+import { Button } from "../../components/ui/button";
+import { FieldError, RevisionConflict } from "../../components/form-feedback";
+
+const tagsFromText = (text: string) =>
+  text
+    .split("\n")
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+const fields = z.object({
+  region: z
+    .string()
+    .refine(
+      (value) => !value.trim() || nodeRegionSchema.safeParse(value).success,
+    ),
+  tags: z
+    .string()
+    .max(500)
+    .refine((value) => nodeTagsSchema.safeParse(tagsFromText(value)).success),
+});
+
+export function NodeMetadataEditor({
+  source,
+  nodeId,
+  close,
+  returnFocus,
+}: {
+  source: Source;
+  nodeId: string;
+  close: () => void;
+  returnFocus: () => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const node = source.nodes.find((value) => value.id === nodeId);
+  const state = useVersionedForm({
+    values: {
+      region: node?.metadata?.region ?? "",
+      tags: node?.metadata?.tags.join("\n") ?? "",
+    },
+    schema: fields,
+    revision: source.revision,
+    conflictOnRevision: true,
+  });
+  const command = useCircleCommand(sourceNodeChangedSchema);
+  const disabled = command.isPending || source.status !== "active" || !node;
+  return (
+    <Modal
+      open
+      title={t("nodeMetadata.edit")}
+      description={t("nodeMetadata.hint")}
+      onOpenChange={(open) =>
+        !open && !command.isPending && state.discard(close)
+      }
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        returnFocus();
+      }}
+    >
+      <form
+        noValidate
+        className="grid gap-4"
+        onSubmit={state.form.handleSubmit(async (values) => {
+          if (disabled || state.stale) return;
+          try {
+            await command.mutateAsync({
+              path: `/sources/${source.id}/nodes/${nodeId}/metadata`,
+              method: "PUT",
+              revision: state.revision,
+              input: {
+                region: values.region.trim()
+                  ? nodeRegionSchema.parse(values.region)
+                  : null,
+                tags: tagsFromText(values.tags),
+              },
+            });
+            state.accept(values, close);
+          } catch (error) {
+            state.report(error);
+          }
+        })}
+      >
+        <strong>{node?.name}</strong>
+        <RevisionConflict
+          visible={state.stale}
+          onReload={state.loadLatest}
+          onKeep={state.keepDraft}
+          disabled={command.isPending}
+        />
+        <div className="grid gap-2">
+          <Label htmlFor={id + "-region"}>{t("nodeMetadata.region")}</Label>
+          <Input
+            id={id + "-region"}
+            maxLength={2}
+            disabled={disabled}
+            {...state.form.register("region")}
+            aria-invalid={!!state.form.formState.errors.region}
+          />
+          <p className="text-sm text-muted-foreground">
+            {t("nodeMetadata.regionHint")}
+          </p>
+          <FieldError invalid={state.form.formState.errors.region} />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor={id + "-tags"}>{t("nodeMetadata.tags")}</Label>
+          <Textarea
+            id={id + "-tags"}
+            maxLength={500}
+            rows={4}
+            disabled={disabled}
+            {...state.form.register("tags")}
+            aria-invalid={!!state.form.formState.errors.tags}
+          />
+          <p className="text-sm text-muted-foreground">
+            {t("nodeMetadata.tagsHint")}
+          </p>
+          <FieldError invalid={state.form.formState.errors.tags} />
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {t("nodeMetadata.impact")}
+        </p>
+        <Feedback error={command.error} />
+        <div className="flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={command.isPending}
+            onClick={() => state.discard(close)}
+          >
+            {t("interaction.cancel")}
+          </Button>
+          <Button disabled={disabled || state.stale || !state.dirty}>
+            {t("common.submit")}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}

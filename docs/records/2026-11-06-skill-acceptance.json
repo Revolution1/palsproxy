@@ -1,0 +1,77 @@
+{
+  "append6": {
+    "status": 201,
+    "id": "e48f8606-012d-46c5-939c-7aeb7dbdcc2c",
+    "version": 6,
+    "revision": 6,
+    "state": "stored"
+  },
+  "preview6": {
+    "status": 200,
+    "state": "preview",
+    "version": 6,
+    "nodeCount": 1,
+    "groupCount": 1,
+    "ruleCount": 1,
+    "groupNameMatches": true
+  },
+  "createSubscription": {
+    "status": 201,
+    "id": "7d9141b1-51c9-4a6b-9871-5da6bc9a229a",
+    "revision": 1,
+    "boundVersion": 6,
+    "statusValue": "active"
+  },
+  "linkBefore": {
+    "status": 200,
+    "revision": 1,
+    "statusValue": "active",
+    "ready": true
+  },
+  "append7": {
+    "status": 201,
+    "version": 7,
+    "revision": 7,
+    "state": "stored"
+  },
+  "preview7": {
+    "status": 200,
+    "state": "preview",
+    "version": 7,
+    "nodeCount": 1,
+    "groupCount": 1,
+    "groupNameMatches": true
+  },
+  "beforeApply": {
+    "status": 200,
+    "revision": 1,
+    "boundVersion": 6,
+    "stillV6": true
+  },
+  "linkAfterPreview": {
+    "status": 200,
+    "sameLink": true,
+    "revision": 1
+  },
+  "apply7": {
+    "status": 200
+  },
+  "afterApply": {
+    "status": 200,
+    "revision": 2,
+    "boundVersion": 7,
+    "applied": true
+  },
+  "linkAfterApply": {
+    "status": 200,
+    "sameLink": true,
+    "statusValue": "active"
+  },
+  "download": {
+    "status": 200,
+    "sameOrigin": true,
+    "hasUpdatedGroup": true,
+    "hasOldGroup": false,
+    "byteCount": 459
+  }
+}

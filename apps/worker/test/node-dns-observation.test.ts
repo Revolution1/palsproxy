@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {nodeDNSObservation,keyPolicySchema} from '@palsproxy/contracts';
+import {circleFixture} from './fixtures/circle.ts';
+import {sharedManagedSource} from './fixtures/managed-record.ts';
+import {NodeDNSRepository} from '../src/repositories/node-dns.ts';
+import {digest} from '../src/services/setup.ts';
+const machineId=crypto.randomUUID(),nodeId=crypto.randomUUID(),time=Date.parse('2026-11-05T12:00:00.000Z');
+const observation={machine_id:machineId,node_id:nodeId,node_revision:1,host:'example.invalid',checked_at:new Date(time).toISOString(),resolver:'cloudflare-doh' as const,mode:'dns' as const,literal_ip:null,results:[{type:'A' as const,state:'resolved' as const,dnssec_verified:false,records:[{address:'192.0.2.1',ttl:30}],error:null}]};
+test('DNS observations bind version and expire at TTL, with explicit literal, missing and future states',()=>{
+ const get=(o:any=observation,revision=1,now=time)=>nodeDNSObservation(machineId,nodeId,revision,o,now);
+ assert.equal(get({...observation,results:[]}).valid_until,new Date(time+60000).toISOString());
+ assert.equal(get(null).state,'never');assert.equal(get().state,'current');assert.equal(get(observation,1,time+30000).state,'stale');assert.equal(get(observation,1,time-1).state,'stale');assert.equal(get(observation,2).state,'configuration_changed');
+ assert.equal(get({...observation,results:[{...observation.results[0],records:[{address:'192.0.2.1',ttl:10000}]}]}).valid_until,new Date(time+300000).toISOString());
+ assert.equal(get({...observation,results:[{...observation.results[0],state:'error',records:[],error:'resolver_failed'}]}).valid_until,new Date(time+60000).toISOString());
+ assert.equal(get({...observation,mode:'literal',literal_ip:'192.0.2.1',results:[]}).state,'not_applicable');
+});
+test('stored DNS observations survive reload, reject races/revoked grants and upgrade without altering nodes',async t=>{
+ const f=await circleFixture(t),id=await sharedManagedSource(f),node=(await(await f.request('/machines/'+id+'/nodes','alice')).json()).items[0];
+ const before=(await f.db.prepare('SELECT * FROM node_instances').all()).results;
+ await f.db.exec('DROP TABLE node_dns_observations');await f.db.prepare(await readFile(new URL('../../../packages/database/migrations/0065_node_dns_observations.sql',import.meta.url),'utf8')).run();assert.deepEqual((await f.db.prepare('SELECT * FROM node_instances').all()).results,before);
+ const p={id:f.ids.alice,role:'member' as const,kind:'session' as const,created_at:100,hash:await digest(f.cookies.alice.split('=')[1])},repo=new NodeDNSRepository(f.db),path=`/machines/${id}/nodes/${node.node_id}/dns-check`,data={...observation,machine_id:id,node_id:node.node_id,checked_at:new Date().toISOString()};
+ assert.equal((await repo.read(p,id,node.node_id)).state,'never');await repo.save(p,data,'2026-11-05T12:00:02.000Z');
+ const newer={...data,host:'new-result.invalid'};await repo.save(p,newer,'2026-11-05T12:00:03.000Z');await repo.save(p,data,'2026-11-05T12:00:01.000Z');assert.equal((await repo.read(p,id,node.node_id)).observation!.host,newer.host);
+ const response=await f.request(path,'alice');assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');assert.equal((await response.json()).observation.host,newer.host);
+ for(const who of ['bob','owner'])assert.equal((await f.request(path,who)).status,404);
+ const key=await f.createKey('alice',['machines:read'],{...f.policy,machines:{existing_ids:[id],allow_create:false}}),kp={...p,kind:'key' as const,hash:await digest(key.token),scopes:['machines:read' as const],policy:keyPolicySchema.parse({...f.policy,machines:{existing_ids:[id],allow_create:false}})};
+ await f.db.prepare("UPDATE api_keys SET scopes='[]' WHERE token_hash=?").bind(kp.hash).run();await assert.rejects(repo.save(kp,data,'2026-11-05T12:00:04.000Z'),{code:'revision_conflict'});await assert.rejects(repo.read(kp,id,node.node_id),{code:'not_found'});
+ await assert.rejects(repo.save(p,{...data,node_revision:2},'2026-11-05T12:00:04.000Z'),{code:'revision_conflict'});
+ const health=await(await f.request(`/machines/${id}/nodes/${node.node_id}/health`,'alice')).json();assert.equal(health.layers.find((r:any)=>r.layer==='dns').state,'reported');
+ await f.db.prepare('UPDATE node_instances SET archived_at=? WHERE id=?').bind(new Date().toISOString(),node.node_id).run();await assert.rejects(repo.save(p,data,'2026-11-05T12:00:04.000Z'),{code:'revision_conflict'});assert.equal((await f.request(path,'alice')).status,404);
+ assert.equal((await f.db.prepare('SELECT observation FROM node_dns_observations WHERE node_id=?').bind(node.node_id).first<{observation:string}>())!.observation,JSON.stringify(newer));
+ const api=await(await f.request('/openapi.json')).json();assert.equal(api.paths['/api/v1/machines/{id}/nodes/{nodeId}/dns-check'].get.operationId,'getNodeDNSObservation');
+});

@@ -1,0 +1,40 @@
+{
+  "created_at": "2026-11-15T04:14:37.451825+00:00",
+  "status": "review_candidate_public_trojan_verified_free_budget_unverified",
+  "source": {
+    "files": 3384,
+    "sha256": "da4d94b3fdbe036776ee983eca0b94985eb32452178ce8356b0a7e376e2bcfbb",
+    "roots": [
+      "apps/worker/",
+      "apps/agent/",
+      "apps/web/",
+      "packages/",
+      "skills/palsproxy/",
+      "tools/"
+    ],
+    "root_files": [
+      "package.json",
+      "pnpm-lock.yaml",
+      "pnpm-workspace.yaml",
+      "tsconfig.json"
+    ],
+    "enumeration": "sorted unique git ls-files --cached --others --exclude-standard; regular files within listed roots",
+    "digest_format": "UTF-8 path + NUL + lowercase file SHA256 + LF",
+    "note": "Initial commit excludes three local Worker dry-run artifacts under apps/worker/work; runtime source and validated artifacts unchanged."
+  },
+  "lockfile_sha256": "cf4f07fb7cbd972b673100077046b380cc42d48a2d877145ab1dc51974b97c28",
+  "linux_amd64_agent_sha256": "7f3891f54ea795dcc894587db8cf2d9324e4a33ea9b4e2c36b2b9a19f3b84c7a",
+  "web_dist": {
+    "files": 62,
+    "sha256": "7a0e06b9266984b5fc3c8073da52d1521015b36ae1531aee2805a0c2f2a73896"
+  },
+  "d1_last_migration": "0135_certificate_member_revision.sql",
+  "postgres_last_migration": "0075_certificate_member_revision.sql",
+  "tested_worker_version": "10a2bf94-881b-4e32-89a0-ff6bb5dd54a4",
+  "test_environment_retired": true,
+  "committed": false,
+  "formally_deployed": false,
+  "updated_at": "2026-11-15T09:45:36.775765+00:00",
+  "public_trojan_443_verified": true,
+  "free_plan_verified": false
+}

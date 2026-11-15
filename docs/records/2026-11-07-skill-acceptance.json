@@ -1,0 +1,50 @@
+{
+  "review": "passed",
+  "current_documented_workflow": "canonical_standalone_script_binding",
+  "previous_review": "legacy_template_field_compatibility_passed",
+  "statuses": {
+    "recipe_create": 201,
+    "recipe_preview": 200,
+    "subscription_create": 201,
+    "v2_append": 201,
+    "pinned_v1_configuration_preview": 200,
+    "explicit_v2_update": 200,
+    "sing_box_json_download": 200
+  },
+  "counts": {
+    "preview_nodes": 1,
+    "download_outbounds_total": 3,
+    "download_connection_outbounds": 1,
+    "download_groups": 1,
+    "download_builtin_outbounds": 1,
+    "same_named_synthetic_subscriptions": 3
+  },
+  "booleans": {
+    "canonical_script_field_used": true,
+    "template_explicitly_null": true,
+    "preview_succeeded": true,
+    "v1_pinned_before_update": true,
+    "v2_not_auto_applied": true,
+    "explicit_update_succeeded": true,
+    "link_preserved": true,
+    "download_is_json": true,
+    "renamed_node_present": true,
+    "expected_group_present": true,
+    "no_duplicate_connection_outbound": true,
+    "forbidden_source_denied": true,
+    "admin_operations_denied": true,
+    "admin_resources_denied": true
+  },
+  "findings": [
+    "Three same-named synthetic subscriptions exist because the acceptance flow was repeated for verification; this is test setup duplication. The canonical flow output contains one server-bearing Shadowsocks connection, one selector group, and one DIRECT builtin."
+  ],
+  "secrets_urls_tokens_recorded": false,
+  "root_verification": {
+    "canonical_subscriptions": 1,
+    "legacy_subscriptions": 2,
+    "all_pinned_to_v2": true,
+    "connection_count_each": 1,
+    "group_count_each": 1,
+    "package_sha256": "97a7ca3df69d0c1898d5c7eee9def5b532a485cf71646fe53a9e9eae4f8e41a2"
+  }
+}

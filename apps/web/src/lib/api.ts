@@ -1,0 +1,95 @@
+import {
+  apiErrorSchema,
+  z,
+  type FieldIssue,
+  type ResponseSchema,
+} from "@palsproxy/contracts";
+export class ApiError extends Error {
+  public code: string;
+  public fields: FieldIssue[];
+  public requestId: string | undefined;
+  constructor(
+    code: string,
+    message: string,
+    fields: FieldIssue[] = [],
+    requestId?: string,
+  ) {
+    super(message);
+    this.code = code;
+    this.fields = fields;
+    this.requestId = z.uuid().safeParse(requestId).data;
+  }
+}
+export function isUnconfirmedMutation(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    [
+      "network_error",
+      "invalid_response",
+      "request_failed",
+      "internal_error",
+    ].includes(error.code)
+  );
+}
+export async function api<T>(
+  path: string,
+  schema: ResponseSchema<T>,
+  options: RequestInit = {},
+): Promise<T> {
+  const signal = options.signal
+    ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)])
+    : AbortSignal.timeout(15000);
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      ...options,
+      signal,
+      credentials: "same-origin",
+      cache: "no-store",
+      redirect: "error",
+    });
+  } catch {
+    throw new ApiError("network_error", "无法连接实例，请检查网络后重试。");
+  }
+  const requestId = z
+    .uuid()
+    .safeParse(response.headers.get("X-Request-Id")).data;
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch {
+    if (signal.aborted)
+      throw new ApiError(
+        "network_error",
+        "无法连接实例，请检查网络后重试。",
+        [],
+        requestId,
+      );
+    throw new ApiError(
+      "invalid_response",
+      "实例没有返回有效响应，请检查 API 服务。",
+      [],
+      requestId,
+    );
+  }
+  if (!response.ok) {
+    const error = apiErrorSchema.safeParse(data);
+    throw new ApiError(
+      error.success ? error.data.error.code : "request_failed",
+      error.success ? error.data.error.message : "请求未完成。",
+      error.success ? (error.data.error.fields ?? []) : [],
+      (error.success
+        ? z.uuid().safeParse(error.data.request_id).data
+        : undefined) ?? requestId,
+    );
+  }
+  const parsed = schema.safeParse(data);
+  if (!parsed.success)
+    throw new ApiError(
+      "invalid_response",
+      "实例返回的数据不完整，请检查服务版本。",
+      [],
+      requestId,
+    );
+  return parsed.data;
+}

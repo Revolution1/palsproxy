@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {setSiteTimezone,siteDateTimeFormat} from '../src/lib/date-time.ts';
+test('site timezone governs dates and chart axes without changing timestamp instants',()=>{
+ const instant=new Date('2026-11-06T00:30:00.000Z');setSiteTimezone('America/Los_Angeles');const parts=siteDateTimeFormat('en',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(instant);const value=(type:string)=>parts.find(p=>p.type===type)?.value;assert.equal(value('day'),'05');assert.equal(value('hour'),'16');assert.equal(siteDateTimeFormat('en',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(instant),'16:30');
+ setSiteTimezone('Asia/Shanghai');assert.equal(siteDateTimeFormat('en',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(instant),'08:30');assert.equal(instant.toISOString(),'2026-11-06T00:30:00.000Z');assert.equal(siteDateTimeFormat('zh-CN',{dateStyle:'medium'}).resolvedOptions().timeZone,'Asia/Shanghai');setSiteTimezone(undefined);
+});

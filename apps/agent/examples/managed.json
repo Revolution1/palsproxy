@@ -1,0 +1,17 @@
+{
+  "machine_id": "11111111-1111-4111-8111-111111111111",
+  "identity_dir": "/var/lib/palsproxy/identity",
+  "usage_dir": "/var/lib/palsproxy/usage",
+  "certificate_dir": "/var/lib/palsproxy/certificates",
+  "certificates": {
+    "main": {
+      "certificate": "fullchain.pem",
+      "private_key": "privkey.pem"
+    }
+  },
+  "reporting": {
+    "sync_seconds": 60,
+    "certificate_poll_seconds": 300,
+    "usage_flush_seconds": 300
+  }
+}

@@ -1,0 +1,98 @@
+import { createContext, useContext, useRef } from "react";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type { ResponseSchema } from "@palsproxy/contracts";
+import { api, ApiError } from "../../lib/api";
+export const ActorContext = createContext("");
+export function circleQueryOptions<T>(
+  actor: string,
+  path: string,
+  schema: ResponseSchema<T>,
+  cursor = "",
+) {
+  return queryOptions({
+    queryKey: ["circle", actor, path, cursor],
+    queryFn: ({ signal }) =>
+      api(
+        "/api/v1" +
+          path +
+          (cursor
+            ? (path.includes("?") ? "&cursor=" : "?cursor=") +
+              encodeURIComponent(cursor)
+            : ""),
+        schema,
+        { signal },
+      ),
+    staleTime: 0,
+  });
+}
+export function useCircleQuery<T>(
+  path: string,
+  schema: ResponseSchema<T>,
+  cursor = "",
+  polling?: (data: T | undefined) => boolean | number,
+) {
+  const actor = useContext(ActorContext);
+  return useQuery({
+    ...circleQueryOptions(actor, path, schema, cursor),
+    refetchInterval: (query) => {
+      const interval = polling?.(query.state.data);
+      return typeof interval === "number" ? interval : interval ? 2000 : false;
+    },
+  });
+}
+export function useCircleCommand<T>(
+  schema: ResponseSchema<T>,
+  options: { gcTime?: number } = {},
+) {
+  const client = useQueryClient();
+  const pending = useRef<{ signature: string; key: string } | null>(null);
+  return useMutation({
+    gcTime: options.gcTime,
+    mutationFn: ({
+      path,
+      method = "POST",
+      input = {},
+      revision,
+    }: {
+      path: string;
+      method?: string;
+      input?: unknown;
+      revision?: number;
+    }) => {
+      const signature = JSON.stringify([path, method, input, revision]);
+      if (!pending.current || pending.current.signature !== signature)
+        pending.current = { signature, key: crypto.randomUUID() };
+      return api("/api/v1" + path, schema, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": pending.current.key,
+          ...(revision ? { "If-Match": `"${revision}"` } : {}),
+        },
+        body: JSON.stringify(input),
+      });
+    },
+    onSuccess: () => {
+      pending.current = null;
+      void client.invalidateQueries({ queryKey: ["circle"] });
+      void client.invalidateQueries({ queryKey: ["auth"] });
+      void client.invalidateQueries({ queryKey: ["instance-status"] });
+    },
+    onError: (error, variables) => {
+      // Fetch failures still persist a job outcome. Refetch it without dropping form drafts.
+      if (
+        (error instanceof ApiError &&
+          ["revision_conflict", "source_sharing_changed"].includes(
+            error.code,
+          )) ||
+        /^\/sources\/[^/]+\/(refresh|upstream)$/.test(variables.path)
+      )
+        void client.invalidateQueries({ queryKey: ["circle"] });
+    },
+  });
+}

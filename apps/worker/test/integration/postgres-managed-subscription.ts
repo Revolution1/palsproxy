@@ -1,0 +1,6 @@
+import test from "node:test";
+import { managedSubscriptionContract } from "../fixtures/managed-subscription-contract.ts";
+test("Supabase RPC managed node sharing and subscription lifecycle",{timeout:360000},async t=>{
+  try { await managedSubscriptionContract(t,"supabase_rpc"); }
+  catch(error){ const detail=error as {rpcCode?:string;sqlstate?:string}; if(detail.rpcCode??detail.sqlstate)t.diagnostic(`Database SQLSTATE: ${detail.rpcCode??detail.sqlstate}`); throw error; }
+});

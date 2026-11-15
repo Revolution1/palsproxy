@@ -1,0 +1,167 @@
+import {AgentCapacityService} from "../services/agent-capacity.ts";
+import {z} from "@palsproxy/contracts";
+import {NodeDNSExpectationsService} from "../services/node-dns-expectations.ts";
+import {nodeDNSExpectationInputSchema} from "@palsproxy/contracts";
+import {NodeHealthService} from "../services/node-health.ts";
+import {NodeStateService} from "../services/node-state.ts";
+import {nodeStateSchema} from "@palsproxy/contracts";
+import {ResourceHistoryService} from "../services/resource-history.ts";
+import { nodeDNSCheckInputSchema } from "@palsproxy/contracts";
+import { NodeDNSService } from "../services/node-dns.ts";
+import { MachineCertificatesService } from "../services/machine-certificates.ts";
+import { PresenceHistoryService } from "../services/presence-history.ts";
+import { MachineTrafficService } from "../services/machine-traffic.ts";
+import { MachinePresenceService } from "../services/machine-presence.ts";
+import { MachineUsageService } from "../services/machine-usage.ts";
+import { nodeProvisionUpdateSchema, nodeArchiveSchema, nodeProvisionSchema, nodeCreatedSchema } from "@palsproxy/contracts";
+import { NodeConfigService } from "../services/node-configs.ts";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import {
+  machineEnrollmentIssueSchema,
+  machineRevokeSchema,
+  machineRecordSchema,
+  machineInputSchema,
+} from "@palsproxy/contracts";
+import { AppError } from "../services/errors.ts";
+import type { AppEnv } from "../types.ts";
+import { businessPrincipal } from "./business.ts";
+import { id, body, revision } from "./input.ts";
+import { MachineService } from "../services/machines.ts";
+export const machineRoutes = new Hono<AppEnv>();
+machineRoutes.get("/machines/capacity",async c=>{await businessPrincipal(c,"machines:read");c.header("Cache-Control","no-store");return c.json(await new AgentCapacityService(c.env).read())});
+machineRoutes.get('/machines/:id/nodes/:nodeId/dns-expectation',async c=>{c.header('Cache-Control','no-store');return c.json(await new NodeDNSExpectationsService(c.env,await businessPrincipal(c,'machines:read')).read(id(c),id(c,'nodeId')));});
+machineRoutes.put('/machines/:id/nodes/:nodeId/dns-expectation',bodyLimit({maxSize:4096,onError:()=>{throw new AppError('request_too_large',413,'请求过大。');}}),async c=>c.json(await new NodeDNSExpectationsService(c.env,await businessPrincipal(c,'machines:write')).save(id(c),id(c,'nodeId'),revision(c),await body(c,nodeDNSExpectationInputSchema),c.req.header('Idempotency-Key'))));
+machineRoutes.get("/machines/:id/nodes/:nodeId/dns-check",async c=>{c.header("Cache-Control","no-store");return c.json(await new NodeDNSService(c.env,await businessPrincipal(c,"machines:read")).observation(id(c),c.req.param("nodeId")));});
+machineRoutes.get("/machines/:id/nodes/:nodeId/health",async c=>{c.header("Cache-Control","no-store");return c.json(await new NodeHealthService(c.env,await businessPrincipal(c,"machines:read")).read(id(c),c.req.param("nodeId")));});
+machineRoutes.post("/machines/:id/nodes/:nodeId/dns-check",bodyLimit({maxSize:4096,onError:()=>{throw new AppError("request_too_large",413,"请求过大。");}}),async(c)=>{c.header("Cache-Control","no-store");const p=await businessPrincipal(c,"machines:read");await body(c,nodeDNSCheckInputSchema);try{return c.json(await new NodeDNSService(c.env,p).check(id(c),c.req.param("nodeId")));}catch(e){if(e instanceof AppError&&e.status===429)c.header("Retry-After","60");throw e;}});
+machineRoutes.get("/machines/:id/certificates",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new MachineCertificatesService(c.env,await businessPrincipal(c,"machines:read")).list(id(c)));});
+machineRoutes.get("/machines/:id/resources/history",async c=>{c.header("Cache-Control","no-store");return c.json(await new ResourceHistoryService(c.env,await businessPrincipal(c,"machines:read")).read(id(c),c.req.query()));});
+machineRoutes.get("/machines/:id/presence/history",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new PresenceHistoryService(c.env,await businessPrincipal(c,"machines:read")).read(id(c),c.req.query()));});
+machineRoutes.get("/machines/:id/traffic",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new MachineTrafficService(c.env,await businessPrincipal(c,"machines:read")).read(id(c),c.req.query()));});
+machineRoutes.get("/machines/:id/presence",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new MachinePresenceService(c.env,await businessPrincipal(c,"machines:read")).list(id(c),c.req.query("cursor")??"",c.req.query("node_id")??""));});
+machineRoutes.get("/machines/:id/usage",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new MachineUsageService(c.env,await businessPrincipal(c,"machines:read")).list(id(c),c.req.query("cursor")??"",c.req.query("node_id")??""));});
+machineRoutes.put("/machines/:id/nodes/:nodeId",bodyLimit({maxSize:65536,onError:()=>{throw new AppError("request_too_large",413,"请求超过 64 KB。");}}),async(c)=>c.json(await new NodeConfigService(c.env,await businessPrincipal(c,"machines:write")).updateFromSharing(id(c),c.req.param("nodeId"),revision(c),await body(c,nodeProvisionUpdateSchema))));
+machineRoutes.put("/machines/:id/nodes/:nodeId/state",bodyLimit({maxSize:4096,onError:()=>{throw new AppError("request_too_large",413,"请求超过 4 KB。");}}),async(c)=>c.json(await new NodeStateService(c.env,await businessPrincipal(c,"machines:write")).set(id(c),c.req.param("nodeId"),revision(c),await body(c,nodeStateSchema))));
+machineRoutes.post("/machines/:id/nodes/:nodeId/archive",bodyLimit({maxSize:4096,onError:()=>{throw new AppError("request_too_large",413,"请求超过 4 KB。");}}),async(c)=>c.json(await new NodeConfigService(c.env,await businessPrincipal(c,"machines:write")).archive(id(c),c.req.param("nodeId"),revision(c),await body(c,nodeArchiveSchema))));
+machineRoutes.get("/machines/:id/nodes",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new NodeConfigService(c.env,await businessPrincipal(c,"machines:read")).list(id(c),c.req.query()));});
+machineRoutes.get("/machines/:id/nodes/:nodeId",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new NodeConfigService(c.env,await businessPrincipal(c,"machines:read")).get(id(c),c.req.param("nodeId")));});
+machineRoutes.post("/machines/:id/nodes",bodyLimit({maxSize:65536,onError:()=>{throw new AppError("request_too_large",413,"请求超过 64 KB。");}}),async(c)=>{
+ const service=new NodeConfigService(c.env,await businessPrincipal(c,"machines:write"));
+ return c.json(nodeCreatedSchema.parse(await service.provisionIdempotent(id(c),revision(c),await body(c,nodeProvisionSchema),c.req.header("Idempotency-Key"))),201);
+});
+machineRoutes.put(
+  "/machines/:id/record",
+  bodyLimit({
+    maxSize: 4096,
+    onError: () => {
+      throw new AppError("request_too_large", 413, "请求超过 4 KB。");
+    },
+  }),
+  async (c) =>
+    c.json(
+      await new MachineService(
+        c.env,
+        await businessPrincipal(c, "machines:write"),
+      ).setRecord(id(c), revision(c), await body(c, machineRecordSchema)),
+    ),
+);
+machineRoutes.post(
+  "/machines/:id/revoke",
+  bodyLimit({
+    maxSize: 4096,
+    onError: () => {
+      throw new AppError("request_too_large", 413, "请求超过 4 KB。");
+    },
+  }),
+  async (c) => {
+    const service = new MachineService(
+      c.env,
+      await businessPrincipal(c, "machines:enroll"),
+    );
+    await body(c, machineRevokeSchema);
+    return c.json(await service.revoke(id(c), revision(c)));
+  },
+);
+machineRoutes.post(
+  "/machines/:id/enrollment",
+  bodyLimit({
+    maxSize: 4096,
+    onError: () => {
+      throw new AppError("request_too_large", 413, "请求超过 4 KB。");
+    },
+  }),
+  async (c) => {
+    const service = new MachineService(
+      c.env,
+      await businessPrincipal(c, "machines:enroll"),
+    );
+    await body(c, machineEnrollmentIssueSchema);
+    return c.json(
+      await service.issueEnrollment(
+        id(c),
+        revision(c),
+        c.req.header("Idempotency-Key"),
+      ),
+    );
+  },
+);
+machineRoutes.post(
+  "/machines",
+  bodyLimit({
+    maxSize: 4096,
+    onError: () => {
+      throw new AppError("request_too_large", 413, "请求超过 4 KB。");
+    },
+  }),
+  async (c) =>
+    c.json(
+      await new MachineService(
+        c.env,
+        await businessPrincipal(c, "machines:write"),
+      ).create(
+        await body(c, machineInputSchema),
+        c.req.header("Idempotency-Key"),
+      ),
+      201,
+    ),
+);
+machineRoutes.put(
+  "/machines/:id",
+  bodyLimit({
+    maxSize: 4096,
+    onError: () => {
+      throw new AppError("request_too_large", 413, "请求超过 4 KB。");
+    },
+  }),
+  async (c) =>
+    c.json(
+      await new MachineService(
+        c.env,
+        await businessPrincipal(c, "machines:write"),
+      ).rename(id(c), revision(c), await body(c, machineInputSchema)),
+    ),
+);
+machineRoutes.get("/machines", async (c) =>
+  c.json(
+    await new MachineService(
+      c.env,
+      await businessPrincipal(c, "machines:read"),
+    ).list(c.req.query()),
+  ),
+);
+machineRoutes.get("/machines/summary",async c=>{c.header("Cache-Control","no-store");return c.json(await new MachineService(c.env,await businessPrincipal(c,"machines:read")).fleet());});
+machineRoutes.get("/machines/:id", async (c) =>
+  c.json(
+    await new MachineService(
+      c.env,
+      await businessPrincipal(c, "machines:read"),
+    ).get(id(c)),
+  ),
+);
+
+machineRoutes.get("/machines/:id/usage-summary",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new MachineUsageService(c.env,await businessPrincipal(c,"machines:read")).summary(id(c)));});
+
+machineRoutes.get('/machines/:id/nodes/:nodeId/archive-impact',async c=>c.json(await new NodeConfigService(c.env,await businessPrincipal(c,'machines:read')).archiveImpact(id(c),id(c,'nodeId'))));
+
+

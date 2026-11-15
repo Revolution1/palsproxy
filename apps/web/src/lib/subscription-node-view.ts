@@ -1,0 +1,51 @@
+import { z } from "@palsproxy/contracts";
+
+export const nodeViewKeys = [
+  "node_q",
+  "node_source",
+  "node_protocol",
+  "node_region",
+  "node_inclusion",
+  "node_page",
+] as const;
+export type NodeViewKey = (typeof nodeViewKeys)[number];
+
+export function readNodeView(params: URLSearchParams) {
+  const source = params.get("node_source"),
+    protocol = params.get("node_protocol"),
+    region = params.get("node_region"),
+    inclusion = params.get("node_inclusion");
+  const page = params.get("node_page") ?? "1";
+  return {
+    search: (params.get("node_q") ?? "").slice(0, 80),
+    sourceId: z.uuid().safeParse(source).success ? source! : "all",
+    protocol: protocol === "ss" || protocol === "trojan" ? protocol : "all",
+    region:
+      region === "unknown" || (region && /^[A-Z]{2}$/.test(region))
+        ? region
+        : "all",
+    inclusion:
+      inclusion === "included" || inclusion === "excluded" ? inclusion : "all",
+    page: /^[1-9][0-9]{0,2}$/.test(page) ? Math.min(Number(page), 500) - 1 : 0,
+  };
+}
+
+type Location = { pathname: string; search: string };
+/** Only inventory controls on the same subscription preserve every mounted form. */
+export function preservesSubscriptionDraft(current: Location, next: Location) {
+  if (
+    current.pathname !== next.pathname ||
+    !/^\/subscriptions\/[^/]+$/.test(current.pathname) ||
+    !z.uuid().safeParse(current.pathname.split("/").at(-1)).success
+  )
+    return false;
+  const before = new URLSearchParams(current.search),
+    after = new URLSearchParams(next.search);
+  for (const key of nodeViewKeys) {
+    before.delete(key);
+    after.delete(key);
+  }
+  before.sort();
+  after.sort();
+  return before.toString() === after.toString();
+}

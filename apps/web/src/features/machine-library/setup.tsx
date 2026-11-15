@@ -1,0 +1,138 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import type { Machine } from "@palsproxy/contracts";
+import { Badge } from "../../components/ui/badge";
+import { Button } from "../../components/ui/button";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "../../components/ui/collapsible";
+import { PairMachine } from "./pair";
+import { machineSetupState, managedSetupConfig } from "./setup-model";
+
+export function MachineSetup({
+  machine,
+  now,
+  expanded = false,
+}: {
+  machine: Machine;
+  now: number;
+  expanded?: boolean;
+}) {
+  const { t } = useTranslation(),
+    [pairing, setPairing] = useState(false);
+  const state = machineSetupState(machine, now);
+  return (
+    <section
+      className="panel min-w-0 flex flex-col gap-4"
+      aria-label={t("machineSetup.title")}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2>{t("machineSetup.title")}</h2>
+        <Badge
+          variant={
+            state === "failed" || state === "revoked"
+              ? "destructive"
+              : "secondary"
+          }
+        >
+          {t("machineSetup.states." + state)}
+        </Badge>
+      </div>
+      <p className="text-sm text-muted-foreground">{t("machineSetup.hint")}</p>
+      {machine.enrollment_state === "pending" && (
+        <Button className="self-start" onClick={() => setPairing(true)}>
+          {t("machines.pair")}
+        </Button>
+      )}
+      {pairing && (
+        <PairMachine machine={machine} close={() => setPairing(false)} />
+      )}
+      <Collapsible
+        defaultOpen={expanded || state !== "reported"}
+        className="min-w-0 flex flex-col gap-4"
+      >
+        <CollapsibleTrigger asChild>
+          <Button variant="outline" className="self-start">
+            {t("machineSetup.guide")}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="min-w-0 flex flex-col gap-5">
+          <ol className="min-w-0 flex list-decimal flex-col gap-5 pl-5">
+            <li>
+              <div className="min-w-0 flex flex-col gap-2">
+                <h3>{t("machineSetup.install")}</h3>
+                <p className="text-sm text-muted-foreground">
+                  {t("machineSetup.installHint")}
+                </p>
+                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                  <code>
+                    {
+                      "go build -o palsproxy-agent ./cmd/palsproxy-agent\n./palsproxy-agent version"
+                    }
+                  </code>
+                </pre>
+              </div>
+            </li>
+            <li>
+              <div className="min-w-0 flex flex-col gap-2">
+                <h3>{t("machineSetup.pair")}</h3>
+                <p className="text-sm text-muted-foreground">
+                  {t("machineSetup.pairHint")}
+                </p>
+                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                  <code>
+                    {
+                      "install -d -m 0700 /var/lib/palsproxy/{identity,usage,certificates}\nexport PALSPROXY_PANEL_ORIGIN='https://your-panel.example'\nread -r -s -p 'Pairing token: ' PALSPROXY_ENROLLMENT_TOKEN; echo\nexport PALSPROXY_ENROLLMENT_TOKEN\n./palsproxy-agent enroll --identity-dir /var/lib/palsproxy/identity\nunset PALSPROXY_ENROLLMENT_TOKEN"
+                    }
+                  </code>
+                </pre>
+              </div>
+            </li>
+            <li>
+              <div className="min-w-0 flex flex-col gap-2">
+                <h3>{t("machineSetup.configure")}</h3>
+                <p className="text-sm text-muted-foreground">
+                  {t("machineSetup.configHint")}
+                </p>
+                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                  <code>
+                    {JSON.stringify(managedSetupConfig(machine.id), null, 2)}
+                  </code>
+                </pre>
+                <p className="text-sm text-muted-foreground">
+                  {t("machineSetup.certHint")}
+                </p>
+                <Button asChild variant="outline" className="self-start">
+                  <Link to={`/machines/${machine.id}?tab=nodes`}>
+                    {t("machineSetup.nodes")}
+                  </Link>
+                </Button>
+              </div>
+            </li>
+            <li>
+              <div className="min-w-0 flex flex-col gap-2">
+                <h3>{t("machineSetup.start")}</h3>
+                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                  <code>
+                    {
+                      "chmod 0600 /var/lib/palsproxy/managed.json\n./palsproxy-agent managed --config /var/lib/palsproxy/managed.json"
+                    }
+                  </code>
+                </pre>
+                <p className="text-sm text-muted-foreground">
+                  {t("machineSetup.startHint")}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {t("machineSetup.localHint")}
+                </p>
+              </div>
+            </li>
+          </ol>
+        </CollapsibleContent>
+      </Collapsible>
+    </section>
+  );
+}

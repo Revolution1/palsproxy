@@ -1,0 +1,320 @@
+import {activateWithKeyboard,assertAuditSurface} from "../fixtures/spa-browser.ts";
+import { keyPresets } from "../../../web/src/features/circle/key-presets.ts";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { circleFixture } from "../fixtures/circle.ts";
+import { sharedManagedSource } from "../fixtures/managed-record.ts";
+import { digest } from "../../src/services/setup.ts";
+import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
+test("node detail preserves identity across edit, scoped tabs and archive", async (t) => {
+  const origin = "http://127.0.0.1:18889",
+    f = await circleFixture(t, { runtime: true, origin });
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  for (const lang of ["zh-CN", "en"]) {
+    const en = lang === "en",
+      id = await sharedManagedSource(f);
+    const snapshot = await (
+        await f.request(`/machines/${id}/nodes`, "alice")
+      ).json(),
+      node = snapshot.items[0];
+    const other = await f.request(
+      `/machines/${id}/nodes`,
+      "alice",
+      "POST",
+      { name: "Other node", settings: { ...node.settings, port: 9443 } },
+      { "If-Match": `"${snapshot.machine_revision}"` },
+    );
+    assert.equal(other.status, 201);
+    const context = await spaContext(browser, f, origin, lang),
+      page = await context.newPage();
+    await page.goto(origin + `/#/machines/${id}?tab=nodes`);
+    await activateWithKeyboard(page
+      .getByRole("link", { name: en ? "View node" : "查看节点", exact: true })
+      .first());
+    // Select the authoritative node ID; list order is not an identity contract.
+    await page.goto(origin + `/#/machines/${id}/nodes/${node.node_id}`);
+    await page.getByRole("heading", { name: node.name, exact: true }).waitFor();
+    const labels = en
+      ? ["Overview", "Usage", "Connection & certificate", "Events"]
+      : ["运行概览", "使用情况", "连接与证书", "事件"];
+    for (const [i, tab] of [
+      "overview",
+      "usage",
+      "connection",
+      "events",
+    ].entries()) {
+      await page.goto(
+        origin + `/#/machines/${id}/nodes/${node.node_id}?tab=${tab}`,
+      );
+      await page.reload();
+      const active = page.getByRole("tab", { name: labels[i], exact: true });
+      await active.waitFor();
+      assert.equal(await active.getAttribute("data-state"), "active");
+      assert.equal(
+        await page.getByText("Other node", { exact: true }).count(),
+        0,
+      );
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+        true,
+      );
+      if (process.env.PALSPROXY_SCREENSHOT_DIR)
+        await page.screenshot({
+          path: resolve(
+            process.env.PALSPROXY_SCREENSHOT_DIR,
+            `node-detail-${tab}-${lang}.png`,
+          ),
+          fullPage: true,
+          animations: "disabled",
+        });
+    }
+    await page.goto(origin + `/#/machines/${id}/nodes/${node.node_id}`);
+    await activateWithKeyboard(page
+      .getByRole("button", {
+        name: en ? "Pause node" : "暂停节点",
+        exact: true,
+      }));
+    await activateWithKeyboard(page
+      .getByRole("dialog")
+      .getByRole("button", {
+        name: en ? "Pause node" : "暂停节点",
+        exact: true,
+      }));
+    await page
+      .getByText(
+        en
+          ? "Pause requested; Agent stop unconfirmed"
+          : "已请求暂停，等待 Agent 确认停止",
+        { exact: true },
+      )
+      .waitFor();
+    assert.equal(
+      (
+        await (await f.request(`/machines/${id}/nodes`, "alice")).json()
+      ).items.find((n: any) => n.node_id === node.node_id).paused,
+      true,
+    );
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: resolve(
+          process.env.PALSPROXY_SCREENSHOT_DIR,
+          `node-paused-${lang}.png`,
+        ),
+        fullPage: true,
+        animations: "disabled",
+      });
+    const token = "pm_" + (en ? "8" : "9").repeat(64);
+    await f.db
+      .prepare(
+        "INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)",
+      )
+      .bind(crypto.randomUUID(), id, await digest(token))
+      .run();
+    const pausedSnapshot = await (
+      await f.request(`/machines/${id}/nodes`, "alice")
+    ).json();
+    assert.equal(
+      (
+        await f.request(
+          "/agent/heartbeat",
+          "unknown",
+          "POST",
+          {
+            boot_id: crypto.randomUUID(),
+            sequence: 1,
+            sampled_at: new Date().toISOString(),
+            agent_version: "test",
+            core_state: "running",
+            applied_revision: pausedSnapshot.desired_revision,
+          },
+          { Authorization: "Bearer " + token },
+        )
+      ).status,
+      200,
+    );
+    await page
+      .getByText(en ? "Pause acknowledged by Agent" : "Agent 已确认暂停", {
+        exact: true,
+      })
+      .waitFor();
+    await activateWithKeyboard(page
+      .getByRole("button", {
+        name: en ? "Resume node" : "恢复节点",
+        exact: true,
+      }));
+    await activateWithKeyboard(page
+      .getByRole("dialog")
+      .getByRole("button", {
+        name: en ? "Resume node" : "恢复节点",
+        exact: true,
+      }));
+    await page
+      .getByRole("button", {
+        name: en ? "Pause node" : "暂停节点",
+        exact: true,
+      })
+      .waitFor();
+    const maintenanceKey = await f.createKey("alice", [...keyPresets.machineManage], {...f.policy, machines: {existing_ids: [id], allow_create: false}} as Parameters<typeof f.createKey>[2]);
+    for(const paused of [true, false]) {
+      const current = await (await f.request("/machines/" + id + "/nodes", maintenanceKey.token)).json();
+      const selected = current.items.find((item: {node_id: string}) => item.node_id === node.node_id);
+      const changed = await f.request("/machines/" + id + "/nodes/" + node.node_id + "/state", maintenanceKey.token, "PUT", {paused, node_revision: selected.revision}, {"If-Match": JSON.stringify(String(current.machine_revision))});
+      assert.equal(changed.status, 200);
+      await page.reload();
+      await page.getByRole("button", {name: paused ? (en ? "Resume node" : "恢复节点") : (en ? "Pause node" : "暂停节点"), exact: true}).waitFor();
+      const keyNode = await (await f.request("/machines/" + id + "/nodes/" + node.node_id, maintenanceKey.token)).json();
+      assert.deepEqual(keyNode, await (await f.request("/machines/" + id + "/nodes/" + node.node_id, "alice")).json());
+    }
+    const nodesPath = `**/api/v1/machines/${id}/nodes/${node.node_id}`;
+    await page.route(nodesPath, (route: any) =>
+      route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: {
+            code: "internal_error",
+            message: "Unavailable",
+            retryable: true,
+          },
+        }),
+      }),
+    );
+    await activateWithKeyboard(page
+      .getByRole("button", { name: en ? "Refresh" : "刷新", exact: true })
+      .first());
+    await page.getByRole("alert").first().waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: en ? "Edit node" : "编辑节点",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    await page.unroute(nodesPath);
+    await page.reload();
+    await activateWithKeyboard(page
+      .getByRole("button", { name: en ? "Edit node" : "编辑节点", exact: true }));
+    const dialog = page.getByRole("dialog");
+    await dialog
+      .getByLabel(en ? "Node name" : "节点名称", { exact: true })
+      .fill("Renamed node");
+    await activateWithKeyboard(dialog
+      .getByRole("button", { name: en ? "Save" : "保存", exact: true }));
+    await page
+      .getByRole("heading", { name: "Renamed node", exact: true })
+      .waitFor();
+    await page.waitForURL((url: URL) => url.hash.includes(node.node_id));
+    await activateWithKeyboard(page
+      .getByRole("button", {
+        name: en ? "Archive node" : "归档节点",
+        exact: true,
+      }));
+    await activateWithKeyboard(page
+      .getByRole("dialog")
+      .getByRole("button", {
+        name: en ? "Archive node" : "归档节点",
+        exact: true,
+      }));
+    await page
+      .getByText(
+        en
+          ? "Archived node. Settings and usage are historical records; this page does not indicate that the remote process has stopped."
+          : "节点已归档。这里保留历史配置和用量，不代表远端进程已确认停止。",
+        { exact: true },
+      )
+      .waitFor();
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: en ? "Edit node" : "编辑节点",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: resolve(
+          process.env.PALSPROXY_SCREENSHOT_DIR,
+          "node-archived-" + lang + ".png",
+        ),
+        fullPage: true,
+      });
+    await page.goto(
+      origin + "/#/machines/" + id + "?tab=nodes&node_status=archived",
+    );
+    await page.reload();
+    await page.getByText("Renamed node", { exact: true }).waitFor();
+    const inventory = page
+      .locator("section")
+      .filter({
+        has: page.getByRole("button", {
+          name: en ? "Archived nodes" : "已归档节点",
+          exact: true,
+        }),
+      })
+      .last();
+    assert.equal(
+      await inventory.getByText("Other node", { exact: true }).count(),
+      0,
+    );
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: en ? "Edit node" : "编辑节点",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: resolve(
+          process.env.PALSPROXY_SCREENSHOT_DIR,
+          "node-archived-list-" + lang + ".png",
+        ),
+        fullPage: true,
+      });
+    await activateWithKeyboard(page
+      .getByRole("link", { name: en ? "View node" : "查看节点", exact: true }));
+    await page.waitForURL((url: URL) => url.hash.includes(node.node_id));
+    const backToArchived = page.getByRole("link", {
+      name: en ? "Back to list" : "返回列表", exact: true,
+    }).and(page.locator('a[href*="tab=nodes"][href*="node_status=archived"]'));
+    await activateWithKeyboard(backToArchived);
+    await page.waitForURL((url: URL) => url.hash.includes("node_status=archived"));
+    await assertAuditSurface(page);await context.close();
+    if (
+      process.env.PALSPROXY_DEMO_URL &&
+      process.env.PALSPROXY_SCREENSHOT_DIR
+    ) {
+      const demo = await browser.newContext({
+          viewport: en
+            ? { width: 390, height: 844 }
+            : { width: 1440, height: 1000 },
+        }),
+        demoPage = await demo.newPage();
+      await demoPage.goto(
+        process.env.PALSPROXY_DEMO_URL + "/#/machines/tokyo/nodes/tokyo-daily",
+      );
+      await demoPage
+        .getByRole("heading", { name: "东京日常", exact: true })
+        .waitFor();
+      await demoPage.screenshot({
+        path: resolve(
+          process.env.PALSPROXY_SCREENSHOT_DIR,
+          `node-detail-demo-${lang}.png`,
+        ),
+        fullPage: true,
+        animations: "disabled",
+      });
+      await demo.close();
+    }
+  }
+});

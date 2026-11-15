@@ -1,0 +1,282 @@
+import {MemberPortStatus} from "./member-port-status";
+import {usesManagedTLS} from "@palsproxy/contracts";
+import { nodeProtocolLabel, nodeEndpoint } from "./node-protocol";
+import { NodeConnection } from "./node-connection";
+import {NodeHealth} from "./node-health";
+import { NodeStateBadge, NodeStateDialog } from "./node-state";
+import { useEffect, useState } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { machineSchema, nodeDetailSchema } from "@palsproxy/contracts";
+import { ResourcePage } from "../../components/resource-page";
+import { Button } from "../../components/ui/button";
+import { Badge } from "../../components/ui/badge";
+import {
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+} from "../../components/ui/tabs";
+import { QueryView, queryAccessDenied } from "../circle/common";
+import { useCircleQuery } from "../circle/hooks";
+import { Activity } from "../circle/activity";
+import { NodeEditor, NodeArchive } from "./node-forms";
+import { MachineUsage } from "./usage";
+import { MachinePresence } from "./presence";
+import { TrafficWindow } from "./traffic";
+import { machineSetupState } from "./setup-model";
+import { useMachineClock } from "./clock";
+const tabs = ["overview", "usage", "connection", "events"];
+export default function NodeDetail() {
+  const { id = "", nodeId = "" } = useParams(),
+    { t, i18n } = useTranslation();
+  const [pollUntil, setPollUntil] = useState(() => Date.now() + 60_000);
+  const machine = useCircleQuery(
+    "/machines/" + id,
+    machineSchema,
+    "",
+    () => Date.now() < pollUntil,
+  );
+  const detail = useCircleQuery(
+    "/machines/" + id + "/nodes/" + nodeId,
+    nodeDetailSchema,
+    "",
+    (data) => data?.node.site_dns && ["pending", "submitting", "unconfirmed", "cleaning"].includes(data.node.site_dns.state) ? 5000 : Date.now() < pollUntil,
+  );
+  const nodes = {
+    ...detail,
+    data: detail.data
+      ? { ...detail.data, items: [detail.data.node], next_cursor: null }
+      : undefined,
+  };
+  const [search, setSearch] = useSearchParams();
+  const requested = search.get("tab"),
+    tab = ["settings", "domains"].includes(requested ?? "")
+      ? "connection"
+      : tabs.includes(requested ?? "")
+        ? requested!
+        : "overview";
+  const [action, setAction] = useState<{
+      kind: "edit" | "archive" | "state";
+      snapshot: NonNullable<typeof nodes.data>;
+      node: NonNullable<typeof node>;
+    } | null>(null),
+    now = useMachineClock();
+  const node = nodes.data?.items.find((n) => n.node_id === nodeId),
+    back = "/machines/" + id + "?tab=nodes" +
+      (node?.archived_at || search.get("node_status") === "archived"
+        ? "&node_status=archived" : "");
+  const denied = queryAccessDenied(machine) || queryAccessDenied(nodes);
+  const valid = machine.data && nodes.data && !denied;
+  useEffect(() => { setAction(null); }, [denied, id, nodeId]);
+  const number = new Intl.NumberFormat(i18n.language);
+  return (
+    <ResourcePage
+      className="machine-detail-page"
+      backTo={back}
+      title={valid && node ? node.name : t("nodeDetail.title")}
+      description={
+        valid && node
+          ? nodeEndpoint(node.settings) +
+            " · " + nodeProtocolLabel(node.settings)
+          : ""
+      }
+    >
+      <QueryView query={machine}>
+        <QueryView query={nodes}>
+          {valid && !node && <p role="status">{t("nodeDetail.missing")}</p>}
+          {valid && node && (
+            <>
+              {node.archived_at && (
+                <p role="status" className="rounded-md border p-4 text-sm">
+                  {t("nodeDetail.archivedHint")}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="outline"
+                  disabled={nodes.isFetching || machine.isFetching}
+                  onClick={() => {
+                    void machine.refetch();
+                    void nodes.refetch();
+                  }}
+                >
+                  {t("machines.refresh")}
+                </Button>
+                {!node.archived_at && !nodes.isError && !machine.isError && (
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={
+                        nodes.isFetching ||
+                        machine.data.enrollment_state !== "paired"
+                      }
+                      onClick={() =>
+                        setAction({ kind: "edit", snapshot: nodes.data!, node })
+                      }
+                    >
+                      {t("nodes.edit")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={nodes.isFetching}
+                      onClick={() =>
+                        setAction({
+                          kind: "archive",
+                          snapshot: nodes.data!,
+                          node,
+                        })
+                      }
+                    >
+                      {t("nodes.archive")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={
+                        nodes.isFetching ||
+                        (node.paused &&
+                          machine.data.enrollment_state !== "paired")
+                      }
+                      onClick={() =>
+                        setAction({
+                          kind: "state",
+                          snapshot: nodes.data!,
+                          node,
+                        })
+                      }
+                    >
+                      {t(node.paused ? "nodeState.resume" : "nodeState.pause")}
+                    </Button>
+                  </>
+                )}
+              </div>
+              <Tabs
+                value={tab}
+                onValueChange={(value) => setSearch((previous) => {
+                  const next = new URLSearchParams(previous);
+                  next.set("tab", value);
+                  return next;
+                })}
+                className="min-w-0"
+              >
+                <TabsList variant="line">
+                  {tabs.map((value) => (
+                    <TabsTrigger key={value} value={value}>
+                      {t(value === "connection" && !usesManagedTLS(node.settings) ? "nodes.connectionOnly" : "nodeDetail.tabs." + value)}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+                <TabsContent
+                  value="overview"
+                  className="flex min-w-0 flex-col gap-6"
+                >
+                  {!node.archived_at && (
+                    <section className="panel flex flex-col gap-4">
+                      <h2>{t("machineDetail.nodeSummary")}</h2>
+                      {!node.archived_at && (
+                        <NodeStateBadge
+                          node={node}
+                          machine={{
+                            ...machine.data,
+                            desired_revision: nodes.data!.desired_revision,
+                          }}
+                          now={now}
+                        />
+                      )}
+                      {!node.archived_at && (
+                        <>
+                          <p className="text-sm text-muted-foreground">
+                            {t("nodes.versions", {
+                              desired: number.format(
+                                nodes.data!.desired_revision,
+                              ),
+                              applied: machine.data.heartbeat
+                                ? number.format(
+                                    machine.data.heartbeat.applied_revision,
+                                  )
+                                : t("machines.never"),
+                            })}
+                          </p>
+                          <p className="text-sm text-muted-foreground">
+                            {t("nodeDetail.appliedHint")}
+                          </p>
+                        </>
+                      )}
+                      {!node.archived_at && (
+                        <p>
+                          {t("nodes.membersCount", {
+                            count: number.format(node.member_ids.length),
+                          })}
+                        </p>
+                      )}
+                    </section>
+                  )}
+                  
+                  {!node.archived_at && <MemberPortStatus node={node}/>}
+                  <section className="panel min-w-0">
+                    <h2>{t("machineTraffic.title")}</h2>
+                    <TrafficWindow machineId={id} nodeId={nodeId} />
+                  </section>
+                  {!node.archived_at && <NodeHealth key={nodeId} machineId={id} nodeId={nodeId} />}
+                </TabsContent>
+                <TabsContent value="usage">
+                  <section className="panel min-w-0">
+                    {!node.archived_at && (
+                      <MachinePresence
+                        key={nodeId + "presence"}
+                        machineId={id}
+                        nodeId={nodeId}
+                      />
+                    )}
+                    <MachineUsage
+                      key={nodeId + "usage"}
+                      machineId={id}
+                      nodeId={nodeId}
+                    />
+                  </section>
+                </TabsContent>
+                <TabsContent value="connection">
+                  <NodeConnection key={nodeId} machineId={id} node={node} />
+                </TabsContent>
+                <TabsContent value="events">
+                  <Activity
+                    resourceId={nodeId}
+                    embedded
+                    description={t("nodeDetail.eventsHint")}
+                  />
+                </TabsContent>
+              </Tabs>
+              {action?.kind === "state" && (
+                <NodeStateDialog
+                  machineId={id}
+                  snapshot={action.snapshot}
+                  node={action.node}
+                  close={() => {
+                    setAction(null);
+                    setPollUntil(Date.now() + 60_000);
+                  }}
+                />
+              )}
+              {action?.kind === "edit" && (
+                <NodeEditor
+                  machineId={id}
+                  snapshot={action.snapshot}
+                  node={action.node}
+                  close={() => setAction(null)}
+                />
+              )}
+              {action?.kind === "archive" && (
+                <NodeArchive
+                  machineId={id}
+                  snapshot={action.snapshot}
+                  node={action.node}
+                  close={() => setAction(null)}
+                />
+              )}
+            </>
+          )}
+        </QueryView>
+      </QueryView>
+    </ResourcePage>
+  );
+}

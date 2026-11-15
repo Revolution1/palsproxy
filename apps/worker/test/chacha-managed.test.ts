@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parse} from 'yaml';
+import {circleFixture} from './fixtures/circle.ts';
+import {digest} from '../src/services/setup.ts';
+
+test('ChaCha formal sharing admits stable member ports, keeps capacity pending private, expands and validates reports',async t=>{
+ const f=await circleFixture(t,{runtime:true});
+ const machineResponse=await f.request('/machines','alice','POST',{name:'ChaCha managed'});assert.equal(machineResponse.status,201);const machine=await machineResponse.json();
+ await f.db.prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?").bind(machine.id).run();
+ const settings={protocol:'shadowsocks',cipher:'2022-blake3-chacha20-poly1305',listen:'127.0.0.1',port:20000,listen_port_end:20001,server:'node.invalid',server_port:30000,server_port_end:30001};
+ const created=await f.request(`/machines/${machine.id}/nodes`,'alice','POST',{name:'ChaCha',settings},{'If-Match':'"1"'});assert.equal(created.status,201,await created.clone().text());const node=await created.json(),path=`/machines/${machine.id}/nodes/${node.node_id}`;
+ assert.equal(node.member_count,1);assert.equal(node.pending_member_count,0);assert(!JSON.stringify(node).includes('port_offset'));
+ assert.deepEqual(await f.db.prepare('SELECT port,port_end FROM node_listeners WHERE node_id=?').bind(node.node_id).first(),{port:20000,port_end:20001});
+ const token='pm_'+'d'.repeat(64);await f.db.prepare('INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)').bind(crypto.randomUUID(),machine.id,await digest(token)).run();
+ const read=async()=>{const response=await f.request('/agent/configuration','unknown','GET',undefined,{Authorization:'Bearer '+token});assert.equal(response.status,200,await response.clone().text());return response.json();};
+ const first=await read();assert.equal(first.nodes[0].server_key,undefined);assert.equal(first.nodes[0].members[0].port_offset,0);const original=first.nodes[0].members[0];
+ const share=async(excluded:string[])=>{const previewResponse=await f.request(`/sources/${machine.id}/sharing/preview`,'alice','POST',{sharing:{visibility:'circle',groups:[],excluded_member_ids:excluded},distribution:null});assert.equal(previewResponse.status,200,await previewResponse.clone().text());const preview=await previewResponse.json();const saved=await f.request(`/sources/${machine.id}/sharing`,'alice','PUT',{...preview.proposal,preview_token:preview.preview_token},{'If-Match':`"${preview.revision}"`});assert.equal(saved.status,200,await saved.clone().text());};
+ await share([f.ids.owner,f.ids.admin]);const two=await read();assert.equal(two.nodes[0].members.length,2);const bob=two.nodes[0].members.find((m:any)=>m.member_id===f.ids.bob);assert.equal(bob.port_offset,1);assert.deepEqual(two.nodes[0].members.find((m:any)=>m.member_id===f.ids.alice),original);
+ await share([f.ids.admin]);const full=await read();assert.deepEqual(full.nodes[0].members,two.nodes[0].members);assert(!('pending_member_ids' in full.nodes[0]));assert.equal((await read()).revision,full.revision,'pending members caused endless configuration churn');
+ const detail=await(await f.request(path,'alice')).json();assert.equal(detail.node.pending_member_count,1);assert.equal(detail.node.member_ids.length,2);assert(!JSON.stringify(detail).includes('pending_member_ids'));for(const member of full.nodes[0].members)assert(!JSON.stringify(detail).includes(member.password));
+ assert.equal((await f.request(path,'bob')).status,404);
+ let sequence=0;const boot=crypto.randomUUID();
+ const heartbeat=async(cfg:any)=>{const response=await f.request('/agent/heartbeat','unknown','POST',{boot_id:boot,sequence:++sequence,sampled_at:new Date().toISOString(),agent_version:'synthetic-chacha-test',applied_revision:cfg.revision,core_state:'running'},{Authorization:'Bearer '+token});assert.equal(response.status,200,await response.clone().text());};
+ await heartbeat(full);
+ const subscribe=async(who:string)=>f.request('/subscriptions',who,'POST',{name:'ChaCha output '+who,target:'clash-meta',inputs:[{source_id:machine.id,required:true,selector:{mode:'all'}}]});
+ const pending=await subscribe('owner');assert.equal(pending.status,409,await pending.clone().text());
+ const bobSubResponse=await subscribe('bob');assert.equal(bobSubResponse.status,201,await bobSubResponse.clone().text());const bobSub=await bobSubResponse.json();
+ const download=async(id:string,who:string)=>{const link=await(await f.request(`/subscriptions/${id}/link`,who)).json();const response=await f.dispatch(link.url,{method:'GET',headers:{}});assert.equal(response.status,200,await response.clone().text());return parse(await response.text()).proxies[0];};
+ const output=await download(bobSub.id,'bob');assert.equal(output.port,30001);assert.equal(output.password,bob.password);assert(!output.password.includes(':'));
+ const usage={batch_id:crypto.randomUUID(),node_id:node.node_id,epoch:'synthetic-epoch',revision:full.nodes[0].revision,sampled_at:new Date().toISOString(),members:full.nodes[0].members.map((m:any)=>({member_id:m.member_id,upload_bytes:'512',download_bytes:'1024'}))};
+ const forged=await f.request('/agent/usage','unknown','POST',{...usage,members:[...usage.members,{member_id:f.ids.owner,upload_bytes:'0',download_bytes:'0'}]},{Authorization:'Bearer '+token});assert.equal(forged.status,409,await forged.clone().text());
+ const accepted=await f.request('/agent/usage','unknown','POST',usage,{Authorization:'Bearer '+token});assert.equal(accepted.status,200,await accepted.clone().text());
+ const expanded=await f.request(path,'alice','PUT',{name:'ChaCha expanded',settings:{...settings,listen_port_end:20002,server_port_end:30002},node_revision:detail.node.revision},{'If-Match':`"${detail.machine_revision}"`});assert.equal(expanded.status,200,await expanded.clone().text());assert.equal((await expanded.json()).pending_member_count,0);
+ const ready=await read();assert.equal(ready.nodes[0].members.length,3);for(const member of two.nodes[0].members)assert.deepEqual(ready.nodes[0].members.find((m:any)=>m.member_id===member.member_id),member);assert.equal((await read()).revision,ready.revision);
+ await heartbeat(ready);const ownerSubResponse=await subscribe('owner');assert.equal(ownerSubResponse.status,201,await ownerSubResponse.clone().text());const ownerSub=await ownerSubResponse.json(),ownerOutput=await download(ownerSub.id,'owner');assert.equal(ownerOutput.port,30002);assert.notEqual(ownerOutput.password,bob.password);
+ // Removing an admitted member frees its slot for the next authorized identity without reviving its old key.
+ await share([f.ids.admin,f.ids.bob]);const removed=await read();assert(!removed.nodes[0].members.some((m:any)=>m.member_id===f.ids.bob));assert.deepEqual(removed.nodes[0].members.find((m:any)=>m.member_id===f.ids.alice),original);
+ await share([f.ids.admin]);const returned=await read();assert.notEqual(returned.nodes[0].members.find((m:any)=>m.member_id===f.ids.bob).password,bob.password);
+});

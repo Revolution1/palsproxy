@@ -1,0 +1,346 @@
+{
+  "schema_version": 1,
+  "records": [
+    {
+      "id": "npm:@bufbuild/protobuf@2.11.0",
+      "registry": "https://registry.npmjs.org/%40bufbuild%2Fprotobuf/2.11.0",
+      "git_head": "db9f9b8dcb6bbcd2b6661f776d098146aa5fe9f4",
+      "release_ref": "v2.11.0",
+      "package_integrity": "sha512-sBXGT13cpmPR5BMgHE6UEEfEaShh5Ror6rfN3yEK5si7QVrtZg8LEPQb0VVhiLRUslD2yLnXtnRzG035J/mZXQ==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/bufbuild/protobuf-es/db9f9b8dcb6bbcd2b6661f776d098146aa5fe9f4/LICENSE",
+          "sha256": "c04b4216f1cd4c5a4f7fb2f2a1b0ae70d847e9e0cac7c9dee9bf8cc03177c449",
+          "file": "c04b4216f1cd4c5a4f7fb2f2a1b0ae70d847e9e0cac7c9dee9bf8cc03177c449.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/bufbuild/protobuf-es/db9f9b8dcb6bbcd2b6661f776d098146aa5fe9f4/packages/protobuf/src/wire/varint.ts",
+          "sha256": "0e952cb110ff6944789fbe47c25b38819a3866c04c7c5cbea8d0c0d8f3a92f0e",
+          "file": "0e952cb110ff6944789fbe47c25b38819a3866c04c7c5cbea8d0c0d8f3a92f0e.txt",
+          "extraction": "Verbatim leading BSD-3-Clause comment, lines 1-32",
+          "source_sha256": "afbc1944b4641a57cd26cb36e127a8ce20481046d239f26dd04df210c0d3d47c"
+        }
+      ]
+    },
+    {
+      "id": "npm:@cloudflare/kv-asset-handler@0.5.0",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fkv-asset-handler/0.5.0",
+      "git_head": "47cf644ab0e22ee2e429f19dd7ca4e84955be59b",
+      "release_ref": "@cloudflare/kv-asset-handler@0.5.0",
+      "package_integrity": "sha512-jxQYkj8dSIzc0cD6cMMNdOc1UVjqSqu8BZdor5s8cGjW2I8BjODt/kWPVdY+u9zj3ms75Q5qaZgnxUad83+eAg==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/47cf644ab0e22ee2e429f19dd7ca4e84955be59b/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/47cf644ab0e22ee2e429f19dd7ca4e84955be59b/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:@cloudflare/unenv-preset@2.16.2",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Funenv-preset/2.16.2",
+      "git_head": "6e7712725698df46db9ec25ac738dd155ff8d39e",
+      "release_ref": "@cloudflare/unenv-preset@2.16.2",
+      "package_integrity": "sha512-JBP1+Z7ZSNG/d4mRP+y8VC5dka3tZVMLEZRvS+rzQ4DGV1EoxRFQckcJTTkXbHSQiTj0DtNI01Zwb/V2fX0mvQ==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/6e7712725698df46db9ec25ac738dd155ff8d39e/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/6e7712725698df46db9ec25ac738dd155ff8d39e/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:@cloudflare/workerd-darwin-arm64@1.20260730.1",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fworkerd-darwin-arm64/1.20260730.1",
+      "git_head": "26b5461b7dcc640bb16072f1ba6f2c6df82572ba",
+      "package_integrity": "sha512-SBHKntPkKvNPgaCrTe99xC1CAl8ygJDzlYfK0LbuJ1muKadIw35WnhO0wu894fKBtllsVQdNzDLee+cm0ppLSQ==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/26b5461b7dcc640bb16072f1ba6f2c6df82572ba/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:@cloudflare/workerd-darwin-arm64@1.20261023.1",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fworkerd-darwin-arm64/1.20261023.1",
+      "git_head": "7caf6dee5bfe9af1b7710ddf66222900007af080",
+      "package_integrity": "sha512-5e79fHgabdDD8EgmjOhJ1S+xMsf6DbC7fL7IgTBizMnzOp0P2isDn7pYmUxI9AJZE9FVQ4RUilH/I36YNg+GQQ==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/7caf6dee5bfe9af1b7710ddf66222900007af080/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:@cloudflare/workers-types@5.20261028.1",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fworkers-types/5.20261028.1",
+      "git_head": "b986e5c477f552f4489469aac39a3ecf9ef2bc4c",
+      "package_integrity": "sha512-a0Ceo9MtNZej9s7iZAvYD0txFXlFb1le4rhJ+x4mrC02hsXy4T0RHCqpX1zEOnrI1504Ro8HwJQtKMh2/MVDCw==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/b986e5c477f552f4489469aac39a3ecf9ef2bc4c/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:@esbuild/darwin-arm64@0.28.2",
+      "registry": "https://registry.npmjs.org/%40esbuild%2Fdarwin-arm64/0.28.2",
+      "git_head": "609683d892977362a0f99026cb74b96263d728a9",
+      "package_integrity": "sha512-n4KqkOQrraxHJcgjM1RvwbigfQKIKJVpM7xp+KsxiyUSrRdIXnt73VhrPAx0fV44hgfmIVKjxMN9J1t5jySVkw==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/evanw/esbuild/609683d892977362a0f99026cb74b96263d728a9/LICENSE.md",
+          "sha256": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681",
+          "file": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:@rolldown/binding-darwin-arm64@1.2.15",
+      "registry": "https://registry.npmjs.org/%40rolldown%2Fbinding-darwin-arm64/1.2.15",
+      "git_head": "89d821ca07cf9ccd84dd92bd3f48af0f579ab21a",
+      "release_ref": "v1.2.15",
+      "package_integrity": "sha512-m2WuQ6r0B4OTYxyPpNLtXaMRbRDUbG8YQV2Q3KTdSSK8Th6KHCnC8jVCJt8bvYeSB5WivkkNbc85mKadaSdOxA==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/rolldown/rolldown/89d821ca07cf9ccd84dd92bd3f48af0f579ab21a/LICENSE",
+          "sha256": "23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734",
+          "file": "23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/rolldown/rolldown/89d821ca07cf9ccd84dd92bd3f48af0f579ab21a/THIRD-PARTY-LICENSE",
+          "sha256": "a877291d800ed43692f3f9ae09d8e01cc6f7293ad39d43896059c188ffbb8b7c",
+          "file": "a877291d800ed43692f3f9ae09d8e01cc6f7293ad39d43896059c188ffbb8b7c.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:miniflare@4.20260730.0",
+      "registry": "https://registry.npmjs.org/miniflare/4.20260730.0",
+      "git_head": "96fd16f0e06e82eb99001c70e4935e992e69cb87",
+      "release_ref": "miniflare@4.20260730.0",
+      "package_integrity": "sha512-1Z9SB9r/o//80UA02Re3QhtcecSHAyAjf5EcKBfQVlQrCg7Miy79hl2PvtkwFLIaJ5rcrOPdDcRr577okwZPsg==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/96fd16f0e06e82eb99001c70e4935e992e69cb87/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/96fd16f0e06e82eb99001c70e4935e992e69cb87/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:miniflare@5.20261023.2-beta",
+      "registry": "https://registry.npmjs.org/miniflare/5.20261023.2-beta",
+      "git_head": "a09957ab53d871802993dda0dab73b5d0a7fdff1",
+      "release_ref": "miniflare@5.20261023.2-beta",
+      "package_integrity": "sha512-sXpZloQnIUe4raXXdwwqd2ioRHox9a/1B4nB2/p4JWKDwGuVgEK4DugCNgIeQf0iVuSgBItdYpodJe4iwY6SrQ==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/a09957ab53d871802993dda0dab73b5d0a7fdff1/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/a09957ab53d871802993dda0dab73b5d0a7fdff1/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:react-remove-scroll-bar@2.3.8",
+      "registry": "https://registry.npmjs.org/react-remove-scroll-bar/2.3.8",
+      "git_head": "8ca9ba5ea52de03308fe8ced94f7b159a44d28ff",
+      "package_integrity": "sha512-9r+yi9+mgU33AKcj6IbT9oRCO78WriSj6t/cF8DWBZJ9aOGPOTEDvdUDz1FwKim7QXWwmHqtdHnRJfhAxEG46Q==",
+      "verification": {
+        "method": "identical-distribution-code",
+        "published_git_head": "b3b1287aad81def2e2ae707274b74531b61ddbaf",
+        "package_tree_sha256": "d3182fafab6a80dd18443e4d55c99e0f8bf4e80d365955296f7778716ecfbe0c",
+        "evidence_file": "react-remove-scroll-bar-2.3.8-provenance.json",
+        "evidence_sha256": "c23415d8b54ab41c803d6612ac937d7b9528c3b520c6d188efe6334c7707e1df"
+      },
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/theKashey/react-remove-scroll-bar/8ca9ba5ea52de03308fe8ced94f7b159a44d28ff/LICENSE",
+          "sha256": "a79aae0c0f21990d9d963bb3c5a79cdcea9a46f8523ba55c58d7fe776b6ebc84",
+          "file": "a79aae0c0f21990d9d963bb3c5a79cdcea9a46f8523ba55c58d7fe776b6ebc84.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:workerd@1.20260730.1",
+      "registry": "https://registry.npmjs.org/workerd/1.20260730.1",
+      "git_head": "26b5461b7dcc640bb16072f1ba6f2c6df82572ba",
+      "package_integrity": "sha512-zmfNIjwYSWFY5chGBOjWtH3xAE7p97FTC6vR4Ep98290ho6AeAR/NVcBD274YCLEUYzqm8yxdtZlxMybU8a3jA==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/26b5461b7dcc640bb16072f1ba6f2c6df82572ba/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:workerd@1.20261023.1",
+      "registry": "https://registry.npmjs.org/workerd/1.20261023.1",
+      "git_head": "7caf6dee5bfe9af1b7710ddf66222900007af080",
+      "package_integrity": "sha512-NeofJFyaYNpqKpFRJW3ApuonaerPd6/JWlfTtLDYf2A6ygqrDEFnYgEXmc0hhOxqnJsSM+kXJN6VebPojzRrsg==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/7caf6dee5bfe9af1b7710ddf66222900007af080/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:wrangler@4.155.0",
+      "registry": "https://registry.npmjs.org/wrangler/4.155.0",
+      "git_head": "a09957ab53d871802993dda0dab73b5d0a7fdff1",
+      "release_ref": "wrangler@4.155.0",
+      "package_integrity": "sha512-gBKtAg2e0abQDvXPRQu611YMTd/cfAaJTOLAs/89tTxFxEeUyC260MRJRK+m3gLmQjDYWFwJv+ErwuJ/GuALpA==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/a09957ab53d871802993dda0dab73b5d0a7fdff1/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/a09957ab53d871802993dda0dab73b5d0a7fdff1/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:pg-types@2.2.0",
+      "registry": "https://registry.npmjs.org/pg-types/2.2.0",
+      "git_head": "d9d9dfb87eb50914043cbc178c301b7dd3b0c50d",
+      "release_ref": "v2.2.0",
+      "package_integrity": "sha512-qTAAlrEsl8s4OiEQY69wDvcMIdQN6wdz5ojQiOy6YRMuynxenON0O5oCpJI6lshc6scgAY8qvJ2On/p+CXY0GA==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/brianc/node-pg-types/d9d9dfb87eb50914043cbc178c301b7dd3b0c50d/README.md",
+          "sha256": "2c8a6e1b7782f0ca241792868af742f1c281c9661f59ec36c9acf40381c86645",
+          "file": "2c8a6e1b7782f0ca241792868af742f1c281c9661f59ec36c9acf40381c86645.txt",
+          "source_sha256": "ecda9bca71d3f0cee4e600d1dd2bef336213f39ef2e8fca6a1a1c1c8723f643a",
+          "extraction": "Verbatim README license section through EOF; published package README identical to pinned upstream."
+        }
+      ]
+    },
+    {
+      "id": "npm:pgpass@1.0.5",
+      "registry": "https://registry.npmjs.org/pgpass/1.0.5",
+      "git_head": "4230ed5e417ba6044ea7eb80b7c33db9ec301398",
+      "release_ref": "v1.0.5",
+      "package_integrity": "sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/hoegaarden/pgpass/4230ed5e417ba6044ea7eb80b7c33db9ec301398/README.md",
+          "sha256": "f660a02f22de943c8c28a93791e8571c67f9088be93226fd526842b586cb4db4",
+          "file": "f660a02f22de943c8c28a93791e8571c67f9088be93226fd526842b586cb4db4.txt",
+          "source_sha256": "62549909404b5a0dcb2b4b74c9a930baf8095dbcfa1543c4ffc79378acd22b57",
+          "extraction": "Verbatim README license section through EOF; published package README identical to pinned upstream."
+        }
+      ]
+    },
+    {
+      "id": "npm:@cloudflare/workerd-darwin-arm64@1.20261110.1",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fworkerd-darwin-arm64/1.20261110.1",
+      "git_head": "7303a1a93f226f1b784749e1be113b00f9033603",
+      "release_ref": "@cloudflare/workerd-darwin-arm64@1.20261110.1",
+      "package_integrity": "sha512-TFsn/t+wczWnWdm+ytlWe+xHEO9sDgfIBmtMo8OxujuS2DXCmGimiyvJHmuv+6+N9OhUb0dM+fveXJI9yjuzew==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/7303a1a93f226f1b784749e1be113b00f9033603/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:workerd@1.20261110.1",
+      "registry": "https://registry.npmjs.org/workerd/1.20261110.1",
+      "git_head": "7303a1a93f226f1b784749e1be113b00f9033603",
+      "release_ref": "workerd@1.20261110.1",
+      "package_integrity": "sha512-GKdtki7t19f16vegol8Iw5Dh0mnjHLuwLx8rlhTPvyRBEXM0Osl9eYexWAW8uZD7OMw4WKNq9yvENg5kPDUJ9w==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/7303a1a93f226f1b784749e1be113b00f9033603/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:miniflare@5.20261110.2-beta",
+      "registry": "https://registry.npmjs.org/miniflare/5.20261110.2-beta",
+      "git_head": "1e688baedfe8b61b091043832b438c362590953a",
+      "release_ref": "miniflare@5.20261110.2-beta",
+      "package_integrity": "sha512-vzUwcal5OtR/1nr5cmjCbZSrsR3QRA1cDnRUDVgET17HeDkdpQNG2QxeIkuHFLyszjdBqme59w8Nrrj4FkuFsQ==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/1e688baedfe8b61b091043832b438c362590953a/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/1e688baedfe8b61b091043832b438c362590953a/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:wrangler@4.161.0",
+      "registry": "https://registry.npmjs.org/wrangler/4.161.0",
+      "git_head": "1e688baedfe8b61b091043832b438c362590953a",
+      "release_ref": "wrangler@4.161.0",
+      "package_integrity": "sha512-yOHZUYEq9AP7vutWmkCADzCKAH9ynfvZdoKJRIGTzkiailf9/L+jhT7WRb+9p6jRDtuBXVFtCzLo7kGAcGw+pA==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/1e688baedfe8b61b091043832b438c362590953a/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/1e688baedfe8b61b091043832b438c362590953a/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ]
+    }
+  ],
+  "native_audits": [
+    {
+      "file": "sharp-native-provenance.json",
+      "sha256": "d8c6be7fd39ffa2415e6c3e6c765a3ca5d2b6455a02eb79c361be8e23745fd32",
+      "component_ids": [
+        "npm:@img/sharp-libvips-darwin-arm64@1.3.1",
+        "npm:@img/sharp-libvips-darwin-arm64@1.3.4"
+      ]
+    }
+  ]
+}

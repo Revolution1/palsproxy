@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import {
+  renderSubscription,
+  renderRedactedSubscription,
+  configurationContent,
+} from "../src/output.ts";
+import { recipeNodeRef, builtinRecipe } from "../src/recipe.ts";
+import { type RenderNode } from "../src/render.ts";
+const make = (node: unknown): RenderNode => ({
+  source_id: randomUUID(),
+  node_id: randomUUID(),
+  node: node as RenderNode["node"],
+});
+const base = {
+  name: "DIRECT,\n[Rule]= #",
+  server: "surge.invalid",
+  port: 443,
+  password: "private-secret",
+  udp: true,
+};
+const supported = [
+  { ...base, protocol: "ss", cipher: "aes-128-gcm" },
+  {
+    ...base,
+    protocol: "vmess",
+    password: randomUUID(),
+    security: "chacha20-poly1305",
+    sni: "tls.invalid",
+    network: "ws",
+    ws_path: "/friends?a=1,b=2",
+    ws_host: "host.invalid",
+    alpn: ["h2", "http/1.1"],
+  },
+  { ...base, protocol: "trojan", sni: "tls.invalid" },
+  { ...base, protocol: "anytls", sni: "tls.invalid" },
+  { ...base, protocol: "hysteria2", sni: "tls.invalid" },
+  { ...base, protocol: "socks", username: "user", password: "pass", tls: true },
+  {
+    ...base,
+    protocol: "http",
+    username: "user",
+    password: "pass",
+    tls: true,
+    sni: "tls.invalid",
+    udp: false,
+  },
+];
+test("Surge projects the Xboard protocol set, quoted values, verified TLS and stable names", () => {
+  const nodes = supported.map(make),
+    output = renderSubscription("surge", nodes);
+  for (const section of ["General", "Proxy", "Proxy Group", "Rule"])
+    assert(output.includes(`[${section}]`));
+  assert.equal(output.split("[Rule]").length, 2);
+  assert.match(output, /FINAL,G-default PalsProxy/);
+  assert.match(output, /ws-path="\/friends\?a=1,b=2"/);
+  assert.match(output, /encrypt-method=chacha20-ietf-poly1305/);
+  assert.match(output, /alpn="h2,http\/1.1"/);
+  assert.match(output, /socks5-tls, surge.invalid, 443, user, pass/);
+  assert.match(output, /https, surge.invalid, 443, user, pass/);
+  assert(!output.includes("skip-cert-verify=true"));
+  assert(!output.includes("external-controller"));
+  const preview = renderRedactedSubscription("surge", nodes);
+  for (const secret of [
+    "surge.invalid",
+    "tls.invalid",
+    "host.invalid",
+    "private-secret",
+  ])
+    assert(!preview.includes(secret));
+  assert.deepEqual(configurationContent("surge", output), {
+    target: "surge",
+    format: "conf",
+    conf: output,
+  });
+  const plan = builtinRecipe(nodes);
+  plan.nodes = plan.nodes.slice(0, 1);
+  plan.groups[0]!.members = [
+    { kind: "node", ref: recipeNodeRef(nodes[0]!) },
+    { kind: "builtin", name: "DIRECT" },
+  ];
+  plan.rules.unshift({
+    type: "DOMAIN-SUFFIX",
+    value: "example.com",
+    policy: { kind: "builtin", name: "DIRECT" },
+  });
+  const custom = renderSubscription("surge", nodes, plan, {
+    "mixed-port": 9000,
+    "log-level": "debug",
+  });
+  assert.match(custom, /http-listen = 127.0.0.1:9000/);
+  assert.match(custom, /socks5-listen = 127.0.0.1:9001/);
+  assert.match(custom, /loglevel = verbose/);
+  assert.match(custom, /DOMAIN-SUFFIX,example.com,DIRECT/);
+  assert(!custom.includes("vmess,"));
+});
+test("Surge rejects incompatible protocols, transports, UDP semantics and injection without dropping nodes", () => {
+  for (const node of [
+    { ...base, protocol: "vless", password: randomUUID(), security: "none" },
+    { ...supported[2], network: "ws", ws_path: "/" },
+    {
+      ...supported[1],
+      network: "grpc",
+      ws_path: undefined,
+      ws_host: undefined,
+      grpc_service_name: "pals",
+    },
+    { ...supported[4], obfs_enabled: true, obfs_password: "secret" },
+    { ...supported[4], ports: "443,8443" },
+    { ...supported[3], udp: false },
+    { ...supported[0], password: "bad\n[Rule]\nFINAL,DIRECT" },
+    { ...supported[0], password: 'unsupported"quote' },
+    { ...supported[1], ws_host: "a|Injected:yes" },
+    { ...supported[2], sni: "off" },
+  ])
+    assert.throws(() =>
+      renderSubscription("surge", [make(supported[0]), make(node)]),
+    );
+  assert.throws(() =>
+    renderSubscription("surge", [make(supported[0])], undefined, {
+      "log-level": "silent",
+    }),
+  );
+  const comma = renderSubscription("surge", [
+    make({ ...supported[0], password: "comma,secret" }),
+  ]);
+  assert.match(comma, /password="comma,secret"/);
+});
