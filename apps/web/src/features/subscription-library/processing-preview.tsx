@@ -55,16 +55,20 @@ export function ProcessingPreview({
 export function ProcessingTrial({
   input,
   disabled,
+  compact,
   onStart,
   onSuccess,
 }: {
   input: SubscriptionInput;
   disabled: boolean;
+  compact?: boolean;
   onStart?: () => void;
   onSuccess?: () => void;
 }) {
   const { t } = useTranslation();
-  const [target, setTarget] = useState<SubscriptionTarget>(input.target ?? "clash-meta");
+  const [target, setTarget] = useState<SubscriptionTarget>(
+    input.target ?? "clash-meta",
+  );
   const primary = input.template ?? input.script;
   const mutation = useMutation({
     onSuccess: () => onSuccess?.(),
@@ -76,7 +80,11 @@ export function ProcessingTrial({
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ inputs: input.inputs, target, routing: input.routing }),
+            body: JSON.stringify({
+              inputs: input.inputs,
+              target,
+              routing: input.routing,
+            }),
           },
         );
       return api(
@@ -89,15 +97,6 @@ export function ProcessingTrial({
             inputs: input.inputs,
             target,
             params: primary.params,
-            ...(input.template && input.script
-              ? {
-                  script: {
-                    recipe_id: input.script.recipe_id,
-                    version: input.script.version,
-                  },
-                  script_params: input.script.params,
-                }
-              : {}),
           }),
         },
       );
@@ -105,14 +104,16 @@ export function ProcessingTrial({
   });
   return (
     <div className="min-w-0 space-y-3">
-      <OutputFormat
-        value={target}
-        disabled={disabled || mutation.isPending}
-        onChange={(value) => {
-          setTarget(value);
-          mutation.reset();
-        }}
-      />
+      {!compact && (
+        <OutputFormat
+          value={target}
+          disabled={disabled || mutation.isPending}
+          onChange={(value) => {
+            setTarget(value);
+            mutation.reset();
+          }}
+        />
+      )}
       <Button
         type="button"
         variant="outline"

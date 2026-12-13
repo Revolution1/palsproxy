@@ -65,14 +65,14 @@ test("subscription creation uses a responsive summary and reveals invalid folded
       }),
     );
     const advanced = page.getByRole("button", {
-      name: en ? "Advanced options" : "高级选项",
+      name: en ? "Developer options" : "开发者选项",
       exact: true,
     });
     assert.equal(await advanced.getAttribute("aria-expanded"), "false");
     await activateWithKeyboard(advanced);
     await page
       .getByRole("button", {
-        name: en ? "Choose template" : "选择模板",
+        name: en ? "Change plan" : "更换方案",
         exact: true,
       })
       .waitFor();

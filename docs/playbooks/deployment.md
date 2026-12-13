@@ -11,7 +11,7 @@
 
 1. 核对 Git 工作区，保留无关改动；确定本轮代码、站点、Cloudflare 账号、Worker、D1、域名与 `APP_ORIGIN`。读取现有部署版本、触发器、绑定及功能开关作为回退基线。
 2. 使用 `apps/worker/wrangler.deploy.jsonc` 的真实配置；示例 ID/域名不可部署。不要读取或输出整份秘密文件。`wrangler whoami` 核对身份；登录失效由操作者执行 `wrangler login`，不能把工具认证失败误判为服务故障。
-3. 按当前用户决定核对套餐和脚本开关；2026-11-11用户已明确升级Paid，脚本仍关闭。不得自动变更套餐或将付费等同于脚本预算验收。不能从 `default_usage_model=standard` 或偶发成功推断 Paid/CPU 余量。
+3. 按当前用户决定核对套餐和脚本开关；2026-12-14 用户要求开启生产个人脚本。核对实际开关、capabilities.script_sdk_versions 和隔离预览。不得自动变更套餐或将付费等同于脚本预算验收。不能从 `default_usage_model=standard` 或偶发成功推断 Paid/CPU 余量。
 4. 新建资源、迁移和秘密操作须属于已授权范围。已有 D1 变更前确认供应商侧可恢复点、恢复方法和对应加密密钥；本地备份 CLI 不覆盖远程 D1。记录当前迁移，不硬编码历史总数。
 5. 部署包与许可检查见 [发布验收](release-verification.md)。缺口保留；既有范围内的限时验收不能被描述为完整公开发布。
 

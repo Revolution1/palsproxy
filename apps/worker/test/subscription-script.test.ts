@@ -85,6 +85,10 @@ for (const mode of ["legacy", "script", "combined"] as const)
         })),
       };
       const created = await f.request("/subscriptions", "alice", "POST", input);
+      if (mode !== "script") {
+        assert.equal(created.status, 400);
+        return;
+      }
       assert.equal(created.status, 201, await created.clone().text());
       const sub = (await created.json()) as any;
       assert.deepEqual(sub.script, input.script);
@@ -128,7 +132,6 @@ for (const mode of ["legacy", "script", "combined"] as const)
       };
       let output = await download();
       assert.equal(output.proxies.length, 2);
-      if (mode === "combined") assert.equal(output["mixed-port"], 7895);
       assert.equal(output["proxy-groups"][0].name, "G-main First");
       assert.equal(
         (
@@ -163,11 +166,7 @@ for (const mode of ["legacy", "script", "combined"] as const)
       const update = {
         ...input,
         inputs: [input.inputs[0]],
-        template:
-          mode === "legacy"
-            ? { recipe_id: recipe.id, version: 2 }
-            : input.template,
-        script: mode === "legacy" ? null : { recipe_id: recipe.id, version: 2 },
+        script: {recipe_id:recipe.id, version:2},
       };
       assert.equal(
         (

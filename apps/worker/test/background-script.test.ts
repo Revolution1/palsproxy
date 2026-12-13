@@ -30,10 +30,6 @@ test("existing background DO executes the same isolated script and produces the 
     name: "Filter",
     version: 1,
   });
-  const template = await create("/builtin-recipes/script-layout/copies", {
-    name: "Layout",
-    version: 1,
-  });
   const sub = await create("/subscriptions", {
     name: "Scheduled script",
     target: "clash-meta",
@@ -41,7 +37,6 @@ test("existing background DO executes the same isolated script and produces the 
       { source_id: source.id, required: true, selector: { mode: "all" } },
     ],
     script: { recipe_id: script.id, version: 1, params: { keyword: "Tokyo" } },
-    template: { recipe_id: template.id, version: 1 },
   });
   const path = `/subscriptions/${sub.id}/generations`;
   assert.equal(

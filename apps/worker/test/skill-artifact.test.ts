@@ -25,6 +25,6 @@ test("downloaded skill includes executable recipe example and discoverable SDK c
   const output=await preview.json();
   assert.equal(output.nodes.length,1);
   assert(recipePlanSchema.safeParse({sdk_version:"1",target:"clash-meta",nodes:output.nodes.map((n:any)=>({ref:n.ref})),groups:output.groups,rules:output.rules}).success);
-  const subscription=await f.request("/subscriptions","alice","POST",{name:"Skill subscription",target:"clash-meta",inputs,template:{recipe_id:recipe.id,version:1}});
+  const subscription=await f.request("/subscriptions","alice","POST",{name:"Skill subscription",target:"clash-meta",inputs,script:{recipe_id:recipe.id,version:1}});
   assert.equal(subscription.status,201);
 });

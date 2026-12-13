@@ -70,9 +70,9 @@ test("unconfirmed subscription creation retries the original request and opens i
     assert.equal(await name.isDisabled(), true);
     assert.equal(await name.inputValue(), "Recovery " + language);
     await page.getByRole("button", {
-      name: en ? "Advanced options" : "高级选项", exact: true,
+      name: en ? "Developer options" : "开发者选项", exact: true,
     }).click();
-    for (const label of en ? ["Choose template", "Choose script"] : ["选择模板", "选择脚本"]) {
+    for (const label of en ? ["Change plan"] : ["更换方案"]) {
       assert.equal(await page.getByRole("button", { name: label, exact: true }).isDisabled(), true);
     }
     assert.equal(

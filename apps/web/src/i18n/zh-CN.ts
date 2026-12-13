@@ -78,7 +78,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
         "从我指定的来源创建一份订阅。先确认当前可用客户端格式和来源权限，普通路径一次提交并生成默认链接。已有订阅先展示来源变更影响，等我确认再保存。链接通过安全方式交付。",
     },
     assets: {
-      title: "模板与脚本",
+      title: "分流方案库",
       permissions:
         "你可以用密钥上传个人脚本，用当前可用的来源试运行。检查结果后，可将脚本应用到自己的订阅。",
       prompt:
@@ -386,18 +386,18 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     kept: "保留的另一阶段",
     selectAction: "选择",
     open: "应用到订阅",
-    hint: "选择一个订阅，用这个固定版本替换对应处理阶段。先预览，再确认应用。",
+    hint: "选择订阅，预览新方案后确认替换。",
     choose: "选择目标订阅",
     empty: "还没有可选订阅。",
     select: "选择 {{name}}",
     target: "目标订阅：{{name}}",
     preserve:
-      "仅替换选中的模板或脚本。保留来源与筛选、另一处理阶段、原链接、暂停状态和成本记录。",
+      "新方案将替换当前方案。原链接、已选节点和暂停状态保持不变。",
     parameters:
       "更换资产或版本时，使用新版本的参数默认值；相同资产与版本保留原参数。可在下方调整。",
     preview: "预览待应用配置",
     previewHint:
-      "使用目标订阅当前的来源和筛选，连同另一处理阶段一起试运行。预览不保存、不预留分发名额；保存时会再次校验。",
+      "使用目标订阅当前的来源和筛选试运行。预览不保存、不预留分发名额；保存时会再次校验。",
     apply: "确认应用到订阅",
     confirm:
       "将预览过的处理配置应用到“{{name}}”？该订阅的所有链接后续获取时使用新配置；原链接与暂停状态不变。",
@@ -601,6 +601,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     ready: "当前没有订阅绑定且未共享。确认时将再次检查，防止并发使用。",
     uncertain: "删除结果尚未确认。再次确认会核对同一次请求，不会重复执行。",
   },
+  plans: {ai:"AI 服务",media:"流媒体",other:"其他服务",noMatch:"没有匹配节点，保存后将阻止此服务。",draftOnly:"仅供调试，依赖其他脚本，无法单独应用","title": "分流方案", "change": "更换方案", "hint": "选择一个方案。保存后替换当前方案，订阅链接和节点选择保持不变。", "restore": "恢复官方智能分流", "developer": "开发者选项", "versions": "版本与源码", "off": "此站点未启用个人脚本", "checking": "正在检查脚本支持", "empty": "还没有个人方案，可在分流方案库复制官方方案。"},
   recipeParameters: {
     choices: "可选值",
     defaultBehavior: "不传入时使用此版本默认值；无需重复填写。",
@@ -608,7 +609,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     integerRange: "整数 · {{min}} 至 {{max}}",
     numberRange: "数值 · {{min}} 至 {{max}}",
     lengthRange: "长度 · {{min}} 至 {{max}} 个字符",
-    title: "参数",
+    title: "方案设置",
     hint: "参数对应当前固定版本。重置使用该版本默认值，修改参数不会改变资产代码。",
     resetAll: "全部重置",
     reset: "重置",
@@ -677,7 +678,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   },
   subscriptionBindings: {
     advanced: "高级设置",
-    openAsset: "前往资产",
+    openAsset: "在方案库查看",
     previewContext: "试运行配置",
     previewHint:
       "使用这份订阅的来源、节点筛选与必需/可选设置测试所选版本。试运行不会保存修改或更新订阅链接，也不占用分发名额。",
@@ -1189,7 +1190,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     required: "必填",
     default: "默认值",
     noDefault: "未设置",
-    types: { string: "文本", number: "数值", boolean: "开关" },
+    types: { multiselect: "多选", string: "文本", number: "数值", boolean: "开关" },
   },
   recipes: {
     previewTitle: "使用我的来源试运行",
@@ -1198,7 +1199,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "最多选择 50 个来源，使用每个来源的全部节点，并要求所选来源全部可用。试运行不会应用更改或生成订阅。",
     noSources: "暂无可用来源，请先添加来源或请朋友分享。",
     selected: "已选来源：{{count}}",
-    run: "运行编排测试",
+    run: "预览分流结果",
     running: "正在测试编排…",
     clear: "清空选择",
     previewReady: "预览：{{nodes}} 个节点 · {{groups}} 个组 · {{rules}} 条规则",
@@ -1207,7 +1208,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     rule: "规则",
     target: "策略",
     previewSettings: "客户端设置：{{settings}}",
-    title: "模板与脚本",
+    title: "分流方案库",
     hint: "这里保存你的个人编排版本。通过 API 上传，在网页查看代码；已保存不代表已测试或已应用。",
     empty: "还没有编排。通过 API 上传第一个模板或脚本。",
     script: "JavaScript 脚本",
@@ -2398,7 +2399,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       subscription_link: "订阅链接",
       machine: "服务器",
       node: "节点",
-      recipe: "模板与脚本",
+      recipe: "分流方案库",
       group: "分组",
       member: "成员",
       account: "账户设置",
@@ -2435,7 +2436,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       subscription: "订阅",
       machine: "自建服务器",
       node: "自建节点",
-      recipe: "模板与脚本",
+      recipe: "分流方案库",
       group: "分组",
       member: "成员资料",
       api_key: "API Key",

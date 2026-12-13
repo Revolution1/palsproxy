@@ -185,7 +185,7 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
         reference = await demo.newPage();
       await reference.goto(process.env.PALSPROXY_DEMO_URL + "/#/recipes");
       await reference
-        .getByRole("heading", { name: "模板与脚本", exact: true })
+        .getByRole("heading", { name: "分流方案库", exact: true })
         .waitFor();
       await reference.screenshot({
         path: resolve(

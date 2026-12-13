@@ -135,7 +135,7 @@ test("built-in examples can be inspected, copied privately and tested in both la
       .check();
     await page
       .getByRole("button", {
-        name: en ? "Run recipe test" : "运行编排测试",
+        name: en ? "Preview routing" : "预览分流结果",
         exact: true,
       })
       .click();
@@ -161,7 +161,7 @@ test("built-in examples can be inspected, copied privately and tested in both la
         reference = await demo.newPage();
       await reference.goto(process.env.PALSPROXY_DEMO_URL + "/#/recipes");
       await reference
-        .getByRole("heading", { name: "模板与脚本", exact: true })
+        .getByRole("heading", { name: "分流方案库", exact: true })
         .waitFor();
       await reference.screenshot({
         path: resolve(

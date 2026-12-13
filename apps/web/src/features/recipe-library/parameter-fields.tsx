@@ -9,6 +9,9 @@ import {
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Button } from "../../components/ui/button";
+import { officialRouting, smartRoutingSchema } from "@palsproxy/contracts";
+import { RoutingPreferences } from "../subscription-library/smart-routing";
+import { Checkbox } from "../../components/ui/checkbox";
 import { SelectField } from "../../components/fields";
 
 /** Values belong to the parent's draft; defaults are displayed without saving overrides. */
@@ -29,6 +32,26 @@ export function ParameterFields({
   const unknown = Object.keys(value).filter(
     (name) => !Object.hasOwn(definitions, name),
   );
+  const smart =
+    Object.keys(definitions).length === officialRouting.services.length &&
+    officialRouting.services.every((key) => {
+      const field = definitions[key];
+      return (
+        field?.type === "string" &&
+        field.label === key &&
+        !field.required &&
+        field.default === undefined &&
+        JSON.stringify(field.enum) === JSON.stringify(officialRouting.regions)
+      );
+    })
+      ? smartRoutingSchema.safeParse(value)
+      : null;
+  const groups = new Map<string, string[]>();
+  for (const [name, field] of Object.entries(definitions)) {
+    const group = field.group ?? "";
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group)!.push(name);
+  }
   return (
     <section
       className="min-w-0 space-y-3 border-t pt-3"
@@ -46,9 +69,6 @@ export function ParameterFields({
           {t("recipeParameters.resetAll")}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
-        {t("recipeParameters.hint")}
-      </p>
       {!!unknown.length && (
         <div className="space-y-2 rounded-md border border-destructive/30 p-3">
           <p role="alert" className="text-sm text-destructive">
@@ -76,18 +96,31 @@ export function ParameterFields({
           </Button>
         </div>
       )}
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-        {Object.entries(definitions).map(([name, definition]) => (
-          <ParameterField
-            key={name}
-            name={name}
-            definition={definition}
-            value={value}
-            disabled={disabled}
-            onChange={onChange}
-          />
-        ))}
-      </div>
+      {smart?.success ? (
+        <RoutingPreferences
+          value={smart.data}
+          disabled={disabled}
+          onChange={(routing) => onChange(routing)}
+        />
+      ) : (
+        [...groups].map(([group, names]) => (
+          <fieldset key={group} className="min-w-0">
+            {group && <legend className="mb-3 font-medium">{group}</legend>}
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              {names.map((name) => (
+                <ParameterField
+                  key={name}
+                  name={name}
+                  definition={definitions[name]}
+                  value={value}
+                  disabled={disabled}
+                  onChange={onChange}
+                />
+              ))}
+            </div>
+          </fieldset>
+        ))
+      )}
     </section>
   );
 }
@@ -105,7 +138,7 @@ function ParameterField({
   disabled: boolean;
 }) {
   const id = useId(),
-    { t } = useTranslation();
+    { t, i18n } = useTranslation();
   const overridden = Object.hasOwn(value, name);
   const current = overridden ? value[name] : definition.default;
   let invalid = false;
@@ -117,7 +150,7 @@ function ParameterField({
   } catch {
     invalid = true;
   }
-  const set = (next: string | number | boolean) =>
+  const set = (next: RecipeParameters[string]) =>
     onChange({ ...value, [name]: next });
   const reset = () => {
     const next = { ...value };
@@ -138,12 +171,12 @@ function ParameterField({
           : String(current),
     );
   }, [current]);
-  const options =
-    definition.type === "boolean"
-      ? [false, true]
-      : definition.type === "string"
-        ? definition.enum
-        : undefined;
+  const options = definition.type === "string" ? definition.enum : undefined;
+  const regions =
+    definition.type === "string" && definition.control === "region"
+      ? new Intl.DisplayNames(i18n.language, { type: "region" })
+      : undefined;
+  const selected = Array.isArray(current) ? current : [];
   const attrs = {
     id,
     disabled,
@@ -162,6 +195,7 @@ function ParameterField({
           size="sm"
           variant="ghost"
           className="h-6 shrink-0 px-2 text-xs"
+          hidden={!overridden}
           disabled={disabled || !overridden}
           onClick={reset}
           aria-label={t("recipeParameters.resetField", {
@@ -171,7 +205,45 @@ function ParameterField({
           {t("recipeParameters.reset")}
         </Button>
       </div>
-      {options ? (
+      {definition.type === "multiselect" ? (
+        <div
+          className="flex flex-wrap gap-4"
+          role="group"
+          aria-label={definition.label}
+        >
+          {definition.enum.map((option) => (
+            <Label key={option}>
+              <Checkbox
+                disabled={disabled}
+                checked={selected.includes(option)}
+                onCheckedChange={(checked) =>
+                  set(
+                    checked
+                      ? [...selected, option]
+                      : selected.filter((item) => item !== option),
+                  )
+                }
+              />
+              {option}
+            </Label>
+          ))}
+        </div>
+      ) : definition.type === "boolean" ? (
+        <Label>
+          <Checkbox
+            {...attrs}
+            checked={current === undefined ? "indeterminate" : current === true}
+            onCheckedChange={(checked) => set(checked === true)}
+          />
+          {t(
+            current === undefined
+              ? "recipeParameters.choose"
+              : current
+                ? "recipeParameters.yes"
+                : "recipeParameters.no",
+          )}
+        </Label>
+      ) : options ? (
         <SelectField
           {...attrs}
           value={
@@ -180,17 +252,18 @@ function ParameterField({
               : String(options.indexOf(current as never))
           }
           onChange={(event) => {
+            if (event.target.value === "unset") return reset();
             const next = options[Number(event.target.value)];
             if (next !== undefined) set(next);
           }}
         >
-          <option value="unset" disabled>
+          <option value="unset" disabled={definition.required}>
             {t("recipeParameters.choose")}
           </option>
           {options.map((option, index) => (
             <option key={index} value={String(index)}>
-              {typeof option === "boolean"
-                ? t(option ? "recipeParameters.yes" : "recipeParameters.no")
+              {regions
+                ? regions.of(option) + " (" + option + ")"
                 : option || t("recipeParameters.empty")}
             </option>
           ))}
@@ -231,18 +304,7 @@ function ParameterField({
         {definition.description && (
           <p className="break-words">{definition.description}</p>
         )}
-        <p>
-          {t(
-            overridden
-              ? "recipeParameters.override"
-              : definition.default !== undefined
-                ? "recipeParameters.default"
-                : definition.required
-                  ? "recipeParameters.required"
-                  : "recipeParameters.optional",
-          )}
-        </p>
-        <ParameterConstraints definition={definition} />
+        {invalid && <ParameterConstraints definition={definition} />}
         {invalid && (
           <p className="text-destructive">{t("recipeParameters.invalid")}</p>
         )}

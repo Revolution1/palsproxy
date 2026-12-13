@@ -6,7 +6,7 @@ import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 
 test("smart routing preferences survive a reload and update the same subscription link", async (t) => {
   const origin = "http://127.0.0.1:18872";
-  const f = await circleFixture(t, { runtime: true, origin });
+  const f = await circleFixture(t, { runtime: true, origin, scriptExecution:true });
   const source = await f.request("/sources", "alice", "POST", {
     name: "Smart exits",
     kind: "manual",
@@ -20,6 +20,8 @@ test("smart routing preferences survive a reload and update the same subscriptio
     })),
   });
   assert.equal(source.status, 201);
+  const copy = await f.request("/builtin-recipes/select-all/copies","alice","POST",{name:"All nodes",version:1});
+  assert.equal(copy.status,201);
   const browser = await launchBrowser();
   t.after(() => browser.close());
   for (const lang of ["zh-CN", "en"]) {
@@ -45,6 +47,22 @@ test("smart routing preferences survive a reload and update the same subscriptio
       .getByRole("link", { name: en ? /Open your new script/ : /打开个人脚本/ })
       .waitFor();
     assert.ok(page.url().endsWith("/subscriptions/new"));
+    const change=action(en?"Change plan":"更换方案");
+    await change.click();
+    const picker=page.getByRole("dialog");
+    await picker.getByRole("button",{name:/All nodes/}).click();
+    await page.getByText(/All nodes ·/).waitFor();
+    await change.click();
+    await picker.getByRole("button",{name:/JavaScript/}).first().click();
+    await page.getByRole("combobox",{name:"Netflix",exact:true}).click();
+    await page.getByRole("option",{name:/\(JP\)/}).click();
+    assert.equal(await page.getByText(/All nodes ·/).count(),0);
+    const response=page.waitForResponse((r:any)=>r.url().endsWith("/versions/1/preview"));
+    await action(en?"Preview routing":"预览分流结果").click();
+    assert.equal((await response).status(),200);
+    if(process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"custom-plan-"+lang+".png"),animations:"disabled"});
+    await action(en?"Restore smart routing":"恢复官方智能分流").click();
     await action(en ? "Configure parameters" : "配置参数").click();
     const netflix = page.getByRole("combobox", {
       name: "Netflix",

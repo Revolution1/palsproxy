@@ -56,7 +56,7 @@ test("parameter definitions stay with fixed asset versions and feed real script/
   assert.ok(api.paths["/api/v1/recipes/{id}/versions/{version}/preview"].post.requestBody);
   const defaultBundle={...bundle,payload:{...bundle.payload,parameterDefinitions:{...bundle.payload.parameterDefinitions,label:{...bundle.payload.parameterDefinitions.label,required:false,default:"Default"}}}};
   const defaults=await (await f.request("/recipes","alice","POST",{name:"Default values",bundle:defaultBundle})).json();
-  const saved=await f.request("/subscriptions","alice","POST",{name:"Default parameter binding",target:"clash-meta",inputs,template:{recipe_id:template.id,version:1},script:{recipe_id:defaults.id,version:1}});
+  const saved=await f.request("/subscriptions","alice","POST",{name:"Default parameter binding",target:"clash-meta",inputs,script:{recipe_id:defaults.id,version:1}});
   assert.equal(saved.status,201,await saved.clone().text());
   const subscription=await saved.json();
   const link=await (await f.request(`/subscriptions/${subscription.id}/link`,"alice")).json();
@@ -64,9 +64,8 @@ test("parameter definitions stay with fixed asset versions and feed real script/
   assert.equal(download.status,200);
   const config=await download.text();
   assert(config.includes("v1-Default"));
-  assert(config.includes("mixed-port: 7894"));
   const update = {name:"Custom parameters",target:"clash-meta",inputs,
-    template:{recipe_id:template.id,version:1,params:{port:7901,lan:true}},
+    template:null,
     script:{recipe_id:defaults.id,version:1,params:{label:"Saved",prefix:"custom"}}};
   const subscriptionPath = `/subscriptions/${subscription.id}`;
   const put = (body:unknown, revision:number) => f.request(subscriptionPath,"alice","PUT",body,{"If-Match":JSON.stringify(String(revision))});
@@ -81,14 +80,11 @@ test("parameter definitions stay with fixed asset versions and feed real script/
   assert.deepEqual((await read()).template,update.template);
   assert.deepEqual((await read()).script,update.script);
   let rendered=await output();
-  assert(rendered.includes("mixed-port: 7901"));
   const generated=await f.request(subscriptionPath+"/configuration-preview","alice","POST",{});
   assert.equal(generated.status,200,await generated.clone().text());
   const generatedBody=await generated.json();
-  assert(generatedBody.yaml.includes("mixed-port: 7901"));
   assert(generatedBody.yaml.includes("custom-Saved"));
   assert(!generatedBody.yaml.includes("synthetic-private"));
-  assert(rendered.includes("allow-lan: true"));
   assert(rendered.includes("custom-Saved"));
   const clone=await f.request(subscriptionPath+"/clone","alice","POST",{name:"Copied parameters"},{"If-Match":'"2"'});
   assert.equal(clone.status,201,await clone.clone().text());
@@ -106,11 +102,9 @@ test("parameter definitions stay with fixed asset versions and feed real script/
   assert.deepEqual((await read()).script,update.script);
   assert((await output()).includes("custom-Saved"));
   // Empty overrides reset to this pinned version's defaults, not the latest version.
-  assert.equal((await put({...update,template:{...update.template,params:{}},script:{...update.script,params:{}}},3)).status,200);
+  assert.equal((await put({...update,script:{...update.script,params:{}}},3)).status,200);
   rendered=await output();
   assert(rendered.includes("v1-Default"));
-  assert(rendered.includes("mixed-port: 7894"));
-  assert(rendered.includes("allow-lan: false"));
   assert.deepEqual((await read()).script.params,{});
   assert.equal((await put({name:"Built in",target:"clash-meta",inputs,template:null,script:null},4)).status,200);
   assert.equal((await read()).script,null);

@@ -2,8 +2,8 @@ import { SourceSummary } from "./source-summary";
 import { OfficialScript } from "./official-script";
 import { RoutingPreferences } from "./smart-routing";
 import { useRoutingPreview } from "./routing-preview";
-import { ProcessingPreview } from "./processing-preview";
-import { ProcessingSummary } from "./processing-summary";
+import { ProcessingPreview, ProcessingTrial } from "./processing-preview";
+
 import { ChevronDown, Plus, Save } from "lucide-react";
 import { isUnconfirmedMutation } from "../../lib/api";
 import { SourcePicker } from "./source-picker";
@@ -64,9 +64,7 @@ export function SubscriptionEditor({
   const navigate = useNavigate();
   const [uncertain, setUncertain] = useState<SubscriptionInput | null>(null);
   const [search, setSearch] = useSearchParams();
-  const [openCreate, setOpenCreate] = useState(
-    !!(initial?.template || initial?.script),
-  );
+  const [openCreate, setOpenCreate] = useState(false);
   const advancedOpen = id
     ? search.has("advancedOpen")
       ? search.get("advancedOpen") === "1"
@@ -116,8 +114,7 @@ export function SubscriptionEditor({
   const preview = useRoutingPreview(id, form.watch());
   const template = form.watch("template"),
     inputs = form.watch("inputs");
-  const setTemplate = (value: SubscriptionInput["template"]) =>
-    form.setValue("template", value, { shouldDirty: true });
+  const script = form.watch("script");
   const setInputs = (
     update: OutputInputs | ((previous: OutputInputs) => OutputInputs),
   ) =>
@@ -316,17 +313,35 @@ export function SubscriptionEditor({
             />
           )}
         </section>
-        {id &&
-          (!template && !form.watch("script") ? (
-            <section className="panel min-w-0 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2>{t("detail.routing")}</h2>
-                <ProcessingSummary value={form.watch()} />
-              </div>
+        <section className="panel min-w-0 space-y-4">
+          <TemplatePicker
+            value={template ?? script ?? null}
+            selectedKind={template ? "template" : script ? "script" : undefined}
+            disabled={fieldsDisabled}
+            onChange={(binding, kind) => {
+              form.setValue("template", kind === "template" ? binding : null, {
+                shouldDirty: true,
+              });
+              form.setValue("script", kind === "script" ? binding : null, {
+                shouldDirty: true,
+              });
+            }}
+          />
+          <FieldError invalid={form.formState.errors.template} />
+          <FieldError invalid={form.formState.errors.script} />
+          {!template && !script && (
+            <>
+              <OfficialScript
+                configure={
+                  id
+                    ? undefined
+                    : () => document.getElementById("routing-openai")?.focus()
+                }
+              />
               <RoutingPreferences
                 value={form.watch("routing")}
                 disabled={fieldsDisabled}
-                detail
+                detail={!!id}
                 preview={preview.data}
                 onChange={(value) =>
                   form.setValue("routing", value, { shouldDirty: true })
@@ -344,26 +359,17 @@ export function SubscriptionEditor({
                   </Button>
                 </div>
               )}
-            </section>
-          ) : (
-            <section className="panel">
-              <h2>{t("subscriptionOverview.processing")}</h2>
-              <ProcessingSummary value={form.watch()} />
-              <p>{t("detail.custom")}</p>
-            </section>
-          ))}
-        {!id && !template && !form.watch("script") && (
-          <OfficialScript
-            configure={() => {
-              setAdvancedOpen(true);
-              requestAnimationFrame(() => {
-                const field = document.getElementById("routing-openai");
-                field?.focus({ preventScroll: true });
-                field?.closest("fieldset")?.scrollIntoView({ block: "center" });
-              });
-            }}
-          />
-        )}
+            </>
+          )}
+          {(!advancedOpen || !saved) && inputs.length > 0 && (
+            <ProcessingTrial
+              compact
+              key={JSON.stringify(form.watch())}
+              input={form.watch()}
+              disabled={fieldsDisabled || state.stale}
+            />
+          )}
+        </section>
         <Collapsible
           id="subscription-advanced"
           className={id ? "panel min-w-0 scroll-mt-20" : "min-w-0"}
@@ -376,11 +382,7 @@ export function SubscriptionEditor({
               variant="ghost"
               className={id ? "w-full justify-between" : ""}
             >
-              {t(
-                id
-                  ? "subscriptionBindings.advanced"
-                  : "subscriptionCreate.advanced",
-              )}
+              {t("plans.developer")}
               <ChevronDown
                 aria-hidden="true"
                 className={advancedOpen ? "rotate-180" : ""}
@@ -388,50 +390,11 @@ export function SubscriptionEditor({
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="space-y-4 pt-3">
-            {(template || form.watch("script")) && (
-              <p className="text-sm text-muted-foreground">
-                <ProcessingSummary value={form.watch()} />
-              </p>
-            )}
-            {id && !template && !form.watch("script") && <OfficialScript />}
-            {!id && !template && !form.watch("script") && (
-              <RoutingPreferences
-                value={form.watch("routing")}
-                disabled={fieldsDisabled}
-                onChange={(value) =>
-                  form.setValue("routing", value, { shouldDirty: true })
-                }
-              />
-            )}
             <SourceAliasFields
               inputs={inputs}
               onChange={setInputs}
               disabled={fieldsDisabled}
             />
-            <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
-              <div className="min-w-0 space-y-2">
-                <TemplatePicker
-                  value={template ?? null}
-                  onChange={setTemplate}
-                  disabled={fieldsDisabled}
-                />
-                <FieldError invalid={form.formState.errors.template} />
-              </div>
-              <div className="min-w-0 space-y-2">
-                <TemplatePicker
-                  kind="script"
-                  value={form.watch("script") ?? null}
-                  onChange={(value) =>
-                    form.setValue("script", value, { shouldDirty: true })
-                  }
-                  disabled={fieldsDisabled}
-                />
-                <FieldError invalid={form.formState.errors.script} />
-              </div>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {t("subscriptionBindings.hint")}
-            </p>
             {saved && (
               <ProcessingPreview
                 saved={saved}

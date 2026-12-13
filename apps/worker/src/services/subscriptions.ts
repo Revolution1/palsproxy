@@ -107,28 +107,13 @@ export class SubscriptionService {
       managed: prepared.managed,
       recipes: [],
     };
-    const template = result.data.template
-      ? await new RecipeService(this.env, this.p).read(
-          result.data.template.recipe_id,
-          result.data.template.version,
-        )
+    const binding = result.data.template ?? result.data.script;
+    const primary = binding
+      ? await new RecipeService(this.env, this.p).read(binding.recipe_id, binding.version)
       : undefined;
-    const script = result.data.script
-      ? await new RecipeService(this.env, this.p).read(
-          result.data.script.recipe_id,
-          result.data.script.version,
-        )
-      : undefined;
-    if (script && script.kind !== "script")
-      throw new AppError(
-        "invalid_recipe_template",
-        400,
-        "处理脚本必须绑定脚本资产。",
-      );
-    const primary = template ?? script;
-    for (const binding of [result.data.template, result.data.script]) {
-      if (binding) checks.recipes.push({ recipe_id: binding.recipe_id, version: binding.version });
-    }
+    if (primary && primary.kind !== (result.data.script ? "script" : "template"))
+      throw new AppError("invalid_recipe_template", 400, "所选方案类型与内容不符。");
+    if (binding) checks.recipes.push({ recipe_id: binding.recipe_id, version: binding.version });
     const targets = result.data.target ? [result.data.target] : subscriptionTargetSchema.options;
     let validated: { target: (typeof targets)[number]; nodes: typeof prepared.nodes; processing: unknown } | undefined;
     let firstFailure: unknown;
@@ -144,9 +129,8 @@ export class SubscriptionService {
               this.env,
               primary.bundle.payload,
               nodes,
-              template ? script?.bundle.payload : undefined,
-              (result.data.template ?? result.data.script)?.params,
-              result.data.script?.params,
+              undefined,
+              binding?.params,
             )
           : undefined;
         renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, result.data.routing), compiled?.settings);
@@ -314,11 +298,11 @@ export class SubscriptionService {
         ...input,
         routing: input.routing ?? readRouting(existing),
         script:
-          input.script === undefined
+          input.script === undefined && !input.template
             ? subscriptionBinding(existing, "script")
             : input.script,
         template:
-          input.template === undefined
+          input.template === undefined && !input.script
             ? subscriptionBinding(existing, "template")
             : input.template,
       });

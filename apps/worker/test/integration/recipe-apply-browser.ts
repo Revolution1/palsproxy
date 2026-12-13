@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { circleFixture } from "../fixtures/circle.ts";
 
 
-test("asset application previews both stages, cancels safely, invalidates changed parameters and preserves subscription settings", async (t) => {
+test("applying a template replaces the script, cancels safely, invalidates changed parameters and preserves subscription settings", async (t) => {
   const origin = "http://127.0.0.1:18879",
     f = await circleFixture(t, {
       runtime: true,
@@ -56,14 +56,11 @@ test("asset application previews both stages, cancels safely, invalidates change
         port: { type: "number", label: "Port", default: 7894 },
       },
       source: JSON.stringify({
-        schema_version: 2,
+        schema_version: 1,
         base: {},
         parameter_bindings: { "mixed-port": "port" },
-        bindings: {
-          nodes: "script.nodes",
-          groups: "script.groups",
-          rules: "script.rules",
-        },
+        groups: [{id:"main",name:"Daily",type:"select",members:[{kind:"nodes"}]}],
+        rules: [{type:"MATCH",policy:{kind:"group",id:"main"}}],
       }),
     },
   };
@@ -95,7 +92,6 @@ test("asset application previews both stages, cancels safely, invalidates change
         inputs: [
           { source_id: source.id, required: true, selector: { mode: "all" } },
         ],
-        template: { recipe_id: asset.id, version: 1, params: { port: 7902 } },
         script: {
           recipe_id: script.id,
           version: 1,
@@ -177,7 +173,7 @@ test("asset application previews both stages, cancels safely, invalidates change
       "7894",
     );
     const run = page.getByRole("button", {
-      name: en ? "Run recipe test" : "运行编排测试",
+      name: en ? "Preview routing" : "预览分流结果",
       exact: true,
     });
     await activateWithKeyboard(run);
@@ -246,8 +242,8 @@ test("asset application previews both stages, cancels safely, invalidates change
       version: 2,
       params: { port: 7910 },
     });
+    assert.equal(after.script,null);
     for (const field of [
-      "script",
       "inputs",
       "name",
       "status",
@@ -275,7 +271,7 @@ test("asset application previews both stages, cancels safely, invalidates change
           `/#/recipes/${asset.id}/versions/1/apply?subscription=${created.id}`,
       );
       await activateWithKeyboard(
-        page.getByRole("button", { name: "Run recipe test", exact: true }),
+        page.getByRole("button", { name: "Preview routing", exact: true }),
       );
       await page.waitForFunction(() =>
         [...document.querySelectorAll("button")].some(
@@ -337,12 +333,12 @@ test("asset application previews both stages, cancels safely, invalidates change
             .getByRole("button", { name: "Discard and leave", exact: true }),
         );
         await page
-          .getByRole("button", { name: "Run recipe test", exact: true })
+          .getByRole("button", { name: "Preview routing", exact: true })
           .waitFor();
       };
       await reload();
       await activateWithKeyboard(
-        page.getByRole("button", { name: "Run recipe test", exact: true }),
+        page.getByRole("button", { name: "Preview routing", exact: true }),
       );
       await page.waitForFunction(() =>
         [...document.querySelectorAll("button")].some(
@@ -424,7 +420,6 @@ test("asset application previews both stages, cancels safely, invalidates change
         target: "clash-meta",
         inputs: [{ source_id: source.id, required: true, selector: { mode: "all" } }],
         template: { recipe_id: asset.id, version: 1, params: { port: 7902 } },
-        script: { recipe_id: script.id, version: 1, params: { label: "My group" } },
       });
       assert.equal(queued.status, 201, await queued.clone().text());
       pending.push(await queued.json());

@@ -39,15 +39,14 @@ test("members choose a script, save a subscription and see its processing mode i
     await page.goto(origin + "/#/subscriptions/new");
     await page.getByRole("textbox", { name: en ? "Subscription name" : "订阅名称", exact: true }).fill("Script " + lang);
     await page.getByRole("checkbox", { name: /Binding source/ }).check();
-    await page.getByRole("button", { name: en ? "Advanced options" : "高级选项", exact: true }).click();
-    await page.getByRole("button", { name: en ? "Choose script" : "选择脚本", exact: true }).click();
+    await page.getByRole("button", { name: en ? "Change plan" : "更换方案", exact: true }).click();
     await page.getByRole("button", { name: /My processing/ }).click();
+    await page.getByRole("button", {name:en?"Versions and source":"版本与源码"}).click();
     await page.getByRole("button", { name: en ? "Previous version" : "上一版本", exact: true }).click();
-    await page.getByRole("button", { name: en ? "Saved source code" : "已保存的源代码", exact: true }).click();
     const code = page.locator("pre code");
     await code.waitFor({ state: "visible" });
     assert.equal(await code.textContent(), version.bundle.payload.source);
-    await page.getByText(en ? "Custom script" : "自定义脚本", { exact: true }).waitFor();
+    await page.getByRole("button", { name: en ? "Restore smart routing" : "恢复官方智能分流" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await page.evaluate(() => window.scrollTo(0, 0));
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
@@ -64,16 +63,17 @@ test("members choose a script, save a subscription and see its processing mode i
     assert.equal(controlResponse.status, 201);
     const control = await controlResponse.json();
 
-    await page.getByText(en ? "Custom script" : "自定义脚本", { exact: true }).waitFor();
+    await page.getByRole("button", { name: en ? "Restore smart routing" : "恢复官方智能分流" }).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({ path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `script-binding-overview-${lang}.png`), fullPage: true, animations: "disabled" });
     const oldLink = await (await f.request(`/subscriptions/${id}/link`, "alice")).json();
-    await page.getByRole("button", { name: en ? "Advanced settings" : "高级设置", exact: true }).click();
+    await page.getByRole("button", { name: en ? "Developer options" : "开发者选项", exact: true }).click();
     await page.reload();
+    await page.getByRole("button", {name:en?"Versions and source":"版本与源码"}).click();
     await page.getByRole("button", { name: en ? "Next version" : "下一版本", exact: true }).click();
     const trial = page.waitForResponse((response: any) => response.url().endsWith(`/recipes/${script.id}/versions/2/preview`));
-    await page.getByRole("button", { name: en ? "Run recipe test" : "运行编排测试", exact: true }).click();
+    await page.getByRole("button", { name: en ? "Preview routing" : "预览分流结果", exact: true }).click();
     assert.equal((await trial).status(), 200);
     await page.getByText(en ? "Preview: Nodes 1 · Groups 1 · Rules 1" : "预览：1 个节点 · 1 个组 · 1 条规则", { exact: true }).waitFor();
     await page.getByRole("button", { name: en ? "View processing details" : "查看处理明细", exact: true }).click();
@@ -89,14 +89,13 @@ test("members choose a script, save a subscription and see its processing mode i
     await page.getByRole("option", { name: en ? "Currently saved configuration" : "当前已保存配置", exact: true }).click();
     assert.equal(await page.getByText(en ? "Preview: Nodes 1 · Groups 1 · Rules 1" : "预览：1 个节点 · 1 个组 · 1 条规则", { exact: true }).count(), 0);
     const savedTrial = page.waitForResponse((response: any) => response.url().endsWith(`/recipes/${script.id}/versions/1/preview`));
-    await page.getByRole("button", { name: en ? "Run recipe test" : "运行编排测试", exact: true }).click();
+    await page.getByRole("button", { name: en ? "Preview routing" : "预览分流结果", exact: true }).click();
     assert.equal((await savedTrial).status(), 200);
     await page.getByRole("combobox", { name: en ? "Preview configuration" : "试运行配置" }).click();
     await page.getByRole("option", { name: en ? "Unsaved changes" : "未保存修改", exact: true }).click();
-    await page.getByRole("link", { name: en ? "Open asset" : "前往资产", exact: true }).click();
+    await page.getByRole("link", { name: en ? "View in library" : "在方案库查看", exact: true }).click();
     await page.getByRole("alertdialog").waitFor();
     await page.getByRole("button", { name: en ? "Keep editing" : "继续编辑", exact: true }).click();
-    await page.getByRole("button", { name: en ? "Saved source code" : "已保存的源代码", exact: true }).click();
     await page.locator("pre code").waitFor();
     await page.evaluate(() => window.scrollTo(0, 0));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -122,9 +121,9 @@ test("members choose a script, save a subscription and see its processing mode i
     for(const field of ["revision", "target", "format", "redacted", "distribution_checked", "yaml", "omitted"]) assert.deepEqual(keyPreview[field], uiPreview[field]);
 
     assert.equal((await (await f.request(`/subscriptions/${id}/link`, "alice")).json()).url, oldLink.url);
-    await page.getByRole("button", { name: en ? "No personal script" : "不使用个人脚本", exact: true }).click();
+    await page.getByRole("button", { name: en ? "Restore smart routing" : "恢复官方智能分流", exact: true }).click();
     const builtinTrial = page.waitForResponse((response: any) => response.url().endsWith("/subscriptions/preview"));
-    await page.getByRole("button", { name: en ? "Run recipe test" : "运行编排测试", exact: true }).click();
+    await page.getByRole("button", { name: en ? "Preview routing" : "预览分流结果", exact: true }).click();
     assert.equal((await builtinTrial).status(), 200);
     await page.getByText(en ? "Sources suggest different purposes. Set a personal rule to choose the route." : "来源建议的用途不同。可用个人规则指定线路。", { exact: true }).waitFor();
     await page.getByText("shared.example", { exact: true }).waitFor();

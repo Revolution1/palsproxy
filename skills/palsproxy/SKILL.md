@@ -25,7 +25,7 @@ Public node creation and updates accept connection settings, not member_ids; man
 
 Use the user's configured `PALSPROXY_BASE_URL`. For implemented circle and subscription operations, use `PALSPROXY_API_KEY`. Setup instead requires a separately provided deployment setup secret; never substitute it for a user key or search unrelated files for it. Never print the key or embed it in a script/template, URL, command argument, or chat. Send it only as a Bearer header to the configured instance; do not forward authentication through cross-origin redirects. Credentials must be provisioned by the user, not inferred from unrelated local files.
 
-For script/template work, first read [the bundled recipe guide](references/recipes.md). It contains a complete SDK example and explains standalone versus combined bindings; do not guess a Clash YAML or proxy-object return format.
+For script/template work, first read [the bundled recipe guide](references/recipes.md). It contains a complete SDK example and explains single-plan subscriptions and developer previewss; do not guess a Clash YAML or proxy-object return format.
 
 Before work, consult [the workflow reference](references/workflow.md), discover API capabilities, and use the instance's versioned OpenAPI contract. If discovery is unavailable, report that this deployment does not yet support the requested API workflow. Do not invent endpoint behavior.
 
@@ -57,7 +57,7 @@ Report IDs, status, diagnostics and next required action. Do not show full subsc
 
 模板真实数据试运行：previewRecipeVersion（POST /api/v1/recipes/{id}/versions/{version}/preview），body 为 {inputs}，inputs 与订阅来源选择相同（source_id、required、selector）。普通 Key 使用成员本人的编排和当前可用来源。接受已保存的结构化 JSON 模板。站点开启 SCRIPT_EXECUTION_ENABLED=true 后，也接受默认导出 async build(ctx) 的 JavaScript，ctx 含 sdkVersion、target、nodes(ref/name/protocol)。返回值遵循 RecipePlan。执行预算包括 32 MiB WASM 硬上限、中断及 Promise 作业各 1000 次。script_busy 返回 503、Retry-After=1，可退避重试，recipe_script_failed 需修改代码或输入。返回 state=preview，只含安全节点引用/名称、组、规则及省略原因；distribution_checked=false 表示没有预留或验证 IP 分发名额，不保证下载时仍可用。结果使用安全节点摘要，试运行结束会复核权限。权限变化时重新读取输入后重试。 正文可通过 target 选择 clash-meta、sing-box 或 surge。试运行按该格式检查配置，incompatible 返回脱敏排除对象。
 
-订阅模板绑定：createSubscription/updateSubscription 可传 template:{recipe_id,version}，支持本人 JSON 模板或 JavaScript 的固定版本。脚本要求站点开启执行开关。创建省略表示内置合并；更新省略保留原绑定；null 解除绑定。上传新版本不会自动升级订阅。绑定或升级时检查资产属于本人、版本存在且所选来源当前可用。保存会验证模板，实际下载还会进行动态名额裁剪和重新渲染；不能把试运行成功当成下载保证。template 字段沿用既有 API 名称，其 recipe_id 也可引用脚本。下载会在名额准入后使用获准节点重新执行脚本。详见 [订阅文档](docs/subscriptions.md) 和 [脚本指南](references/recipes.md)。
+订阅使用单一分流方案。JSON 模板使用 template:{recipe_id,version}，JavaScript 使用 script:{recipe_id,version}，不可同时指定。创建时省略两者使用官方智能分流，更新时省略两者保留已选方案，两者都传 null 恢复官方方案。个人脚本需要 capabilities.script_sdk_versions 包含 "1"。升级前检查版本和用户授权。下载会在名额准入后使用获准节点重新执行脚本。详见 [订阅文档](docs/subscriptions.md) 和 [脚本指南](references/recipes.md)。
 
 以下本地检查命令需要完整 PalsProxy 仓库及已安装依赖；下载的 skill 本身不是 SDK 安装包。没有仓库时使用线上 preview API，勿运行未隔离的替代执行器。
 
@@ -161,13 +161,13 @@ listActivity 可用 object/resource_id/from/to 筛选本人事件，from 包含�
 
 同步终态记录使用任务 UUID 作为事件 id，resource_id 仍是来源 ID；按 resource_id 筛选来源全部操作，再按事件 id 定位任务。error_code 仅在当前有权读取该来源时返回，否则为 null；不得据此推断其他来源的状态。失败后先读取来源当前同步状态，确认配置或授权问题，再显式请求刷新，不能把历史失败当作当前失败或自动无限重试。
 
-组合试运行可对 schema_version=2 草案绑定模板调用 POST /recipes/{id}/versions/{version}/preview，body 为 {inputs,script:{recipe_id,version}}。需要两个资产和所有输入来源的读取权限。响应只含脱敏预览且 distribution_checked=false，不代表已应用或可分发。该模板绑定 script.nodes/script.groups/script.rules，不能把任意原生配置直接上传后期望透传。订阅已支持 template/script 分别固定版本，普通更新省略字段保留绑定、显式 null 清除；绑定可包含 params，省略整个绑定保留原参数；传 params={} 重置为该固定版本默认值。
+仅用于调试、不支持订阅绑定的组合试运行可对 schema_version=2 草案绑定模板调用 POST /recipes/{id}/versions/{version}/preview，body 为 {inputs,script:{recipe_id,version}}。需要两个资产和所有输入来源的读取权限。响应只含脱敏预览且 distribution_checked=false，不代表已应用或可分发。该模板绑定 script.nodes/script.groups/script.rules，不能把任意原生配置直接上传后期望透传。订阅已支持 template/script 分别固定版本，普通更新省略字段保留绑定、显式 null 清除；绑定可包含 params，省略整个绑定保留原参数；传 params={} 重置为该固定版本默认值。
 
 内置处理使用 previewBuiltinSubscription（POST /api/v1/subscriptions/preview），body 为 {inputs}，沿用订阅 inputs 的节点筛选、输出别名和 required 设置。有效成员会话或 Key 可直接用当前可见的来源试运行，无需先创建订阅。不得传入 template/script；自定义处理使用上述资产版本接口。结果不含连接凭证、不保存订阅、不预留 IP 名额，distribution_checked=false。可选来源不可用见 omitted；必需来源不可用返回错误。试运行后若要应用，仍须显式调用创建或版本化更新订阅 API，并按最新权限重新校验。
 
 试运行 diagnostics 是授权和筛选后的候选节点与本次输出之间的比较，包含 candidate_count/output_count、removed 安全节点信息、renamed 的 before/after 名称。不要解释成相对已保存订阅的历史增减，也不要将未纳入输出解释成节点离线或猜测脚本过滤原因。omitted 表示整个可选来源被跳过；source_unavailable 不区分不存在与失权。名称只能用当前授权读取结果，读取失败不得沿用缓存私有名称。
 
-参数定义放在上传 payload.parameterDefinitions，随源码版本加密保存。资产版本 preview 可传 params；组合模板另传 script_params，对应 script 指定版本。只使用受限 string/number/boolean 定义（含默认值、必填、枚举及边界），不传任意 JSON Schema/远程引用。模板 source 中 parameter_bindings 当前仅能将参数名绑定到 mixed-port/allow-lan/log-level。参数错误返回 invalid_recipe_parameters 或输入格式错误，不自动降级到默认配置。订阅 template/script 绑定均可包含 params，自定义值经保存校验后用于下载；复制保留绑定和值。组合 preview 的 script 仅传 recipe_id/version，值单独放在 script_params，不把订阅绑定对象原样传入。不要将预览成功报告成参数已应用，仍须显式保存。参数不是秘密存储，不要传入凭证。
+参数定义放在上传 payload.parameterDefinitions，随源码版本加密保存。资产版本 preview 可传 params；组合模板另传 script_params，对应 script 指定版本。支持 group 分组、字符串枚举 control:"region" 和受限 string/number/boolean/multiselect 定义（含默认值、必填、枚举及边界），不传任意 JSON Schema/远程引用。模板 source 中 parameter_bindings 当前仅能将参数名绑定到 mixed-port/allow-lan/log-level。参数错误返回 invalid_recipe_parameters 或输入格式错误，不自动降级到默认配置。订阅 template/script 绑定均可包含 params，自定义值经保存校验后用于下载；复制保留绑定和值。组合 preview 的 script 仅传 recipe_id/version，值单独放在 script_params，不把订阅绑定对象原样传入。不要将预览成功报告成参数已应用，仍须显式保存。参数不是秘密存储，不要传入凭证。
 
 
 查看脱敏配置使用 previewSubscriptionConfiguration：POST /api/v1/subscriptions/{id}/configuration-preview，body 可指定 target（clash-meta、sing-box 或 surge）。省略时使用已保存的默认格式。使用当前成员的 Key 查看本人订阅，服务端核对所选来源、绑定资产及固定版本。返回 redacted=true、distribution_checked=false；连接地址、端口与密码是替代值，不能作为客户端配置交付。generated_at 是本次生成时间，revision 是当前订阅修订，不是历史资产版本。不会保存订阅或占用分发名额；不能请求 redacted=false。客户端可在同一订阅链接加 ?target=clash-meta、?target=sing-box 或 ?target=surge，同一凭证共用分发策略及计数。权限/版本冲突后先重新读取，不继续使用旧预览。 登录预览因协议不兼容而返回 409 时，查看 `error.incompatible` 中的排除节点名与协议，可更换 target。匿名下载错误不返回节点明细。
@@ -192,7 +192,7 @@ listRecipes 可按 kind=template/script 筛选，next_cursor 原样回传。列�
 
 发现 listRecipeVersions 后使用 GET /recipes/{id}/versions 按 next_cursor 遍历固定版本，latest_version 是最新上传而非已应用版本。每行 subscription_count 只统计该版本当前可读订阅（含暂停）。发现 listRecipeDependencies 后使用 GET /recipes/{id}/dependencies，可加 version 筛选，按 next_cursor 读取全部绑定。会话和普通 Key 均读取本人依赖。依赖响应只有订阅名称、状态和版本引用，不含配置或凭证；读取/翻页不修改绑定。要换版本仍须显式预览并按当前 revision 更新订阅，不能自动升级所有依赖。
 
-从资产应用到已有订阅时，先读取目标订阅当前 revision、inputs、template/script 和参数。只替换用户选择的处理阶段；保留另一阶段、来源筛选与别名。不同资产或版本的参数按新版本默认值重新检查，不能盲目复制旧版本参数。调用固定版本 preview 时带入目标订阅的全部实际输入和另一阶段（模板为主时传 script 与 script_params）；展示预览及替换对象后，按用户明确意图使用原 revision 的 If-Match 更新订阅。更新正文只含 name/target/inputs/template/script，不改链接、暂停或记录。预览成功不代表分发名额已检查。遇到冲突重新读取与预览；响应不确定先核对当前版本和参数，不自动重试写入或升级所有依赖订阅。
+从资产应用到已有订阅时，先读取目标订阅当前 revision、inputs、template/script 和参数。使用所选方案替换原方案，保留来源筛选与别名。不同资产或版本的参数按新版本默认值重新检查，不能盲目复制旧版本参数。调用固定版本 preview 时带入目标订阅的全部实际输入和所选方案的参数；展示预览及替换对象后，按用户明确意图使用原 revision 的 If-Match 更新订阅。更新正文只含 name/target/inputs/template/script，不改链接、暂停或记录。预览成功不代表分发名额已检查。遇到冲突重新读取与预览；响应不确定先核对当前版本和参数，不自动重试写入或升级所有依赖订阅。
 
 发现 getRecipeSharing/setRecipeSharing/listRecipeShares/getRecipeShare/copyRecipeShare 后，可操作朋友圈共享资产。发布前 GET /recipes/{id}/sharing 读取独立分享 revision，PUT 同路径 {published_version:固定版本} 并使用它的 If-Match；不要用上传 revision 替代分享 revision。先检查将公开的完整代码和参数定义，明确说明已有独立副本无法收回；新上传不会自动公开。published_version:null 只停止未来读取/复制。
 

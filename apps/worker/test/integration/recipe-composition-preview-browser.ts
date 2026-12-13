@@ -129,7 +129,7 @@ test("draft template preview binds a fixed script and independent parameters wit
       .getByLabel(en ? "Source 1 alias" : "来源 1 别名", { exact: true })
       .fill("daily");
     const run = page.getByRole("button", {
-      name: en ? "Run recipe test" : "运行编排测试",
+      name: en ? "Preview routing" : "预览分流结果",
       exact: true,
     });
     assert.equal(await run.isDisabled(), true);

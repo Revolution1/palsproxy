@@ -1,6 +1,6 @@
 import type { SubscriptionInput } from "@palsproxy/contracts";
 
-/** Replace only the selected stage; never carry parameters across different versions. */
+/** Replace the active plan; never carry parameters across different versions. */
 export function assetApplicationDraft(
   saved: SubscriptionInput,
   asset: { id: string; version: number; kind: "template" | "script" },
@@ -14,8 +14,9 @@ export function assetApplicationDraft(
     name: saved.name,
     target: saved.target,
     inputs: saved.inputs,
-    template: saved.template ?? null,
-    script: saved.script ?? null,
+    template: null,
+    routing: saved.routing,
+    script: null,
     [asset.kind]: binding,
   };
 }
