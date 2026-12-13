@@ -68,10 +68,9 @@ export function Application({
           {t("assetApply.preserve")}
         </p>
         <p className="text-sm">{t("assetApply.parameters")}</p>
-        <dl className="grid min-w-0 gap-4 rounded-lg border border-border p-4 sm:grid-cols-3">
-          <div className="min-w-0 space-y-2"><dt className="text-sm text-muted-foreground">{t("assetApply.before")}</dt><dd><BindingReference binding={saved[asset.kind]}/></dd></div>
+        <dl className="grid min-w-0 gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-2"><dt className="text-sm text-muted-foreground">{t("assetApply.before")}</dt><dd>{saved.template || saved.script ? <BindingReference binding={saved.template ?? saved.script}/> : t("routing.title")}</dd></div>
           <div className="min-w-0 space-y-2"><dt className="text-sm text-muted-foreground">{t("assetApply.after")}</dt><dd><BindingReference binding={draft[asset.kind]}/></dd></div>
-          <div className="min-w-0 space-y-2"><dt className="text-sm text-muted-foreground">{t("assetApply.kept")}</dt><dd><BindingReference binding={saved[asset.kind === "template" ? "script" : "template"]}/></dd></div>
         </dl>
         <ParameterFields
           definitions={asset.bundle.payload.parameterDefinitions}

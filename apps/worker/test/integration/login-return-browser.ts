@@ -46,7 +46,7 @@ test("formal login checks return resources and separates access loss from tempor
       await page.locator("#login-password").fill(password);
       await activateWithKeyboard(page.getByRole("button",{name:en?"Sign in with email and password":"使用邮箱密码登录",exact:true}));
       await page.waitForURL("**/#/subscriptions/"+subscription.id+"?tab=code");
-      await page.getByRole("button",{name:en?"Advanced settings":"高级设置",expanded:true,exact:true}).waitFor();
+      await page.getByRole("button",{name:en?"Developer options":"开发者选项",expanded:true,exact:true}).waitFor();
       const baseline=writes;
       for(const target of ["/sources/"+privateSource.id,"/sources/"+crypto.randomUUID(),"/subscriptions/"+crypto.randomUUID(),"/machines/"+crypto.randomUUID(),"https://example.invalid", "/admin"]){
         await page.goto(returnURL(target));

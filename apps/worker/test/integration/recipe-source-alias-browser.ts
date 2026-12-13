@@ -73,7 +73,7 @@ test("required source aliases are explained, validated and bound in both languag
       .getByRole("checkbox", { name: "Daily source", exact: true })
       .check();
     const run = page.getByRole("button", {
-      name: en ? "Run recipe test" : "运行编排测试",
+      name: en ? "Preview routing" : "预览分流结果",
       exact: true,
     });
     assert.equal(await run.isDisabled(), true);

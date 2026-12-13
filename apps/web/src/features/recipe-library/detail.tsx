@@ -52,6 +52,8 @@ export function RecipeDetail() {
     recipeVersionContentSchema,
   );
   const data = queryAccessDenied(query) ? undefined : query.data;
+  const draftOnly = data?.bundle.payload.kind==="template" &&
+    recipeDraftTemplateSchema.safeParse(JSON.parse(data.bundle.payload.source)).success;
   const latestVersion = data?.latest_version ?? data?.version;
   const requiredAliases = data
     ? data.bundle.payload.kind === "template"
@@ -76,7 +78,7 @@ export function RecipeDetail() {
       title={data?.name ?? t("recipes.title")}
       description={t("recipes.readOnly")}
       action={
-        data && (data.version === latestVersion ? (
+        data && (draftOnly ? <span>{t("plans.draftOnly")}</span> : data.version === latestVersion ? (
           <div className="flex flex-wrap gap-2">
             <Button asChild variant={tab === "test" ? "outline" : "default"}>
               <Link to={recipeVersionHref(id, data.version).concat("/apply")}>
@@ -225,12 +227,7 @@ export function RecipeDetail() {
                     version={data.version}
                     definitions={data.bundle.payload.parameterDefinitions}
                     requiredAliases={requiredAliases}
-                    requiresScript={
-                      data.bundle.payload.kind === "template" &&
-                      recipeDraftTemplateSchema.safeParse(
-                        JSON.parse(data.bundle.payload.source),
-                      ).success
-                    }
+                    requiresScript={draftOnly}
                   />
                 )}
               </TabsContent>

@@ -37,6 +37,9 @@ test("saved independent parameters reach browser trials without applying changes
           kind: "script",
           language: "javascript",
           parameterDefinitions: {
+            port: { type: "number", label: "Port", default: 7894 },
+            outlets: {type:"multiselect",label:"Outlets",group:"Routing",enum:["East","West"]},
+            country: {type:"string",control:"region",enum:["JP","US"],label:"Country",group:"Routing"},
             label: {
               type: "string",
               label: "Group name",
@@ -56,43 +59,16 @@ test("saved independent parameters reach browser trials without applying changes
       },
     })
   ).json();
-  const template = await (
-    await f.request("/recipes", "alice", "POST", {
-      name: "Parameterized template",
-      bundle: {
-        sdk_version: "1",
-        target: "clash-meta",
-        payload: {
-          kind: "template",
-          format: "json",
-          parameterDefinitions: {
-            port: { type: "number", label: "Port", default: 7894 },
-          },
-          source: JSON.stringify({
-            schema_version: 2,
-            base: {},
-            parameter_bindings: { "mixed-port": "port" },
-            bindings: {
-              nodes: "script.nodes",
-              groups: "script.groups",
-              rules: "script.rules",
-            },
-          }),
-        },
-      },
-    })
-  ).json();
   const created = await f.request("/subscriptions", "alice", "POST", {
     name: "Saved parameter example",
     target: "clash-meta",
     inputs: [
       { source_id: source.id, required: true, selector: { mode: "all" } },
     ],
-    template: { recipe_id: template.id, version: 1, params: { port: 7902 } },
     script: {
       recipe_id: script.id,
       version: 1,
-      params: { label: "Saved group" },
+      params: { label: "Saved group", port:7902 },
     },
   });
   assert.equal(created.status, 201, await created.clone().text());
@@ -126,24 +102,21 @@ test("saved independent parameters reach browser trials without applying changes
       origin + `/#/subscriptions/${subscription.id}?tab=advanced`,
     );
     const responsePromise = page.waitForResponse((response: any) =>
-      response.url().endsWith(`/recipes/${template.id}/versions/1/preview`),
+      response.url().endsWith(`/recipes/${script.id}/versions/1/preview`),
     );
     await page
       .getByRole("button", {
-        name: lang === "en" ? "Run recipe test" : "运行编排测试",
+        name: lang === "en" ? "Preview routing" : "预览分流结果",
         exact: true,
       })
       .click();
     const response = await responsePromise;
     assert.equal(response.status(), 200);
     const payload = response.request().postDataJSON();
-    assert.deepEqual(payload.params, { port: 7902 });
-    assert.deepEqual(payload.script_params, { label: "Saved group" });
-    assert.deepEqual(payload.script, { recipe_id: script.id, version: 1 });
+    assert.deepEqual(payload.params, { port: 7902, label:"Saved group" });
     await page
       .getByRole("heading", { name: "Saved group · select", exact: true })
       .waitFor();
-    assert.equal((await response.json()).settings["mixed-port"], 7902);
     assert.deepEqual(
       await (
         await f.request(`/subscriptions/${subscription.id}`, "alice")
@@ -158,21 +131,21 @@ test("saved independent parameters reach browser trials without applying changes
       "true",
     );
     const invalidTrial = page.waitForResponse((response: any) =>
-      response.url().endsWith(`/recipes/${template.id}/versions/1/preview`),
+      response.url().endsWith(`/recipes/${script.id}/versions/1/preview`),
     );
     await page
       .getByRole("button", {
-        name: lang === "en" ? "Run recipe test" : "运行编排测试",
+        name: lang === "en" ? "Preview routing" : "预览分流结果",
         exact: true,
       })
       .click();
     assert.equal((await invalidTrial).status(), 400);
     await page.getByRole("textbox", { name: "Port", exact: true }).fill("7903");
     await page.getByLabel(lang === "en" ? "Source 1 alias" : "来源 1 别名", {exact:true}).fill("daily");
-    await page.getByRole("combobox", { name: "Enabled", exact: true }).click();
-    await page
-      .getByRole("option", { name: lang === "en" ? "Yes" : "是", exact: true })
-      .click();
+    await page.getByRole("checkbox",{name:/Enabled/}).check();
+    await page.getByRole("checkbox",{name:"East"}).check();
+    await page.getByRole("combobox",{name:"Country"}).click();
+    await page.getByRole("option",{name:/\(JP\)/}).click();
     await page.getByRole("combobox", { name: "Mode", exact: true }).click();
     await page.getByRole("option", { name: "custom", exact: true }).click();
     await page
@@ -185,11 +158,11 @@ test("saved independent parameters reach browser trials without applying changes
       0,
     );
     const editedTrial = page.waitForResponse((response: any) =>
-      response.url().endsWith(`/recipes/${template.id}/versions/1/preview`),
+      response.url().endsWith(`/recipes/${script.id}/versions/1/preview`),
     );
     await page
       .getByRole("button", {
-        name: lang === "en" ? "Run recipe test" : "运行编排测试",
+        name: lang === "en" ? "Preview routing" : "预览分流结果",
         exact: true,
       })
       .click();
@@ -222,10 +195,9 @@ test("saved independent parameters reach browser trials without applying changes
     const applied = await (
       await f.request(`/subscriptions/${subscription.id}`, "alice")
     ).json();
-    assert.deepEqual(applied.template.params, { port: 7903 });
     assert.equal(applied.inputs[0].source_alias, "daily");
     assert.deepEqual(applied.script.params, {
-      label: "Edited group",
+      label: "Edited group", port:7903, outlets:["East"], country:"JP",
       enabled: true,
       mode: "custom",
     });
@@ -236,7 +208,7 @@ test("saved independent parameters reach browser trials without applying changes
       await f.dispatch(link.url, { method: "GET", headers: {} })
     ).text();
     assert(
-      config.includes("mixed-port: 7903") && config.includes("Edited group"),
+      config.includes("Edited group"),
     );
     await page.reload();
     const savedAlias = page.getByLabel(lang === "en" ? "Source 1 alias" : "来源 1 别名", {exact:true});
@@ -264,8 +236,8 @@ test("saved independent parameters reach browser trials without applying changes
         await (
           await f.request(`/subscriptions/${subscription.id}`, "alice")
         ).json()
-      ).template.params,
-      { port: 7903 },
+      ).script.params.port,
+      7903,
     );
     await page
       .getByRole("region", {
@@ -310,7 +282,7 @@ test("saved independent parameters reach browser trials without applying changes
     );
     await assetPage
       .getByRole("button", {
-        name: lang === "en" ? "Run recipe test" : "运行编排测试",
+        name: lang === "en" ? "Preview routing" : "预览分流结果",
         exact: true,
       })
       .click();

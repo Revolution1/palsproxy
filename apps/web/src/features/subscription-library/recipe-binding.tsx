@@ -4,6 +4,7 @@ import {
   TooltipTrigger,
 } from "../../components/ui/tooltip";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { recipeVersionHref } from "../recipe-library/links";
 import { ParameterFields } from "../recipe-library/parameter-fields";
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
@@ -47,52 +48,6 @@ export function RecipeBinding({
             {data.name} · {t("recipes.version", { version: data.version })} ·{" "}
             {t("recipes." + data.kind)}
           </p>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link
-                to={`/recipes?recipe=${value.recipe_id}&version=${value.version}`}
-              >
-                {t("subscriptionBindings.openAsset")}
-              </Link>
-            </Button>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={t("recipes.previous")}
-                  disabled={disabled || data.previous_version == null}
-                  onClick={() =>
-                    onChange({ ...value, version: data.previous_version! })
-                  }
-                >
-                  <ChevronLeft className="size-4" aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t("recipes.previous")}</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={t("recipes.next")}
-                  disabled={
-                    disabled ||
-                    data.next_version == null
-                  }
-                  onClick={() =>
-                    onChange({ ...value, version: data.next_version! })
-                  }
-                >
-                  <ChevronRight className="size-4" aria-hidden="true" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>{t("recipes.next")}</TooltipContent>
-            </Tooltip>
-          </div>
           <ParameterFields
             definitions={data.bundle.payload.parameterDefinitions}
             value={value.params}
@@ -102,10 +57,51 @@ export function RecipeBinding({
           <Collapsible open={open} onOpenChange={setOpen}>
             <CollapsibleTrigger asChild>
               <Button type="button" variant="ghost" size="sm">
-                {t("recipes.code")}
+                {t("plans.versions")}
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link to={recipeVersionHref(value.recipe_id, value.version)}>
+                    {t("subscriptionBindings.openAsset")}
+                  </Link>
+                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={t("recipes.previous")}
+                      disabled={disabled || data.previous_version == null}
+                      onClick={() =>
+                        onChange({ ...value, version: data.previous_version! })
+                      }
+                    >
+                      <ChevronLeft className="size-4" aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("recipes.previous")}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      aria-label={t("recipes.next")}
+                      disabled={disabled || data.next_version == null}
+                      onClick={() =>
+                        onChange({ ...value, version: data.next_version! })
+                      }
+                    >
+                      <ChevronRight className="size-4" aria-hidden="true" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("recipes.next")}</TooltipContent>
+                </Tooltip>
+              </div>
               <Suspense fallback={<Skeleton className="h-24 w-full" />}>
                 <pre
                   tabIndex={0}

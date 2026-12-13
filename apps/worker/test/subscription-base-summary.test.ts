@@ -108,7 +108,7 @@ test("script-selected base count uses the verified plan, and failed commit prese
       rules: [{ type: "MATCH", policy: { kind: "group", id: "main" } }],
     };
   };
-  const input = { ...f.input, template: { recipe_id: recipe.id, version: 1 } };
+  const input = { ...f.input, script: { recipe_id: recipe.id, version: 1 } };
   const sub = await f.service.create(input, crypto.randomUUID());
   assert.equal(sub.base_node_count, 1);
   assert.equal(sub.source_count, 1);
@@ -122,7 +122,7 @@ test("script-selected base count uses the verified plan, and failed commit prese
     return validated;
   };
   await assert.rejects(
-    () => f.service.update(sub.id, 1, { ...f.input, template: null }),
+    () => f.service.update(sub.id, 1, { ...f.input, script: null }),
     { code: "revision_conflict" },
   );
   const retained = await f.service.get(sub.id);

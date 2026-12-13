@@ -28,7 +28,7 @@ test("preview explains skipped optional sources without revealing inaccessible s
     const context = await spaContext(browser, f, origin, lang);
     const page = await context.newPage();
     await page.goto(origin + "/#/subscriptions/" + subscription.id + "?tab=advanced");
-    await page.getByRole("button", {name: en ? "Run recipe test" : "运行编排测试", exact: true}).click();
+    await page.getByRole("button", {name: en ? "Preview routing" : "预览分流结果", exact: true}).click();
     const diagnostics = page.getByRole("region", {name: en ? "Processing result" : "本次处理结果"});
     await diagnostics.getByText(en ? "Source 2" : "来源 2", {exact:true}).waitFor();
     await diagnostics.getByText(en ? "Skipped optional sources · 1" : "未参与的可选来源 · 1", {exact:true}).waitFor();

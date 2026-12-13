@@ -81,7 +81,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
         "Create a subscription from my selected sources. Verify supported client formats and source access first; use the single-submit flow with a default link. For an existing subscription, show source-change impact and await confirmation before saving. Deliver links securely.",
     },
     assets: {
-      title: "Templates and scripts",
+      title: "Routing library",
       permissions:
         "Use your key to upload and test personal scripts with sources available to you. Review the result before applying it to your subscriptions.",
       prompt:
@@ -423,18 +423,18 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     kept: "Other stage retained",
     selectAction: "Choose",
     open: "Apply to a subscription",
-    hint: "Choose a subscription and replace the matching processing stage with this fixed version. Preview before applying.",
+    hint: "Choose a subscription and preview the new plan before applying it.",
     choose: "Choose a subscription",
     empty: "No subscriptions available yet.",
     select: "Choose {{name}}",
     target: "Target subscription: {{name}}",
     preserve:
-      "Only the selected template or script changes. Sources, selection rules, the other stage, links, pause status and cost records are preserved.",
+      "This replaces the current plan. Your sources, node selection, links and pause status stay the same.",
     parameters:
       "A different asset or version starts with its parameter defaults. The same asset and version keeps existing parameters. Adjust them below if needed.",
     preview: "Preview proposed configuration",
     previewHint:
-      "Test with the target subscription’s current sources, selection rules and other processing stage. Preview does not save or reserve distribution capacity; saving checks again.",
+      "Test with the target subscription’s current sources and selection rules. Preview does not save or reserve distribution capacity; saving checks again.",
     apply: "Confirm application",
     confirm:
       "Apply the previewed processing configuration to “{{name}}”? All its links use the new configuration on subsequent downloads. Links and pause status are preserved.",
@@ -666,6 +666,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     uncertain:
       "The deletion result is unconfirmed. Confirm again to check the same request without repeating the operation.",
   },
+  plans: {ai:"AI services",media:"Streaming",other:"Other services",noMatch:"No matching nodes. Saving will block this service.",draftOnly:"Preview only. Requires a separate script.","title": "Routing plan", "change": "Change plan", "hint": "Choose one plan. Saving replaces the current plan and keeps your subscription link and node selection.", "restore": "Restore smart routing", "developer": "Developer options", "versions": "Versions and source", "off": "Personal scripts are disabled on this site", "checking": "Checking script support", "empty": "No personal plans yet. Copy an official plan from the routing library."},
   recipeParameters: {
     choices: "Allowed values",
     defaultBehavior:
@@ -674,7 +675,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     integerRange: "Integer · {{min}} to {{max}}",
     numberRange: "Number · {{min}} to {{max}}",
     lengthRange: "Length · {{min}} to {{max}} characters",
-    title: "Parameters",
+    title: "Plan settings",
     hint: "Values apply to this fixed version. Reset uses its default; editing values does not change the asset code.",
     resetAll: "Reset all",
     reset: "Reset",
@@ -744,7 +745,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
   subscriptionBindings: {
     advanced: "Advanced settings",
-    openAsset: "Open asset",
+    openAsset: "View in library",
     previewContext: "Preview configuration",
     previewHint:
       "Test the selected versions with this subscription's sources, node filters and required/optional settings. Preview does not save changes, update subscription links or reserve distribution capacity.",
@@ -1287,7 +1288,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     required: "Required",
     default: "Default",
     noDefault: "Not set",
-    types: { string: "Text", number: "Number", boolean: "Boolean" },
+    types: { multiselect: "Multiple choices", string: "Text", number: "Number", boolean: "Boolean" },
   },
   recipes: {
     previewTitle: "Test with your sources",
@@ -1297,7 +1298,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     noSources:
       "No sources available. Add a source or ask a friend to share one.",
     selected: "Selected sources: {{count}}",
-    run: "Run recipe test",
+    run: "Preview routing",
     running: "Testing recipe…",
     clear: "Clear selection",
     previewReady:
@@ -1307,7 +1308,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     rule: "Rule",
     target: "Policy",
     previewSettings: "Client settings: {{settings}}",
-    title: "Templates and scripts",
+    title: "Routing library",
     hint: "Your private recipe versions. Upload through the API, then inspect saved code here. Stored does not mean tested or applied.",
     empty:
       "No recipes yet. Upload your first template or script through the API.",
@@ -2607,7 +2608,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       subscription: "Subscriptions",
       machine: "Servers",
       node: "Nodes",
-      recipe: "Templates and scripts",
+      recipe: "Routing library",
       group: "Groups",
       member: "Member profiles",
       api_key: "API keys",

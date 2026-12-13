@@ -93,8 +93,8 @@ for (const lang of ["zh-CN", "en"]) {
     );
 
     for (const name of lang === "en"
-      ? ["Add a source", "Create subscription", "Templates and scripts", "Manage nodes"]
-      : ["添加来源", "创建订阅", "模板与脚本", "管理节点"]) {
+      ? ["Add a source", "Create subscription", "Routing library", "Manage nodes"]
+      : ["添加来源", "创建订阅", "分流方案库", "管理节点"]) {
       await activateWithKeyboard(page.getByRole("tab", { name, exact: true }));
       assert.equal(
         await page.getByRole("tabpanel").locator("blockquote").count(),

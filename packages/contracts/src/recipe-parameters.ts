@@ -4,10 +4,15 @@ const parameterName = z
   .string()
   .regex(/^[A-Za-z][A-Za-z0-9_]{0,47}$/)
   .refine((name) => !["constructor", "prototype", "__proto__"].includes(name));
+const choices = z
+  .array(z.string().min(1).max(128))
+  .max(32)
+  .refine((values) => new Set(values).size === values.length);
 const scalar = z.union([
   z.string().max(1024),
   z.number().finite().min(-1e9).max(1e9),
   z.boolean(),
+  choices,
 ]);
 // Validate keys before Zod copies records: reserved prototype keys must fail,
 // not disappear during normalization.
@@ -25,6 +30,7 @@ export const recipeParameterValuesSchema = parameterRecord.pipe(
   z.record(parameterName, scalar),
 );
 const metadata = {
+  group: z.string().trim().min(1).max(60).optional(),
   label: z.string().trim().min(1).max(80),
   description: z.string().max(400).optional(),
   required: z.boolean().default(false),
@@ -33,6 +39,7 @@ const stringDefinition = z
   .object({
     ...metadata,
     type: z.literal("string"),
+    control: z.literal("region").optional(),
     minLength: z.number().int().min(0).max(1024).optional(),
     maxLength: z.number().int().min(0).max(1024).optional(),
     enum: z
@@ -62,6 +69,14 @@ const booleanDefinition = z
   })
   .strict();
 const definition = z.discriminatedUnion("type", [
+  z
+    .object({
+      ...metadata,
+      type: z.literal("multiselect"),
+      enum: choices.refine((items) => items.length > 0),
+      default: choices.optional(),
+    })
+    .strict(),
   stringDefinition,
   numberDefinition,
   booleanDefinition,
@@ -71,7 +86,13 @@ export type RecipeParameters = z.infer<typeof recipeParameterValuesSchema>;
 
 function valueSchema(
   field: RecipeParameterDefinition,
-): z.ZodType<string | number | boolean> {
+): z.ZodType<RecipeParameters[string]> {
+  if (field.type === "multiselect")
+    return choices.refine(
+      (items) =>
+        (!field.required || items.length > 0) &&
+        items.every((item) => field.enum.includes(item)),
+    );
   if (field.type === "boolean") return z.boolean();
   if (field.type === "number") {
     let schema = z
@@ -105,6 +126,10 @@ export const recipeParameterDefinitionsSchema = parameterRecord
             (field.minimum ?? -1e9) > (field.maximum ?? 1e9);
       if (
         reversed ||
+        (field.type === "string" &&
+          field.control === "region" &&
+          (!field.enum ||
+            field.enum.some((code) => !/^[A-Z]{2}$/.test(code)))) ||
         (field.default !== undefined &&
           !valueSchema(field).safeParse(field.default).success) ||
         (field.type === "string" &&

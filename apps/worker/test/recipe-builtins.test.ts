@@ -109,13 +109,17 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
   );
   assert.equal(preview.status, 200, await preview.clone().text());
   assert.equal((await preview.json()).nodes.length, 1);
-  const subscription = await f.request("/subscriptions", "alice", "POST", {
-    name: "Built-in combination",
+  const single = {
+    name: "One plan",
     target: "clash-meta",
     inputs,
-    template: { recipe_id: template.id, version: 1 },
     script: { recipe_id: script.id, version: 1, params: { keyword: "Tokyo" } },
+  };
+  const combined = await f.request("/subscriptions", "alice", "POST", {
+    ...single, template: { recipe_id: template.id, version: 1 },
   });
+  assert.equal(combined.status, 400);
+  const subscription = await f.request("/subscriptions", "alice", "POST", single);
   assert.equal(subscription.status, 201, await subscription.clone().text());
   const saved = await subscription.json();
   const link = await (

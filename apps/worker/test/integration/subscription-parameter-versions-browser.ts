@@ -97,6 +97,7 @@ test("version changes preserve incompatible parameters, explain constraints and 
     await page.goto(
       origin + `/#/subscriptions/${subscription.id}?tab=advanced`,
     );
+    await page.getByRole("button", {name:en?"Versions and source":"版本与源码"}).click();
     await page
       .getByRole("button", {
         name: en ? "Next version" : "下一版本",
@@ -123,7 +124,7 @@ test("version changes preserve incompatible parameters, explain constraints and 
     );
     await page
       .getByRole("button", {
-        name: en ? "Run recipe test" : "运行编排测试",
+        name: en ? "Preview routing" : "预览分流结果",
         exact: true,
       })
       .click();
@@ -178,16 +179,15 @@ test("version changes preserve incompatible parameters, explain constraints and 
       .click();
     assert.equal(await field.inputValue(), "Original group");
     await field.fill("4");
-    await page.getByRole("combobox", { name: /Enabled/ }).click();
-    await page
-      .getByRole("option", { name: en ? "No" : "否", exact: true })
-      .click();
+    const enabled=page.getByRole("checkbox",{name:/Enabled/});
+    await enabled.click();
+    await enabled.uncheck();
     const good = page.waitForResponse((r: any) =>
       r.url().endsWith(`/recipes/${recipe.id}/versions/2/preview`),
     );
     await page
       .getByRole("button", {
-        name: en ? "Run recipe test" : "运行编排测试",
+        name: en ? "Preview routing" : "预览分流结果",
         exact: true,
       })
       .click();

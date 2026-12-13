@@ -53,7 +53,7 @@ export const smartRoutingSchema = z.object({
   youtube: nodeRegionSchema.optional(), gaming: nodeRegionSchema.optional(),
 }).strict();
 export type SmartRouting = z.infer<typeof smartRoutingSchema>;
-export const subscriptionInputSchema = z
+const subscriptionFields = z
   .object({
     name: z.string().trim().min(1).max(80),
     inputs: outputInputsSchema,
@@ -63,12 +63,22 @@ export const subscriptionInputSchema = z
     script: subscriptionTemplateSchema.nullable().optional(),
   })
   .strict();
+export const subscriptionInputSchema = subscriptionFields.refine(
+  input => !(input.template && input.script),
+  { path: ["script"], message: "invalid_input" },
+).meta({
+  description: "Choose one routing plan. Set template and script to null for official routing.",
+  not: {
+    required: ["template", "script"],
+    properties: { template: { type: "object" }, script: { type: "object" } },
+  },
+});
 export type SubscriptionInput = z.infer<typeof subscriptionInputSchema>;
 
 export const subscriptionStatusSchema = z
   .object({ status: z.enum(["active", "paused"]) })
   .strict();
-export const subscriptionSummarySchema = subscriptionInputSchema
+export const subscriptionSummarySchema = subscriptionFields
   .omit({ inputs: true, target: true })
   .extend({
     target: subscriptionTargetSchema,

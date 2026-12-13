@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { assetApplicationDraft } from "../src/features/recipe-library/apply-draft.ts";
 import type { SubscriptionInput } from "@palsproxy/contracts";
 
-test("asset application replaces exactly one stage, preserves existing same-version parameters, and resets cross-version overrides", () => {
+test("asset application selects exactly one plan, preserves existing same-version parameters, and resets cross-version overrides", () => {
   const saved: SubscriptionInput = {
     name: "Travel",
     target: "clash-meta",
@@ -21,12 +21,12 @@ test("asset application replaces exactly one stage, preserves existing same-vers
   const snapshot = structuredClone(saved);
   for (const kind of ["template", "script"] as const) {
     const same = assetApplicationDraft(saved, { id: kind, version: 1, kind });
-    assert.deepEqual(same, saved);
+    assert.deepEqual(same[kind], saved[kind]);
     const next = assetApplicationDraft(saved, { id: kind, version: 2, kind });
     assert.deepEqual(next[kind], { recipe_id: kind, version: 2, params: {} });
     assert.deepEqual(
       next[kind === "template" ? "script" : "template"],
-      saved[kind === "template" ? "script" : "template"],
+      null,
     );
     assert.deepEqual(next.inputs, saved.inputs);
     assert.equal(next.name, saved.name);
