@@ -1,22 +1,30 @@
 # PalsProxy
 
-[自托管与版本升级](docs/self-hosting.md) · Cloudflare Workers + D1
+把朋友分享的代理资源、自建节点和个人订阅放在一个独立站点里。每个朋友圈使用自己的 Cloudflare 账号、数据库和密钥。控制面运行在 Workers、D1 和 Durable Objects 上。只有自建节点需要另装节点 Agent。
+
+## 让 AI Agent 帮你部署
+
+将下面这段话发给可以读取仓库、运行命令的 coding agent。无需预先安装 Skill，也不用 Fork 仓库。
+
+> 请读取 https://github.com/Revolution1/palsproxy 仓库的 skills/palsproxy-deploy/SKILL.md ，按它在我的 Cloudflare 账户部署 PalsProxy。优先使用稳定版，找不到时先告诉我。先确认有没有旧实例，帮我选择域名和登录方式。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
+
+你需要完成 Cloudflare 授权、选择登录方式，并在站点上绑定首位管理员。已有站点请直接说明地址和目标版本，避免重复安装。
+
+| 你希望怎样更新 | 选择 |
+| --- | --- |
+| 需要时让 Agent 更新，电脑平时可以关机 | [部署 Skill](skills/palsproxy-deploy/SKILL.md) · [本地按版本发布](docs/self-hosting.md#本地按版本发布) |
+| 自己控制推送和自动发布 | [Fork + Workers Builds](docs/self-hosting.md#fork-与已有实例) |
+| 在 Cloudflare 页面引导下创建独立副本 | [首次安装](docs/self-hosting.md#首次安装) |
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)
 
-按钮指向上游默认分支，需仓库公开且包含部署入口。当前仅完成本地预检。
+按钮要求上游仓库公开且默认分支包含部署配置。新账号端到端安装和 Free 额度仍待实测。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
 
-开发先读[项目目标与约束](docs/project-constraints.md)：控制面完全部署于Cloudflare，优先验证Free额度；节点Agent留在节点服务器，专用测试机仅测试。当前存在的外置签发/抓取实现是待消除的架构差距，不是新增部署前提。
+## 升级已有站点
 
-朋友之间共享代理资源，也可以只管理自己的私人订阅。
+> 请使用 palsproxy-deploy 检查我的 PalsProxy 版本和可用更新。保留原数据库、密钥、域名、登录和脚本设置，先核对可恢复点和预检结果，再按我的授权升级并验证原订阅。
 
-维护者与 coding agent 的操作入口：[Playbook 索引](docs/playbooks/README.md)，包含测试、部署、线上调试、Agent/客户端联调、探测、备份恢复、凭证清理和发布验收。当前事实以 项目状态 为准。
-
-## 状态
-
-本地版本已接入站点初始化、密码/GitHub 认证流程、成员与分组、受限 API Key、手动/URL/自建来源、共享和 IP 名额、订阅下载、JSON 模板与隔离 JavaScript 编排。Agent 已支持按成员授权的 Trojan TCP+TLS、用量和在线上报、证书/DNS 检查及系统资源监控。网页支持中英文，模板与脚本通过 API 上传并可在本地或网页试运行。
-
-本地核心链路与 Agent 已通过测试；真实前端按已确认演示与业务流程对照验收，整改记录见 真实前端对齐，本地验收记录见 本地验收。当前订阅目标为 Mihomo，来源协议为 SS/Trojan，自建运行组合为 Trojan TCP+TLS。协议/客户端扩充、外部 GitHub 登录联调及 Cloudflare 实际部署验收继续按后续计划推进。具体支持与验证边界见 [客户端验证矩阵](docs/client-compatibility.md) 和 当前状态。
+维护者先读[项目目标与约束](docs/project-constraints.md)和[操作手册](docs/playbooks/README.md)。项目许可证尚待所有者决定。
 
 ## 本地开发
 
@@ -44,13 +52,11 @@ cd apps/agent && go test ./... && go run ./cmd/palsproxy-agent version
 
 - `apps/web`：React + Vite 页面。
 - `apps/worker`：Hono API、Workers 静态资源入口。
-- `apps/agent`：Go Agent，包含受控抓取、配对、托管 Trojan 节点、用量补报和监控。
+- `apps/agent`：Go Agent，负责配对、节点运行、本地密钥、用量补报和健康检查。
 - `packages/contracts`：版本化共享数据契约。
 - `packages/subscriptions`：订阅编排纯逻辑。
 - `packages/database`：D1 版本化迁移。
 - `docs`：产品约定、架构与实施顺序。
-
-本地 D1 与隔离 QuickJS 执行器已验证；远程 Cloudflare 资源尚未创建。云端绑定、运行预算及外部 OAuth 回调需在实际部署环境验收。项目许可证尚待所有者决定。
 
 认证配置与本地测试见 [authentication](docs/authentication.md)，中英文支持见 [internationalization](docs/internationalization.md)。
 

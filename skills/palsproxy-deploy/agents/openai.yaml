@@ -1,0 +1,4 @@
+interface:
+  display_name: "PalsProxy Deploy"
+  short_description: "Install, upgrade and verify PalsProxy on Cloudflare"
+  default_prompt: "Use $palsproxy-deploy to set up or upgrade my PalsProxy instance and verify the deployed site."
