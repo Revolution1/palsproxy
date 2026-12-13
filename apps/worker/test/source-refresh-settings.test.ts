@@ -46,7 +46,7 @@ async function save(
 test("owners configure, run and disable a periodic source through the existing settings API", async (t) => {
   const f = await circleFixture(t),
     source = await create(f);
-  assert.equal(source.remote!.refresh, undefined);
+  assert.equal(source.remote!.refresh?.interval_seconds, 21600);
   assert.equal((await save(f, source.id, 3600)).status, 200);
   const configured = await read(f, source.id);
   assert.equal(configured.remote!.refresh!.status, "active");
@@ -80,17 +80,14 @@ test("owners configure, run and disable a periodic source through the existing s
 test("settings preserve omitted delegation, require explicit reauthorization, and reject invalid or stale writes", async (t) => {
   const f = await circleFixture(t),
     source = await create(f);
-  const key = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal((await save(f, source.id, 21600, key.token)).status, 200);
   assert.equal(
     (await read(f, source.id)).remote!.refresh!.authorization,
     "key",
   );
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
     .bind(key.key.id)
     .run();
   const blocked = (await read(f, source.id)).remote!.refresh!;
@@ -110,15 +107,12 @@ test("settings preserve omitted delegation, require explicit reauthorization, an
   assert.deepEqual(await read(f, source.id), refreshed);
 });
 
-test("creation atomically stores the cycle and new Key resource grant, while idempotent replay preserves delegation state", async (t) => {
+test("creation atomically stores the cycle and original Key delegation, while idempotent replay preserves delegation state", async (t) => {
   const f = await circleFixture(t);
   for (const who of ["alice", "key"]) {
     const key =
       who === "key"
-        ? await f.createKey("alice", ["sources:write"], {
-            ...f.policy,
-            sources: { existing_ids: [], allow_create: true },
-          })
+        ? await f.createKey("alice")
         : undefined;
     const actor = key?.token ?? "alice";
     const input = {
@@ -141,8 +135,8 @@ test("creation atomically stores the cycle and new Key resource grant, while ide
         created.id,
         1,
       );
-      assert.equal(actor.key!.key_id, key.key.id);
-      assert.ok(actor.key!.policy!.sources.existing_ids.includes(created.id));
+      assert.equal(actor.authority.source_id, created.id);
+      assert.equal((await f.db.prepare("SELECT delegate_key_id FROM source_refresh_schedules WHERE source_id=?").bind(created.id).first<{delegate_key_id: string}>())!.delegate_key_id, key.key.id);
     }
     assert.equal((await save(f, created.id, null)).status, 200);
     const replay = await f.request("/sources", actor, "POST", input, headers);
@@ -170,7 +164,7 @@ test("creation atomically stores the cycle and new Key resource grant, while ide
   }
 });
 
-test("omitted or null creation cycles stay manual and unsupported cycles create no resource", async (t) => {
+test("URL sources default to six hours, explicit null stays manual, and invalid periods are rejected", async (t) => {
   const f = await circleFixture(t);
   for (const extra of [{}, { refresh_interval_seconds: null }]) {
     const response = await f.request("/sources", "alice", "POST", {
@@ -181,7 +175,7 @@ test("omitted or null creation cycles stay manual and unsupported cycles create 
     });
     assert.equal(response.status, 201);
     const source = sourceSchema.parse(await response.json());
-    assert.equal((await read(f, source.id)).remote!.refresh, undefined);
+    assert.equal((await read(f, source.id)).remote!.refresh?.interval_seconds, "refresh_interval_seconds" in extra ? undefined : 21600);
   }
   const invalid = await f.request("/sources", "alice", "POST", {
     name: "Invalid interval",
@@ -200,6 +194,6 @@ test("omitted or null creation cycles stay manual and unsupported cycles create 
     await f.db
       .prepare("SELECT COUNT(*) n FROM source_refresh_schedules")
       .first("n"),
-    0,
+    1,
   );
 });

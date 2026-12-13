@@ -48,7 +48,6 @@ export class CertificateDeploymentsRepository extends CertificateStageRepository
         machine,
         node,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = result.at(-1)!.results[0];
@@ -114,7 +113,6 @@ export class CertificateDeploymentsRepository extends CertificateStageRepository
           request,
           node,
           certificateOwner(p),
-          ...(p.kind === "key" ? [p.hash] : []),
         ),
         ...this.guard(),
         this.statement(

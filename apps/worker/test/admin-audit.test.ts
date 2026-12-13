@@ -50,9 +50,9 @@ test("administrative audit filters, cursor, safe fields, request correlation and
     await (await f.request("/activity?resource_id=" + resource, "bob")).json(),
   );
   assert.equal(personal.items.length, 0);
-  const denied = await f.createKey("owner", ["activity:read"]);
-  assert.equal((await f.request(path, denied.token)).status, 403);
-  const allowed = await f.createKey("admin", ["site:manage"]);
+  const ownerKey = await f.createKey("owner");
+  assert.equal((await f.request(path, ownerKey.token)).status, 200);
+  const allowed = await f.createKey("admin");
   assert.equal((await f.request(path, allowed.token)).status, 200);
   await f.db
     .prepare("UPDATE members SET role='member' WHERE id=?")

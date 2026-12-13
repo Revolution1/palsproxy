@@ -1,8 +1,9 @@
-import {siteDateTimeFormat} from "../../i18n";
+import { RefreshCw, Server, ShieldOff } from "lucide-react";
+import { siteDateTimeFormat } from "../../i18n";
 import { MachineUsageSummary } from "./usage-summary";
 import { MachineAttention } from "./attention";
 import { Activity } from "../circle/activity";
-import { machineTab, machineTabs } from "./navigation";
+import { machineTab, machineTabIcons, machineTabs } from "./navigation";
 import { MachineSetup } from "./setup";
 import {
   Tabs,
@@ -53,7 +54,10 @@ export function MachineDetail({
   const now = useMachineClock();
   const [revoking, setRevoking] = useState(false);
   const [pairing, setPairing] = useState(false);
-  useEffect(() => { setRevoking(false); setPairing(false); }, [denied, id]);
+  useEffect(() => {
+    setRevoking(false);
+    setPairing(false);
+  }, [denied, id]);
   const date = siteDateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -63,35 +67,45 @@ export function MachineDetail({
       className="machine-detail-page"
       backTo="/machines"
       title={machine?.name ?? t("machines.detail")}
-      description={t("machines.hint")}
+      description=""
+      action={
+        machine && (
+          <div className="flex flex-wrap items-center gap-3">
+            {(machine.enrollment_state !== "pending" || tab !== "overview") && (
+              <Badge variant="outline">
+                {t("machines." + machineConnectionState(machine, now))}
+              </Badge>
+            )}
+            <Button
+              variant="outline"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw aria-hidden />
+              {t("machines.refresh")}
+            </Button>
+          </div>
+        )
+      }
     >
       <QueryView query={query}>
         {machine && (
           <>
-            <div className="flex items-center justify-between gap-3">
-              <Badge variant="outline">
-                {t("machines." + machineConnectionState(machine, now))}
-              </Badge>
-              <Button
-                variant="outline"
-                disabled={query.isFetching}
-                onClick={() => void query.refetch()}
-              >
-                {t("machines.refresh")}
-              </Button>
-            </div>
-            <MachineRecord machine={machine} compact />
             <Tabs
               className="min-w-0"
               value={tab}
               onValueChange={(value) => setSearch({ tab: value })}
             >
               <TabsList variant="line">
-                {machineTabs.map((value) => (
-                  <TabsTrigger key={value} value={value}>
-                    {t("machineDetail.tabs." + value)}
-                  </TabsTrigger>
-                ))}
+                {machineTabs.map((value) => {
+                  const Icon = machineTabIcons[value];
+                  return (
+                    <TabsTrigger key={value} value={value}>
+                      <Icon aria-hidden />
+                      {t("machineDetail.tabs." + value)}
+                    </TabsTrigger>
+                  );
+                })}
               </TabsList>
               <TabsContent
                 value="overview"
@@ -103,29 +117,34 @@ export function MachineDetail({
                   now={now}
                   expanded={search.get("setup") === "1"}
                 />
-                <MachineUsageSummary machineId={machine.id} />
-                <MachineAttention
-                  machine={machine}
-                  now={now}
-                  refreshMachine={query.refetch}
-                />
-                <section className="panel">
-                  <dl className="grid grid-cols-2 gap-3 text-sm mb-6">
-                    <dt>{t("machines.last")}</dt>
-                    <dd>
-                      {machine.last_received_at
-                        ? date.format(new Date(machine.last_received_at))
-                        : t("machines.never")}
-                    </dd>
-                    <dt>{t("machines.agent")}</dt>
-                    <dd>
-                      {machine.heartbeat?.agent_version ?? t("machines.never")}
-                    </dd>
-                  </dl>
-                  <MachineResources machine={machine} now={now} />
-                </section>
-                <MachineMonitoring machineId={machine.id} />
-                <MachineNodeSummary machine={machine} now={now} />
+                {machine.enrollment_state !== "pending" && (
+                  <>
+                    <MachineAttention
+                      machine={machine}
+                      now={now}
+                      refreshMachine={query.refetch}
+                    />
+                    <MachineNodeSummary machine={machine} now={now} />
+                    <MachineUsageSummary machineId={machine.id} />
+                    <section className="panel">
+                      <dl className="grid grid-cols-2 gap-3 text-sm mb-6">
+                        <dt>{t("machines.last")}</dt>
+                        <dd>
+                          {machine.last_received_at
+                            ? date.format(new Date(machine.last_received_at))
+                            : t("machines.never")}
+                        </dd>
+                        <dt>{t("machines.agent")}</dt>
+                        <dd>
+                          {machine.heartbeat?.agent_version ??
+                            t("machines.never")}
+                        </dd>
+                      </dl>
+                      <MachineResources machine={machine} now={now} />
+                    </section>
+                    <MachineMonitoring machineId={machine.id} />
+                  </>
+                )}
               </TabsContent>
               <TabsContent value="usage">
                 <section className="panel min-w-0 flex flex-col gap-6">
@@ -142,13 +161,21 @@ export function MachineDetail({
                   <MachineCertificates machineId={machine.id} />
                 </div>
               </TabsContent>
-              <TabsContent value="settings">
+              <TabsContent
+                value="settings"
+                className="grid items-start gap-5 xl:grid-cols-2"
+              >
                 <section className="panel">
                   <VersionedNameEditor
                     value={machine.name}
                     revision={machine.revision}
                     path={"/machines/" + id}
-                    label={t("machines.name")}
+                    label={
+                      <>
+                        <Server aria-hidden className="size-4 text-info" />
+                        {t("machines.name")}
+                      </>
+                    }
                     inputId="machine-edit-name"
                     submitLabel={t("machines.save")}
                   />
@@ -168,22 +195,30 @@ export function MachineDetail({
                       close={() => setPairing(false)}
                     />
                   )}
-                  <div className="mt-6 border-t pt-4">
-                    <p className="text-sm text-muted-foreground mb-3">
-                      {t("machines.revokeHint")}
-                    </p>
-                    {machine.enrollment_state === "revoked" ? (
-                      <p className="text-sm">{t("machines.revokeRecovery")}</p>
-                    ) : (
-                      <Button
-                        variant="destructive"
-                        disabled={query.isFetching}
-                        onClick={() => setRevoking(true)}
-                      >
-                        {t("machines.revoke")}
-                      </Button>
-                    )}
-                  </div>
+                </section>
+                <MachineRecord machine={machine} compact />
+                <section className="panel xl:col-span-2">
+                  <h3 className="mb-2 flex items-center gap-2">
+                    <ShieldOff
+                      aria-hidden
+                      className="size-4 text-destructive"
+                    />
+                    {t("machines.connection")}
+                  </h3>
+                  <p className="text-sm text-muted-foreground mb-3">
+                    {t("machines.revokeHint")}
+                  </p>
+                  {machine.enrollment_state === "revoked" ? (
+                    <p className="text-sm">{t("machines.revokeRecovery")}</p>
+                  ) : (
+                    <Button
+                      variant="destructive"
+                      disabled={query.isFetching}
+                      onClick={() => setRevoking(true)}
+                    >
+                      {t("machines.revoke")}
+                    </Button>
+                  )}
                   {revoking && (
                     <RevokeMachine
                       machine={machine}

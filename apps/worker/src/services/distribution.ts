@@ -4,7 +4,7 @@ import {
   distributionStore,
   type DistributionStore,
 } from "../repositories/distribution-store.ts";
-import { resource, type Principal } from "./principal.ts";
+import { type Principal } from "./principal.ts";
 import { SourceService } from "./sources.ts";
 import { AppError } from "./errors.ts";
 export class DistributionService {
@@ -22,8 +22,6 @@ export class DistributionService {
     if (!group || group.owner_id !== this.p.id)
       throw new AppError("storage_unavailable", 503, "来源限制配置不可用。");
     const status = await this.repo.status(group);
-    // A policy affects every bound source, so narrow keys must cover the entire group.
-    for (const source of status.sources) resource(this.p, "sources", source.id);
     return { group, status };
   }
   async get(id: string) {

@@ -126,14 +126,12 @@ test("sharing reconciliation publishes independent identities, retains passwords
     restored.find((m) => m.member_id === p.id)!.password,
     alicePassword,
   );
-  const readKey = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [machine], allow_create: false },
-  });
+  const readKey = await f.createKey("bob");
   await assert.rejects(
     async () =>
       new NodeConfigService(f.env, {
         ...p,
+        id: f.ids.bob,
         kind: "key",
         hash: await digest(readKey.token),
       }).reconcileMembers(machine, node.node_id, 5),

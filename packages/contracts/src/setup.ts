@@ -23,7 +23,7 @@ import {builtinRecipeSchema,builtinRecipesSchema} from "./recipe-builtins.ts";
 import {recipeSharingSchema,recipeSharesSchema,recipeShareContentSchema} from "./recipe-sharing.ts";
 import {resourceHistorySchema} from "./resource-history.ts";
 import {recipePreviewSchema, configurationPreviewSchema} from "./recipe-preview.ts";
-import {recipeOperations,recipeVersionsSchema,recipeDependenciesSchema,recipesResponseSchema,recipeVersionSchema,recipeVersionContentSchema} from "./recipe-upload.ts";
+import {recipeOperations,recipeVersionsSchema,recipeDependenciesSchema,recipeApplicationPreviewSchema,recipesResponseSchema,recipeVersionSchema,recipeVersionContentSchema} from "./recipe-upload.ts";
 import { nodeDNSCheckSchema } from "./node-dns.ts";
 import { machineCertificatesSchema } from "./machine-certificates.ts";
 import { presenceHistorySchema } from "./presence-history.ts";
@@ -43,6 +43,7 @@ import {sourceSharingOperations,sourceSharingResponses} from './source-sharing.t
 import {
   subscriptionOperations,
   subscriptionResponseSchemas,
+  incompatibleNodesSchema,
 } from "./subscriptions.ts";
 import { z } from "zod";
 import { fieldIssueSchema } from "./validation.ts";
@@ -89,6 +90,8 @@ export const apiErrorSchema = z
         retryable: z.boolean(),
         next_action: z.string(),
         fields: z.array(fieldIssueSchema).max(50).optional(),
+        incompatible: incompatibleNodesSchema.optional(),
+        upstream_status: z.number().int().min(100).max(599).optional(),
       })
       .strict(),
     request_id: z.string(),
@@ -254,6 +257,7 @@ export const responseJsonSchemas = {
   RecipeVersionDeleted:z.toJSONSchema(recipeVersionDeletedSchema),
   RecipeDeletion:z.toJSONSchema(recipeDeletionSchema),
   RecipeSharing:z.toJSONSchema(recipeSharingSchema),RecipeShares:z.toJSONSchema(recipeSharesSchema),RecipeShareContent:z.toJSONSchema(recipeShareContentSchema),
+  RecipeApplicationPreview:z.toJSONSchema(recipeApplicationPreviewSchema),
   RecipeVersions:z.toJSONSchema(recipeVersionsSchema),RecipeDependencies:z.toJSONSchema(recipeDependenciesSchema),
   Recipes:z.toJSONSchema(recipesResponseSchema),RecipeVersion:z.toJSONSchema(recipeVersionSchema),RecipeVersionContent:z.toJSONSchema(recipeVersionContentSchema),
   NodeDNSCheck:z.toJSONSchema(nodeDNSCheckSchema),

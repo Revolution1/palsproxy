@@ -140,8 +140,8 @@ test("notice group audiences follow current membership and keys cannot widen rea
     .prepare("INSERT INTO member_group_members(group_id,member_id) VALUES(?,?)")
     .bind(group.id, f.ids.alice)
     .run();
-  const adminKey = await f.createKey("owner", ["site:manage"]);
-  const reader = await f.createKey("alice", ["notices:read"]);
+  const adminKey = await f.createKey("owner");
+  const reader = await f.createKey("alice");
   const r = await f.request("/admin/notices", adminKey.token, "POST", {
     ...input,
     audience: "groups",
@@ -191,8 +191,8 @@ test("notice group audiences follow current membership and keys cannot widen rea
   });
   assert.equal(bad.status, 409);
   await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind("[]", adminKey.key.id)
+    .prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?")
+    .bind(adminKey.key.id)
     .run();
   assert.equal(
     (
@@ -204,6 +204,6 @@ test("notice group audiences follow current membership and keys cannot widen rea
         { "If-Match": '"2"' },
       )
     ).status,
-    403,
+    401,
   );
 });

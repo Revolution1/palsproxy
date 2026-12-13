@@ -1,9 +1,10 @@
-import { ProcessingSummary } from "./processing-summary";
 import { ConfigurationDrawer } from "./configuration-drawer";
 import { ProcessingPreview } from "./processing-preview";
+import { ProcessingSummary } from "./processing-summary";
+import { ChevronDown, Plus, Save } from "lucide-react";
 import { isUnconfirmedMutation } from "../../lib/api";
 import { SourcePicker } from "./source-picker";
-import {SourceAliasFields} from "../../components/source-alias-fields";
+import { SourceAliasFields } from "../../components/source-alias-fields";
 import { SelectedSource } from "./selected-source";
 import { SubscriptionNodes } from "./node-inventory";
 import { SubscriptionChangeSummary } from "./change-summary";
@@ -17,22 +18,19 @@ import { TemplatePicker } from "./template-picker";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  subscriptionSchema,
   subscriptionSourceLimit,
   subscriptionInputSchema,
-  okSchema,
   type SubscriptionInput,
   type OutputInputs,
 } from "@palsproxy/contracts";
-import { useCircleCommand } from "../circle/hooks";
+import { useSaveSubscription } from "./commands";
 import { Feedback } from "../circle/common";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import { SelectField } from "../../components/fields";
-import { HelpTip } from "../../components/help-tip";
 import { useVersionedForm } from "../../lib/use-versioned-form";
 import { FieldError, RevisionConflict } from "../../components/form-feedback";
+import { HelpTip } from "../../components/help-tip";
 
 export function SubscriptionEditor({
   initial,
@@ -78,7 +76,6 @@ export function SubscriptionEditor({
       template: initial?.template ?? null,
       script: initial?.script ?? null,
       inputs: initial?.inputs ?? [],
-      target: initial?.target ?? "clash-meta",
     },
     revision,
     initialDirty,
@@ -97,38 +94,25 @@ export function SubscriptionEditor({
       typeof update === "function" ? update(form.getValues("inputs")) : update,
       { shouldDirty: true, shouldValidate: form.formState.isSubmitted },
     );
-  const create = useCircleCommand(subscriptionSchema),
-    update = useCircleCommand(okSchema),
-    pending = create.isPending || update.isPending;
+  const command = useSaveSubscription(id, state.revision);
+  const pending = command.isPending;
   const fieldsDisabled = pending || uncertain !== null;
   return (
-    <div className={!id ? "create-layout" : "grid min-w-0 gap-6"}>
+    <div className="grid min-w-0 gap-6">
       <form
-        className="subscription-form panel grid min-w-0 gap-6"
+        className="subscription-form panel grid min-w-0 gap-5"
         noValidate
         onSubmit={form.handleSubmit(
           async (draft) => {
             const input = uncertain ?? draft;
             if (state.stale || !readReady) return;
-            if (id) {
-              await update
-                .mutateAsync({
-                  path: "/subscriptions/" + id,
-                  method: "PUT",
-                  revision: state.revision,
-                  input,
-                })
-                .then(() => state.accept(input, () => onSaved(id)))
-                .catch(state.report);
-            } else {
-              await create
-                .mutateAsync({ path: "/subscriptions", input })
-                .then((result) => state.accept(input, () => onSaved(result.id)))
-                .catch((error) => {
-                  state.report(error);
-                  if (isUnconfirmedMutation(error)) setUncertain(input);
-                });
-            }
+            await command
+              .save(input)
+              .then((savedId) => state.accept(input, () => onSaved(savedId)))
+              .catch((error) => {
+                state.report(error);
+                if (!id && isUnconfirmedMutation(error)) setUncertain(input);
+              });
           },
           (errors) => {
             if (errors.template || errors.script) setAdvancedOpen(true);
@@ -137,7 +121,7 @@ export function SubscriptionEditor({
         )}
       >
         {mode === "sources" && (
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div className="grid gap-5">
             <div className="grid gap-2">
               <Label htmlFor="subscription-name">
                 {t("subscriptions.name")}
@@ -159,33 +143,6 @@ export function SubscriptionEditor({
                 invalid={form.formState.errors.name}
                 id="subscription-name-error"
               />
-            </div>
-            <div className="grid gap-2 content-start">
-              <Label htmlFor="subscription-target">
-                {t("subscriptionCreate.client")}
-              </Label>
-              <SelectField
-                id="subscription-target"
-                value={form.watch("target")}
-                disabled={fieldsDisabled}
-                onChange={(event) =>
-                  form.setValue(
-                    "target",
-                    event.target.value as SubscriptionInput["target"],
-                    { shouldDirty: true },
-                  )
-                }
-              >
-                <option value="clash-meta">Mihomo (Clash Meta)</option>
-                <option value="sing-box">sing-box</option>
-                <option value="surge">Surge</option>
-              </SelectField>
-              <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                <span>{t("subscriptionCreate.supported")}</span>
-                <HelpTip label={t("subscriptionCreate.client")}>
-                  {t("subscriptions.target")}
-                </HelpTip>
-              </div>
             </div>
           </div>
         )}
@@ -238,6 +195,10 @@ export function SubscriptionEditor({
             <CollapsibleTrigger asChild>
               <Button type="button" variant="outline">
                 {t("subscriptionCreate.adjustNodes")}
+                <ChevronDown
+                  aria-hidden="true"
+                  className={nodesOpen ? "rotate-180" : ""}
+                />
               </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="grid gap-3 pt-4">
@@ -270,6 +231,10 @@ export function SubscriptionEditor({
             <CollapsibleTrigger asChild>
               <Button type="button" variant="ghost">
                 {t("subscriptionCreate.advanced")}
+                <ChevronDown
+                  aria-hidden="true"
+                  className={advancedOpen ? "rotate-180" : ""}
+                />
               </Button>
             </CollapsibleTrigger>
           ) : (
@@ -281,7 +246,14 @@ export function SubscriptionEditor({
             </div>
           )}
           <CollapsibleContent className="space-y-4 pt-3">
-            <SourceAliasFields inputs={inputs} onChange={setInputs} disabled={fieldsDisabled}/>
+            <p className="text-sm text-muted-foreground">
+              <ProcessingSummary value={form.watch()} />
+            </p>
+            <SourceAliasFields
+              inputs={inputs}
+              onChange={setInputs}
+              disabled={fieldsDisabled}
+            />
             <div className="grid min-w-0 items-start gap-4 xl:grid-cols-2">
               <div className="min-w-0 space-y-2">
                 <TemplatePicker
@@ -308,7 +280,7 @@ export function SubscriptionEditor({
             </p>
           </CollapsibleContent>
         </Collapsible>
-        {saved && (
+        {saved && state.dirty && (
           <SubscriptionChangeSummary
             saved={saved}
             draft={form.watch()}
@@ -324,24 +296,38 @@ export function SubscriptionEditor({
         )}
         {mode === "processing" && id && (
           <div>
-            <ConfigurationDrawer id={id} />
+            <ConfigurationDrawer name={saved?.name ?? initial?.name ?? ""} id={id} />
           </div>
         )}
         <Feedback
-          error={uncertain ? null : (create.error ?? update.error)}
-          success={mode === "processing" && update.isSuccess && !state.dirty}
+          error={uncertain ? null : command.error}
+          success={
+            mode === "processing" && command.isUpdateSuccess && !state.dirty
+          }
         />
         {mode !== "processing" && (
-          <p className="hint" id="subscription-usage-privacy">
-            {t("subscriptions.usagePrivacy")}
-          </p>
+          <div>
+            <p className="hint" id="subscription-usage-privacy">
+              {t("subscriptions.usagePrivacySummary")}
+              <HelpTip label={t("subscriptions.usagePrivacyDetails")}>
+                {t("subscriptions.usagePrivacy")}
+              </HelpTip>
+            </p>
+          </div>
         )}
         {uncertain && (
           <p role="alert" className="rounded-lg border p-3 text-sm">
             {t("subscriptionCreate.uncertain")}
           </p>
         )}
-        <div className="flex flex-wrap justify-end gap-2">
+        <div
+          className={
+            "flex flex-wrap justify-end gap-2" +
+            (id && mode === "sources"
+              ? " sticky bottom-0 z-10 border-t border-border bg-card py-3"
+              : "")
+          }
+        >
           {id && onCancel && (
             <Button
               type="button"
@@ -368,6 +354,7 @@ export function SubscriptionEditor({
             }
             disabled={pending || state.stale || !readReady}
           >
+            {id ? <Save aria-hidden="true" /> : <Plus aria-hidden="true" />}
             {t(
               pending
                 ? "common.working"
@@ -383,29 +370,6 @@ export function SubscriptionEditor({
         </div>
       </form>
       {id && mode === "sources" && <SubscriptionNodes inputs={inputs} draft />}
-      {!id && (
-        <aside
-          className="panel create-summary subscription-create-summary"
-          aria-label={t("subscriptionCreate.summary")}
-        >
-          <h2>{t("subscriptionCreate.summary")}</h2>
-          <p>{t("sourceLibrary.selected", { count: inputs.length })}</p>
-          <p>{form.watch("target") === "surge" ? "Surge" : form.watch("target") === "sing-box" ? "sing-box" : "Mihomo (Clash Meta)"}</p>
-          <p>
-            {t(
-              inputs.some((input) => input.selector.mode !== "all")
-                ? "subscriptionCreate.customNodes"
-                : "subscriptions.followAll",
-            )}
-          </p>
-          <p>
-            <ProcessingSummary value={form.watch()} />
-          </p>
-          <hr />
-          <h3>{t("subscriptionCreate.result")}</h3>
-          <p>{t("subscriptionCreate.resultHint")}</p>
-        </aside>
-      )}
     </div>
   );
 }

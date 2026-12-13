@@ -2,21 +2,31 @@ import {
   apiErrorSchema,
   z,
   type FieldIssue,
+  type IncompatibleNodes,
   type ResponseSchema,
 } from "@palsproxy/contracts";
 export class ApiError extends Error {
   public code: string;
   public fields: FieldIssue[];
   public requestId: string | undefined;
+  public readonly status: number | undefined;
+  public readonly incompatible?: IncompatibleNodes;
+  public readonly upstreamStatus?: number;
   constructor(
     code: string,
     message: string,
     fields: FieldIssue[] = [],
     requestId?: string,
+    status?: number,
+    incompatible?: IncompatibleNodes,
+    upstreamStatus?: number,
   ) {
     super(message);
     this.code = code;
     this.fields = fields;
+    this.incompatible = incompatible;
+    this.upstreamStatus = upstreamStatus;
+    this.status = status;
     this.requestId = z.uuid().safeParse(requestId).data;
   }
 }
@@ -70,6 +80,7 @@ export async function api<T>(
       "实例没有返回有效响应，请检查 API 服务。",
       [],
       requestId,
+      response.status,
     );
   }
   if (!response.ok) {
@@ -81,6 +92,9 @@ export async function api<T>(
       (error.success
         ? z.uuid().safeParse(error.data.request_id).data
         : undefined) ?? requestId,
+      response.status,
+      error.success ? error.data.error.incompatible : undefined,
+      error.success ? error.data.error.upstream_status : undefined,
     );
   }
   const parsed = schema.safeParse(data);

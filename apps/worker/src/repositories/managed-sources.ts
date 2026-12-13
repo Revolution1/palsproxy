@@ -1,4 +1,5 @@
 import type { ReadPrincipal } from "../services/principal.ts";
+import { sourceReadAccess } from "./source-access.ts";
 import { SourceRepository } from "./sources.ts";
 import { AppError } from "../services/errors.ts";
 import { z } from "@palsproxy/contracts";
@@ -45,7 +46,7 @@ export type ManagedGuard = z.infer<typeof managedGuardSchema>;
  */
 export class ManagedSourceRepository extends SourceRepository {
   /** Statements must execute in the same batch as the final distribution write. */
-  currentGuard(p: ReadPrincipal, expected: ManagedGuard, now = Date.now()) {
+  currentGuard(p: ReadPrincipal, expected: ManagedGuard, now = Date.now(), _accessMode?: "member_catalog") {
     const parsed = managedGuardSchema.safeParse(expected);
     if (
       !parsed.success ||
@@ -55,21 +56,16 @@ export class ManagedSourceRepository extends SourceRepository {
     )
       throw new AppError("invalid_input", 400, "来源版本校验无效。");
     const data = parsed.data,
-      access = this.access(p),
+      access = sourceReadAccess(p),
       guard = crypto.randomUUID();
-    const keyCheck =
-      p.kind === "key"
-        ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='sources:read') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.sources.existing_ids') WHERE value=s.id))"
-        : "";
     return [
       ...this.principalGuard(p),
       this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM sources s JOIN members m ON m.id=s.owner_id WHERE s.id=? AND s.revision=? AND s.kind='managed' AND s.status='active' AND s.distribution_paused=0 AND s.deleted_at IS NULL AND ${access.sql} ${keyCheck}) THEN 1 ELSE 0 END`,
+        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM sources s JOIN members m ON m.id=s.owner_id WHERE s.id=? AND s.revision=? AND s.kind='managed' AND s.status='active' AND s.distribution_paused=0 AND s.deleted_at IS NULL AND ${access.sql}) THEN 1 ELSE 0 END`,
         guard,
         data.source_id,
         data.source_revision,
         ...access.args,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
       this.statement(
@@ -112,25 +108,20 @@ export class ManagedSourceRepository extends SourceRepository {
       throw error;
     }
   }
-  async managedSnapshot(p: ReadPrincipal, sourceId: string) {
+  async managedSnapshot(p: ReadPrincipal, sourceId: string, _accessMode?: "member_catalog") {
     if (!z.uuid().safeParse(sourceId).success)
       throw new AppError("invalid_input", 400, "来源 ID 无效。");
-    const access = this.access(p),
+    const access = sourceReadAccess(p),
       guard = crypto.randomUUID();
-    const keyCheck =
-      p.kind === "key"
-        ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='sources:read') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.sources.existing_ids') WHERE value=s.id))"
-        : "";
     let results;
     try {
       results = await this.db.batch([
         ...this.principalGuard(p),
         this.statement(
-          `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM sources s JOIN members m ON m.id=s.owner_id WHERE s.id=? AND s.kind='managed' AND s.status='active' AND s.distribution_paused=0 AND s.deleted_at IS NULL AND ${access.sql} ${keyCheck}) THEN 1 ELSE 0 END`,
+          `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM sources s JOIN members m ON m.id=s.owner_id WHERE s.id=? AND s.kind='managed' AND s.status='active' AND s.distribution_paused=0 AND s.deleted_at IS NULL AND ${access.sql}) THEN 1 ELSE 0 END`,
           guard,
           sourceId,
           ...access.args,
-          ...(p.kind === "key" ? [p.hash] : []),
         ),
         this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
         this.statement("SELECT id,revision FROM sources WHERE id=?", sourceId),

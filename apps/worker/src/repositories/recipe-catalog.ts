@@ -1,9 +1,5 @@
 import { RecipeRepository } from "./recipes.ts";
-import { SubscriptionRepository } from "./subscriptions.ts";
-import {
-  recipeSubscriptionAccess,
-  recipeSubscriptionCount,
-} from "./recipe-dependency-access.ts";
+import { recipeSubscriptionCount } from "./recipe-dependency-access.ts";
 import type { Principal } from "../services/principal.ts";
 import { AppError } from "../services/errors.ts";
 
@@ -39,27 +35,21 @@ export class RecipeCatalogRepository extends RecipeRepository {
     cursor: string,
     version?: number,
   ) {
-    const access = recipeSubscriptionAccess(p);
     try {
       const result = await this.db.batch([
         ...this.readGuards(p, id, version),
-        ...new SubscriptionRepository(this.db).keyGuard(
-          p,
-          "subscriptions:read",
-          null,
-        ),
         this.statement(
           `SELECT sub.id,sub.name,sub.status,
       CASE WHEN sub.template_recipe_id=? AND (? IS NULL OR sub.template_version=?) THEN sub.template_version ELSE NULL END AS template_version,
       CASE WHEN sub.script_recipe_id=? AND (? IS NULL OR sub.script_version=?) THEN sub.script_version ELSE NULL END AS script_version
-      FROM subscriptions sub WHERE ${access.sql} AND sub.id>? AND ((sub.template_recipe_id=? AND (? IS NULL OR sub.template_version=?)) OR (sub.script_recipe_id=? AND (? IS NULL OR sub.script_version=?))) ORDER BY sub.id LIMIT 51`,
+      FROM subscriptions sub WHERE sub.owner_id=? AND sub.id>? AND ((sub.template_recipe_id=? AND (? IS NULL OR sub.template_version=?)) OR (sub.script_recipe_id=? AND (? IS NULL OR sub.script_version=?))) ORDER BY sub.id LIMIT 51`,
           id,
           version ?? null,
           version ?? null,
           id,
           version ?? null,
           version ?? null,
-          ...access.args,
+          p.id,
           cursor,
           id,
           version ?? null,

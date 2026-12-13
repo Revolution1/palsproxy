@@ -47,11 +47,7 @@ test("group change preview is cancellable and refreshes stale sharing before con
           sharing: {
             visibility: "groups",
             groups: [
-              {
-                id: group.id,
-                revision: 2,
-                member_ids: [f.ids.owner, f.ids.bob],
-              },
+              { id: group.id },
             ],
             excluded_member_ids: [],
           },
@@ -102,10 +98,9 @@ test("group change preview is cancellable and refreshes stale sharing before con
       });
     await affected.waitFor();
     assert.deepEqual(await affected.locator("dd").allTextContents(), [
-      "0",
+      "1",
       "1",
       "0",
-      "1",
     ]);
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
@@ -130,9 +125,9 @@ test("group change preview is cancellable and refreshes stale sharing before con
     await affected.waitFor();
     await f.db
       .prepare(
-        "DELETE FROM source_group_grants WHERE source_id=? AND member_id=?",
+        "UPDATE sources SET sharing=json_set(sharing,'$.excluded_member_ids',json_array(?)) WHERE id=?",
       )
-      .bind(source.id, f.ids.bob)
+      .bind(f.ids.bob, source.id)
       .run();
     const rejected = page.waitForResponse(
       (r: any) =>
@@ -172,10 +167,9 @@ test("group change preview is cancellable and refreshes stale sharing before con
     await refresh.waitFor({ state: "hidden" });
     await affected.waitFor();
     assert.deepEqual(await affected.locator("dd").allTextContents(), [
-      "0",
-      "0",
-      "0",
       "1",
+      "0",
+      "0",
     ]);
     const saved = page.waitForResponse(
       (r: any) =>
@@ -197,7 +191,7 @@ test("group change preview is cancellable and refreshes stale sharing before con
     assert.deepEqual(after.member_ids, [f.ids.owner, f.ids.alice].sort());
     assert.equal(
       (await f.request(`/sources/${source.id}`, "alice")).status,
-      404,
+      200,
     );
     await context.close();
   }

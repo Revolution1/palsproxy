@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
-import { recipeContext, recipeNodeRef, prepareRecipe } from "../src/recipe.ts";
+import { blockedHostnamesSchema, sourcePurposesSchema, recipePlanSchema, type RouteIssue } from "@palsproxy/contracts";
+import { builtinRecipe, recipeContext, recipeNodeRef, prepareRecipe } from "../src/recipe.ts";
+import { renderSubscription } from "../src/output.ts";
 import { renderMihomo, type RenderNode } from "../src/render.ts";
 const node = (name: string): RenderNode => ({
   source_id: crypto.randomUUID(),
@@ -108,4 +110,221 @@ test("recipes reject revoked nodes, injected connection data, unknown groups, cy
   assert.throws(() => prepareRecipe([a], injectRule), {
     code: "invalid_recipe_plan",
   });
+});
+
+test("destination CIDR rules keep the restricted policy across output encodings", () => {
+  const nodes = [node("Private exit")];
+  const base = plan(nodes);
+  const draft = {
+    ...base,
+    rules: [
+      { type: "IP-CIDR", value: "192.0.2.0/24", policy: { kind: "group", id: "main" } },
+      { type: "IP-CIDR6", value: "2001:db8::/32", policy: { kind: "builtin", name: "REJECT" } },
+      ...base.rules,
+    ],
+  };
+  assert.deepEqual(parse(renderSubscription("clash-meta", nodes, draft)).rules.slice(0, 2), [
+    "IP-CIDR,192.0.2.0/24,G-main DIRECT,no-resolve",
+    "IP-CIDR6,2001:db8::/32,REJECT,no-resolve",
+  ]);
+  const sing = JSON.parse(renderSubscription("sing-box", nodes, draft));
+  assert.deepEqual(sing.route.rules[0].ip_cidr, ["192.0.2.0/24"]);
+  assert.deepEqual(sing.route.rules[1], { ip_cidr: ["2001:db8::/32"], action: "reject" });
+  const surge = renderSubscription("surge", nodes, draft);
+  assert(surge.includes("IP-CIDR6,2001:db8::/32,REJECT,no-resolve"));
+  draft.rules[0].value = "192.0.2.0/33";
+  assert.throws(() => renderSubscription("clash-meta", nodes, draft), { code: "invalid_recipe_plan" });
+});
+
+test("the built-in plan combines recognized upstream candidate groups without inferring a routing policy", () => {
+  const one = { ...node("First"), upstream_groups: ["🤖 AI"] };
+  const two = { ...node("Second"), upstream_groups: ["OpenAI", "流媒体"] };
+  const unknown = node("Unknown");
+  const nodes = [one, two, unknown];
+  const output = parse(renderSubscription("clash-meta", nodes));
+  assert.deepEqual(output.rules, parse(renderMihomo([unknown])).rules);
+  assert.deepEqual(output["proxy-groups"].map((group: { name: string; proxies: string[] }) => [group.name, group.proxies.length]), [
+    ["PalsProxy", 3], ["G-ai AI candidates", 2], ["G-streaming Streaming candidates", 1],
+  ]);
+  const sing = JSON.parse(renderSubscription("sing-box", nodes));
+  assert.equal(sing.outbounds.find((outbound: { tag: string }) => outbound.tag.includes("AI candidates")).outbounds.length, 2);
+  assert.match(renderSubscription("surge", nodes), /AI candidates = select/);
+});
+
+test("the default plan routes exact declared destinations only through declaring nodes", () => {
+  const first = {
+    ...node("Declared"),
+    upstream_groups: Array.from({ length: 16 }, (_, index) => "Local " + index),
+    upstream_routes: [
+      { hostname: "ai.example", purpose: "ai" as const },
+      { hostname: "conflict.example", purpose: "ai" as const },
+    ],
+  };
+  const second = {
+    ...node("Other"),
+    upstream_groups: ["AI", "Media"],
+    upstream_routes: [{ hostname: "conflict.example", purpose: "streaming" as const }],
+  };
+  const nodes = [first, second];
+  const mihomo = parse(renderSubscription("clash-meta", nodes));
+  const [type, hostname, group] = mihomo.rules[0].split(",");
+  assert.equal(type, "DOMAIN");
+  assert.equal(hostname, "ai.example");
+  assert.deepEqual(mihomo.rules.slice(-2), ["GEOIP,CN,DIRECT", "MATCH,PalsProxy"]);
+  const chosen = mihomo["proxy-groups"].find((item: { name: string }) => item.name === group);
+  assert.deepEqual(chosen.proxies, [mihomo.proxies[0].name]);
+  const ai = mihomo["proxy-groups"].find((item: { name: string }) => item.name === "G-ai AI candidates");
+  assert.deepEqual(ai.proxies, mihomo.proxies.map((proxy: { name: string }) => proxy.name));
+  const sing = JSON.parse(renderSubscription("sing-box", nodes));
+  assert.deepEqual(sing.route.rules[0].domain, ["ai.example"]);
+  assert.match(renderSubscription("surge", nodes), /DOMAIN,ai\.example,.+/);
+  assert.deepEqual(parse(renderSubscription("clash-meta", [second])).rules[0].split(",").slice(0, 2),
+    ["DOMAIN", "conflict.example"]);
+});
+
+test("owner host limits prune nested selectors and override a script that selects the prohibited node", () => {
+  const denied = { ...node("Restricted"), blocked_hostnames: ["ai.example.com"] };
+  const allowed = node("Allowed");
+  const nodes = [denied, allowed];
+  const draft = recipePlanSchema.parse(plan(nodes));
+  draft.groups.push({
+    id: "nested", name: "Nested", type: "select",
+    members: [{ kind: "group", id: "main" }],
+  });
+  draft.rules = [{ type: "MATCH", policy: { kind: "group", id: "nested" } }];
+  const mihomo = parse(renderSubscription("clash-meta", nodes, draft));
+  const groups = new Map<string, string[]>(mihomo["proxy-groups"].map(
+    (group: { name: string; proxies: string[] }) => [group.name, group.proxies],
+  ));
+  const matched = mihomo.rules[0].split(",")[2];
+  assert.deepEqual(groups.get(groups.get(matched)![0]), [mihomo.proxies[1].name]);
+  assert.equal(mihomo.rules.at(-1), "MATCH,G-nested Nested");
+
+  draft.rules.unshift({
+    type: "DOMAIN-SUFFIX", value: "example.com",
+    policy: { kind: "node", ref: recipeNodeRef(denied) },
+  });
+  const sing = JSON.parse(renderSubscription("sing-box", nodes, draft));
+  assert.deepEqual(sing.route.rules[0], { domain: ["ai.example.com"], action: "reject" });
+  const surge = renderSubscription("surge", nodes, draft);
+  assert.match(surge, /DOMAIN,ai\.example\.com,REJECT/);
+  assert.match(surge, /DOMAIN-SUFFIX,example\.com,.+Restricted/);
+});
+
+test("overlapping owner ranges prune the matching personal rule and preserve first-match precedence", () => {
+  const blocked_hostnames = blockedHostnamesSchema.parse([".CORP.EXAMPLE", "192.0.2.0/24", "2001:0db8::/32"]);
+  assert.equal(blocked_hostnames[2], "2001:db8::/32");
+  assert.equal(blockedHostnamesSchema.safeParse(["192.0.2.1/24"]).success, false);
+  const a = { ...node("A"), blocked_hostnames };
+  const b = { ...node("B"), blocked_hostnames: ["git.corp.example", "192.0.2.128/25"] };
+  const nodes = [a, b];
+  const draft = recipePlanSchema.parse(plan(nodes));
+  const preferA = { kind: "node" as const, ref: recipeNodeRef(a) };
+  draft.rules = [
+    { type: "DOMAIN", value: "api.corp.example", policy: preferA },
+    { type: "DOMAIN-SUFFIX", value: "eng.corp.example", policy: { kind: "builtin", name: "DIRECT" } },
+    { type: "DOMAIN", value: "git.eng.corp.example", policy: preferA },
+    { type: "IP-CIDR6", value: "2001:db8:1::/48", policy: preferA },
+    { type: "MATCH", policy: { kind: "group", id: "main" } },
+  ];
+  const mihomo = parse(renderSubscription("clash-meta", nodes, draft));
+  const rules: string[] = mihomo.rules;
+  const find = (prefix: string) => rules.find((r) => r.startsWith(prefix + ","))!.split(",")[2];
+  assert.equal(find("DOMAIN,api.corp.example"), "REJECT");
+  assert.equal(find("DOMAIN,git.corp.example"), "REJECT");
+  assert.equal(find("DOMAIN,git.eng.corp.example"), "DIRECT");
+  const permitted = find("DOMAIN-SUFFIX,corp.example");
+  assert.deepEqual(mihomo["proxy-groups"].find((g: {name: string}) => g.name === permitted).proxies, [mihomo.proxies[1].name]);
+  assert.equal(find("IP-CIDR,192.0.2.128/25"), "REJECT");
+  assert.equal(find("IP-CIDR,192.0.2.0/24"), permitted);
+  assert.equal(find("IP-CIDR6,2001:db8:1::/48"), "REJECT");
+  assert.equal(find("IP-CIDR6,2001:db8::/32"), permitted);
+  assert.ok(rules.indexOf("DOMAIN,git.corp.example,REJECT") < rules.indexOf("DOMAIN-SUFFIX,corp.example," + permitted));
+  assert.ok(rules.indexOf("IP-CIDR,192.0.2.128/25,REJECT,no-resolve") < rules.indexOf("IP-CIDR,192.0.2.0/24," + permitted + ",no-resolve"));
+  assert.equal(rules.at(-1), "MATCH,G-main DIRECT");
+});
+
+test("source purposes combine only declaring candidates and keep unmatched or conflicting private routes blocked", () => {
+  const hostname = "git.corp.example", rule = { name: "Company Infra", hostname, tag: "office" };
+  const office = { ...node("Office"), tags: ["office"], source_purposes: [rule] };
+  const peer = { ...node("Second office"), tags: ["office"], source_purposes: [rule] };
+  const ordinary = { ...node("Public"), tags: ["office"], upstream_groups: ["AI"],
+    upstream_routes: [{ purpose: "ai" as const, hostname }] };
+  const inputs = [ordinary, office, peer];
+  const recipe = builtinRecipe(inputs);
+  const selected = recipe.groups.find((group) => group.name === rule.name)!;
+  assert.deepEqual(selected.members.map((member) => member.kind === "node" && member.ref),
+    [recipeNodeRef(office), recipeNodeRef(peer)]);
+  assert.deepEqual(recipe.rules[0].policy, { kind: "group", id: selected.id });
+  for (const declarations of [inputs, [office, { ...peer, source_purposes: [{ ...rule, name: "Other" }] }]]) {
+    const remaining = declarations === inputs ? [ordinary] : inputs;
+    const restricted = builtinRecipe(remaining, declarations);
+    assert.deepEqual(restricted.rules[0].policy, { kind: "builtin", name: "REJECT" });
+    assert.match(renderSubscription("surge", remaining, restricted), /DOMAIN,git\.corp\.example,REJECT/);
+    assert.equal(JSON.parse(renderSubscription("sing-box", remaining, builtinRecipe(remaining, declarations, undefined, undefined, "sing-box"))).route.rules[0].action, "reject");
+    assert.deepEqual(parse(renderSubscription("clash-meta", remaining, restricted)).rules.filter((r: string) => !r.includes(",DIRECT")),
+      ["DOMAIN,git.corp.example,REJECT", "MATCH,PalsProxy"]);
+  }
+});
+
+test("owner domain and network purposes prioritize narrower targets and validate the network boundary", () => {
+  const rules = sourcePurposesSchema.parse([
+    { name: "Company", suffix: "corp.example" },
+    { name: "Lab", suffix: "lab.corp.example", tag: "lab" },
+    { name: "Git", hostname: "git.lab.corp.example" },
+    { name: "Company", cidr: "10.0.0.0/8" },
+    { name: "Lab", cidr: "10.8.0.0/16", tag: "lab" },
+    { name: "IPv6", cidr: "2001:0DB8:0:0::/64" },
+  ]);
+  for (const invalid of [
+    [{ name: "Ambiguous", hostname: "corp.example", suffix: "corp.example" }],
+    [{ name: "Host bits", cidr: "10.8.1.1/16" }],
+    [{ name: "Invalid prefix", cidr: "2001:db8::/129" }],
+    [...rules, { name: "Duplicate", cidr: "2001:db8::/64" }],
+  ]) assert.equal(sourcePurposesSchema.safeParse(invalid).success, false);
+  const office = { ...node("Private"), source_purposes: rules };
+  const publicNode = { ...node("Ordinary"), upstream_groups: ["AI"], upstream_routes: [
+    { hostname: "public.corp.example", purpose: "ai" as const },
+    { hostname: "notcorp.example", purpose: "ai" as const },
+  ] };
+  const inputs = [publicNode, office];
+  const issues: RouteIssue[] = [];
+  const recipe = builtinRecipe(inputs, inputs, issues, undefined, "sing-box");
+  const sing = JSON.parse(renderSubscription("sing-box", inputs, recipe)).route.rules;
+  assert.deepEqual(sing.slice(0, 7).map((r: { domain?: string[]; domain_suffix?: string[]; ip_cidr?: string[] }) =>
+    (r.domain ?? r.domain_suffix ?? r.ip_cidr)![0]), [
+      "notcorp.example", "git.lab.corp.example", "lab.corp.example", "corp.example",
+      "2001:db8::/64", "10.8.0.0/16", "10.0.0.0/8",
+  ]);
+  assert.deepEqual(issues, [
+    { suffix: "lab.corp.example", reason: "no_eligible_candidate" },
+    { cidr: "10.8.0.0/16", reason: "no_eligible_candidate" },
+  ]);
+  assert.equal(sing[2].action, "reject");
+  assert.equal(sing[5].action, "reject");
+  for (const format of ["clash-meta", "surge"] as const) {
+    const text = renderSubscription(format, inputs, recipe);
+    assert.match(text, /DOMAIN-SUFFIX,lab\.corp\.example,REJECT/);
+    assert.match(text, /IP-CIDR,10\.8\.0\.0\/16,REJECT,no-resolve/);
+    assert.match(text, /IP-CIDR6,2001:db8::\/64,G-[^,]+,no-resolve/);
+  }
+});
+
+test("GEOIP is explicit in custom plans and never an unconditional sing-box route", () => {
+  const nodes = [node("One")];
+  const base = plan(nodes);
+  const geo = { type: "GEOIP", value: "US", policy: { kind: "builtin", name: "REJECT" } };
+  const custom = { ...base, rules: [geo, ...base.rules] };
+  const yaml = parse(renderMihomo(nodes, custom));
+  assert.equal(yaml.rules[0], "GEOIP,US,REJECT");
+  assert.equal(yaml.rules.length, custom.rules.length);
+  assert.match(renderSubscription("surge", nodes, custom), /GEOIP,US,REJECT/);
+  assert.throws(() => renderSubscription("sing-box", nodes, custom), { code: "sing_box_unsupported_geoip" });
+  for (const value of ["C", "CHN", "cn", "CN,DIRECT", "CN\nMATCH"]) {
+    assert.equal(recipePlanSchema.safeParse({ ...custom, rules: [{ ...geo, value }, ...base.rules] }).success, false);
+  }
+  const sing = JSON.parse(renderSubscription("sing-box", nodes));
+  assert.ok(sing.route.rules.some((r: {domain_suffix?: string[]}) => r.domain_suffix?.includes("cn")));
+  assert.ok(sing.route.rules.every((r: Record<string, unknown>) => r.domain_suffix || r.ip_cidr));
+  assert.equal(sing.route.final, "G-default PalsProxy");
 });

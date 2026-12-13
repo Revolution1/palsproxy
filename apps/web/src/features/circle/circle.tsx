@@ -180,7 +180,7 @@ export default function Circle() {
             ))}
           </div>
           <p className="hint">
-            新组员不会自动获得已有来源授权。组共享批准与真实授权尚未实现。
+            来源分享给分组后，当前及以后加入的有效组员都可使用。
           </p>
         </>
       ) : (

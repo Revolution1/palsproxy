@@ -18,6 +18,7 @@ export async function beforeSourceLifecycle(db: {
   const triggers=(await db.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger' AND name IN ('source_governance_quarantine_lock','source_governance_review_lock','source_governance_review_complete')").all()).results;
   for(const trigger of triggers)await db.prepare('DROP TRIGGER '+trigger.name).run();
   for (const sql of [
+    "ALTER TABLE sources DROP COLUMN purposes",
     "DROP INDEX sources_live_owner",
     "ALTER TABLE sources DROP COLUMN refresh_paused",
     "ALTER TABLE sources DROP COLUMN distribution_paused",

@@ -1,6 +1,6 @@
 # 后端候选交付说明
 
-2026-11-15。供审阅当前工作区，后端候选收尾完成，不是正式发布或Free验收通过声明。唯一剩余工作仍以[发布计划](backend-release-plan.md)为准，不另开测试批次。
+下文记录 2026-11-15 后端候选的安装信息与当次验收。工作区后续整改及其本地验证见当前状态，环境验收范围见[发布计划](backend-release-plan.md)。
 
 ## 安装入口
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Wrangler模板 | `apps/worker/wrangler.deploy.example.jsonc` | `apps/worker/wrangler.supabase.example.jsonc` |
 | Worker入口 | `src/entry.ts` | `src/entry-supabase.ts` |
-| 当前迁移末项 | `0135_certificate_member_revision.sql` | `0075_certificate_member_revision.sql` |
+| 11 月 15 日候选迁移末项 | `0135_certificate_member_revision.sql` | `0075_certificate_member_revision.sql` |
 | 迁移工具 | Wrangler D1 migrations | `apps/worker/tools/postgres-migrate.ts`，完整迁移后安装固定RPC |
 | 运行秘密 | 稳定加密密钥、初始化秘密、GitHub OAuth | 相同公共要求，另加Supabase Data API Secret |
 | 后台 | SQLite DO与模板四个Cron，D1预算保护 | SQLite DO与同样的四个Cron，关闭D1行数预算保护 |

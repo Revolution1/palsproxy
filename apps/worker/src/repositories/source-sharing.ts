@@ -6,12 +6,10 @@ import { AppError } from "../services/errors.ts";
 // Internal only. No member email, subscription ID, credential or IP enters the fingerprint.
 const state = `json_object(
  'members',json((SELECT json_group_array(json_object('id',id,'display_name',display_name,'status',status)) FROM (SELECT id,display_name,status FROM members ORDER BY id))),
- 'groups',json((SELECT json_group_array(json_object('id',g.id,'revision',g.revision,'status',g.status,'members',json((SELECT json_group_array(member_id) FROM (SELECT member_id FROM member_group_members WHERE group_id=g.id ORDER BY member_id))))) FROM (SELECT * FROM member_groups WHERE id IN (SELECT json_extract(value,'$.id') FROM json_each(?,'$.groups') UNION SELECT json_extract(value,'$.id') FROM json_each(s.sharing,'$.groups')) ORDER BY id) g)),
- 'grants',json((SELECT json_group_array(json_object('group_id',group_id,'member_id',member_id)) FROM (SELECT group_id,member_id FROM source_group_grants WHERE source_id=s.id ORDER BY group_id,member_id))))`;
+ 'groups',json((SELECT json_group_array(json_object('id',g.id,'revision',g.revision,'status',g.status,'members',json((SELECT json_group_array(member_id) FROM (SELECT member_id FROM member_group_members WHERE group_id=g.id ORDER BY member_id))))) FROM (SELECT * FROM member_groups WHERE id IN (SELECT json_extract(value,'$.id') FROM json_each(?,'$.groups') UNION SELECT json_extract(value,'$.id') FROM json_each(s.sharing,'$.groups')) ORDER BY id) g)))`;
 export type SharingState = {
   members: { id: string; display_name: string; status: string }[];
   groups: { id: string; revision: number; status: string; members: string[] }[];
-  grants: { group_id: string; member_id: string }[];
 };
 export type SharingSnapshot = {
   id: string;
@@ -27,8 +25,6 @@ export class SourceSharingRepository extends DistributionRepository {
     try {
       await this.db.batch([
         ...this.principalGuard(p),
-        ...this.scopeGuard(p, [id], "sources:share"),
-        ...this.policyGuard(p, [group]),
         ...this.groupGuard(group),
       ]);
     } catch (error) {
@@ -45,7 +41,6 @@ export class SourceSharingRepository extends DistributionRepository {
     try {
       const result = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.scopeGuard(p, [id], "sources:share"),
         this.statement(
           `SELECT s.id,s.revision,s.kind,s.status,s.distribution_paused,s.sharing,${state} AS audience_state FROM sources s WHERE s.id=? AND s.owner_id=? AND s.deleted_at IS NULL`,
           JSON.stringify(input.sharing),
@@ -68,7 +63,7 @@ export class SourceSharingRepository extends DistributionRepository {
   }
   async save(
     p: Principal,
-    snapshot: SharingSnapshot,
+    snapshot: Pick<SharingSnapshot, "id" | "revision"> & { audience_state?: string },
     input: SourceSharingProposal,
     group: LimitGroup | null,
     accountGroups: LimitGroup[],
@@ -76,17 +71,18 @@ export class SourceSharingRepository extends DistributionRepository {
   ) {
     const guard = crypto.randomUUID();
     await this.write(p, "source.sharing_updated", snapshot.id, [
-      ...this.scopeGuard(p, [snapshot.id], "sources:share"),
-      this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM sources s WHERE s.id=? AND s.owner_id=? AND s.revision=? AND s.deleted_at IS NULL AND ${state}=?) THEN 1 ELSE 0 END`,
-        guard,
-        snapshot.id,
-        p.id,
-        snapshot.revision,
-        JSON.stringify(input.sharing),
-        snapshot.audience_state,
-      ),
-      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
+      ...(snapshot.audience_state === undefined ? [] : [
+        this.statement(
+          `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM sources s WHERE s.id=? AND s.owner_id=? AND s.revision=? AND s.deleted_at IS NULL AND ${state}=?) THEN 1 ELSE 0 END`,
+          guard,
+          snapshot.id,
+          p.id,
+          snapshot.revision,
+          JSON.stringify(input.sharing),
+          snapshot.audience_state,
+        ),
+        this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
+      ]),
       ...(input.distribution && group
         ? [
             this.statement(
@@ -99,8 +95,7 @@ export class SourceSharingRepository extends DistributionRepository {
               guard,
             ),
             ...accountGroups.flatMap((g) => this.groupGuard(g)),
-            ...this.policyGuard(p, [group]),
-            this.statement(
+                this.statement(
               "UPDATE source_limit_groups SET enabled=?,max_unique_ips=?,window_seconds=?,revision=revision+1 WHERE id=? AND revision=?",
               Number(input.distribution.policy.enabled),
               input.distribution.policy.max_unique_ips,
@@ -120,7 +115,7 @@ export class SourceSharingRepository extends DistributionRepository {
         snapshot.revision,
       ),
       ...this.guard(),
-      ...this.sharingStatements(snapshot.id, input.sharing),
+      ...this.activeSharingGroups(input.sharing),
       this.statement(
         "UPDATE node_instances SET sharing_managed=1 WHERE id IN (SELECT node_id FROM source_managed_nodes WHERE source_id=?)",
         snapshot.id,

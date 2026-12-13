@@ -115,7 +115,7 @@ export class PgCertificateWorkflows {
     return result.data.data;
   }
   read: Repo["read"] = (...args) => this.tasks.read(...args);
-  start: Repo["start"] = async (principal, input, binding, deploy) => {
+  start: Repo["start"] = async (principal, input, binding, deploy, renewAfterInstall = false) => {
     certificateIssuerBindingSchema.parse(binding);
     if (
       (input.environment ?? "staging") !==
@@ -124,7 +124,7 @@ export class PgCertificateWorkflows {
       throw new AppError("invalid_input", 400, "证书环境与签发账户不一致。");
     return this.call(
       "certificate_workflow_start",
-      { principal, input, binding, deploy },
+      { principal, input, binding, deploy, renew_after_install: deploy && renewAfterInstall },
       certificateTaskSchema,
     );
   };

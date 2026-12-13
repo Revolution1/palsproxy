@@ -1,6 +1,7 @@
 import { seedHeartbeat } from "./fixtures/observation.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { certificateRenewalAt } from "../src/domain/certificate-renewal.ts";
 import { issued } from "./fixtures/issued-certificate.ts";
 import { CertificateWorkflowRunner } from "../src/services/certificate-workflow-runner.ts";
 import { AgentIssuedCertificatesRepository } from "../src/repositories/agent-issued-certificates.ts";
@@ -17,6 +18,7 @@ async function ready(t: Parameters<typeof issued>[0], deploy: boolean) {
       server_name: x.node.settings.server_name,
     },
     runner.issuer.binding(),
+    deploy,
     deploy,
   );
   for (let i = 0; i < 6; i++) await runner.runPending();
@@ -128,6 +130,15 @@ test("automatic deployment completes only on fresh exact loading and releases th
       .first("request_id"),
     x.input.request_id,
   );
+  const policy = await x.f.db
+    .prepare("SELECT state,base_request_id,next_run_at FROM certificate_renewal_policies WHERE node_id=?")
+    .bind(x.node.node_id)
+    .first();
+  assert.deepEqual(policy, {
+    state: "active",
+    base_request_id: x.input.request_id,
+    next_run_at: certificateRenewalAt(x.certificate.not_before, x.certificate.not_after),
+  });
   const next = await x.svc.create(x.p, x.machine, x.node.node_id, {
     ...x.input,
     request_id: crypto.randomUUID(),
@@ -157,9 +168,11 @@ test("issue-only intent waits for Agent receipt and completes without selecting 
       .first("n"),
     0,
   );
+  assert.equal(await x.f.db.prepare("SELECT node_id FROM certificate_renewal_policies").first(), null);
 });
 test("completion migration preserves an existing issued task and does not release its slot", async (t) => {
   const x = await issued(t);
+  await x.f.db.prepare("DROP TRIGGER certificate_automatic_renewal").run();
   await x.f.db.prepare("DROP TRIGGER certificate_task_completion").run();
   await x.f.db.prepare("DROP INDEX certificate_task_active_node").run();
   await x.f.db.prepare("DROP INDEX certificate_task_active_name").run();

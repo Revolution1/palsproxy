@@ -190,10 +190,7 @@ test("final deletion transaction rejects new bindings and key revocation without
     code: "revision_conflict",
   });
   assert.equal((await f.request(path + "/versions/1", "alice")).status, 200);
-  const key = await f.createKey("alice", ["recipes:read", "recipes:write"], {
-    ...f.policy,
-    recipes: { existing_ids: [asset.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal(
     (await (await f.request(path + "/deletion", key.token)).json())
       .has_subscriptions,
@@ -212,26 +209,14 @@ test("final deletion transaction rejects new bindings and key revocation without
     (await f.request(path, key.token, "DELETE", {}, headers)).status,
     200,
   );
-  assert.deepEqual(
-    JSON.parse(
-      (await f.db
-        .prepare("SELECT resource_policy FROM api_keys WHERE id=?")
-        .bind(key.key.id)
-        .first("resource_policy")) as string,
-    ).recipes.existing_ids,
-    [],
-  );
   assert.equal(
     (await f.request(path, key.token, "DELETE", {}, headers)).status,
     200,
   );
-  await f.db
-    .prepare("UPDATE api_keys SET scopes='[\"recipes:read\"]' WHERE id=?")
-    .bind(key.key.id)
-    .run();
+  await f.request("/api-keys/" + key.key.id + "/revoke", "alice", "POST", {});
   assert.equal(
     (await f.request(path, key.token, "DELETE", {}, headers)).status,
-    403,
+    401,
   );
 });
 

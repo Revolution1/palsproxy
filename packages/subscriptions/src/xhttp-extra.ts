@@ -53,6 +53,10 @@ const reuseSchema = z
     "h-keep-alive-period": m.hKeepAlivePeriod,
   })
   .strict();
+// Mihomo prepends a slash to relative XHTTP paths before making requests.
+export const importedXHTTPPathSchema = z.string().max(2048)
+  .refine(path => !path.includes("\\"))
+  .transform(path => path.startsWith("/") ? path : "/" + path);
 const downloadSchema = z
   .object({
     server: z.string().max(253).optional(),
@@ -62,7 +66,7 @@ const downloadSchema = z
     alpn: z.array(z.string()).max(3).optional(),
     "client-fingerprint": z.string().max(20).optional(),
     "skip-cert-verify": z.literal(false).optional(),
-    path: z.string().max(2048).optional(),
+    path: importedXHTTPPathSchema.optional(),
     host: z.string().max(253).optional(),
     headers: f.headers,
     "reuse-settings": reuseSchema.optional(),
@@ -70,7 +74,7 @@ const downloadSchema = z
   .strict();
 export const mihomoXHTTPOptionsSchema = z
   .object({
-    path: z.string().optional(),
+    path: importedXHTTPPathSchema.optional(),
     host: z.string().optional(),
     mode: z.enum(["auto", "stream-one", "stream-up", "packet-up"]).optional(),
     headers: f.headers,
@@ -213,6 +217,8 @@ export function extraFromMihomo(
     sni?: string;
     tls: boolean;
     alpn?: string[];
+    clientFingerprint?: string;
+    skipCertVerify?: boolean;
   },
 ): XHTTPExtra | undefined {
   const out: Record<string, unknown> = {};
@@ -271,7 +277,7 @@ export function extraFromMihomo(
             "reuse-settings",
           ].includes(k),
       ) ||
-      down["skip-cert-verify"] === true
+      ((down.tls ?? parent.tls) && (down["skip-cert-verify"] ?? parent.skipCertVerify))
     )
       throw new RenderError("invalid_render_input");
     exactPath(down.path ?? options.path);
@@ -282,7 +288,8 @@ export function extraFromMihomo(
         down.servername === undefined
           ? parent.sni || address
           : down.servername || address,
-      alpn = down.alpn ?? parent.alpn;
+      alpn = down.alpn ?? parent.alpn,
+      fingerprint = down["client-fingerprint"] ?? parent.clientFingerprint;
     const base = { ...out };
     delete base.downloadSettings;
     const child = {
@@ -303,9 +310,7 @@ export function extraFromMihomo(
             tlsSettings: {
               serverName: sni,
               ...(Array.isArray(alpn) && alpn.length ? { alpn } : {}),
-              ...(down["client-fingerprint"]
-                ? { fingerprint: down["client-fingerprint"] }
-                : {}),
+              ...(fingerprint ? { fingerprint } : {}),
             },
           }
         : {}),

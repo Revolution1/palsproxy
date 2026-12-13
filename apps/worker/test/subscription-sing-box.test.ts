@@ -60,22 +60,18 @@ test("sing-box formal API creates JSON links, previews safely and preserves key/
   const download = await f.dispatch(link.url, { method: "GET", headers: {} });
   assert.equal(download.status, 200, await download.clone().text());
   assert.match(download.headers.get("Content-Type")!, /application\/json/);
-  assert.match(download.headers.get("Content-Disposition")!, /palsproxy.json/);
+  assert.match(download.headers.get("Content-Disposition")!, /filename\*=UTF-8''sing-box%20subscription$/);
   assert.match(download.headers.get("Cache-Control")!, /no-store/);
   const config = await download.json();
   assert.equal(
     config.outbounds.find((n: any) => n.type === "shadowsocks").password,
     "sing-box-secret",
   );
-  const policy = {
-    ...f.policy,
-    subscriptions: { existing_ids: [sub.id], allow_create: false },
-  };
-  const reader = await f.createKey("alice", ["subscriptions:read"], policy);
-  const secret = await f.createKey("alice", ["subscriptions:links"], policy);
+  const outsider = await f.createKey("bob");
+  const secret = await f.createKey("alice");
   assert.equal(
-    (await f.request(path + "/configuration", reader.token, "POST", {})).status,
-    403,
+    (await f.request(path + "/configuration", outsider.token, "POST", {})).status,
+    404,
   );
   assert.equal(
     (await f.request(path + "/configuration", "bob", "POST", {})).status,
@@ -91,6 +87,14 @@ test("sing-box formal API creates JSON links, previews safely and preserves key/
   assert.equal(
     subscriptionFullConfigurationSchema.parse(await full.json()).format,
     "json",
+  );
+  assert.equal(
+    (await f.request(`/api-keys/${secret.key.id}/revoke`, "alice", "POST", {})).status,
+    200,
+  );
+  assert.equal(
+    (await f.request(path + "/configuration", secret.token, "POST", {})).status,
+    401,
   );
   const updated = await f.request(
     path,

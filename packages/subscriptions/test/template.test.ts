@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
+import { renderSubscription } from "../src/output.ts";
 import { compileTemplate, renderTemplateMihomo } from "../src/template.ts";
 import { renderMihomo, type RenderNode } from "../src/render.ts";
 const node = (name: string): RenderNode => ({
@@ -190,4 +191,93 @@ test("source aliases bind only supplied authorized candidates and reject missing
  assert.equal(result.plan.nodes.length,1);
  assert.equal(result.plan.nodes[0].ref,a.source_id+':'+a.node_id);
  assert.throws(()=>compileTemplate([b],value),/template_input_unavailable/);
+});
+
+test("a purpose template selects an upstream group and rejects only its destinations when no candidate remains", () => {
+  const daily = node("Everyday");
+  const candidate = {
+    ...node("Approved exit"),
+    upstream_groups: ["Work"],
+    tags: ["altlayer-infra"],
+  };
+  const purpose = {
+    ...template,
+    base: {},
+    groups: [{
+      id: "work", name: "Company", type: "select", on_empty: "reject",
+      members: [{
+        kind: "nodes",
+        source_id: candidate.source_id,
+        upstream_group: "Work",
+        tag: "altlayer-infra",
+      }],
+    }, template.groups[0]],
+    rules: [
+      { type: "DOMAIN-SUFFIX", value: "company.example", policy: { kind: "group", id: "work" } },
+      template.rules[1],
+    ],
+  };
+  const both = compileTemplate([daily, candidate], purpose).plan;
+  assert.equal(both.groups[0]?.members.length, 1);
+  const changed = compileTemplate([daily, { ...candidate, tags: ["general"] }], purpose).plan;
+  assert.deepEqual(changed.rules[0].policy, { kind: "builtin", name: "REJECT" });
+  const onlyDaily = compileTemplate([daily], purpose).plan;
+  assert.deepEqual(onlyDaily.rules[0].policy, { kind: "builtin", name: "REJECT" });
+  assert.match(renderSubscription("clash-meta", [daily], onlyDaily), /DOMAIN-SUFFIX,company.example,REJECT/);
+  assert.match(renderSubscription("surge", [daily], onlyDaily), /DOMAIN-SUFFIX,company.example,REJECT/);
+  const sing = JSON.parse(renderSubscription("sing-box", [daily], onlyDaily));
+  assert.deepEqual(sing.route.rules[0], { domain_suffix: ["company.example"], action: "reject" });
+  assert.match(sing.route.final, /daily/);
+  assert.throws(() => compileTemplate([daily], {
+    ...purpose,
+    groups: [{ ...purpose.groups[0], members: [{ kind: "nodes" }] }, purpose.groups[1]],
+  }), { code: "invalid_recipe_template" });
+});
+
+test("nested selectors retain the restricted option when its last candidate disappears", () => {
+  const daily = node("Daily");
+  const work = { ...node("Office"), tags: ["work"] };
+  const officeRef = { kind: "group", id: "office" };
+  const policy = {
+    ...template, base: {},
+    groups: [
+      { ...template.groups[0], members: [{ kind: "nodes" }, officeRef] },
+      { id: "office", name: "Office", type: "select", on_empty: "reject", members: [{ kind: "nodes", tag: "work" }] },
+    ],
+    rules: [
+      { type: "DOMAIN", value: "corp.example", policy: officeRef },
+      template.rules[1],
+    ],
+  };
+  const available = compileTemplate([daily, work], policy).plan;
+  assert.deepEqual(available.groups[1].members, [{ kind: "node", ref: work.source_id + ":" + work.node_id }]);
+  const empty = compileTemplate([daily], policy).plan;
+  const mihomo = parse(renderSubscription("clash-meta", [daily], empty));
+  assert.deepEqual(mihomo["proxy-groups"].map((group: { proxies: string[] }) => group.proxies),
+    [[mihomo.proxies[0].name, "G-office Office"], ["REJECT"]]);
+  assert.deepEqual(mihomo.rules, ["DOMAIN,corp.example,REJECT", "MATCH,G-daily Daily"]);
+  const sing = JSON.parse(renderSubscription("sing-box", [daily], empty));
+  assert.deepEqual(sing.outbounds.find((item: { tag: string }) => item.tag === "G-office Office").outbounds, ["REJECT"]);
+  assert.equal(sing.route.rules[0].action, "reject");
+  assert.equal(sing.route.final, "G-daily Daily");
+  const surge = renderSubscription("surge", [daily], empty);
+  assert.match(surge, /G-office Office = select, REJECT/);
+  assert.match(surge, /DOMAIN,corp.example,REJECT\nFINAL,G-daily Daily/);
+  assert.throws(() => compileTemplate([daily], {
+    ...policy, rules: [{ type: "MATCH", policy: officeRef }],
+  }), { code: "template_input_unavailable" });
+  assert.throws(() => compileTemplate([daily], {
+    ...policy, groups: [policy.groups[1], { ...policy.groups[0], id: "office" }],
+  }), { code: "duplicate_group_reference" });
+});
+
+test("a template can put a country rule before its own fallback", () => {
+  const cfg = parse(renderTemplateMihomo([node("one")], {
+    ...template,
+    rules: [
+      { type: "GEOIP", value: "CN", policy: { kind: "builtin", name: "DIRECT" } },
+      template.rules[1],
+    ],
+  }));
+  assert.deepEqual(cfg.rules, ["GEOIP,CN,DIRECT", "MATCH,G-daily Daily"]);
 });

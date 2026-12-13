@@ -61,10 +61,27 @@ test("source and server records cancel and clear locally before an independent s
               exact: true,
             })
             .click();
+        else {
+          const details = page.getByRole("button", {
+            name: en ? "Monthly cost and traffic record" : "月度成本与流量记录",
+            exact: true,
+          });
+          if ((await details.getAttribute("aria-expanded")) !== "true")
+            await details.click();
+        }
         await cost.waitFor();
       };
       await openEditor();
       await cost.fill("39");
+      if (kind === "sources") {
+        const details = page.getByRole("button", {
+          name: en ? "Monthly cost and traffic record" : "月度成本与流量记录",
+          exact: true,
+        });
+        await details.click();
+        await details.click();
+        assert.equal(await cost.inputValue(), "39");
+      }
       const save = async () => {
         const response = page.waitForResponse(
           (r: any) =>

@@ -1,3 +1,4 @@
+import { ArrowUpRight, Upload } from "lucide-react";
 import {siteDateTimeFormat} from "../../i18n";
 import { RecipeScopeTabs, RecipeTypeTabs } from "./scope-tabs";
 import { RecipeDependencies } from "./dependencies";
@@ -41,7 +42,7 @@ export function RecipeList() {
         help={t("recipes.hint")}
         action={
           <Button asChild variant="outline">
-            <Link to="/automation">{t("recipes.uploadTitle")}</Link>
+            <Link to="/automation"><Upload aria-hidden="true" /> {t("recipes.uploadTitle")}</Link>
           </Button>
         }
       />
@@ -112,7 +113,7 @@ export function RecipeList() {
                             name: item.name,
                           })}
                         >
-                          {t("assetLibrary.view")}
+                          {t("assetLibrary.view")} <ArrowUpRight aria-hidden="true" />
                         </Link>
                       </Button>
                     </li>

@@ -56,13 +56,13 @@ export class PgManagedSources {
       );
     return parsed.data.data;
   }
-  managedSnapshot: ManagedSourceRepository["managedSnapshot"] = (p, id) => {
+  managedSnapshot: ManagedSourceRepository["managedSnapshot"] = (p, id, accessMode) => {
     if (!z.uuid().safeParse(id).success)
       throw new AppError("invalid_input", 400, "来源 ID 无效。");
     return this.call(
       "managed_source_snapshot",
       p,
-      { id },
+      { id, ...(accessMode === "member_catalog" ? { member_catalog: true } : {}) },
       z.object({
         source: z.object({ id: z.string(), revision: z.number().int() }),
         nodes: z

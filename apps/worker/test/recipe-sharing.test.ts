@@ -179,7 +179,7 @@ test("recipe sharing is explicit and pinned, copies are private and independent,
   assert(spec.paths["/api/v1/recipe-shares/{id}/copies"].post.responses["201"]);
 });
 
-test("shared code and copying enforce live key read/write ranges and creator status", async (t) => {
+test("shared code and copying enforce publication and the contributor’s current status for member keys", async (t) => {
   const { f, asset } = await setup(t),
     shared = `/recipe-shares/${asset.id}`;
   await f.request(
@@ -189,10 +189,7 @@ test("shared code and copying enforce live key read/write ranges and creator sta
     { published_version: 1 },
     { "If-Match": '"1"' },
   );
-  const key = await f.createKey("bob", ["recipes:read", "recipes:write"], {
-    ...f.policy,
-    recipes: { existing_ids: [asset.id], allow_create: true },
-  });
+  const key = await f.createKey("bob");
   assert.equal(
     (await (await f.request("/recipe-shares", key.token)).json()).items.length,
     1,
@@ -212,40 +209,12 @@ test("shared code and copying enforce live key read/write ranges and creator sta
     200,
   );
   await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind(JSON.stringify(["recipes:write"]), key.key.id)
-    .run();
-  assert.equal((await f.request(shared, key.token)).status, 403);
-  assert.equal(
-    (
-      await f.request(
-        shared + "/copies",
-        key.token,
-        "POST",
-        { name: "Denied", version: 1 },
-        { "If-Match": '"2"' },
-      )
-    ).status,
-    404,
-  );
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET scopes=?,resource_policy=json_set(resource_policy,'$.recipes.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(JSON.stringify(["recipes:read", "recipes:write"]), key.key.id)
-    .run();
-  assert.equal(
-    (await (await f.request("/recipe-shares", key.token)).json()).items.length,
-    0,
-  );
-  assert.equal((await f.request(shared, key.token)).status, 404);
-  await f.db
     .prepare("UPDATE members SET status='suspended' WHERE id=?")
     .bind(f.ids.alice)
     .run();
-  assert.equal((await f.request(shared, "bob")).status, 404);
+  assert.equal((await f.request(shared, key.token)).status, 404);
   assert.equal(
-    (await (await f.request("/recipe-shares", "bob")).json()).items.length,
+    (await (await f.request("/recipe-shares", key.token)).json()).items.length,
     0,
   );
 });

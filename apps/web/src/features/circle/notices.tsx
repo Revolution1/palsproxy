@@ -1,3 +1,4 @@
+import { Plus, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -40,6 +41,7 @@ export function Notices({ managed = false }: { managed?: boolean }) {
         action={
           managed ? (!denied && (
             <Button onClick={() => setEditing("new")}>
+              <Plus aria-hidden="true" />
               {t("notices.create")}
             </Button>
           )) : (
@@ -48,6 +50,7 @@ export function Notices({ managed = false }: { managed?: boolean }) {
               onClick={() => void query.refetch()}
               disabled={query.isFetching}
             >
+              <RefreshCw aria-hidden="true" className={query.isFetching ? "motion-safe:animate-spin" : undefined} />
               {t("notices.refresh")}
             </Button>
           )

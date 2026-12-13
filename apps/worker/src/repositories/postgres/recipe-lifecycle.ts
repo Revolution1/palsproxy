@@ -5,13 +5,12 @@ export class PgRecipeLifecycle extends PgRecipes {
   deletion: RecipeLifecycleRepository["deletion"] = (
     p,
     id,
-    scope = "recipes:read",
     version,
   ) =>
     this.call(
       "recipe_deletion",
       p,
-      { id, scope, version },
+      { id, version },
       recipeDeletionSchema.extend({
         remaining_version: z.number().int().nullable(),
       }),

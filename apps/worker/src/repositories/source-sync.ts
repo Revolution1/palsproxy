@@ -1,4 +1,3 @@
-import { sourceActorKey, type SourceActor } from "../services/source-actor.ts";
 import { SourceRefreshScheduleRepository } from "./source-refresh-schedules.ts";
 import { SourceIdentityRepository } from "./source-identities.ts";
 import type { Principal } from "../services/principal.ts";
@@ -26,27 +25,7 @@ export type SourceSyncJob = {
 
 export class SourceSyncRepository extends SourceIdentityRepository {
   // Read checks alone cannot authorize a slow fetch's eventual write.
-  sourceWriteGuard(
-    p: SourceActor,
-    sourceId?: string,
-    sharing = false,
-    policy = false,
-  ) {
-    if (p.kind !== "key") return [];
-    const guard = crypto.randomUUID();
-    return [
-      this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM api_keys k WHERE k.id=? AND k.member_id=? AND k.token_hash=? AND k.revoked_at IS NULL AND k.expires_at>? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='sources:write') AND ${sharing ? "EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='sources:share') AND " : ""}${policy ? "EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='sources:policy') AND " : ""}${sourceId ? "EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.sources.existing_ids') WHERE value=?)" : "json_extract(k.resource_policy,'$.sources.allow_create')=1"}) THEN 1 ELSE 0 END`,
-        guard,
-        p.key_id!,
-        p.id,
-        p.hash,
-        nowSeconds(),
-        ...(sourceId ? [sourceId] : []),
-      ),
-      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
-    ];
-  }
+
   insertJob(job: SourceSyncJob) {
     return this.statement(
       "INSERT INTO source_sync_jobs(id,source_id,expected_revision,state,authorization_sealed,replacement_sealed,replacement_headers_sealed,created_at,refresh_generation) VALUES(?,?,?,'queued',?,?,?,?,?)",
@@ -60,24 +39,9 @@ export class SourceSyncRepository extends SourceIdentityRepository {
       job.refresh_generation ?? null,
     );
   }
-  identityWriteGuard(p: SourceActor, plan: IdentityPlan) {
-    const key = sourceActorKey(p);
-    if (!key || !plan.mappings.length) return [];
-    const id = crypto.randomUUID(),
-      merging = plan.mappings.some((m) => m.group_id !== plan.target);
-    return [
-      this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM api_keys k WHERE k.id=? AND ${merging ? "EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='sources:policy') AND " : ""}NOT EXISTS(SELECT 1 FROM source_limit_bindings b WHERE b.group_id IN (SELECT json_extract(value,'$.id') FROM json_each(?)) AND b.source_id NOT IN (SELECT value FROM json_each(k.resource_policy,'$.sources.existing_ids')))) THEN 1 ELSE 0 END`,
-        id,
-        key.key_id!,
-        JSON.stringify(plan.groups),
-      ),
-      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", id),
-    ];
-  }
+
   async enqueue(p: Principal, job: SourceSyncJob) {
     await this.write(p, "source.sync_queued", job.source_id, [
-      ...this.sourceWriteGuard(p, job.source_id),
       this.statement(
         "UPDATE sources SET revision=revision WHERE id=? AND owner_id=? AND revision=? AND kind='subscription_url' AND status='active' AND deleted_at IS NULL AND refresh_paused=0",
         job.source_id,
@@ -88,16 +52,18 @@ export class SourceSyncRepository extends SourceIdentityRepository {
       this.insertJob(job),
     ]);
   }
-  async claim(id: string) {
+  async claim(id: string, requestedByOwner = false) {
     const token = crypto.randomUUID(),
       now = nowSeconds();
     const result = await this.db.batch([
       this.statement(
         `UPDATE source_sync_jobs SET state='running',started_at=COALESCE(started_at,?),lease_token=?,lease_until=?,attempts=attempts+1
          WHERE id=? AND (state='queued' OR (state='running' AND lease_until<=?))
-         AND NOT EXISTS(SELECT 1 FROM source_fetch_attempts a WHERE a.source_id=source_sync_jobs.source_id AND a.attempted_at+(SELECT refresh_minutes*60 FROM usage_policy WHERE id=1)>?)
+         AND (refresh_generation IS NULL OR state='running' OR ?=1 OR NOT EXISTS(
+           SELECT 1 FROM source_fetch_attempts a WHERE a.source_id=source_sync_jobs.source_id
+           AND a.attempted_at+(SELECT refresh_minutes*60 FROM usage_policy WHERE id=1)>?))
          RETURNING *`,
-        now,token,now+60,id,now,now,
+        now,token,now+60,id,now,Number(requestedByOwner),now,
       ),
       this.statement(
         `INSERT INTO source_fetch_attempts(source_id,attempted_at)
@@ -141,7 +107,6 @@ export class SourceSyncRepository extends SourceIdentityRepository {
     try {
       await this.db.batch([
         ...this.principalGuard(p),
-        ...this.sourceWriteGuard(p, job.source_id),
         ...this.jobGuard(job),
         this.statement(
           "UPDATE sources SET revision=revision WHERE id=? AND owner_id=? AND revision=? AND status='active' AND deleted_at IS NULL AND refresh_paused=0 AND kind='subscription_url'",

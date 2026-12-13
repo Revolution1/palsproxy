@@ -213,11 +213,8 @@ export async function noticeContract(
   );
   const keyInput = keyCreateSchema.parse({
     name: "Notice reader key",
-    scopes: ["notices:read"],
-    resource_policy: {
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [] },
-    },
+
+
     expires_in_days: 1,
   });
   const key = await new CredentialService(env, alice).createKey(
@@ -230,19 +227,15 @@ export async function noticeContract(
       hash: await digest(key.token),
       key_id: key.key.id,
       created_at: key.key.created_at,
-      scopes: keyInput.scopes,
-      policy: keyInput.resource_policy,
+
+
     },
     cached = new NoticesService(env, kp);
   assert.ok(
     (await cached.list("", false)).items.some((n) => n.id === notice.id),
   );
   await assert.rejects(cached.list("", true), { code: "forbidden" });
-  await query(
-    "UPDATE api_keys SET scopes=? WHERE id=?",
-    "UPDATE api_keys SET scopes=$1 WHERE id=$2",
-    [JSON.stringify(["profile:write"]), key.key.id],
-  );
+  await new CredentialService(env, alice).revokeKey(key.key.id);
   await assert.rejects(cached.list("", false), { code: "forbidden" });
   const rows = Array.from({ length: 55 }, () => ({
     id: crypto.randomUUID(),

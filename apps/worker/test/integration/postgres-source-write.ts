@@ -107,12 +107,8 @@ for (const provider of ["postgres", "supabase_rpc"] as const)
       env.DATA_ENCRYPTION_KEY = "d".repeat(64);
       const keyInput = keyCreateSchema.parse({
         name: "Source writer",
-        scopes: ["sources:write"],
-        resource_policy: {
-          sources: { existing_ids: [id], allow_create: false },
-          groups: { existing_ids: [], allow_create: false },
-          members: { existing_ids: [] },
-        },
+
+
         expires_in_days: 1,
       });
       const credential = await new CredentialService(env, principal).createKey(
@@ -124,18 +120,12 @@ for (const provider of ["postgres", "supabase_rpc"] as const)
         kind: "key",
         key_id: credential.key.id,
         hash: await digest(credential.token),
-        scopes: keyInput.scopes,
-        policy: keyInput.resource_policy,
+
+
       };
-      assert.deepEqual(
-        await call("source_create", { ...input, principal: keyed }),
-        { error: "forbidden" },
-      );
-      await assert.rejects(new SourceReader(env, keyed).get(id), {
-        code: "forbidden",
-      });
+      assert.equal((await new SourceReader(env, keyed).get(id)).id, id);
       await env.PG!.transaction((tx) =>
-        tx.query("UPDATE api_keys SET scopes='[]' WHERE id=$1", [
+        tx.query("UPDATE api_keys SET revoked_at=extract(epoch from now())::bigint WHERE id=$1", [
           credential.key.id,
         ]),
       );

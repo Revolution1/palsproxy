@@ -83,6 +83,23 @@ export async function subscriptionServiceContract(
     hash,
     created_at: now,
   };
+  const credentials = new CredentialService(env, alice),
+    ki = keyCreateSchema.parse({
+      name: "Member integration",
+
+
+      expires_in_days: 1,
+    }),
+    key = await credentials.createKey(ki, "subscription-key-create");
+  const kp: Principal = {
+    ...alice,
+    kind: "key",
+    key_id: key.key.id,
+    hash: await digest(key.token),
+
+
+  };
+  const keyed = new SubscriptionService(env, kp);
   const source = await new SourceService(env, p).create(
     sourceCreateSchema.parse({
       name: "Shared Trojan",
@@ -134,6 +151,14 @@ export async function subscriptionServiceContract(
   );
   assert.equal((await svc.list("", { q: "daily" })).total, 1);
   assert.equal((await svc.get(created.id)).base_node_count, 1);
+  if (env.PG) {
+    const refused = await env.PG.transaction((tx) => tx.first<{ result: { error: string } }>(
+      "SELECT subscription_v1('subscription_record',$1::jsonb) AS result",
+      [JSON.stringify({ id: created.id, principal: alice, revision: 1, record: "{}", audit_id: crypto.randomUUID() })],
+    ));
+    assert.equal(refused?.result.error, "database_feature_unavailable");
+    assert.equal((await svc.get(created.id)).record, null);
+  }
   await assert.rejects(new SubscriptionService(env, p).get(created.id), {
     code: "not_found",
   });
@@ -164,14 +189,13 @@ export async function subscriptionServiceContract(
   await svc.rotate(cloned.id, 2);
   assert.notEqual((await svc.link(cloned.id)).token, link.token);
   await svc.status(cloned.id, 3, "active");
-  await svc.setRecord(cloned.id, 4, null);
-  await svc.remove(cloned.id, 5);
+  await svc.remove(cloned.id, 4);
   await assert.rejects(svc.get(cloned.id), { code: "not_found" });
   // Change visibility after validation; neither the subscription nor its receipt may commit.
-  const racing = new SubscriptionService(env, alice),
+  const racing = new SubscriptionService(env, kp),
     validate = racing.validate.bind(racing);
-  racing.validate = async (raw) => {
-    const prepared = await validate(raw);
+  racing.validate = async (...args) => {
+    const prepared = await validate(...args);
     await share("private");
     return prepared;
   };
@@ -182,48 +206,30 @@ export async function subscriptionServiceContract(
   await share("circle");
   const recovered = await svc.create(input, "subscription-race-create");
   assert(recovered.id);
-  const credentials = new CredentialService(env, alice),
-    ki = keyCreateSchema.parse({
-      name: "Subscription writer",
-      scopes: [
-        "sources:read",
-        "subscriptions:read",
-        "subscriptions:write",
-        "subscriptions:links",
-      ],
-      resource_policy: {
-        sources: { existing_ids: [source.id], allow_create: false },
-        subscriptions: { existing_ids: [], allow_create: true },
-        groups: { existing_ids: [], allow_create: false },
-        members: { existing_ids: [] },
-      },
-      expires_in_days: 1,
-    }),
-    key = await credentials.createKey(ki, "subscription-key-create");
-  const kp: Principal = {
-    ...alice,
-    kind: "key",
-    key_id: key.key.id,
-    hash: await digest(key.token),
-    scopes: ki.scopes,
-    policy: ki.resource_policy,
-  };
-  const keyed = new SubscriptionService(env, kp),
-    ks = await keyed.create(input, "subscription-keyed-create");
-  // Refresh the caller's resource policy, as the authentication layer does per request.
-  kp.policy = {
-    ...ki.resource_policy,
-    subscriptions: { existing_ids: [ks.id], allow_create: true },
-  };
-  assert.equal((await keyed.get(ks.id)).id, ks.id);
+  const ks = await keyed.create(input, "subscription-keyed-create");
+  assert.deepEqual(await keyed.create(input, "subscription-keyed-create"), ks);
+  assert.deepEqual(await keyed.list(""), await svc.list(""));
+  assert.deepEqual(await keyed.get(created.id), await svc.get(created.id));
+  assert.deepEqual(await keyed.link(ks.id), await svc.link(ks.id));
+  await assert.rejects(new SubscriptionService(env, p).link(ks.id), { code: "not_found" });
+  assert.equal((await new SubscriptionHistoryService(env, kp).read(ks.id)).list!.items[0].action, "created");
   const changes = await Promise.allSettled([
     keyed.status(ks.id, 1, "paused"),
     keyed.status(ks.id, 1, "active"),
   ]);
   assert.equal(changes.filter((r) => r.status === "fulfilled").length, 1);
+  await keyed.update(ks.id, 2, { ...input, name: "Key edited" });
+  assert.equal((await svc.get(ks.id)).name, "Key edited");
+  const oldLink = await keyed.link(ks.id);
+  await keyed.rotate(ks.id, 3);
+  assert.notEqual((await svc.link(ks.id)).token, oldLink.token);
+  await assert.rejects(keyed.remove(ks.id, 3), { code: "revision_conflict" });
+  const removable = await keyed.create(input, "subscription-keyed-remove");
+  await keyed.remove(removable.id, 1);
+  await assert.rejects(svc.get(removable.id), { code: "not_found" });
   await credentials.revokeKey(key.key.id);
   await assert.rejects(keyed.link(ks.id));
-  await assert.rejects(keyed.status(ks.id, 2, "active"));
+  await assert.rejects(keyed.status(ks.id, 4, "active"));
   const histories = new SubscriptionHistoryService(env, alice),
     restores = new SubscriptionRestoreService(env, alice);
   const firstHistory = (await histories.read(recovered.id)).list!.items[0];

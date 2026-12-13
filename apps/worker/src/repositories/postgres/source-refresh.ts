@@ -1,4 +1,4 @@
-import { z, keyPolicySchema, keyScopeSchema } from "@palsproxy/contracts";
+import { z } from "@palsproxy/contracts";
 import type { Bindings } from "../../types.ts";
 import type { SourceRefreshStore } from "../source-refresh-store.ts";
 import { AppError } from "../../services/errors.ts";
@@ -18,8 +18,6 @@ const actorSchema = z.object({
     .object({
       key_id: z.string(),
       hash: z.string(),
-      scopes: z.array(keyScopeSchema),
-      policy: keyPolicySchema,
     })
     .optional(),
 });

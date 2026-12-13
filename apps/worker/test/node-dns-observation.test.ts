@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {nodeDNSObservation,keyPolicySchema} from '@palsproxy/contracts';
+import {nodeDNSObservation,} from '@palsproxy/contracts';
 import {circleFixture} from './fixtures/circle.ts';
 import {sharedManagedSource} from './fixtures/managed-record.ts';
 import {NodeDNSRepository} from '../src/repositories/node-dns.ts';
@@ -25,8 +25,8 @@ test('stored DNS observations survive reload, reject races/revoked grants and up
  const newer={...data,host:'new-result.invalid'};await repo.save(p,newer,'2026-11-05T12:00:03.000Z');await repo.save(p,data,'2026-11-05T12:00:01.000Z');assert.equal((await repo.read(p,id,node.node_id)).observation!.host,newer.host);
  const response=await f.request(path,'alice');assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');assert.equal((await response.json()).observation.host,newer.host);
  for(const who of ['bob','owner'])assert.equal((await f.request(path,who)).status,404);
- const key=await f.createKey('alice',['machines:read'],{...f.policy,machines:{existing_ids:[id],allow_create:false}}),kp={...p,kind:'key' as const,hash:await digest(key.token),scopes:['machines:read' as const],policy:keyPolicySchema.parse({...f.policy,machines:{existing_ids:[id],allow_create:false}})};
- await f.db.prepare("UPDATE api_keys SET scopes='[]' WHERE token_hash=?").bind(kp.hash).run();await assert.rejects(repo.save(kp,data,'2026-11-05T12:00:04.000Z'),{code:'revision_conflict'});await assert.rejects(repo.read(kp,id,node.node_id),{code:'not_found'});
+ const key=await f.createKey('alice'),kp={...p,kind:'key' as const,hash:await digest(key.token),policy:{...f.policy,machines:{existing_ids:[id],allow_create:false}}};
+ await f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?").bind(kp.hash).run();await assert.rejects(repo.save(kp,data,'2026-11-05T12:00:04.000Z'),{code:'revision_conflict'});await assert.rejects(repo.read(kp,id,node.node_id),{code:'not_found'});
  await assert.rejects(repo.save(p,{...data,node_revision:2},'2026-11-05T12:00:04.000Z'),{code:'revision_conflict'});
  const health=await(await f.request(`/machines/${id}/nodes/${node.node_id}/health`,'alice')).json();assert.equal(health.layers.find((r:any)=>r.layer==='dns').state,'reported');
  await f.db.prepare('UPDATE node_instances SET archived_at=? WHERE id=?').bind(new Date().toISOString(),node.node_id).run();await assert.rejects(repo.save(p,data,'2026-11-05T12:00:04.000Z'),{code:'revision_conflict'});assert.equal((await f.request(path,'alice')).status,404);

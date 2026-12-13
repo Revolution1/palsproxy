@@ -368,10 +368,10 @@
     "docs/third-party-sources/react-remove-scroll-bar-2.3.8-provenance.json": "c23415d8b54ab41c803d6612ac937d7b9528c3b520c6d188efe6334c7707e1df",
     "docs/third-party-sources/sharp-native-provenance.json": "d8c6be7fd39ffa2415e6c3e6c765a3ca5d2b6455a02eb79c361be8e23745fd32",
     "docs/third-party-sources/sources.json": "9144a8323496063aee76729464046c8dd692ebd019d9ff6d15194fa9ac2e6de2",
-    "package.json": "cf3750e05da7bfe14c16949a5b0fc772757237092876dfb91db0a68655590f17",
-    "packages/contracts/package.json": "98994dbed5cfad2ae2b27533f923c96f010297d1ee185a292c1f370c4eacc3a6",
+    "package.json": "fca5c2dbf550e0ea29ca3b93c10d073ebb6b5df5b5c38e7acb1d7d986c89a482",
+    "packages/contracts/package.json": "7e0839ecccbb31d67bd38156a87b2bbe40aeef61d691d4f45a8f946289117579",
     "packages/subscriptions/package.json": "4f61ca7de144e6d789ce9a31ae8f38f57c34fbc476d470021549fe6471ae00a3",
-    "pnpm-lock.yaml": "cf4f07fb7cbd972b673100077046b380cc42d48a2d877145ab1dc51974b97c28",
+    "pnpm-lock.yaml": "8557fa0ca7939a1d5488b61354143c86f138657fae1c95a229745a3b26f23af3",
     "pnpm-workspace.yaml": "4ec647edefc05aa0a0d60a907731269e5cf84e444818778689d246d346f986be",
     "tools/export-licenses.mjs": "816a6872d6acae65e57db0c9af702676890cdcab44117fb7614b0e39849dcac7"
   },
@@ -5346,6 +5346,80 @@
           "source": "LICENSE",
           "sha256": "d27a2aa238102924ea75da808f79253484347d824b9b7b077837e4232f9493f5",
           "file": "licenses/d27a2aa238102924ea75da808f79253484347d824b9b7b077837e4232f9493f5.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:playwright-core@1.65.1",
+      "ecosystem": "npm",
+      "name": "playwright-core",
+      "version": "1.65.1",
+      "declared_license": "Apache-2.0",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "lib/serverRegistry.js.LICENSE",
+          "sha256": "3098a6efcbc11752cbdf6075fa65480f5470f78c8d981fab9c0796dc9a41cefe",
+          "file": "licenses/3098a6efcbc11752cbdf6075fa65480f5470f78c8d981fab9c0796dc9a41cefe.txt"
+        },
+        {
+          "source": "lib/utilsBundle.js.LICENSE",
+          "sha256": "0b85cf59012e8a11c869ed21b61724e934f10222dfb29e95412bf0b8a8d341b1",
+          "file": "licenses/0b85cf59012e8a11c869ed21b61724e934f10222dfb29e95412bf0b8a8d341b1.txt"
+        },
+        {
+          "source": "lib/webp_codec.LICENSE",
+          "sha256": "995c7ee35aceb7666829b7a501ca89c0864e12b493c1174b155774ab1e03d831",
+          "file": "licenses/995c7ee35aceb7666829b7a501ca89c0864e12b493c1174b155774ab1e03d831.txt"
+        },
+        {
+          "source": "LICENSE",
+          "sha256": "45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb",
+          "file": "licenses/45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb.txt"
+        },
+        {
+          "source": "NOTICE",
+          "sha256": "6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d",
+          "file": "licenses/6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:playwright@1.65.1",
+      "ecosystem": "npm",
+      "name": "playwright",
+      "version": "1.65.1",
+      "declared_license": "Apache-2.0",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "lib/matchers/expect.js.LICENSE",
+          "sha256": "1430642774a958cc1734cf56f0b05d3d4c03a17205e83b0f14bf172a1d9767ad",
+          "file": "licenses/1430642774a958cc1734cf56f0b05d3d4c03a17205e83b0f14bf172a1d9767ad.txt"
+        },
+        {
+          "source": "lib/transform/babelBundle.js.LICENSE",
+          "sha256": "2018f402988d0cff56531005b77bce7c2816a34d0c157ecb510043abd41b1ad3",
+          "file": "licenses/2018f402988d0cff56531005b77bce7c2816a34d0c157ecb510043abd41b1ad3.txt"
+        },
+        {
+          "source": "lib/transform/esmLoader.js.LICENSE",
+          "sha256": "9b28b549421356a2f648b1c908c9d955f0a9e8d49af8da1a62c1516c3ad3658c",
+          "file": "licenses/9b28b549421356a2f648b1c908c9d955f0a9e8d49af8da1a62c1516c3ad3658c.txt"
+        },
+        {
+          "source": "LICENSE",
+          "sha256": "45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb",
+          "file": "licenses/45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb.txt"
+        },
+        {
+          "source": "NOTICE",
+          "sha256": "6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d",
+          "file": "licenses/6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d.txt"
         }
       ]
     },

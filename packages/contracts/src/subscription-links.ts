@@ -94,11 +94,3 @@ export const subscriptionLinkResponseNames = {
   resetSubscriptionNamedLink: "Ok",
   getSubscriptionLinkSecret: "SubscriptionLink",
 };
-export const subscriptionLinkScopes = {
-  listSubscriptionLinks: "subscriptions:read",
-  createSubscriptionLink: "subscriptions:links",
-  renameSubscriptionLink: "subscriptions:links",
-  setSubscriptionLinkStatus: "subscriptions:links",
-  resetSubscriptionNamedLink: "subscriptions:links",
-  getSubscriptionLinkSecret: "subscriptions:links",
-} as const;

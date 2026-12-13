@@ -50,7 +50,7 @@ test("source synchronization shares fetch budget and never calls upstream after 
     const source=await r.json();
     await assert.rejects(SourceService.runSyncJob(f.env,source.remote.sync.id),{code:i===0?"source_http_error":"usage_budget_exceeded"});
     const current=await (await f.request("/sources/"+source.id,"alice")).json();
-    assert.equal(current.remote.sync.error_code,i===0?"source_http_error":"usage_budget_exceeded");
+    assert.equal(current.remote.sync.error_code,i===0?"source_http_503":"usage_budget_exceeded");
   }
   assert.equal(calls,1);
 });
@@ -101,7 +101,7 @@ test("build leases and their daily charges are admitted atomically across schedu
   assert.equal(await count(),3);
 });
 
-test("source fetch interval is shared by new jobs and expired lease recovery", async(t)=>{
+test("manual fetch recovers an expired lease without waiting for the periodic interval", async(t)=>{
   const {SourceRepository}=await import("../src/repositories/sources.ts");
   const f=await circleFixture(t);
   const response=await f.request("/sources","alice","POST",{name:"Interval",kind:"subscription_url",url:"https://upstream.example.invalid/sub"});
@@ -110,9 +110,8 @@ test("source fetch interval is shared by new jobs and expired lease recovery", a
   const repo=new SourceRepository(f.db);
   const job=await repo.claim(source.remote.sync.id);
   assert.ok(job);
+  assert.equal(await repo.claim(job.id,true),null);
   await f.db.prepare("UPDATE source_sync_jobs SET lease_until=0 WHERE id=?").bind(job.id).run();
-  assert.equal(await repo.claim(job.id),null);
-  await f.db.prepare("UPDATE source_fetch_attempts SET attempted_at=attempted_at-3600 WHERE source_id=?").bind(source.id).run();
   const recovered=await repo.claim(job.id);
   assert.ok(recovered);
   assert.notEqual(recovered.lease_token,job.lease_token);

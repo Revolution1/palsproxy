@@ -32,10 +32,6 @@ export class MachineTrafficRepository extends CircleRepository {
         ).toISOString(),
       ),
       end = usageSampleOrder(q.to);
-    const key =
-      p.kind === "key"
-        ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:read') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))"
-        : "";
     const where =
       "machine_id=? AND node_id=? AND payload IS NOT NULL AND sample_order>=? AND sample_order<?";
     // Once 2001 rows are found the query is already over its output limit. Stop
@@ -47,12 +43,11 @@ export class MachineTrafficRepository extends CircleRepository {
       result = await this.db.batch([
         ...this.principalGuard(p),
         this.statement(
-          `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m JOIN node_instances n ON n.machine_id=m.id WHERE m.id=? AND m.owner_id=? AND n.id=? ${key}) THEN 1 ELSE 0 END`,
+          `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m JOIN node_instances n ON n.machine_id=m.id WHERE m.id=? AND m.owner_id=? AND n.id=?) THEN 1 ELSE 0 END`,
           guard,
           machineId,
           p.id,
           q.node_id,
-          ...(p.kind === "key" ? [p.hash] : []),
         ),
         this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
         this.statement(

@@ -33,6 +33,9 @@ test("history tab shows real saved records, survives refresh and explains migrat
   const sub = await (
     await f.request("/subscriptions", "alice", "POST", input)
   ).json();
+  const oldCost = { monthly_cost: 0, currency: "USD", monthly_traffic_gb: 150, notes: "Previously recorded plan" };
+  await f.db.prepare("UPDATE subscriptions SET record=? WHERE id=?")
+    .bind(JSON.stringify(oldCost), sub.id).run();
   await f.db
     .prepare("DELETE FROM subscription_history WHERE subscription_id=?")
     .bind(sub.id)
@@ -73,6 +76,14 @@ test("history tab shows real saved records, survives refresh and explains migrat
         exact: true,
       })
       .click();
+    const costSection = page.getByRole("region", {
+      name: en ? "Historical cost and traffic record" : "历史成本与流量记录",
+      exact: true,
+    });
+    await costSection.getByText(oldCost.notes, { exact: true }).waitFor();
+    assert.equal(await costSection.getByText("0 USD", { exact: true }).count(), 1);
+    assert.equal(await costSection.getByRole("textbox").count(), 0);
+    assert.equal(await costSection.getByRole("button", { name: en ? "Edit record" : "编辑记录", exact: true }).count(), 0);
     const region = page.getByRole("region", {
       name: en ? "Update history" : "更新记录",
       exact: true,

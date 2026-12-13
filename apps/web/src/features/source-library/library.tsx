@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { SourceCard } from "./card";
 import { useContext, useState } from "react";
 import {
@@ -88,7 +89,7 @@ export function SourceLibrary() {
         help={t("sources.hint")}
         description={t("sources.hint")}
         action={
-          <Button onClick={() => setCreating(true)}>{t("sources.add")}</Button>
+          <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("sources.add")}</Button>
         }
       />
       <div className="rounded-lg border bg-muted/30 p-4 mb-6 text-sm">

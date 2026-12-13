@@ -48,6 +48,7 @@ async function runTask(
     case "subscriptions":
       await new SubscriptionGenerationService(env).runPending(
         limits.background_batch_size,
+        { requestedOnly: true },
       );
       return;
     case "maintenance":

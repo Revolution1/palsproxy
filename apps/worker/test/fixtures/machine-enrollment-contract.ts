@@ -525,9 +525,9 @@ export async function machineEnrollmentContract(
     automatic.node_id,
     manualInput,
   );
-  const manual = await workflows.start(principal, manualIntent, binding, true);
+  const manual = await workflows.start(principal, manualIntent, binding, true, true);
   assert.deepEqual(
-    await workflows.start(principal, manualIntent, binding, true),
+    await workflows.start(principal, manualIntent, binding, true, true),
     manual,
   );
   await assert.rejects(
@@ -1423,13 +1423,6 @@ export async function machineEnrollmentContract(
         binding,
       ),
     { code: "revision_conflict" },
-  );
-  await renewals.configure(
-    principal,
-    created.id,
-    automatic.node_id,
-    renewalInput,
-    binding,
   );
   const enabled = (
     await renewals.readPolicy(principal, created.id, automatic.node_id)

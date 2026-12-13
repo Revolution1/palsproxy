@@ -144,22 +144,18 @@ test("distribution aggregates preserve first time and roll back stale source wri
     ).status,
     400,
   );
-  const policy = {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-  };
-  const ordinary = await f.createKey("alice", ["sources:read"], policy);
+  const ordinary = await f.createKey("alice");
   assert.equal(
     (await f.request("/sources/" + source.id + "/usage", ordinary.token))
       .status,
-    403,
+    200,
   );
-  const narrow = await f.createKey("alice", ["sharing:usage:read"]);
+  const narrow = await f.createKey("bob");
   assert.equal(
     (await f.request("/sources/" + source.id + "/usage", narrow.token)).status,
     404,
   );
-  const usageKey = await f.createKey("alice", ["sharing:usage:read"], policy);
+  const usageKey = await f.createKey("alice");
   const viaKey = await f.request(
     "/sources/" + source.id + "/usage",
     usageKey.token,
@@ -191,9 +187,9 @@ test("distribution aggregates preserve first time and roll back stale source wri
       new SourceUsageService(f.env, {
         ...p,
         kind: "key",
-        scopes: ["sources:read"],
+
       }).list(source.id),
-    { code: "forbidden" },
+    { code: "not_found" },
   );
   await assert.rejects(
     () => new SourceUsageService(f.env, p).list(source.id, "invalid"),
@@ -303,10 +299,9 @@ test("distribution aggregates preserve first time and roll back stale source wri
   assert.equal((await bobAccess()).current_access, "unavailable");
   await repo
     .statement(
-      "INSERT INTO source_group_grants(source_id,group_id,member_id) VALUES(?,?,?)",
-      source.id,
+      "UPDATE sources SET sharing=json_set(sharing,'$.groups',json_array(json_object('id',?))) WHERE id=?",
       groupId,
-      f.ids.bob,
+      source.id,
     )
     .run();
   assert.equal((await bobAccess()).current_access, "available");
@@ -362,7 +357,7 @@ test("distribution aggregates preserve first time and roll back stale source wri
   await assert.rejects(
     () =>
       repo.listDistribution(
-        { ...p, kind: "key", policy: undefined },
+        { ...p, kind: "key",  },
         source.id,
       ),
     { code: "not_found" },

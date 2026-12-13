@@ -77,7 +77,17 @@ export const recipesResponseSchema = z
   .strict();
 export const recipeVersionsSchema=z.object({items:z.array(recipeListItemSchema).max(50),latest_version:z.number().int().positive(),next_cursor:z.string().regex(/^[1-9][0-9]*$/).nullable()}).strict();
 export const recipeDependenciesSchema=z.object({items:z.array(z.object({id:z.uuid(),name:z.string(),status:z.enum(["active","paused"]),bindings:z.array(z.object({kind:z.enum(["template","script"]),version:z.number().int().positive()}).strict()).min(1).max(2)}).strict()).max(50),next_cursor:z.uuid().nullable()}).strict();
+export const recipeApplicationPreviewSchema = z.object({
+  subscriptions: z.array(z.object({
+    id: z.uuid(), name: z.string(), status: z.enum(["active", "paused"]),
+  }).strict()),
+  impact_token: z.string().regex(/^[a-f0-9]{64}$/),
+}).strict();
+export const recipeApplicationInputSchema = recipeApplicationPreviewSchema.pick({ impact_token: true });
+
 export const recipeOperations = [
+  {id:"previewRecipeApplication",method:"GET",path:"/api/v1/recipes/{id}/versions/{version}/application",authentication:"session_or_key"},
+  {id:"applyRecipeVersion",method:"POST",path:"/api/v1/recipes/{id}/versions/{version}/application",authentication:"session_or_key"},
  {id:'previewRecipeVersionDeletion',method:'GET',path:'/api/v1/recipes/{id}/versions/{version}/deletion',authentication:'session_or_key'},
  {id:'deleteRecipeVersion',method:'DELETE',path:'/api/v1/recipes/{id}/versions/{version}',authentication:'session_or_key'},
  {id:'previewRecipeDeletion',method:'GET',path:'/api/v1/recipes/{id}/deletion',authentication:'session_or_key'},
@@ -118,19 +128,11 @@ export const recipeOperations = [
     authentication: "session_or_key",
   },
 ] as const;
-export const recipeResponseNames = {previewRecipeVersionDeletion:'RecipeDeletion',deleteRecipeVersion:'RecipeVersionDeleted',previewRecipeDeletion:'RecipeDeletion',deleteRecipe:'Ok',listBuiltinRecipes:'BuiltinRecipes',getBuiltinRecipe:'BuiltinRecipe',copyBuiltinRecipe:'RecipeVersion',getRecipeSharing:'RecipeSharing',setRecipeSharing:'Ok',listRecipeShares:'RecipeShares',getRecipeShare:'RecipeShareContent',copyRecipeShare:'RecipeVersion',
+export const recipeResponseNames = {previewRecipeApplication:"RecipeApplicationPreview",applyRecipeVersion:"Ok",previewRecipeVersionDeletion:'RecipeDeletion',deleteRecipeVersion:'RecipeVersionDeleted',previewRecipeDeletion:'RecipeDeletion',deleteRecipe:'Ok',listBuiltinRecipes:'BuiltinRecipes',getBuiltinRecipe:'BuiltinRecipe',copyBuiltinRecipe:'RecipeVersion',getRecipeSharing:'RecipeSharing',setRecipeSharing:'Ok',listRecipeShares:'RecipeShares',getRecipeShare:'RecipeShareContent',copyRecipeShare:'RecipeVersion',
  listRecipeVersions:"RecipeVersions",listRecipeDependencies:"RecipeDependencies",
  previewRecipeVersion:"RecipePreview",
   listRecipes: "Recipes",
   createRecipe: "RecipeVersion",
   appendRecipeVersion: "RecipeVersion",
   getRecipeVersion: "RecipeVersionContent",
-};
-export const recipeOperationScopes = {previewRecipeVersionDeletion:'recipes:read',deleteRecipeVersion:'recipes:write',previewRecipeDeletion:'recipes:read',deleteRecipe:'recipes:write',listBuiltinRecipes:'recipes:read',getBuiltinRecipe:'recipes:read',copyBuiltinRecipe:'recipes:write',getRecipeSharing:'recipes:read',setRecipeSharing:'recipes:write',listRecipeShares:'recipes:read',getRecipeShare:'recipes:read',copyRecipeShare:'recipes:write',
- listRecipeVersions:"recipes:read",listRecipeDependencies:"recipes:read",
- previewRecipeVersion:"recipes:read",
-  listRecipes: "recipes:read",
-  getRecipeVersion: "recipes:read",
-  createRecipe: "recipes:write",
-  appendRecipeVersion: "recipes:write",
 };

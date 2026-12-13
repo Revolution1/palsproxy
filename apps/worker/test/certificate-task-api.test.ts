@@ -85,12 +85,8 @@ test("certificate preparation APIs run in Workers, expose honest capabilities an
   const create =
     doc.paths["/api/v1/machines/{id}/nodes/{nodeId}/certificate-tasks"].post;
   assert(create.responses["201"]);
- assert.deepEqual(doc.paths["/api/v1/machines/{id}/nodes/{nodeId}/certificate-tasks"].get["x-required-scopes"],["machines:read","dns:read"]);
-  assert.deepEqual(create["x-required-scopes"], [
-    "machines:read",
-    "machines:write",
-    "dns:write",
-  ]);
+ assert.equal(doc.paths["/api/v1/machines/{id}/nodes/{nodeId}/certificate-tasks"].get["x-required-scopes"], undefined);
+  assert.equal(create["x-required-scopes"], undefined);
   assert(
     doc.paths[
       "/api/v1/machines/{id}/nodes/{nodeId}/certificate-tasks/{taskId}/cancel"
@@ -113,12 +109,6 @@ test("certificate task HTTP boundaries reject foreign users, machine/key identit
   assert.notEqual((await f.request(path, "owner", "POST", input)).status, 201);
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:read", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [machine], allow_create: false },
-      dns_connections: { existing_ids: [dns.id], allow_create: false },
-    },
   );
   const headers = { Authorization: "Bearer " + key.token };
   assert.equal((await f.request(path, "", "POST", input, headers)).status, 201);

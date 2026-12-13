@@ -37,12 +37,7 @@ export class MachineService {
     const parsed = machineInputSchema.safeParse(input);
     if (!parsed.success)
       throw new AppError("invalid_input", 400, "服务器输入无效。");
-    if (
-      this.p.kind === "key" &&
-      (!this.p.scopes?.includes("machines:write") ||
-        this.p.policy?.machines?.allow_create !== true)
-    )
-      throw new AppError("forbidden", 403, "密钥不能创建服务器。");
+
     return idempotent(
       this.env,
       this.writes,
@@ -95,12 +90,7 @@ export class MachineService {
       revision < 1
     )
       throw new AppError("invalid_input", 400, "配对请求无效。");
-    if (
-      this.p.kind === "key" &&
-      (!this.p.scopes?.includes("machines:enroll") ||
-        !this.p.policy?.machines?.existing_ids.includes(id))
-    )
-      throw new AppError("forbidden", 403, "密钥没有此服务器的配对权限。");
+
     return idempotent(
       this.env,
       this.writes,

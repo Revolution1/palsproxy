@@ -43,8 +43,6 @@ export async function copyBuiltinRecipe(
     key,
     input,
     (prepare) => {
-      if (p.kind === "key" && !p.policy?.recipes?.allow_create)
-        throw new AppError("forbidden", 403, "密钥没有创建资产的权限。");
       const item = readBuiltinRecipe(slug, input.version);
       return creator.persistNew(
         { name: input.name, bundle: item.bundle },

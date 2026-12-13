@@ -120,19 +120,9 @@ test("upload formats bound UTF-8 bytes and distinguish stored JSON templates fro
   );
 });
 
-test("upload receipt replay checks current key grants and write-only keys cannot read code", async (t) => {
+test("upload receipt replay revalidates the live credential used to upload the code", async (t) => {
   const f = await circleFixture(t),
-    key = await f.createKey("alice", ["sources:read"]);
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET scopes=?,resource_policy=json_set(resource_policy,'$.recipes',json(?)) WHERE id=?",
-    )
-    .bind(
-      JSON.stringify(["recipes:write"]),
-      JSON.stringify({ existing_ids: [], allow_create: true }),
-      key.key.id,
-    )
-    .run();
+    key = await f.createKey("alice");
   const p: Principal = {
     id: f.ids.alice,
     role: "member",
@@ -146,16 +136,11 @@ test("upload receipt replay checks current key grants and write-only keys cannot
     input = { name: "Key upload", bundle };
   const first = await service().create(input, requestKey);
   assert.deepEqual(await service().create(input, requestKey), first);
-  await assert.rejects(service().read(first.id, 1), { code: "not_found" });
+  assert.deepEqual((await service().read(first.id, 1)).bundle, bundle);
   await service().append(first.id, 1, bundle, crypto.randomUUID());
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.recipes.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
+  await f.request("/api-keys/" + key.key.id + "/revoke", "alice", "POST", {});
   await assert.rejects(service().create(input, requestKey), {
-    code: "idempotency_unavailable",
+    code: "revision_conflict",
   });
   assert.equal(
     await f.db.prepare("SELECT count(*) AS n FROM recipes").first("n"),

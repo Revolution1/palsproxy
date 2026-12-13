@@ -1,5 +1,4 @@
 import type { SourceActor, SourceReadActor } from "../services/source-actor.ts";
-import { sourceActorKey } from "../services/source-actor.ts";
 import { SourceRefreshScheduleRepository } from "./source-refresh-schedules.ts";
 import { nowSeconds } from "../services/auth.ts";
 import { CircleRepository } from "./circle.ts";
@@ -44,26 +43,7 @@ export class SourceIdentityRepository extends CircleRepository {
         JSON.stringify(mappings.map((m) => m.group_id)),
       ).all<{ id: string; revision: number }>()
     ).results;
-    const key = sourceActorKey(p);
-    if (key && mappings.length) {
-      const affected = (
-        await this.statement(
-          "SELECT source_id FROM source_limit_bindings WHERE group_id IN (SELECT value FROM json_each(?))",
-          JSON.stringify(groups.map((g) => g.id)),
-        ).all<{ source_id: string }>()
-      ).results;
-      if (
-        affected.some(
-          (s) => !key.policy!.sources.existing_ids.includes(s.source_id),
-        )
-      )
-        throw new AppError("forbidden", 403, "密钥没有关联来源权限。");
-      if (
-        mappings.some((m) => m.group_id !== current?.group_id) &&
-        !key.scopes!.includes("sources:policy")
-      )
-        throw new AppError("forbidden", 403, "关联重复来源需要名额策略权限。");
-    }
+
     return { target: current?.group_id ?? sourceId, keys, mappings, groups };
   }
   identityStatements(

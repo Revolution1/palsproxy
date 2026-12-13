@@ -244,7 +244,7 @@ test("only selected-version sharing and paused bindings block removal, final gua
     },
     repo = new RecipeLifecycleRepository(f.db);
   assert.equal(
-    (await repo.deletion(p, asset.id, "recipes:write", 2)).can_delete,
+    (await repo.deletion(p, asset.id, 2)).can_delete,
     true,
   );
   await f.request(
@@ -260,32 +260,24 @@ test("only selected-version sharing and paused bindings block removal, final gua
   assert.equal((await f.request(path + "/versions/2", "alice")).status, 200);
 });
 
-test("version deletion receipts recheck live key range while the asset survives", async (t) => {
+test("version deletion receipts reject a revoked key while the asset survives", async (t) => {
   const { f, asset, path } = await setup(t);
-  const key = await f.createKey("alice", ["recipes:read", "recipes:write"], {
-    ...f.policy,
-    recipes: { existing_ids: [asset.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const headers = { "If-Match": '"3"', "Idempotency-Key": crypto.randomUUID() };
   assert.equal(
     (await f.request(path + "/versions/2", key.token, "DELETE", {}, headers))
       .status,
     200,
   );
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.recipes.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
+  await f.request("/api-keys/" + key.key.id + "/revoke", "alice", "POST", {});
   assert.equal(
     (await f.request(path + "/versions/2", key.token, "DELETE", {}, headers))
       .status,
-    409,
+    401,
   );
   assert.equal(
     (await f.request(path + "/versions/1/deletion", key.token)).status,
-    404,
+    401,
   );
 });
 

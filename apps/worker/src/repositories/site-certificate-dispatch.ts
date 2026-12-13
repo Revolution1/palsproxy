@@ -3,7 +3,7 @@ import { certificateEnvironmentForURL, certificateIssuerBindingSchema } from "@p
 import type { CertificateWorkflowBinding } from "../domain/certificate-workflow.ts";
 import type { siteDNSConfigSchema } from "../domain/site-dns.ts";
 import type { z } from "@palsproxy/contracts";
-const siteCertificateAuthority = `m.enrollment_state='paired' AND u.status='active' AND d.owner_id=m.owner_id AND d.status='active' AND (sd.creator_key_hash IS NULL OR EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=sd.creator_key_hash AND k.member_id=m.owner_id AND k.revoked_at IS NULL AND k.expires_at>unixepoch() AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:read') AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:write') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id)))`;
+const siteCertificateAuthority = `m.enrollment_state='paired' AND u.status='active' AND d.owner_id=m.owner_id AND d.status='active' AND (sd.creator_key_hash IS NULL OR EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=sd.creator_key_hash AND k.member_id=m.owner_id AND k.revoked_at IS NULL AND k.expires_at>unixepoch()))`;
 export class SiteCertificateDispatchRepository extends AuthRepository {
   async dispatch(
     config: z.infer<typeof siteDNSConfigSchema>,

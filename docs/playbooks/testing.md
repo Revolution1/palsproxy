@@ -38,6 +38,12 @@ node --test --test-timeout=240000 apps/worker/test/integration/managed-agent.ts
 
 临时Worker验收也须带上产品入口所需的WASM加载规则；即使本轮不开启脚本，入口静态导入仍需要CompiledWasm规则。复用supabase-rpc-worker夹具和source-subscription-http共同流程，区分本地HTTP、真实Worker与Free验收。不要把同Worker自引用下载链接当成普通外部URL来源的成功抓取证据；该夹具曾返回source_http_error，具体平台原因未断言。后续使用公共HTTP回显服务的纯合成Trojan URI完成真实URL导入/刷新；仅隔离数据回拨上次尝试时间模拟间隔到期，不降低生产刷新限额，不向回显服务发送真实订阅或凭据。见公开入口验收记录。
 
+## 可复现的浏览器验收
+
+运行 `pnpm install --frozen-lockfile` 后，用 `pnpm exec playwright install chromium` 安装浏览器，再执行 `pnpm test:browser`。Playwright 版本已在开发依赖及锁文件固定，命令先构建真实 SPA，再使用临时本地 Worker 与 D1 依次验证来源创建、个人脚本、密钥签发和成员治理。测试使用合成账号，结束后销毁临时实例。
+
+已有本机 Chrome 时，可通过 `PALSPROXY_CHROME_BIN` 指定可执行文件，复用同一受维护命令。运行时会从项目依赖加载 Playwright。桌面来源/订阅创建与编辑入口为 `apps/worker/test/integration/source-subscription-desktop-browser.ts`，两种语言都用 1440 × 1000，核对保存动作可见、来源变化检查及原链接保持不变；截图可通过 `PALSPROXY_SCREENSHOT_DIR` 指定保存目录。
+
 ## 权限与用户流程
 
 原生 ACME：先运行 `acme-client.test.ts`、`acme-client-runtime.test.ts`、`native-acme-orders.test.ts`；签名在无 Node 兼容层的 workerd 执行，D1 验证先持久领取再发请求、并发单次提交和重启恢复。可选真实 CA 只读检查用 `PALSPROXY_TEST_ACME_LIVE=1 node --test --test-timeout=60000 apps/worker/test/integration/native-acme-live.ts`；本地网络需代理时显式设置 `NODE_USE_ENV_PROXY=1`、`HTTPS_PROXY` 和环回 `NO_PROXY`。该测试只查找不存在的临时账户，不注册、不接受条款、不签发；必须核对真实 CA 的 `accountDoesNotExist`，不能把任意网络失败算成功。见验证记录。

@@ -40,7 +40,7 @@ test("own sessions paginate without credentials and exclude revoked, expired and
     "method",
   ]);
   assert.equal((await f.request("/auth/sessions", "none")).status, 401);
-  const key = await f.createKey("alice", ["members:read"]);
+  const key = await f.createKey("alice");
   assert.equal((await f.request("/auth/sessions", key.token)).status, 403);
   assert.equal(
     (await f.request("/auth/sessions?member_id=" + f.ids.bob, "alice")).status,
@@ -164,7 +164,7 @@ test("revoke others is atomic, session-only and replay-safe after a new sign-in"
     .bind(f.ids.alice)
     .run();
   const password = await auth.issue(f.ids.alice, "password", 1);
-  const key = await f.createKey("alice", ["members:read"]);
+  const key = await f.createKey("alice");
   const path = "/auth/sessions/revoke-others";
   assert.equal((await f.request(path, key.token, "POST", {})).status, 403);
   assert.equal((await f.request(path, "none", "POST", {})).status, 401);

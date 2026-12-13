@@ -1,15 +1,19 @@
+import { singBoxECH } from "./ech.ts";
 import {singBoxPlugin} from "./shadowsocks-plugin.ts";
-import {singBoxReality} from "./reality.ts";
+import {singBoxClientTLS} from "./reality.ts";
 import {singBoxTransport as transport} from "./transport.ts";
 import {
   recipeSettingsSchema,
+  type ECHDNS,
   type ManualNode,
   type RecipePlan,
 } from "@palsproxy/contracts";
-import { builtinRecipe, prepareRecipe, recipeNodeRef } from "./recipe.ts";
+import { prepareRoutedRecipe } from "./recipe-restrictions.ts";
+import { builtinRecipe, recipeNodeRef } from "./recipe.ts";
 import {
   redactRenderNodes,
   renderInputSchema,
+  renderNodeId,
   RenderError,
   type RenderNode,
 } from "./render.ts";
@@ -56,7 +60,7 @@ function outbound(node: ManualNode, tag: string) {
     case "anytls":
       // This outbound cannot express the source's UDP-disable flag in 1.14.4.
       if (!node.udp) throw new RenderError("sing_box_unsupported_transport");
-      return { ...base, type: "anytls", ...password, tls: tls(node) };
+      return { ...base, type: "anytls", ...password, tls: { ...tls(node), ...(node.skip_cert_verify ? { insecure: true } : {}) } };
     case "tuic":
       return {
         ...base,
@@ -101,7 +105,7 @@ function outbound(node: ManualNode, tag: string) {
         type: "trojan",
         ...network,
         ...password,
-        tls: {...tls(node),...singBoxReality(node)},
+        tls: {...tls(node),...singBoxClientTLS(node)},
         ...transport(node),
       };
     case "vmess":
@@ -125,18 +129,24 @@ function outbound(node: ManualNode, tag: string) {
         flow: node.flow,
         ...(node.security==="none"?{}:{tls: {
           ...tls(node),
-          ...singBoxReality(node),
+          ...singBoxClientTLS(node),
+          ...(node.skip_cert_verify ? { insecure: true } : {}),
         }}),
         ...transport(node),
       };
   }
 }
 
-function tls(node: { sni?: string; alpn: string[];ech_config_list?:string }) {
+function tls(node: {
+  sni?: string;
+  alpn: string[];
+  ech_config_list?: string;
+  ech_dns?: ECHDNS;
+}) {
   return {
     enabled: true,
     server_name: node.sni,
- ...(node.ech_config_list?{min_version:"1.3",ech:{enabled:true,config:["-----BEGIN ECH CONFIGS-----",...node.ech_config_list.match(/.{1,64}/g)!,"-----END ECH CONFIGS-----"]}}:{}),
+    ...singBoxECH(node),
     ...(node.alpn.length ? { alpn: node.alpn } : {}),
   };
 }
@@ -167,22 +177,24 @@ export function renderSingBox(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings: unknown = {},
+  onPlan?: (plan: RecipePlan) => void,
 ) {
   const parsed = renderInputSchema.safeParse(input);
   if (!parsed.success)
     throw new RenderError(
       input.length ? "invalid_render_input" : "subscription_empty",
     );
-  const { plan, nodes } = prepareRecipe(
-    parsed.data,
-    recipe ?? builtinRecipe(parsed.data),
-  );
+  const { plan, nodes } = prepareRoutedRecipe(parsed.data,
+    recipe === undefined ? builtinRecipe(parsed.data, parsed.data, undefined, undefined, "sing-box") : recipe);
+  if (plan.rules.some(rule => rule.type === "GEOIP"))
+    throw new RenderError("sing_box_unsupported_geoip");
+  onPlan?.(plan);
   const options = recipeSettingsSchema.safeParse(settings);
   if (!options.success) throw new RenderError("invalid_recipe_settings");
   const nodeTags = new Map(
     nodes.map((node) => [
       recipeNodeRef(node),
-      `N-${recipeNodeRef(node)} ${node.node.name}`,
+      `N- ${node.node.name} ${renderNodeId(node)}`,
     ]),
   );
   const groupTags = new Map(
@@ -207,7 +219,9 @@ export function renderSingBox(
         ? { domain: [rule.value] }
         : rule.type === "DOMAIN-SUFFIX"
           ? { domain_suffix: [rule.value] }
-          : {};
+          : rule.type === "IP-CIDR" || rule.type === "IP-CIDR6"
+            ? { ip_cidr: [rule.value] }
+            : {};
     return rule.policy.kind === "builtin" && rule.policy.name === "REJECT"
       ? { ...match, action: "reject" }
       : { ...match, action: "route", outbound: policyTag(rule.policy) };
@@ -249,6 +263,7 @@ export function renderRedactedSingBox(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings: unknown = {},
+  onPlan?: (plan: RecipePlan) => void,
 ) {
-  return renderSingBox(redactRenderNodes(input), recipe, settings);
+  return renderSingBox(redactRenderNodes(input), recipe, settings, onPlan);
 }

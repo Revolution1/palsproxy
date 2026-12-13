@@ -233,6 +233,9 @@ test("sing-box tags survive pruning/reordering, names cannot impersonate policie
   assert.equal(tags([a, b])[1], tags([b])[0]);
   assert.notEqual(tags([a, b])[0], tags([a, b])[1]);
   assert.notEqual(tags([a])[0], "DIRECT");
+  const label = "🇭🇰 香港专线 · Streaming / Gaming 03";
+  const named = { ...a, node: { ...a.node, name: label } };
+  assert.ok(tags([named])[0].startsWith(`N- ${label} `));
   const plan = builtinRecipe([a, b]);
   assert.throws(() => renderSingBox([a], plan), {
     code: "unknown_node_reference",
@@ -306,7 +309,7 @@ test(
     const directory = mkdtempSync(join(tmpdir(), "palsproxy-sing-box-"));
     try {
       const input = fixtures.map(entry),
-        plan = builtinRecipe(input);
+        plan = builtinRecipe(input, input, undefined, undefined, "sing-box");
       plan.groups[0].members.push({ kind: "builtin", name: "REJECT" });
       plan.rules.unshift({
         type: "DOMAIN",

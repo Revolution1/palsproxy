@@ -10,7 +10,7 @@ import type { TestContext } from "node:test";
 import { readFile, readdir } from "node:fs/promises";
 import { type WorkerOptions, Miniflare } from "miniflare";
 import type { D1Database } from "@cloudflare/workers-types";
-import type { KeyPolicy } from "@palsproxy/contracts";
+
 import app from "../../src/index.ts";
 import type { Bindings } from "../../src/types.ts";
 import { AuthService } from "../../src/services/auth.ts";
@@ -297,16 +297,9 @@ export async function circleFixture(
     groups: { existing_ids: [] as string[], allow_create: false },
     members: { existing_ids: [] as string[] },
   };
-  const createKey = async (
-    who: string,
-    scopes: string[],
-    resource_policy: Omit<KeyPolicy, "sources" | "subscriptions"> &
-      Partial<Pick<KeyPolicy, "sources" | "subscriptions">> = policy,
-  ) => {
+  const createKey = async (who: string) => {
     const r = await request("/api-keys", who, "POST", {
       name: "Test key",
-      scopes,
-      resource_policy,
       expires_in_days: 7,
     });
     if (r.status !== 201)

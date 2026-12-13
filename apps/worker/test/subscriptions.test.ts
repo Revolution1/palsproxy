@@ -164,62 +164,29 @@ test("real Worker subscription lifecycle is private, idempotent and does not iss
   });
   assert.equal((await retry.json()).error.code, "idempotency_unavailable");
 });
-test("subscription API keys require explicit creation, source access and link scopes", async (t) => {
+test("an existing owner key can manage a personal subscription without snapshot grants", async (t) => {
   const f = await fixture(t);
-  const old = await f.createKey("alice", ["sources:read"]);
-  assert.equal((await f.request("/subscriptions", old.token)).status, 403);
-  const denied = await f.createKey(
-    "alice",
-    ["subscriptions:write", "sources:read"],
-    { ...f.policy, subscriptions: { existing_ids: [], allow_create: true } },
-  );
-  assert.equal(
-    (await f.request("/subscriptions", denied.token, "POST", f.input)).status,
-    403,
-  );
-  const allowed = await f.createKey(
-    "alice",
-    ["subscriptions:read", "subscriptions:write", "sources:read"],
-    {
-      ...f.policy,
-      subscriptions: { existing_ids: [], allow_create: true },
-      sources: { existing_ids: [f.source.id], allow_create: false },
-    },
-  );
-  const response = await f.request(
-    "/subscriptions",
-    allowed.token,
-    "POST",
-    f.input,
-  );
-  assert.equal(response.status, 201, await response.clone().text());
-  const created = await response.json(),
-    path = "/subscriptions/" + created.id;
-  assert.equal((await f.request(path, allowed.token)).status, 200);
-  assert.equal(
-    (await (await f.request("/subscriptions", allowed.token)).json()).items
-      .length,
-    1,
-  );
-  assert.equal(
-    (
-      await f.request(
-        path + "/link/reset",
-        allowed.token,
-        "POST",
-        {},
-        { "If-Match": '"1"' },
-      )
-    ).status,
-    403,
-  );
-  const other = await f.createKey("alice", ["subscriptions:read"]);
-  assert.equal((await f.request(path, other.token)).status, 403);
-  assert.equal(
-    (await (await f.request("/subscriptions", other.token)).json()).items
-      .length,
-    0,
-  );
+  const key = await f.createKey("alice");
+  const idem = crypto.randomUUID();
+  const create = () => f.request("/subscriptions", key.token, "POST", f.input, { "Idempotency-Key": idem });
+  const response = await create();
+  assert.equal(response.status, 201);
+  const { id } = subscriptionSchema.parse(await response.json());
+  const replay = await create();
+  assert.equal(replay.status, 201);
+  assert.equal((await replay.json()).id, id);
+
+  const path = "/subscriptions/" + id;
+  const anotherKey = await f.createKey("alice");
+  assert.equal((await f.request(path, anotherKey.token)).status, 200);
+  assert.deepEqual((await (await f.request("/subscriptions", key.token)).json()).items.map((item: { id: string }) => item.id), [id]);
+  const write = (suffix: string, method: string, body: object, revision: number) =>
+    f.request(path + suffix, key.token, method, body, { "If-Match": '"' + revision + '"' });
+  assert.equal((await write("", "PUT", { ...f.input, name: "Updated" }, 1)).status, 200);
+  assert.equal((await write("/status", "PUT", { status: "paused" }, 2)).status, 200);
+  assert.equal((await write("/link/reset", "POST", {}, 3)).status, 200);
+  assert.equal((await write("", "DELETE", {}, 4)).status, 200);
+  assert.equal((await f.request(path, key.token)).status, 404);
 });
 test("saving rejects inaccessible optional sources and stale fixed nodes without committing subscriptions", async (t) => {
   const f = await fixture(t);
@@ -305,7 +272,7 @@ test("source changes between validation and save roll back both subscription and
 });
 test("receipt migration preserves existing source and API key receipts verbatim", async (t) => {
   const f = await fixture(t);
-  await f.createKey("alice", ["sources:read"]);
+  await f.createKey("alice");
   const before = (
     await f.db.prepare("SELECT * FROM operation_receipts ORDER BY id").all()
   ).results;
@@ -331,116 +298,59 @@ test("receipt migration preserves existing source and API key receipts verbatim"
   );
 });
 
-test("subscription records are private, revision guarded and independent of configuration", async (t) => {
-  const f = await fixture(t, true, true);
-  const created = await (
-    await f.request("/subscriptions", "alice", "POST", f.input)
-  ).json();
-  const path = "/subscriptions/" + created.id;
+test("personal subscriptions cannot add duplicate costs and preserve private historical records when edited", async (t) => {
+  const f = await fixture(t, true);
+  const record = { monthly_cost: 0, currency: "USD", monthly_traffic_gb: 150, notes: "old plan" };
+  const create = await f.request("/subscriptions", "alice", "POST", f.input);
+  assert.equal(create.status, 201);
+  const created = await create.json();
   assert.equal(created.record, null);
-  const linkBefore = await (await f.request(path + "/link", "alice")).json();
-  const downloadPath = new URL(linkBefore.url).pathname.replace("/api/v1", "");
-  const downloaded = await f.request(downloadPath, "none");
-  assert.equal(downloaded.status, 200);
-  const outputBefore = await downloaded.text();
-  const record = {
-    monthly_cost: 0,
-    currency: "USD",
-    monthly_traffic_gb: 150,
-    notes: "private cost note",
-  };
+  const path = "/subscriptions/" + created.id;
   const headers = { "If-Match": '"1"' };
-  assert.equal(
-    (await f.request(path + "/record", "bob", "PUT", record, headers)).status,
-    404,
-  );
-  assert.equal(
-    (await f.request(path + "/record", "owner", "PUT", record, headers)).status,
-    404,
-  );
-  assert.equal(
-    (
-      await f.request(
-        path + "/record",
-        "alice",
-        "PUT",
-        { ...record, monthly_cost: -1 },
-        headers,
-      )
-    ).status,
-    400,
-  );
-  assert.equal(
-    (await f.request(path + "/record", "alice", "PUT", record, headers)).status,
-    200,
-  );
-  assert.equal(
-    (await f.request(path + "/record", "alice", "PUT", record, headers)).status,
-    409,
-  );
-  let current = await (await f.request(path, "alice")).json();
-  assert.deepEqual(current.record, record);
-  assert.equal(current.revision, 2);
-  const list = await (await f.request("/subscriptions", "alice")).json();
-  assert.deepEqual(
-    list.items.find((item: any) => item.id === created.id).record,
-    record,
-  );
-  assert.equal(
-    (await (await f.request(path + "/link", "alice")).json()).url,
-    linkBefore.url,
-  );
-  assert.equal(
-    await (await f.request(downloadPath, "none")).text(),
-    outputBefore,
-  );
-  assert.equal(
-    (await f.request(path, "alice", "PUT", f.input, { "If-Match": '"2"' }))
-      .status,
-    200,
-  );
-  current = await (await f.request(path, "alice")).json();
-  assert.deepEqual(current.record, record);
-  const key = await f.createKey("alice", ["subscriptions:write"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [created.id], allow_create: false },
-  });
-  assert.equal(
-    (
-      await f.request(path + "/record", key.token, "PUT", null, {
-        "If-Match": '"3"',
-      })
-    ).status,
-    200,
-  );
-  assert.equal((await (await f.request(path, "alice")).json()).record, null);
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
-  assert.equal(
-    (
-      await f.request(path + "/record", key.token, "PUT", record, {
-        "If-Match": '"4"',
-      })
-    ).status,
-    403,
-  );
+  const key = await f.createKey("alice");
+  for (const who of ["alice", key.token]) {
+    assert.equal((await f.request(path + "/record", who, "PUT", record, headers)).status, 404);
+  }
+  for (const [url, method] of [["/subscriptions", "POST"], [path, "PUT"]]) {
+    assert.equal((await f.request(url, "alice", method, { ...f.input, record }, headers)).status, 400);
+  }
+  const read = async () => (await f.request(path, "alice")).json();
+  assert.equal((await read()).revision, 1);
+  assert.equal((await read()).record, null);
+  await f.db.prepare("UPDATE subscriptions SET record=? WHERE id=?")
+    .bind(JSON.stringify(record), created.id).run();
+  const link = await (await f.request(path + "/link", "alice")).json();
+  assert.equal((await f.request(path, "owner")).status, 404);
+  assert.equal((await f.request(path, "bob")).status, 404);
+  const renamed = { ...f.input, name: "Work nodes", inputs: [{ ...f.input.inputs[0],
+    selector: { mode: "fixed", node_ids: [f.source.nodes[0].id] } }] };
+  assert.equal((await f.request(path, key.token, "PUT", renamed, headers)).status, 200);
+  const edited = await read();
+  assert.equal(edited.name, renamed.name);
+  assert.deepEqual(edited.inputs[0].selector, renamed.inputs[0].selector);
+  assert.equal(edited.revision, 2);
+  assert.deepEqual(edited.record, record);
+  assert.deepEqual((await (await f.request("/subscriptions", "alice")).json()).items[0].record, record);
+  assert.equal((await (await f.request(path + "/link", "alice")).json()).url, link.url);
   const openapi = await (await f.request("/openapi.json", "none")).json();
-  assert.equal(
-    openapi.paths["/api/v1/subscriptions/{id}/record"].put.operationId,
-    "updateSubscriptionRecord",
-  );
-  assert(
-    openapi.paths["/api/v1/subscriptions/{id}/record"].put.parameters.some(
-      (p: any) => p.name === "If-Match" && p.required,
-    ),
-  );
+  const paths = openapi.paths;
+  assert.equal(paths["/api/v1/subscriptions/{id}/record"], undefined);
+  assert.equal(openapi.components.schemas.Subscription.properties.record.readOnly, true);
+  const cap = await (await f.request("/capabilities", "none")).json();
+  assert.ok(!cap.operations.some((op: { id: string }) => op.id === "updateSubscriptionRecord"));
+  for (const op of [
+    paths["/api/v1/subscriptions"].post,
+    paths["/api/v1/subscriptions"].get,
+    paths["/api/v1/subscriptions/{id}"].get,
+    paths["/api/v1/subscriptions/{id}"].put,
+    paths["/api/v1/subscriptions/{id}"].delete,
+    paths["/api/v1/subscriptions/{id}/status"].put,
+    paths["/api/v1/subscriptions/{id}/link"].get,
+    paths["/api/v1/subscriptions/{id}/link/reset"].post,
+  ]) assert.equal(op["x-required-scope"], undefined, op.operationId);
 });
 
-test("cached subscription principals cannot return links or mutate after key grants change", async (t) => {
+test("cached subscription principals cannot return links or mutate after key revocation or expiry", async (t) => {
   const f = await fixture(t);
   const sub = await (
     await f.request("/subscriptions", "alice", "POST", f.input)
@@ -454,9 +364,8 @@ test("cached subscription principals cannot return links or mutate after key gra
     ["rotate", (s: SubscriptionService) => s.rotate(sub.id, 1)],
     ["status", (s: SubscriptionService) => s.status(sub.id, 1, "paused")],
     ["update", (s: SubscriptionService) => s.update(sub.id, 1, f.input as any)],
-    ["record", (s: SubscriptionService) => s.setRecord(sub.id, 1, null)],
   ] as const;
-  for (const revoke of ["resource", "scope"]) {
+  for (const revoke of ["revoked", "expired"]) {
     for (const [name, action] of actions) {
       const scopes = [
         "subscriptions:read",
@@ -469,7 +378,7 @@ test("cached subscription principals cannot return links or mutate after key gra
         sources: { existing_ids: [f.source.id], allow_create: false },
         subscriptions: { existing_ids: [sub.id], allow_create: false },
       };
-      const key = await f.createKey("alice", [...scopes], policy);
+      const key = await f.createKey("alice");
       const service = new SubscriptionService(f.env, {
         id: f.ids.alice,
         role: "member",
@@ -477,21 +386,12 @@ test("cached subscription principals cannot return links or mutate after key gra
         key_id: key.key.id,
         hash: await digest(key.token),
         created_at: nowSeconds(),
-        scopes: [...scopes],
-        policy,
+
+
       });
-      if (revoke === "resource")
-        await f.db
-          .prepare(
-            "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.existing_ids',json('[]')) WHERE id=?",
-          )
-          .bind(key.key.id)
-          .run();
-      else
-        await f.db
-          .prepare("UPDATE api_keys SET scopes='[\"sources:read\"]' WHERE id=?")
-          .bind(key.key.id)
-          .run();
+      await f.db.prepare(revoke === "revoked"
+        ? "UPDATE api_keys SET revoked_at=1 WHERE id=?"
+        : "UPDATE api_keys SET expires_at=1 WHERE id=?").bind(key.key.id).run();
       const audits = await f.db
         .prepare("SELECT count(*) n FROM audit_events")
         .first("n");
@@ -515,16 +415,16 @@ test("cached subscription principals cannot return links or mutate after key gra
   }
 });
 
-test("subscription creation rechecks current key creation permission before committing", async (t) => {
+test("subscription creation rechecks the original credential before committing", async (t) => {
   const f = await fixture(t);
-  for (const revoke of ["creation", "scope"]) {
+  for (const revoke of ["revoked", "expired"]) {
     const scopes = ["subscriptions:write", "sources:read"] as const;
     const policy = {
       ...f.policy,
       sources: { existing_ids: [f.source.id], allow_create: false },
       subscriptions: { existing_ids: [], allow_create: true },
     };
-    const key = await f.createKey("alice", [...scopes], policy);
+    const key = await f.createKey("alice");
     const service = new SubscriptionService(f.env, {
       id: f.ids.alice,
       role: "member",
@@ -532,23 +432,14 @@ test("subscription creation rechecks current key creation permission before comm
       key_id: key.key.id,
       hash: await digest(key.token),
       created_at: nowSeconds(),
-      scopes: [...scopes],
-      policy,
+
+
     });
     const create = service.repo.create.bind(service.repo);
     service.repo.create = async (...args) => {
-      if (revoke === "creation")
-        await f.db
-          .prepare(
-            "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.allow_create',json('false')) WHERE id=?",
-          )
-          .bind(key.key.id)
-          .run();
-      else
-        await f.db
-          .prepare("UPDATE api_keys SET scopes='[\"sources:read\"]' WHERE id=?")
-          .bind(key.key.id)
-          .run();
+      await f.db.prepare(revoke === "revoked"
+        ? "UPDATE api_keys SET revoked_at=1 WHERE id=?"
+        : "UPDATE api_keys SET expires_at=1 WHERE id=?").bind(key.key.id).run();
       return create(...args);
     };
     await assert.rejects(
@@ -578,7 +469,7 @@ test("subscription creation rechecks current key creation permission before comm
   }
 });
 
-test("subscription list and detail use current credential and resource permissions", async (t) => {
+test("subscription list and detail use ownership and current credentials", async (t) => {
   const f = await fixture(t);
   const sub = await (
     await f.request("/subscriptions", "alice", "POST", f.input)
@@ -588,7 +479,7 @@ test("subscription list and detail use current credential and resource permissio
     sources: {existing_ids:[],allow_create:false},
     subscriptions: { existing_ids: [sub.id], allow_create: false },
   };
-  const key = await f.createKey("alice", ["subscriptions:read"], policy);
+  const key = await f.createKey("alice");
   const service = new SubscriptionService(f.env, {
     id: f.ids.alice,
     role: "member",
@@ -596,28 +487,18 @@ test("subscription list and detail use current credential and resource permissio
     key_id: key.key.id,
     hash: await digest(key.token),
     created_at: nowSeconds(),
-    scopes: ["subscriptions:read"],
-    policy,
+
+
   });
   const visible = await service.list("");
   assert.equal(visible.items.length, 1);
   assert(!JSON.stringify(visible).includes("sealed_token"));
   assert(!JSON.stringify(visible).includes("token_hash"));
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
-  assert.equal((await service.list("")).items.length, 0);
-  await assert.rejects(() => service.get(sub.id), {
-    code: "revision_conflict",
-  });
-  await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
-    .bind(key.key.id)
-    .run();
+  assert.equal((await service.list("")).items.length, 1);
+  assert.equal((await service.get(sub.id)).id, sub.id);
+  await f.db.prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?").bind(key.key.id).run();
   await assert.rejects(() => service.list(""), { code: "revision_conflict" });
+  await assert.rejects(() => service.get(sub.id), { code: "revision_conflict" });
   const session = new SubscriptionService(f.env, {
     id: f.ids.alice,
     role: "member",

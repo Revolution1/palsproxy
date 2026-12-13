@@ -81,9 +81,9 @@ test("history reports safe terminal sync outcomes without exposing upstream cred
   const task = activity.items.find((item) => item.id === source.remote.sync.id);
   assert.equal(task?.result, "failed");
   assert.equal(task?.error_code, "source_http_error");
-  const activityKey = await f.createKey("alice", ["activity:read"]);
+  const activityKey = await f.createKey("alice");
   const restricted = activitySchema.parse(await (await f.request("/activity", activityKey.token)).json());
-  assert.equal(restricted.items.find((item) => item.id === source.remote.sync.id)?.error_code, null);
+  assert.equal(restricted.items.find((item) => item.id === source.remote.sync.id)?.error_code, "source_http_error");
   assert.equal(task?.resource_id, source.id);
   assert.equal(task?.target?.name, "Failed upstream");
   const other = activitySchema.parse(
@@ -455,21 +455,19 @@ test("node updates recheck dependencies in the final write and keep snapshot and
   );
 });
 
-test("scoped Keys, revocation during settings reads, and source kind/archive guards protect node operations", async (t) => {
+test("member Keys, revocation during settings reads, and source kind/archive guards protect node operations", async (t) => {
   const f = await circleFixture(t),
     s = await create(f),
     p = await preview(f, s.id, s.nodes[0].id);
-  const key = await f.createKey("alice", ["sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const limited = await preview(f, s.id, s.nodes[0].id, key.token);
-  assert.deepEqual(limited.own_subscriptions, []);
+  assert.deepEqual(limited.own_subscriptions, p.own_subscriptions);
+  const outsider = await f.createKey("bob");
   assert.equal(
     (
       await f.request(
         "/sources/" + s.id + "/nodes",
-        key.token,
+        outsider.token,
         "POST",
         { node: { ...node, server: "new.example.invalid" } },
         { "If-Match": '"1"' },
@@ -484,12 +482,8 @@ test("scoped Keys, revocation during settings reads, and source kind/archive gua
     hash: await digest(key.token),
     created_at: 100,
     key_id: key.key.id,
-    scopes: ["sources:read"],
-    policy: {
-      ...f.policy,
-      sources: { existing_ids: [s.id], allow_create: false },
-      subscriptions: { existing_ids: [], allow_create: false },
-    },
+
+
   };
   const service = new SourceNodeService(f.env, principal),
     snapshot = service.repo.snapshot.bind(service.repo);
@@ -499,7 +493,7 @@ test("scoped Keys, revocation during settings reads, and source kind/archive gua
     async (...args: Parameters<typeof snapshot>) => {
       const result = await snapshot(...args);
       await f.db
-        .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+        .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
         .bind(key.key.id)
         .run();
       return result;

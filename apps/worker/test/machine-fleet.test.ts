@@ -7,7 +7,7 @@ import { digest } from "../src/services/setup.ts";
 import { MachineFleetRepository } from "../src/repositories/machine-fleet.ts";
 import { AgentUsageRepository } from "../src/repositories/agent-usage.ts";
 import { AgentPresenceRepository } from "../src/repositories/agent-presence.ts";
-import { keyPolicySchema } from "@palsproxy/contracts";
+
 test("fleet aggregates the authorized directory, deduplicates current members and preserves received byte precision", async (t) => {
   const f = await circleFixture(t),
     ids = [await sharedManagedSource(f), await sharedManagedSource(f)],
@@ -127,29 +127,29 @@ test("fleet aggregates the authorized directory, deduplicates current members an
       ...f.policy,
       machines: { existing_ids: [ids[0]], allow_create: false },
     },
-    key = await f.createKey("alice", ["machines:read"], policy);
+    key = await f.createKey("alice");
   const kp = {
     ...p,
     kind: "key" as const,
     hash: await digest(key.token),
-    scopes: ["machines:read" as const],
-    policy: keyPolicySchema.parse(policy),
+
+    policy: policy,
   };
-  assert.equal((await repo.read(kp)).servers.total, 1);
-  assert.equal((await repo.read(kp)).usage.month.total_bytes,'9223372036854775808');
+  assert.equal((await repo.read(kp)).servers.total, 55);
+  assert.equal((await repo.read(kp)).usage.month.total_bytes,'18446744073709551616');
   assert.equal((await repo.read(kp)).presence.known_members,1);
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.machines.existing_ids',json('[]')) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(kp.hash)
     .run();
-  assert.equal((await repo.read(kp)).servers.total, 0);
+  await assert.rejects(() => repo.read(kp));
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE token_hash=?")
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?")
     .bind(kp.hash)
     .run();
-  assert.equal((await repo.read(kp)).servers.total, 0);
+  await assert.rejects(() => repo.read(kp));
   await f.db
     .prepare(
       "UPDATE machines SET desired_revision=desired_revision+1 WHERE id=?",

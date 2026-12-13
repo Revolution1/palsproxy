@@ -69,16 +69,10 @@ test("Workers order API binds URL resources, recovers lost receipts and advertis
   assert.equal((await started.json()).state, "submitted");
   assert.equal(creates, 1);
   assert.equal(started.headers.get("cache-control"), "no-store");
-  const key = await f.createKey("alice", ["machines:read", "dns:read"], {
-    ...f.policy,
-    machines: { existing_ids: [machine], allow_create: false },
-    dns_connections: { existing_ids: [dns.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const headers = { Authorization: "Bearer " + key.token };
-  assert.equal(
-    (await f.request(path + "/retry", "", "POST", undefined, headers)).status,
-    403,
-  );
+  const foreign = await f.createKey("bob");
+  assert.equal((await f.request(path + "/retry", foreign.token, "POST")).status, 404);
   const recovered = await f.request(
     path + "/recover",
     "",
@@ -98,15 +92,8 @@ test("Workers order API binds URL resources, recovers lost receipts and advertis
   const doc = await (await f.request("/openapi.json", "alice")).json();
   const base =
     "/api/v1/machines/{id}/nodes/{nodeId}/certificate-tasks/{taskId}/order";
-  assert.deepEqual(doc.paths[base + "/recover"].post["x-required-scopes"], [
-    "machines:read",
-    "dns:read",
-  ]);
-  assert.deepEqual(doc.paths[base + "/start"].post["x-required-scopes"], [
-    "machines:read",
-    "machines:write",
-    "dns:write",
-  ]);
+  assert.equal(doc.paths[base + "/recover"].post["x-required-scopes"], undefined);
+  assert.equal(doc.paths[base + "/start"].post["x-required-scopes"], undefined);
   assert.ok(doc.components.schemas.CertificateOrder);
   const caps = await (await f.request("/capabilities", "alice")).json();
   for (const id of [

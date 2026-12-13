@@ -18,6 +18,7 @@ export class CertificateWorkflowsService {
     node: string,
     input: unknown,
     deploy: boolean,
+    renewAfterInstall = false,
   ) {
     const intent = await new CertificateTasksService(this.env).prepareIntent(
       p,
@@ -25,7 +26,7 @@ export class CertificateWorkflowsService {
       node,
       input,
     );
-    return this.repo.start(p, intent, this.binding(), deploy);
+    return this.repo.start(p, intent, this.binding(), deploy, renewAfterInstall);
   }
   async resume(
     p: Principal,

@@ -1,3 +1,4 @@
+import { Link2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   okSchema,
@@ -10,7 +11,6 @@ import { ConfirmAction } from "../../components/confirm-action";
 import { HelpTip } from "../../components/help-tip";
 import { useCircleCommand } from "../circle/hooks";
 import { Feedback } from "../circle/common";
-import { SubscriptionLinkManager } from "./link-manager";
 import { SubscriptionLinkControls } from "./link-controls";
 
 export function SubscriptionLinkPanel({
@@ -34,6 +34,9 @@ export function SubscriptionLinkPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="grid gap-2">
           <h2 className="flex items-center gap-2">
+            <span aria-hidden="true" className="inline-grid size-9 shrink-0 place-items-center rounded-lg bg-info-soft text-info">
+              <Link2 className="size-5" />
+            </span>
             {t("subscriptions.link")}
             <HelpTip label={t("subscriptions.link")}>
               {t("subscriptionOverview.linkHelp")}
@@ -45,15 +48,19 @@ export function SubscriptionLinkPanel({
         </div>
         <Badge variant="secondary">
           {t("subscriptionOverview.defaultLink")} ·{" "}
-          {t("subscriptions." + (subscription.status === "paused" ? "paused" : subscription.default_link_status))}
+          {t("subscriptions." + (subscription.default_link_requires_reset ? "revoked" : subscription.status === "paused" ? "paused" : subscription.default_link_status))}
         </Badge>
       </div>
+      {subscription.default_link_requires_reset && (
+        <p role="status" className="text-sm">{t("errors.subscription_link_reset_required")}</p>
+      )}
       <SubscriptionLinkControls
         key={subscription.revision}
         id={subscription.id}
         revision={subscription.revision}
+        initialTarget={subscription.target}
         expanded
-        disabled={command.isPending || subscription.status === "paused" || subscription.default_link_status === "paused"}
+        disabled={command.isPending || subscription.default_link_requires_reset || subscription.status === "paused" || subscription.default_link_status === "paused"}
       />
       <div className="flex flex-wrap gap-2 border-t pt-4">
         <ConfirmAction
@@ -104,7 +111,6 @@ export function SubscriptionLinkPanel({
           {t("subscriptions.pausedHint")}
         </p>
       )}
-      <SubscriptionLinkManager id={subscription.id} />
     </section>
   );
 }

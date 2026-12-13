@@ -26,8 +26,10 @@ export function SourceURLField({
       <Input
         {...field}
         id="upstream-url"
-        type="password"
+        type="url"
         autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
         maxLength={4096}
         disabled={disabled}
         aria-invalid={!!invalid}

@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import {siteDateTimeFormat} from "../../i18n";
 import { useTranslation } from "react-i18next";
 import { machineFleetSchema } from "@palsproxy/contracts";
@@ -31,7 +32,8 @@ export function MachineFleetSummary() {
           disabled={query.isFetching}
           onClick={() => void query.refetch()}
         >
-          {t("machines.refresh")}
+          <RefreshCw aria-hidden />
+          {t("fleet.refreshSummary")}
         </Button>
       </div>
       <QueryView query={query}>

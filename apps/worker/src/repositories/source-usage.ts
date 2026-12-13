@@ -1,3 +1,4 @@
+import { sourceReadGuards } from "./source-read-guards.ts";
 import { validateDistributionRecord } from "./source-delivery-validation.ts";
 import type { DeliveryAuthorization } from "./delivery-authorization.ts";
 import { SubscriptionRepository } from "./subscriptions.ts";
@@ -20,20 +21,17 @@ export class SourceUsageRepository extends SourceUsageReader {
     now: number,
     managed: ManagedGuard[] = [],
     authorization?: DeliveryAuthorization,
+    routeMetadataSources: { id: string; revision: number }[] = [],
   ) {
     validateDistributionRecord(p, sources, admission, now, managed);
     const managedById = new Map(managed.map((g) => [g.source_id, g]));
     const managedRepository = new ManagedSourceRepository(this.db);
     const statements = [
       ...this.principalGuard(p),
+      ...sourceReadGuards(this, p, routeMetadataSources),
       ...(authorization
         ? [
             ...this.principalGuard(authorization.principal),
-            ...new SubscriptionRepository(this.db).keyGuard(
-              authorization.principal,
-              "subscriptions:links",
-              authorization.subscription_id,
-            ),
             ...new SubscriptionRepository(this.db).subscriptionGuard(
               authorization.principal.id,
               authorization.subscription_id,

@@ -146,69 +146,12 @@ const sitePreferences = {
 };
 export const siteSchema = z.object({site_name: name, revision, ...sitePreferences}).strict();
 export const siteInputSchema = z.object({site_name: name, description: sitePreferences.description.optional(), help_url: sitePreferences.help_url.optional(), default_language: sitePreferences.default_language.optional(), timezone: sitePreferences.timezone.optional()}).strict();
-export const keyScopeSchema = z.enum([
- "notices:read",
-  "recipes:read",
-  "recipes:write",
-  "members:read",
-  "groups:read",
-  "groups:manage",
-  "members:manage",
-  "site:manage",
-  "invitations:manage",
-  "invitations:read",
-  "invitations:write",
-  "activity:read",
-  "profile:write",
-  "sources:read",
-  "sources:write",
-  "sources:share",
-  "sources:policy",
-  "sharing:usage:read",
-  "subscriptions:read",
-  "subscriptions:write",
-  "subscriptions:links",
-  "machines:read",
-  "machines:write",
-  "machines:enroll",
-  "dns:read",
-  "dns:write",
-]);
-const resourceSelection = z
-  .object({ existing_ids: z.array(id).max(100), allow_create: z.boolean() })
-  .strict();
-export const keyPolicySchema = z
-  .object({
-    dns_connections: resourceSelection.optional(),
-    recipes: resourceSelection.optional(),
-    groups: resourceSelection,
-    machines: z
-      .object({
-        existing_ids: z.array(id).max(100),
-        allow_create: z.boolean().optional(),
-      })
-      .strict()
-      .optional(),
-    subscriptions: resourceSelection.default({
-      existing_ids: [],
-      allow_create: false,
-    }),
-    sources: resourceSelection.default({
-      existing_ids: [],
-      allow_create: false,
-    }),
-    members: z.object({ existing_ids: z.array(id).max(100) }).strict(),
-  })
-  .strict();
+
+
+
 export const keyCreateSchema = z
   .object({
     name,
-    scopes: z
-      .array(keyScopeSchema)
-      .min(1)
-      .max(keyScopeSchema.options.length)
-      .refine((a) => new Set(a).size === a.length),
-    resource_policy: keyPolicySchema,
     expires_in_days: z.number().int().min(1).max(365),
   })
   .strict();
@@ -217,8 +160,6 @@ export const keySchema = z
     last_used_at: z.number().nullable().default(null),
     id,
     name,
-    scopes: z.array(keyScopeSchema),
-    resource_policy: keyPolicySchema,
     created_at: z.number(),
     expires_at: z.number(),
     revoked_at: z.number().nullable(),
@@ -486,41 +427,6 @@ export const circleResponseNames: Record<string, string> = {
   createApiKey: "ApiKeyCreated",
   revokeApiKey: "Ok",
 };
-export type KeyScope = z.infer<typeof keyScopeSchema>;
-export type KeyPolicy = z.infer<typeof keyPolicySchema>;
+
+
 export type KeyInput = z.infer<typeof keyCreateSchema>;
-export const circleOperationScopes: Record<string, KeyScope> = {
-  createInvitation: "invitations:write",
-  listInvitations: "invitations:read",
-  revokeInvitation: "invitations:write",
-  listActivity: "activity:read",
-  updateMyProfile: "profile:write",
-  listMembers: "members:read",
-  listAdminAudit: "site:manage",
-  listNotices:"notices:read",listManagedNotices:"site:manage",createNotice:"site:manage",updateNotice:"site:manage",publishNotice:"site:manage",withdrawNotice:"site:manage",
-  listOperations:"site:manage",controlOperation:"site:manage",
-  getManagedSources:"site:manage",
-  updateSourceGovernance:"site:manage",
-  getUsagePolicy:"site:manage",
-  getDatabaseBudget:"site:manage",
-  getStorageRetention:"site:manage",
-  updateStorageRetention:"site:manage",
-  updateUsagePolicy:"site:manage",
-  getAccessPolicy:"site:manage",
- updateAccessPolicy:"site:manage",
- getPersonalAccess:"members:read",
- getAdminOverview: "site:manage",
-  getPublicMember: "members:read",
-  getMemberAvatar: "members:read",
-  listManagedMembers: "members:manage",
-  getManagedMember:"members:manage",
-  updateMember: "members:manage",
-  getSiteSettings: "site:manage",
-  updateSiteSettings: "site:manage",
-  listGroups: "groups:read",
-  createGroup: "groups:manage",
-  previewGroupChange: "groups:manage",
-  updateGroup: "groups:manage",
-  deleteGroup: "groups:manage",
-  setGroupMembers: "groups:manage",
-};

@@ -71,7 +71,7 @@ export async function sourceRefreshContract(
     true,
   );
   assert.equal((await schedules.dispatchDue()).queued, 0);
-  async function due(id: string) {
+  async function due(id: string, lastFetchAt = 0) {
     if (env.PG)
       await env.PG.transaction(async (tx) => {
         await tx.query(
@@ -79,8 +79,8 @@ export async function sourceRefreshContract(
           [id],
         );
         await tx.query(
-          "UPDATE source_fetch_attempts SET attempted_at=0 WHERE source_id=$1",
-          [id],
+          "UPDATE source_fetch_attempts SET attempted_at=$2 WHERE source_id=$1",
+          [id, lastFetchAt],
         );
       });
     else
@@ -92,9 +92,9 @@ export async function sourceRefreshContract(
           .bind(id),
         env
           .DB!.prepare(
-            "UPDATE source_fetch_attempts SET attempted_at=0 WHERE source_id=?",
+            "UPDATE source_fetch_attempts SET attempted_at=? WHERE source_id=?",
           )
-          .bind(id),
+          .bind(lastFetchAt, id),
       ]);
   }
   async function pending() {
@@ -134,14 +134,17 @@ export async function sourceRefreshContract(
   const priorActor = await schedules.actor(source.id, 1);
   const internal = new SourceContentService(env, priorActor, fetcher);
   assert.equal((await internal.owned(source.id)).id, source.id);
-  await due(source.id);
+  const recent = Math.floor(Date.now() / 1000);
+  await due(source.id, recent);
   await schedules.dispatchDue();
   const failureJob = await pending();
+  assert.equal(await jobs.claim(failureJob), null);
+  assert((await svc.get(source.id)).remote!.sync!.eligible_at! > recent);
   const failure = new SourceFetcher(env, async () => {
     throw new AppError("source_fetch_failed", 503, "Synthetic");
   });
   const failedAt = Math.floor(Date.now() / 1000);
-  await assert.rejects(SourceService.runSyncJob(env, failureJob, failure));
+  await assert.rejects(new SourceService(env, p, failure).refresh(source.id, 3), {code:"source_fetch_failed"});
   const afterFailure = await svc.get(source.id);
   assert.equal(afterFailure.revision, 3);
   assert.equal(afterFailure.remote?.refresh?.consecutive_failures, 1);
@@ -183,12 +186,7 @@ export async function sourceRefreshContract(
   const credentials = new CredentialService(env, p);
   const keyInput = keyCreateSchema.parse({
     name: "Refresh writer",
-    scopes: ["sources:write"],
-    resource_policy: {
-      sources: { existing_ids: [], allow_create: true },
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [] },
-    },
+
     expires_in_days: 1,
   });
   const credential = await credentials.createKey(
@@ -200,8 +198,6 @@ export async function sourceRefreshContract(
     kind: "key",
     key_id: credential.key.id,
     hash: await digest(credential.token),
-    scopes: keyInput.scopes,
-    policy: keyInput.resource_policy,
   };
   const keyed = await new SourceService(env, key).create(
     sourceCreateSchema.parse({
@@ -219,24 +215,19 @@ export async function sourceRefreshContract(
   await due(keyed.id);
   await schedules.dispatchDue();
   const mergeJob = await pending();
-  const ungrantedMerge = new SourceFetcher(
+  const identityMerge = new SourceFetcher(
     env,
     async () =>
       new Response(
-        "trojan://periodic-periodic.example.invalid@node.example.invalid:443?security=tls#CannotMerge",
+        "trojan://periodic-periodic.example.invalid@node.example.invalid:443?security=tls#Merged",
       ),
   );
-  await assert.rejects(SourceService.runSyncJob(env, mergeJob, ungrantedMerge));
-  assert.equal((await svc.get(keyed.id)).revision, 2);
-  assert.equal((await svc.get(keyed.id)).remote?.refresh?.status, "blocked");
-  key.policy = {
-    ...keyInput.resource_policy,
-    sources: { ...keyInput.resource_policy.sources, existing_ids: [keyed.id] },
-  };
-  await new SourceService(env, key).importSettings(keyed.id, 2, {
-    input_format: "auto",
-    refresh_interval_seconds: 3600,
-  });
+  assert.equal(
+    await SourceService.runSyncJob(env, mergeJob, identityMerge),
+    true,
+  );
+  assert.equal((await svc.get(keyed.id)).revision, 3);
+  assert.equal((await svc.get(keyed.id)).remote?.refresh?.status, "active");
   await due(keyed.id);
   await schedules.dispatchDue();
   const keyJob = await pending();

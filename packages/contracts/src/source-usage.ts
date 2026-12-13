@@ -22,7 +22,7 @@ export const sourceUsageAccessReasonSchema = z.enum([
   "distribution_paused",
   "excluded",
   "private",
-  "group_not_approved",
+  "not_in_shared_group",
 ]);
 
 // Account-wide counts only. Never return IP keys, foreign source IDs or per-member IP guesses.

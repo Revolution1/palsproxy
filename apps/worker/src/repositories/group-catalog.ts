@@ -196,20 +196,7 @@ class PgGroupCatalog implements GroupCatalogStore {
   }
 }
 class D1Groups extends GroupChangeRepository implements GroupMutations {
-  private writeScope(p: Principal, id: string) {
-    if (p.kind !== "key") return [];
-    const guard = crypto.randomUUID();
-    return [
-      ...this.credentialScopeGuard(p, "groups:manage"),
-      this.statement(
-        "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM api_keys k,json_each(k.resource_policy,'$.groups.existing_ids') g WHERE k.id=? AND g.value=?) THEN 1 ELSE 0 END",
-        guard,
-        p.key_id!,
-        id,
-      ),
-      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
-    ];
-  }
+
   changeGroup(
     p: Principal,
     id: string,
@@ -218,13 +205,11 @@ class D1Groups extends GroupChangeRepository implements GroupMutations {
     snapshot?: string,
   ) {
     return this.updateGroup(p, id, revision, input, [
-      ...this.writeScope(p, id),
       ...(snapshot === undefined ? [] : this.unchanged(p, id, snapshot)),
     ]);
   }
   removeGroup(p: Principal, id: string, revision: number, snapshot: string) {
     return this.deleteGroup(p, id, revision, [
-      ...this.writeScope(p, id),
       ...this.unchanged(p, id, snapshot),
     ]);
   }
@@ -239,7 +224,7 @@ class D1Groups extends GroupChangeRepository implements GroupMutations {
       id,
       revision,
       memberIds,
-      this.writeScope(p, id),
+      [],
     );
   }
 }

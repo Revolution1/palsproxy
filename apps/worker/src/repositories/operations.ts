@@ -16,7 +16,6 @@ export class OperationsRepository extends CircleRepository {
     try {
       const result = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.credentialScopeGuard(p, "site:manage"),
         this.statement(
           `SELECT * FROM (${projection}) WHERE (?='' OR kind=?) AND kind||':'||id>? AND (?='' OR id=?) AND (?='' OR (?='attention' AND (${attention})) OR state=?) ORDER BY kind,id LIMIT 51`,
           kind,
@@ -55,7 +54,6 @@ export class OperationsRepository extends CircleRepository {
     try {
       const result = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.credentialScopeGuard(p, "site:manage"),
         this.statement(
           "SELECT request_hash FROM operation_control_receipts WHERE id=? AND created_at>=unixepoch()-604800",
           id,
@@ -77,7 +75,6 @@ export class OperationsRepository extends CircleRepository {
   ) {
     requireManager(p);
     const statements = [
-      ...this.credentialScopeGuard(p, "site:manage"),
       this.statement(
         "DELETE FROM operation_control_receipts WHERE created_at<unixepoch()-604800",
       ),

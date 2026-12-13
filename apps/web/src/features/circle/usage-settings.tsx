@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import {DatabaseBudgetStatus} from "./database-budget";
 import {StorageRetentionSettings} from "./storage-retention";
 import { useTranslation } from "react-i18next";
@@ -20,7 +21,7 @@ const groups:{name:string;fields:(keyof UsagePolicyInput)[]}[]=[
 export function UsageSettings(){
   const {t}=useTranslation(),query=useCircleQuery("/admin/limits",usagePolicySchema);
   return <div className="space-y-6">
-    <Heading title={t("usageSettings.title")} description={t("usageSettings.description")} action={<Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}>{t("usageSettings.refresh")}</Button>}/>
+    <Heading title={t("usageSettings.title")} description={t("usageSettings.description")} action={<Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}><RefreshCw aria-hidden />{t("usageSettings.refresh")}</Button>}/>
     <QueryView query={query}>{query.data&&<UsageEditor data={query.data}/>}</QueryView>
     <DatabaseBudgetStatus/>
     <StorageRetentionSettings/>

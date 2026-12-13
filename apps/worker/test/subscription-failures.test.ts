@@ -4,7 +4,7 @@ import { circleFixture } from "./fixtures/circle.ts";
 import { SubscriptionService } from "../src/services/subscriptions.ts";
 import { AppError } from "../src/services/errors.ts";
 
-test("failed saves reuse safe audit events without creating configuration versions; reads and writes enforce current ownership and key scope", async (t) => {
+test("failed saves reuse safe audit events without creating configuration versions; member edits and failure history enforce ownership", async (t) => {
   const f = await circleFixture(t);
   const source = await (
     await f.request("/sources", "alice", "POST", {
@@ -112,26 +112,13 @@ test("failed saves reuse safe audit events without creating configuration versio
       404,
     );
   }
-  const key = await f.createKey("alice", ["subscriptions:read"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [sub.id], allow_create: false },
-  });
-  assert.equal((await f.request(path + "/failures", key.token)).status, 200);
-  assert.equal(
-    (
-      await f.request(path, key.token, "PUT", failedInput, {
-        "If-Match": '"1"',
-      })
-    ).status,
-    403,
-  );
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
-  assert.equal((await f.request(path + "/failures", key.token)).status, 404);
+  const key = await f.createKey("alice");
+  assert.deepEqual((await (await f.request(path + "/failures", key.token)).json()).items, rows.items);
+  const failedKeyEdit = await f.request(path, key.token, "PUT", failedInput, { "If-Match": '"1"' });
+  assert.equal(failedKeyEdit.status, 409);
+  const logged = await f.db.prepare("SELECT error_code FROM audit_events WHERE resource_id=? AND request_id=? AND action='subscription.update_failed'")
+    .bind(sub.id, failedKeyEdit.headers.get("X-Request-Id")).first();
+  assert.equal(logged?.error_code, "subscription_required_source");
   assert.equal(
     (await f.request(path + "/failures?cursor=bad", "alice")).status,
     400,
@@ -151,7 +138,7 @@ test("failed saves reuse safe audit events without creating configuration versio
     SubscriptionService.prototype.validate = validate;
   }
   rows = await (await f.request(path + "/failures", "alice")).json();
-  assert.equal(rows.items.length, 1);
+  assert.equal(rows.items.length, 2);
   const history = (await (await f.request(path + "/history", "alice")).json())
     .items[0];
   const preview = await (
@@ -175,7 +162,7 @@ test("failed saves reuse safe audit events without creating configuration versio
     409,
   );
   rows = await (await f.request(path + "/failures", "alice")).json();
-  assert.equal(rows.items.length, 2);
+  assert.equal(rows.items.length, 3);
   assert(
     rows.items.some((e: any) => e.action === "subscription.restore_failed"),
   );
@@ -221,10 +208,10 @@ test("failed saves reuse safe audit events without creating configuration versio
   const second = await (
     await f.request(path + "/failures?cursor=" + first.next_cursor, "alice")
   ).json();
-  assert.equal(second.items.length, 3);
+  assert.equal(second.items.length, 4);
   assert.equal(
     new Set([...first.items, ...second.items].map((e) => e.id)).size,
-    53,
+    54,
   );
   assert.equal(second.next_cursor, null);
   const spec = await (await f.request("/openapi.json", "alice")).json();

@@ -1,7 +1,6 @@
 import { AppError } from "../services/errors.ts";
 import { CertificateWorkflowsRepository } from "./certificate-workflows.ts";
 import { certificateTaskJoins } from "./certificate-task-access.ts";
-import { machineDNSAccess } from "./machine-dns-access.ts";
 import { workflowCleanupTask } from "./certificate-workflow-guard.ts";
 import type { Principal } from "../services/principal.ts";
 import type {
@@ -26,13 +25,12 @@ export class CertificateWorkflowCancellationRepository extends CertificateWorkfl
       this.statement(
         `UPDATE certificate_workflows AS w SET state='cancel_requested',stage='cleanup',cancel_requested_at=coalesce(cancel_requested_at,unixepoch()),cleanup_until=coalesce(cleanup_until,unixepoch()+86400),revision=revision+1,attempts=0,last_error=NULL,lease_token=NULL,lease_until=NULL,next_run_at=unixepoch(),updated_at=unixepoch()
    WHERE w.request_id=? AND w.revision=? AND w.state IN ('active','attention') AND NOT EXISTS(SELECT 1 FROM certificate_deployments WHERE request_id=w.request_id)
-   AND EXISTS(SELECT 1 ${certificateTaskJoins} WHERE c.id=w.request_id AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND c.completed_at IS NULL AND c.state<>'cancelled' AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, true)})`,
+   AND EXISTS(SELECT 1 ${certificateTaskJoins} WHERE c.id=w.request_id AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND c.completed_at IS NULL AND c.state<>'cancelled' AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id)`,
         id,
         revision,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);
@@ -49,7 +47,7 @@ export class CertificateWorkflowCancellationRepository extends CertificateWorkfl
     await this.read(p, machine, node, id, true);
     await this.write(p, "node.certificate_cleanup_resumed", id, [
       this.statement(
-        `UPDATE certificate_workflows AS w SET attempts=0,last_error=NULL,next_run_at=unixepoch(),revision=revision+1,updated_at=unixepoch() WHERE w.request_id=? AND w.revision=? AND w.state='cancel_requested' AND w.last_error IS NOT NULL AND w.cleanup_until>unixepoch() AND w.lease_token IS NULL AND w.issuer_origin=? AND w.issuer_id=? AND w.account_url=? AND w.account_key_sha256=? AND ${workflowCleanupTask} AND EXISTS(SELECT 1 ${certificateTaskJoins} WHERE c.id=w.request_id AND c.machine_id=? AND c.node_id=? AND c.owner_id=? ${machineDNSAccess(p, true)})`,
+        `UPDATE certificate_workflows AS w SET attempts=0,last_error=NULL,next_run_at=unixepoch(),revision=revision+1,updated_at=unixepoch() WHERE w.request_id=? AND w.revision=? AND w.state='cancel_requested' AND w.last_error IS NOT NULL AND w.cleanup_until>unixepoch() AND w.lease_token IS NULL AND w.issuer_origin=? AND w.issuer_id=? AND w.account_url=? AND w.account_key_sha256=? AND ${workflowCleanupTask} AND EXISTS(SELECT 1 ${certificateTaskJoins} WHERE c.id=w.request_id AND c.machine_id=? AND c.node_id=? AND c.owner_id=?)`,
         id,
         revision,
         b.issuer_origin,
@@ -59,7 +57,6 @@ export class CertificateWorkflowCancellationRepository extends CertificateWorkfl
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);

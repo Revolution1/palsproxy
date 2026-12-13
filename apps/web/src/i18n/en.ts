@@ -8,7 +8,7 @@ export const en: typeof zhCN = {
  tuic:{"relay":"UDP relay mode","relayHint":"native uses QUIC datagrams; quic relays UDP through reliable QUIC streams with additional overhead. This client connection setting does not change sharing slots or traffic quotas.","native":"native · Datagrams (default)","quic":"quic · Reliable streams","alpnHint":"Separate values with commas; order is preserved. Leave empty for h3. Managed nodes apply this to the server and subscriptions; external sources must match their upstream."},
  chachaPorts:{"hint":"Each member receives an independent key and a dedicated port in this node’s range. No TLS certificate is required. Clients use their own assigned port automatically.","rangeHint":"Leave blank for one member. Matching listener and published ranges support up to 64 members. Open the complete TCP/UDP range in the firewall or port mapping.","draftCapacity":"Member capacity after saving and Agent application: {{count}}.","draftWaiting":"Members waiting with this capacity: {{count}}. Expand the range to admit them.","title":"Member port capacity","capacity":"Port capacity","assigned":"Assigned members","waiting":"Waiting members","waitingHint":"Waiting members cannot obtain this node. Edit the node to expand its port range; existing subscription links can be kept.","sharingHint":"Some managed protocols allocate a separate port per member. If capacity is exhausted, existing assignments are retained and new members wait. The server owner can expand capacity in the node settings."},
  multiplex:{"enable":"Enable connection multiplexing","hint":"Reuse an authenticated connection for several streams. Requires compatible server and Mihomo or sing-box. Enable only when the server supports it. Surge is unsupported.","protocol":"Multiplex protocol","connections":"Maximum connections (optional)","padding":"Enable padding","brutal":"Enable TCP Brutal","brutalHint":"Requires Linux and the tcp-brutal kernel module. These are transport bandwidth parameters, not traffic quotas. Confirm support on your server before enabling.","up_mbps":"Upload (Mbps)","down_mbps":"Download (Mbps)","invalid":"Use whole numbers: 1–32 connections, bandwidth 1–1,000,000 Mbps."},
- ech:{"enable":"Enable ECH","publicName":"ECH public name","client":"Public ECH configuration","serverHint":"Encrypts the server name in the TLS handshake and requires an ECH-capable client. The panel generates and privately stores keys. Changing the public name or re-enabling rotates keys; ordinary edits retain them.","clientHint":"Enter the upstream Base64 ECHConfigList. Only public client configuration is accepted here; do not enter server private keys. Clearing and saving removes ECH."},
+ ech:{"dns":"Look up ECH configuration via DNS","queryName":"ECH lookup domain (optional)","dnsHint":"Leave blank to use the node’s TLS server name.","enable":"Enable ECH","publicName":"ECH public name","client":"Public ECH configuration","serverHint":"Encrypts the server name in the TLS handshake and requires an ECH-capable client. The panel generates and privately stores keys. Changing the public name or re-enabling rotates keys; ordinary edits retain them.","clientHint":"Enter the upstream Base64 ECHConfigList. Only public client configuration is accepted here; do not enter server private keys. Clearing and saving removes ECH."},
 xhttpExtra:{"title":"XHTTP advanced parameters","configured":"Configured","hint":"Optional Xray-style extra JSON, up to 32 KiB. Import a local file or upload through the node API. Parameters are validated and projected separately for the server and client; existing saved contents are not displayed.","file":"Import extra JSON","keepHint":"Advanced parameters are saved securely and retained during ordinary edits. Upload a file to replace them, or choose Clear to remove them when you save.","invalidFile":"Use a valid extra JSON object within 32 KiB. Unknown fields, unsafe TLS options and invalid ranges are rejected.","invalidMode":"These parameters do not match the selected XHTTP mode. Adjust the file or mode before saving.","replaceHint":"This local preview will replace the saved parameters after you save the node.","preview":"Imported extra JSON preview","clearing":"Advanced parameters will be removed when you save. Cancel leaves the saved configuration unchanged.","clear":"Clear advanced parameters","keep":"Keep saved parameters","reset":"Discard imported parameters"},
 
 vlessEncryption:{"client":"Client encryption (optional)","sourceHint":"Paste the public encryption value supplied by the upstream. Leave blank or use none to disable. Never paste the server decryption value.","enabled":"Enable VLESS additional encryption","mode":"Encryption mode","rtt":"Handshake mode","authentications":"Authentication chain (in order)","authentication":"Authentication {{index}}","removeAuthentication":"Remove authentication {{index}}","addAuthentication":"Add authentication","managedHint":"The server generates and encrypts private keys. Ordinary edits preserve them; changing the authentication chain or re-enabling encryption creates new keys. Refresh client subscriptions after changes.","advanced":"Session and padding settings","reuse_seconds":"Minimum session reuse (seconds)","reuse_seconds_max":"Maximum session reuse (optional)","client_padding":"Client padding (optional)","server_padding":"Server padding (optional)","advancedHint":"Maximum must be at least the minimum, up to 86400 seconds. Leave padding blank for the core default. Padding uses probability-min-max segments separated by dots, alternating length and delay.","compatibility":"Requires a compatible Mihomo client; sing-box is unsupported. This is separate from TLS/Reality and does not replace either. 1-RTT is the default. With 0-RTT, the first request after a server reload may fail while the client resets its ticket; the next connection must handshake again.","summary":"VLESS additional encryption"},
@@ -25,14 +25,14 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
  socksNode:{connectionHint:"SOCKS5 uses individual member accounts for TCP and UDP. With TLS, the certificate name must match the connection address."},
  httpNode:{authentication:"Use username and password",plainHint:"HTTP uses individual proxy accounts. Enable TLS to encrypt the client-to-server connection.",username:"Proxy username",tls:"Use TLS"},
  certificateRenewal:{"title":"Automatic renewal","active":"Enabled","disabled":"Off","attention":"Action needed","hint":"Renewals use the actual certificate lifetime and keep the existing certificate until a replacement is loaded.","next":"Next renewal: {{time}}","running":"A renewal task is recorded. Its progress is shown in the certificate task above.","requiresLoaded":"Complete one automatic certificate deployment before enabling renewal.","enable":"Enable automatic renewal","disable":"Turn off automatic renewal","confirm":"Confirm","enableHint":"Authorize future renewals for this exact node configuration, DNS access and issuer. Each renewal creates a separate task. Changes to permissions or configuration stop automatic progress.","disableHint":"Stop future renewals and further work on the current renewal task. The loaded certificate stays in place. Unresolved work may still require cancellation and cleanup.","errors":{"authorization_changed":"Configuration or access changed. Check the original settings before enabling renewal again.","execution_unavailable":"The original issuer is unavailable. Check its configuration.","renewal_failed":"The renewal needs attention. Inspect the original task; the previous certificate has not been automatically removed."}},
- certificateWorkflow:{applyProduction:"Request and deploy trusted certificate",productionWarning:"The site is configured for the production CA. This requests a publicly trusted certificate for the exact TLS name. The current certificate is retained during issuance.",environments:{staging:"Test CA",production:"Production CA"},completedHint:"This task completed with confirmed Agent receipt and required loading evidence. Current health is shown below.",cancelledHint:"Stopped. Original results were reconciled and validation records are settled. You can request another certificate.","cancel":"Stop certificate task","confirmCancel":"Confirm stop and cleanup","cancelHint":"Stop further issuance and deployment, then reconcile original results and clean the exact validation record. Unknown external results keep this task reserved. A certificate already selected for deployment cannot be stopped here; this does not roll back a loaded certificate.","stoppingHint":"Stopping new work and checking original results. The task remains reserved until validation records and in-flight results are settled.","title":"Automatic certificate task","apply":"Request and deploy test certificate","confirm":"Confirm request and automatic deployment","warning":"This site currently uses the test CA. Ordinary clients may not trust this certificate. Work continues in the background; the current certificate is retained during issuance.","connection":"DNS access for the exact TLS name","noConnection":"No matching access on this page. Browse the next page or add access for this TLS name in the DNS section below.","more":"Next access page","first":"Back to first page","resume":"Continue original task after fixing the issue","states":{"active":"In progress","attention":"Action needed","cancel_requested":"Stopping","completed":"Completed","cancelled":"Cancelled","failed":"Failed"},"stages":{"preparing":"Waiting for the Agent certificate request","order":"Preparing the original order","dns":"Configuring domain validation records","challenge":"Waiting for domain validation","cleanup":"Cleaning validation records","issuance":"Waiting for issuance","delivery":"Waiting for Agent receipt","loading":"Checking current Agent loading"},"errors":{"authorization_changed":"Authorization, node configuration or expiry changed. Check the original task first.","stage_budget_exhausted":"This stage reached its retry limit. Fix the issue before continuing the original task.","authorization_failed":"Domain validation failed. Check DNS and validation records.","execution_unavailable":"Execution is unavailable. Check the original result before continuing."}},
- operations:{unavailable:"Unavailable","showAll":"Show all tasks","title":"Operations and tasks","description":"Inspect execution records, locate failures, and control supported tasks.","kind":"Task type","all":"All types","refresh":"Refresh","components":"Components","fetcher":"Source fetcher","scripts":"Script runner","generation":"Generation scheduler","agents":"Paired servers","configured":"Configured","unconfigured":"Not configured","scheduled":"Scheduled","observation":"Sampled at {{time}}. Configuration is not a health check; paired servers are not an online count.","kinds":{"sync":"Source sync","generation":"Subscription generation","script":"Script execution"},"states":{"unknown":"Completion unknown","queued":"Queued","running":"Running","pending":"Pending","succeeded":"Succeeded","failed":"Failed","cancelled":"Cancelled"},"times":"Started: {{start}} · Finished: {{end}}","error":"Error code","cancel":"Cancel task","retry":"Queue again","empty":"No matching execution records.","boundary":"Syncs are individual tasks; generations show the latest state of the current configuration. Scripts retain seven days of execution metadata and cannot be replayed or interrupted here. Missing completion does not prove a script is still running.","cancelImpact":"Cancellation prevents this sync from committing its result. An upstream request already sent cannot be recalled. Future automatic refreshes remain enabled.","retryImpact":"Queue the current subscription configuration again, subject to source access and usage budgets. This does not replay old configuration or bypass quarantine.","confirm":"Confirm action","back":"Back"},
- governance:{"title":"Resource governance","hint":"Review source sharing and errors, quarantine problematic sources, and let their owners resolve them.","search":"Search sources or owners","state":"Governance status","all":"All statuses","searchButton":"Search","source":"Source","owner":"Owner","sharing":"Sharing","actions":"Actions","empty":"No matching sources.","quarantine":"Quarantine source","release":"Release quarantine","states":{"quarantined":"Quarantined","review":"Owner review required","clear":"Not quarantined"},"boundary":"Only governance metadata is shown here, never private subscription URLs, node credentials, or configuration. Quarantine cannot recall third-party credentials already downloaded; managed node permissions take effect after the Agent syncs.","target":"Source: {{name}}","quarantineImpact":"Quarantine pauses refreshing and distribution, cancels pending syncs, and forces dependent subscriptions to be checked again. The owner can still inspect and repair the source.","releaseImpact":"The source stays paused after release until its owner reviews and resumes it. Sharing and previously issued credentials are not automatically restored.","changed":"The source status changed. Close this dialog and choose an action again.","reason":"Reason","reasonHint":"Explain the reason and required action. The source owner can read this message; maximum 500 characters.","confirm":"Confirm action","ownerQuarantined":"An administrator paused refreshing and distribution. Resolve the stated issue and ask an administrator to release quarantine.","ownerURLReview":"Quarantine was released. Resume refreshing and complete a new sync, then review the content before resuming distribution.","ownerReview":"Quarantine was released, but distribution remains paused. Review the nodes and sharing scope before confirming distribution."},
- usageSettings:{"title":"Usage and limits","description":"Inspect recorded PalsProxy usage and control resource and execution budgets.","refresh":"Refresh usage","day":"Daily budgets reset at 00:00 UTC. Failed executions also count.","sampled":"Sampled: {{time}}","current":"Sources {{sources}} · Subscriptions {{subscriptions}} · Active build leases {{builds}} · Content storage {{bytes}} bytes","observation":"These are instance measurements, not Cloudflare billing, upstream traffic or online devices.","groups":{"resources":"Resources and refresh","execution":"Execution and request budgets","storage":"Content storage"},"metrics":{"builds":"Builds today","fetches":"Fetches today","scripts":"Scripts today","requests":"Business requests today"},"fields":{"sources_per_member":"Sources per member","subscriptions_per_member":"Subscriptions per member","refresh_minutes":"Minimum refresh interval (minutes)","concurrent_builds":"Concurrent build limit","daily_builds":"Daily builds","daily_fetches":"Daily fetches","daily_scripts":"Daily script executions","daily_requests":"Daily business requests","content_bytes":"Content storage limit (MiB)"},"notes":{"sources_per_member":"Undeleted manual and URL sources, including archived records. Managed node sources are excluded.","subscriptions_per_member":"All saved subscriptions, including paused ones. Deletion releases capacity.","refresh_minutes":"Shared by manual refreshes, scheduled refreshes and retries for the same source. Failures consume the interval; waiting jobs stay queued.","concurrent_builds":"Current valid build leases, not total Worker concurrency. Lowering this does not cancel existing leases.","daily_builds":"Counts admitted background generation attempts, including failures.","daily_fetches":"Counts attempts to fetch upstream content, including failures.","daily_scripts":"Isolated script calls in previews, generation and downloads. Plain templates do not count.","daily_requests":"Business API calls passing identity and scope checks, and valid subscription downloads. Budget denials do not count; later failures are not refunded.","content_bytes":"1 MiB = 1,048,576 bytes. Includes encrypted snapshots, asset versions and generated content, including retained history. Excludes metadata and indexes."},"reduced":"You are lowering limits. Review the impact.","impactTitle":"After saving","impact":"Lower limits do not delete resources or interrupt admitted tasks. Further creation or execution is blocked when usage exceeds the new allowance. Archiving, pausing and failures do not refund usage.","recovery":"Daily counters reset on the next UTC day. Raise a budget to restore admission. Authentication and administration remain reachable when the business request budget is exhausted."},
+ certificateWorkflow:{applyProduction:"Automatically manage trusted certificate",productionWarning:"The site is configured for the production CA. This requests a publicly trusted certificate for the exact TLS name. Renewal runs automatically after installation. The current certificate stays in place during issuance.",environments:{staging:"Test CA",production:"Production CA"},completedHint:"This task completed with confirmed Agent receipt and required loading evidence. Current health is shown below.",cancelledHint:"Stopped. Original results were reconciled and validation records are settled. You can request another certificate.","cancel":"Stop certificate task","confirmCancel":"Confirm stop and cleanup","cancelHint":"Stop further issuance and deployment, then reconcile original results and clean the exact validation record. Unknown external results keep this task reserved. A certificate already selected for deployment cannot be stopped here; this does not roll back a loaded certificate.","stoppingHint":"Stopping new work and checking original results. The task remains reserved until validation records and in-flight results are settled.","title":"Automatic certificate task","apply":"Automatically manage test certificate","confirm":"Confirm automatic certificate management","warning":"This site currently uses the test CA. Ordinary clients may not trust this certificate. Issuance, installation and renewal run in the background. The current certificate stays in place during issuance.","connection":"DNS access for the exact TLS name","noConnection":"No matching access on this page. Browse the next page or add access for this TLS name in the DNS section below.","more":"Next access page","first":"Back to first page","resume":"Continue original task after fixing the issue","states":{"active":"In progress","attention":"Action needed","cancel_requested":"Stopping","completed":"Completed","cancelled":"Cancelled","failed":"Failed"},"stages":{"preparing":"Waiting for the Agent certificate request","order":"Preparing the original order","dns":"Configuring domain validation records","challenge":"Waiting for domain validation","cleanup":"Cleaning validation records","issuance":"Waiting for issuance","delivery":"Waiting for Agent receipt","loading":"Checking current Agent loading"},"errors":{"authorization_changed":"Authorization, node configuration or expiry changed. Check the original task first.","stage_budget_exhausted":"This stage reached its retry limit. Fix the issue before continuing the original task.","authorization_failed":"Domain validation failed. Check DNS and validation records.","execution_unavailable":"Execution is unavailable. Check the original result before continuing."}},
+ operations:{"onDemand": "On request", "guidance": {"queued": "Waiting for the background runner. Refresh later for the result.", "running": "The background runner has started. Refresh later for the result.", "pending": "Waiting to check the currently saved configuration.", "unknown": "The final result is unconfirmed. Check the audit trail before deciding what to do next."},unavailable:"Unavailable","showAll":"Show all tasks","title":"Operations and tasks","description":"Inspect execution records, locate failures, and control supported tasks.","kind":"Task type","all":"All types","refresh":"Refresh","components":"Components","fetcher":"Source fetcher","scripts":"Script runner","generation":"Generation scheduler","agents":"Paired servers","configured":"Configured","unconfigured":"Not configured","scheduled":"Scheduled","observation":"Sampled at {{time}}. Configuration is not a health check; paired servers are not an online count.","kinds":{"sync":"Source sync","generation":"Subscription generation","script":"Script execution"},"states":{"unknown":"Completion unknown","queued":"Queued","running":"Running","pending":"Pending","succeeded":"Succeeded","failed":"Failed","cancelled":"Cancelled"},"times":"Started: {{start}} · Finished: {{end}}","error":"Error code","cancel":"Cancel task","retry":"Queue again","empty":"No matching execution records.","boundary":"Syncs are individual tasks; generations show the latest state of the current configuration. Scripts retain seven days of execution metadata and cannot be replayed or interrupted here. Missing completion does not prove a script is still running.","cancelImpact":"Cancellation prevents this sync from committing its result. An upstream request already sent cannot be recalled. Future automatic refreshes remain enabled.","retryImpact":"Queue the current subscription configuration again, subject to source access and usage budgets. This does not replay old configuration or bypass quarantine.","back":"Back"},
+ governance:{"adminReleaseNext": "An administrator can release quarantine. The source owner then reviews the source and resumes distribution.", "ownerReviewNext": "Waiting for the source owner to review and resume distribution.", "recordState": "Source record: {{state}}","title":"Resource governance","hint":"Review source sharing and errors, quarantine problematic sources, and let their owners resolve them.","search":"Search sources or owners","state":"Governance status","all":"All statuses","searchButton":"Search","source":"Source","owner":"Owner","sharing":"Sharing","actions":"Actions","empty":"No matching sources.","quarantine":"Quarantine source","release":"Release quarantine","states":{"quarantined":"Quarantined","review":"Owner review required","clear":"Not quarantined"},"boundary":"Only governance metadata is shown here, never private subscription URLs, node credentials, or configuration. Quarantine cannot recall third-party credentials already downloaded; managed node permissions take effect after the Agent syncs.","target":"Source: {{name}}","quarantineImpact":"Quarantine pauses refreshing and distribution, cancels pending syncs, and forces dependent subscriptions to be checked again. The owner can still inspect and repair the source.","releaseImpact":"The source stays paused after release until its owner reviews and resumes it. Sharing and previously issued credentials are not automatically restored.","changed":"The source status changed. Close this dialog and choose an action again.","reason":"Reason","reasonHint":"Explain the reason and required action. The source owner can read this message; maximum 500 characters.","ownerQuarantined":"An administrator paused refreshing and distribution. Resolve the stated issue and ask an administrator to release quarantine.","ownerURLReview":"Quarantine was released. Resume refreshing and complete a new sync, then review the content before resuming distribution.","ownerReview":"Quarantine was released, but distribution remains paused. Review the nodes and sharing scope before confirming distribution."},
+ usageSettings:{"title":"Usage and limits","description":"Inspect recorded PalsProxy usage and control resource and execution budgets.","refresh":"Refresh usage","day":"Daily budgets reset at 00:00 UTC. Failed executions also count.","sampled":"Sampled: {{time}}","current":"Sources {{sources}} · Subscriptions {{subscriptions}} · Active build leases {{builds}} · Content storage {{bytes}} bytes","observation":"These are instance measurements, not Cloudflare billing, upstream traffic or online devices.","groups":{"resources":"Resources and refresh","execution":"Execution and request budgets","storage":"Content storage"},"metrics":{"builds":"Builds today","fetches":"Fetches today","scripts":"Scripts today","requests":"Business requests today"},"fields":{"sources_per_member":"Sources per member","subscriptions_per_member":"Subscriptions per member","refresh_minutes":"Minimum automatic refresh interval (minutes)","concurrent_builds":"Concurrent build limit","daily_builds":"Daily builds","daily_fetches":"Daily fetches","daily_scripts":"Daily script executions","daily_requests":"Daily business requests","content_bytes":"Content storage limit (MiB)"},"notes":{"sources_per_member":"Undeleted manual and URL sources, including archived records. Managed node sources are excluded.","subscriptions_per_member":"All saved subscriptions, including paused ones. Deletion releases capacity.","refresh_minutes":"Automatic refreshes are spaced from the most recent fetch for that source. You can refresh manually at any time.","concurrent_builds":"Current valid build leases, not total Worker concurrency. Lowering this does not cancel existing leases.","daily_builds":"Counts admitted background generation attempts, including failures.","daily_fetches":"Counts attempts to fetch upstream content, including failures.","daily_scripts":"Isolated script calls in previews, generation and downloads. Plain templates do not count.","daily_requests":"Business API calls passing identity and scope checks, and valid subscription downloads. Budget denials do not count; later failures are not refunded.","content_bytes":"1 MiB = 1,048,576 bytes. Includes encrypted snapshots, asset versions and generated content, including retained history. Excludes metadata and indexes."},"reduced":"You are lowering limits. Review the impact.","impactTitle":"After saving","impact":"Lower limits do not delete resources or interrupt admitted tasks. Further creation or execution is blocked when usage exceeds the new allowance. Archiving, pausing and failures do not refund usage.","recovery":"Daily counters reset on the next UTC day. Raise a budget to restore admission. Authentication and administration remain reachable when the business request budget is exhausted."},
  notices:{"adminTitle":"Announcements","title":"Circle notices","adminHint":"Prepare a draft, choose its audience, then publish it in the site.","readerHint":"Only currently visible published notices appear. Refreshes every two seconds; withdrawn notices disappear on the next refresh.","refresh":"Refresh notices","create":"New announcement","edit":"Edit draft","editorHint":"Saving creates a draft, not a publication. Body text is plain text, up to 3,000 characters.","titleField":"Announcement title","bodyField":"Announcement body","audience":"Audience","all":"All members","groups":"Selected groups","selected":"{{count}} groups selected","saveDraft":"Save draft","draft":"Draft","published":"Published","withdrawn":"Withdrawn","neverPublished":"Not published yet","publishedAt":"Published: {{time}}","withdrawToEdit":"Withdraw before editing. Publish again after saving.","withdraw":"Withdraw","publish":"Publish","withdrawHint":"New member requests will no longer see this notice. Already read content cannot be recalled.","publishHint":"The selected audience will be able to read the full body in the site. Check the content and audience.","empty":"No notices to display."},
  accessSettings:{"title":"Registration and access","description":"Manage how friends join and how long new sessions and keys remain valid.","inviteOnly":"Public registration is closed. Joining requires an invitation.","members":"Current members: {{count}}.","readOnly":"Only the site owner can change these policies.","invitation_days":"New invitation lifetime (days)","member_limit":"Member limit","session_days":"New session lifetime (days)","key_days":"Maximum new API Key lifetime (days)","invitations_enabled":"Accept invited members","member_invitations":"Allow members to create their own invitations","password_allowed":"Allow email and password login","github_allowed":"Allow GitHub login","environmentBlocked":"Deployment configuration disables this method or it is not configured. The panel cannot override it.","impactTitle":"What changes after saving","impact":"Lifetimes apply only to new invitations, sessions and keys. Existing credentials are never extended. Lowering the member limit preserves members and stops new joins when full. Disabling a login method invalidates its existing sessions.","recovery":"You cannot disable your current session method or the last usable owner login method. Sign in using another method first. Deployment errors require operator recovery.","invitesDisabled":"Current policy does not allow you to create invitations. You can still review and revoke existing invitations."},
- adminAudit: {task:"Related task",revision:"Resource version",filter:"Filter","title":"Audit log","description":"Review actions across the circle by actor and resource. Recorded results do not describe current task state.","actor":"Actor ID","system":"System or historical account","onlyActor":"Filter by actor","allResults":"All results","details":"View details","safeDetails":"Read-only metadata excludes credentials, raw configuration and private subscription content. Missing request references are not inferred from event IDs.","event":"Event ID","object":"Resource ID","action":"Action","request":"Request reference","error":"Error code","unrecorded":"Not recorded"},
- adminOverview: {"recentFailures":"Recent sync failures","failureWindow":"The five latest failures within 24 hours. Counts refer to tasks, not distinct sources.","noFailures":"No sync failures recorded in the last 24 hours.","inspectTask":"View task","title":"Administration overview","hint":"Current site inventory and recorded sync tasks. Pairing does not establish node health.","refresh":"Refresh counts","sampled":"Sampled: {{time}}","manage":"Manage","active_members":"Active members","suspended_members":"Suspended members","active_invitations":"Available invitations","sources":"Sources","subscriptions":"Subscriptions","machines":"Server records","paired_machines":"Paired servers","sync_pending":"Pending sync tasks","sync_failed_24h":"Failed syncs in 24 hours","notes":{"active_members":"Members with active status; not online users.","suspended_members":"Currently suspended members.","active_invitations":"Unused, unrevoked and unexpired. Administrators see their own invitations; owners see all.","sources":"Undeleted sources, including paused or archived records.","subscriptions":"Saved subscriptions including paused ones.","machines":"All server records including pending and revoked pairing.","paired_machines":"Credential pairing only; not heartbeat, listener or protocol health.","sync_pending":"Currently queued or running source sync tasks.","sync_failed_24h":"Sync tasks finished with failure in the last 24 hours, not distinct failed sources."}},
+ adminAudit: {"chooseMember":"Filter by member","chooseMemberHint":"Search by nickname and select the member whose actions you want to see.","selectedMember":"Selected member","clearMember":"Clear member filter",task:"Related task",revision:"Resource version",filter:"Filter","title":"Audit log","description":"Review actions across the circle by actor and resource. Recorded results do not describe current task state.","actor":"Actor ID","system":"System or historical account","onlyActor":"Filter by actor","allResults":"All results","details":"View details","safeDetails":"Read-only metadata excludes credentials, raw configuration and private subscription content. Missing request references are not inferred from event IDs.","event":"Event ID","object":"Resource ID","action":"Action","request":"Request reference","error":"Error code","unrecorded":"Not recorded"},
+ adminOverview: {"inventory":"Site counts","recentFailures":"Recent sync failures","failureWindow":"The five latest failures within 24 hours. Counts refer to tasks, not distinct sources.","noFailures":"No sync failures recorded in the last 24 hours.","inspectTask":"View task","title":"Administration overview","hint":"See sources, servers and tasks that need attention.","refresh":"Refresh counts","sampled":"Sampled: {{time}}","manage":"Manage","active_members":"Active members","suspended_members":"Suspended members","active_invitations":"Available invitations","sources":"Sources","subscriptions":"Subscriptions","machines":"Server records","paired_machines":"Paired servers","sync_pending":"Pending sync tasks","sync_failed_24h":"Failed syncs in 24 hours","notes":{"active_members":"Members with active status; not online users.","suspended_members":"Currently suspended members.","active_invitations":"Unused, unrevoked and unexpired. Administrators see their own invitations; owners see all.","sources":"Undeleted sources, including paused or archived records.","subscriptions":"Saved subscriptions including paused ones.","machines":"All server records including pending and revoked pairing.","paired_machines":"Credential pairing only; not heartbeat, listener or protocol health.","sync_pending":"Currently queued or running source sync tasks.","sync_failed_24h":"Sync tasks finished with failure in the last 24 hours, not distinct failed sources."}},
 
  siteSettings: {basic:"Basic information",intro:"Make this space your own.",cancel:"Cancel",helpLink:"Help and support","site_name":"Site name","description":"Description","help_url":"Help link (HTTPS, optional)","timezone":"Default timezone (for example Asia/Shanghai)","default_language":"Default language","preview":"Preview before saving","defaultsHint":"The site language does not override the user’s selected language. Dates use the site timezone."},
 
@@ -47,35 +47,50 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     unused: "Not used",
   },
 
-  memberAdmin: {"details":"{{name}} · User details","viewDetails":"Details","metadataOnly":"Account metadata only. Administration does not grant access to private nodes or subscriptions.","accountId":"Account ID","sessions":"Valid sessions","keys":"Valid API keys","credentialsHint":"Counts include currently usable, unexpired credentials only. Devices, tokens and private configuration are not shown.","readOnly":"This account is read-only here. Unbound accounts must finish signing in; only owners can change management roles.","lastOwner":"This is the last active owner and cannot be suspended or demoted. Assign another owner first.","publicProfile":"View public profile","close":"Close",joined:"Joined",suspendImpact:"Suspension blocks access and invalidates sessions, keys and grants according to server rules.",restoreImpact:"Restoring access permits sign-in, without restoring revoked credentials.",roleImpact:"Role changes affect administrative access. The server protects the last active owner.", allRoles: "All roles", allStates: "All statuses" },
+  memberAdmin: {"details":"{{name}} · User details","viewDetails":"Details","metadataOnly":"Account metadata only. Administration does not grant access to private nodes or subscriptions.","accountId":"Account ID","sessions":"Valid sessions","keys":"Valid API keys","credentialsHint":"Counts include currently usable, unexpired credentials only. Devices, tokens and private configuration are not shown.","readOnly":"This account is read-only here. Unbound accounts must finish signing in; only owners can change management roles.","lastOwner":"This is the last active owner and cannot be suspended or demoted. Assign another owner first.","publicProfile":"View public profile","close":"Close",joined:"Joined",
+    currentState: "Current: {{status}}",
+    afterSave: "After saving: {{status}}",
+    memberAffected: "{{name}}",
+    otherMembers: "Other members",
+    suspendImpact: "Sign-in will be blocked. Existing sessions, API keys and subscription links will stop working immediately.",
+    suspendShares: "Sources shared by {{name}} will become unavailable. Sources shared by other active members will still be available.",
+    restoreImpact: "They can sign in again. Old sessions, API keys and subscription links will remain revoked.",
+    restoreShares: "Sources shared by {{name}} will be available again according to their current sharing settings.",
+    roleImpact: "The role will change from {{from}} to {{to}}.",
+    suspendMember: "Suspend {{name}}",
+    restoreMember: "Restore {{name}}",
+    accountInformation: "Account information",
+    allRoles: "All roles", allStates: "All statuses" },
 
   automationTasks: {
     title: "Tasks for your agent",
     sources: {
+    dynamicGroupsHint: "Sharing includes current and future members of selected groups. Exclusions take priority.",
       title: "Add a source",
       permissions:
-        "Source read/write; explicitly allow creation for new sources. Sharing needs additional permission.",
+        "Use your key to add and maintain your sources, including their sharing settings.",
       prompt:
         "Read this instance’s capabilities and OpenAPI first. Add the subscription URL supplied privately on my machine as a private source. Check synchronization; retain the source and explain any failure. Never log the URL or node credentials.",
     },
     subscriptions: {
+    revoked: "Revoked",
       title: "Create subscription",
       permissions:
-        "Read selected sources; subscription read/write and links. New subscriptions require creation permission.",
+        "Use sources you can currently access to create your own subscription and retrieve its default link.",
       prompt:
         "Create a subscription from my selected sources. Verify supported client formats and source access first; use the single-submit flow with a default link. For an existing subscription, show source-change impact and await confirmation before saving. Deliver links securely.",
     },
     assets: {
-      title: "Test assets",
+      title: "Templates and scripts",
       permissions:
-        "Asset read/write and creation; real-data previews also need selected source access, and applying needs target subscription write access.",
+        "Use your key to upload and test personal scripts with sources available to you. Review the result before applying it to your subscriptions.",
       prompt:
         "Read the skill and instance capabilities. Check my template or script locally, upload an immutable version, then preview with selected sources. Show results and omissions without applying. After confirmation, bind it to my selected subscription while preserving its link.",
     },
     machines: {
       title: "Manage nodes",
       permissions:
-        "Read access to selected servers for inspection; writes need additional scopes, and DNS actions require explicit DNS connection grants.",
+        "Use your key to manage servers and DNS connections you own.",
       prompt:
         "Inspect the selected server’s heartbeat, applied configuration, node traffic and certificate observations. Distinguish stale data from zero. Explain impact before authorized changes and check Agent ACK afterwards. Saved configuration is not proof of application; do not claim unavailable issuance or renewal flows work.",
     },
@@ -104,7 +119,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     dns_connections: "DNS connections",
     createAllowed: "Creation allowed",
     scopeHint:
-      "Resource selections and action scopes apply together; a selected resource does not grant every action.",
+      "The resources selected here limit this key’s extra permissions.",
   },
 
   automationGuide: {
@@ -112,15 +127,15 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     verifyInstall: "Ask your agent to read palsproxy/SKILL.md and report the instance URL and available operations without making changes. If it cannot load the skill, provide the extracted SKILL.md path explicitly.",
     neverUsed: "No usage recorded (older Keys are tracked from this upgrade)",
     lastUsed:
-      "Last identity and action-scope check: {{date}}; this does not imply operation success",
+      "Last authenticated request: {{date}}; this does not imply operation success",
     title: "Connect your coding agent",
     description:
-      "Automation and the website share business APIs. Discover this instance before granting task permissions.",
+      "Your agent and the website use the same APIs. Check which operations this instance supports before connecting.",
     capabilities: "Instance capabilities",
     install:
       "Download and extract the skill archive. Place the entire palsproxy folder in the skill directory supported by your agent; keep references beside SKILL.md. Reload the agent’s skills if required.",
     configure:
-      "Set the instance URL and create a Key below for only the required resources and actions.",
+      "Set the instance URL and create a key. Your key uses your current account permissions.",
     discover:
       "Ask your agent to read capabilities and OpenAPI first to confirm supported actions, parameters and version requirements.",
     review:
@@ -131,16 +146,13 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
 
   keyPresets: {
-    recipePreview: "Upload and test assets",
-    recipeApply: "Test and apply assets to subscriptions",
     machineManage: "Maintain server nodes",
     label: "Choose permissions by task",
     custom: "Custom permissions",
     sources: "Maintain sources",
-    subscriptions: "Compose subscriptions and links",
-    recipes: "Upload and maintain templates / scripts",
+    subscriptions: "Subscription history and extra links",
     machines: "Read server status",
-    hint: "Selecting a preset clears resource selections and creation grants. Select the resources below and explicitly enable creation if needed. Future resources are not automatically granted.",
+    hint: "Switching presets clears selected resources and creation grants.",
   },
 
   dnsMutation: {
@@ -221,6 +233,8 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "The node configuration changed. This binding snapshot belongs to an earlier version; review the connection settings.",
   },
   nodeArchiveImpact: {
+    affectedMembers_one: "{{count}} member may be affected.",
+    affectedMembers_other: "{{count}} members may be affected.",
     changed:
       "The node or server changed. Close and refresh before checking again.",
     pending:
@@ -396,6 +410,13 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Copy only this fixed version’s code and parameter definitions, not the author’s subscriptions, source bindings or connection credentials. The copy is private and still needs testing and explicit application.",
     copyName: "Copy name",
   },
+  recipeApplication: {
+    uncertain: "The result could not be confirmed. Check the refreshed list before applying again.",
+    open: "Update subscriptions using this recipe",
+    description: "Check which subscriptions will change. If any subscription fails validation, all keep their current settings.",
+    empty: "No subscriptions need this update.",
+    apply: "Update listed subscriptions",
+  },
   assetApply: {
     before: "Current binding",
     after: "Proposed binding",
@@ -536,9 +557,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     viewHistory: "View check history",
     requiredSource:
       "A required source or selected node is unavailable. Check its status, sharing access and node selection.",
-    title: "Automatic generation checks",
-    hint: "Periodically validates saved processing settings against current sources. Automatic checks record changed results; requested checks always keep a result. Success does not mean clients updated; downloads still check access and IP limits.",
-    pending: "Current configuration awaits a check",
+    title: "Configuration checks",
+    hint: "Run a check to validate saved settings with the current source snapshot. Each requested check keeps a result. Client downloads separately check access and IP limits.",
+    pending: "No check for this configuration yet",
     paused: "Subscription paused",
     succeeded: "Generation check passed",
     failed: "Generation check failed",
@@ -580,6 +601,17 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     emptyPage: "No older records on this page.",
   },
   configurationPreview: {
+    routing: "{{nodes}} nodes · {{groups}} policy groups",
+    specificRules: "Destination-specific rules: {{count}}",
+    fallbackOnly: "Fallback only. To split traffic, add destination rules or use an upstream configuration with supported routes.",
+
+    compatibilityCheck: "Format compatibility",
+    allFormatBlocked: "None of the selected nodes supports this format. Choose another output format.",
+    requiredFormatBlocked: "A required source has no nodes that support this format. Choose another output format.",
+    incompatible_one: "{{count}} node skipped because the selected format does not support its protocol or settings",
+    incompatible_other: "{{count}} nodes skipped because the selected format does not support their protocol or settings",
+    outputFormat: "Output format",
+    clashFormatHint: "Choose this for Clash Verge Rev. In other Clash apps, check the core in About. Choose this format if it says Mihomo or Clash.Meta.",
     reveal: "View full configuration",
     download: "Download full configuration",
     hide: "Hide full configuration",
@@ -618,7 +650,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     versionShared:
       "This version is shared. Stop sharing it or explicitly share another version first.",
     lastVersion:
-      "This is the last version. Close this dialog and use “Delete entire asset” on the About tab.",
+      "This is the last version. Close this dialog and review the impact of deleting the entire asset in Revision details.",
     title: "Delete entire asset",
     review: "Review deletion",
     hint: "Delete every version of your template or script. Other members’ independent copies are retained.",
@@ -660,6 +692,11 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Some saved parameters are not defined in this version. Remove them or return to the previous version; other values will be kept.",
   },
   previewDiagnostics: {
+    routeIssues: "Destination rules",
+    conflicting_source_purposes: "Sources assign different purposes to this destination. Requests to it are blocked until a personal rule selects a route.",
+    conflicting_purposes: "Sources suggest different purposes. Set a personal rule to choose the route.",
+    no_eligible_candidate: "No eligible node is available for this destination. Requests to it are blocked.",
+    incompatible_protocol: "The selected format skips these incompatible nodes.",
     title: "Processing result",
     hint: "Compares authorized, selected candidates with this processing result, not with the saved subscription. Distribution limits have not been checked.",
     candidate_count: "Candidates · {{count}}",
@@ -719,6 +756,11 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Resume “{{name}}” and its enabled links. Individually disabled links stay disabled. Each download rechecks current sources, access and IP capacity.",
   },
   subscriptionList: {
+    firstTitle: "Create your first subscription",
+    readyHint: "Choose the lines you want to use. You can choose the client format when you copy the link.",
+    noSourcesHint: "Add a subscription URL or use lines a friend shares with you.",
+    firstHint: "Choose available lines or add a source while creating your subscription.",
+
     baseNodes: "Base configuration nodes",
     baseNodesHint:
       "Count produced when this subscription configuration was last saved, after node selection and processing. Each download checks current access and IP capacity again. A dash means no saved measurement.",
@@ -822,15 +864,28 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     next: "Expected check {{date}}",
     last: "Last attempt {{date}} · {{count}} consecutive failures",
   },
+  upstreamUsage: {
+    title: "Upstream account usage",
+    unknown: "Upstream did not report this value",
+    amount: "Used {{used}} / {{total}}",
+    remaining: "Remaining: {{value}}",
+    expiry: "Expires: {{value}}",
+    readAt: "Last read: {{value}}",
+    stale: "Usage may be out of date.",
+    exhausted: "Upstream reports that the allowance is used up.",
+    expired: "Upstream reports that this subscription has expired.",
+  },
   sourceImport: {
+    saveAndRefresh: "Save and refresh",
     title: "Import settings",
     format: "Input format",
     formatHelp: "Choosing an input format",
     formatHint:
-      "Auto-detect is the default. A specified format never falls back to another format; a mismatch fails the sync and retains the last valid nodes. Clash imports supported proxies only, without executing rules or scripts.",
+      "Auto-detect requests Clash configuration first and imports supported nodes, groups and domain rules. If the provider returns only nodes, use its dedicated Clash/Mihomo link to include routing information. Choosing a specific format keeps the last valid nodes on a format mismatch.",
     saveHint:
-      "Save settings for the next sync without fetching or changing current nodes or the upstream URL. Saving cancels queued or in-flight syncs and restarts the saved interval. You can also refresh manually.",
+      "Changing the input format or request headers schedules a refresh. Changing only the interval saves the schedule. A failed refresh keeps the last usable nodes.",
     save: "Save import settings",
+    requested: "Input format: {{requested}}",
     summary: "Specified: {{requested}}; last detected: {{detected}}",
     formats: {
       auto: "Auto-detect",
@@ -863,7 +918,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
   sourceCreate: {
     syncHint:
-      "Nodes sync after saving. Use them in subscriptions once synced, or retry failures from source details.",
+      "Saving starts the first fetch immediately. You can use the nodes in a subscription once it succeeds.",
     urlHint:
       "Enter a public HTTPS subscription URL. The URL is stored encrypted.",
     advanced: "Advanced sync settings",
@@ -946,7 +1001,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     routes: {
       owner: "Source owner",
       circle: "Entire circle",
-      groups: "Approved groups",
+      groups: "Shared groups",
       none: "No current sharing grant",
     },
     reasons: {
@@ -958,8 +1013,8 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       excluded:
         "This member is excluded, overriding every group and circle grant.",
       private: "Only the source owner currently has access.",
-      group_not_approved:
-        "No currently approved group path applies. The member may have left, the group may be archived, or approval is pending.",
+      not_in_shared_group:
+        "The member is outside the active groups shared by this source.",
     },
     columns: {
       member: "Member",
@@ -1003,9 +1058,8 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     stopHint:
       "Add this member to the source exclusions and keep other sharing settings. Review the audience changes before confirming.",
     retryPreview: "Preview current impact again",
-    metadataHint:
-      "Edit the source name here. Preview and save audience and IP settings together under Sharing and limits.",
-    hint: "Choose who can use this source and set its IP distribution budget. Preview does not save; confirmation applies both settings together.",
+    metadataHint: "Maintain the source name and its routing purposes. Manage access under Sharing and limits.",
+    hint: "Choose who can use this source. Reviewing changes to a shared download limit is a separate step.",
     audience: "Who can use this source",
     preview: "Preview sharing changes",
     review: "Review sharing and limits",
@@ -1017,8 +1071,6 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     removed: "{{count}} members removed",
     first50:
       "Only the first 50 members are listed. Counts include all changes.",
-    adjusted:
-      "Group membership changed. Only currently applicable approvals were retained; newcomers were not approved. Rejoining members can regain access if their original approval remains. Use exclusions to continue blocking a member.",
     unavailable:
       "This source is archived or distribution is paused. Saving sharing settings does not resume distribution.",
     affected: "This IP policy also affects: {{names}}",
@@ -1029,6 +1081,10 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
 
   sourceLibrary: {
+    managedOpenServer: "Open server",
+    managedOwnerHint: "Check that the Agent is online and has applied the latest node configuration.",
+    managedMemberHint: "The owner needs to bring this node online and apply its configuration.",
+    managedNotReady: "Node not ready",
     addExisting: "Add to existing subscription",
     typeOwner: "Type / Owner",
     sync: "Sync status",
@@ -1043,7 +1099,8 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     search: "Search source names",
     allKinds: "All types",
     allStates: "All statuses",
-    selected: "{{count}} sources selected",
+    selected_one: "{{count}} source selected",
+    selected_other: "{{count}} sources selected",
     clearSelection: "Clear selection",
     select: "Select sources",
     selectNamed: "Select source {{name}}",
@@ -1080,7 +1137,6 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Leaving discards your changes. Saved resources and subscription links stay unchanged.",
     keepEditing: "Keep editing",
     discard: "Discard and leave",
-    confirm: "Confirm action",
     cancel: "Cancel",
     cancelChanges: "Cancel changes",
     clearDraft: "Clear record",
@@ -1178,12 +1234,17 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     binding: "{{kind}} · Version {{version}}",
   },
   assetLibrary: {
+    draft: "Current draft",
+    currentDraft: "View current draft",
+    revisionDetails: "Revision details",
+    draftHint: "Uploads become drafts. Run a trial and apply the content when you are ready.",
+
     typeNames: { template: "Templates", script: "Scripts" },
     all: "All types",
     mine: "My uploads",
     usage: "Subscription usage",
     usageHint:
-      "Counts saved subscriptions binding any version of this asset, including paused subscriptions. API Keys only count subscriptions within their read scope. A binding does not prove successful execution.",
+      "Counts your saved subscriptions using any version of this asset, including paused subscriptions.",
     usageUnknown: "Subscription usage unavailable",
     usageCount: "Subscriptions using this asset: {{count}}",
     view: "View",
@@ -1218,7 +1279,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     running: "Testing recipe…",
     clear: "Clear selection",
     previewReady:
-      "Preview: {{nodes}} nodes · {{groups}} groups · {{rules}} rules",
+      "Preview: Nodes {{nodes}} · Groups {{groups}} · Rules {{rules}}",
     previewSnapshot:
       "Snapshot only. No connection credentials are shown and IP distribution capacity has not been checked. Changes to sources or permissions can invalidate this result.",
     rule: "Rule",
@@ -1234,7 +1295,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     version: "Version {{version}}",
     uploadTitle: "Upload from your local tools",
     uploadHint:
-      "Use createRecipe or appendRecipeVersion with a scoped API key. Edit locally and upload a new immutable version; the website has no code editor.",
+      "Use your API key with createRecipe or appendRecipeVersion. Edit locally, upload a version, then test it here.",
     unavailable:
       "Templates and scripts support preview and subscription binding. Scripts require the site execution switch.",
     readOnly:
@@ -1358,6 +1419,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     unknown: "Unknown",
   },
   machineTraffic: {
+    refreshChart: "Refresh chart",
     brush: "Adjust time range using left and right arrow keys",
     upload: "Upload",
     download: "Download",
@@ -1414,7 +1476,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     empty: "No nodes yet. Pair the server before adding its first node.",
     pairFirst: "Pair the Agent before adding nodes.",
     versions: "Desired revision {{desired}} · Agent applied {{applied}}",
-    membersCount: "{{count}} authorized members",
+    membersCount: "Authorized members: {{count}}",
     inactive:
       "Disabled members will be removed according to current source sharing on the next Agent sync.",
     editorHint:
@@ -1450,6 +1512,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     stopped: "Pause acknowledged by Agent",
   },
   nodeDetail: {
+    ownerAction: "The server owner handles this.",
     archivedEmpty: "No archived nodes.",
     archivedHint:
       "Archived node. Settings and usage are historical records; this page does not indicate that the remote process has stopped.",
@@ -1474,6 +1537,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   adminMachineAttention: {"title":"Servers needing attention","hint":"Current control and runtime reports, showing up to five servers with failures first. Server owners manage repairs. Independently verified connectivity and certificate issues are available on each owned server.","inspect":"View server","owner":"View owner","empty":"No server setup or runtime issues recorded."},
   adminOperationAttention: {"title":"Tasks needing attention","window":"Sync failures from 24 hours, latest generation results, and script failures or unconfirmed runs from 7 days. Showing up to five tasks.","empty":"No tasks need attention.","stateFilter":"Task state","allStates":"All task states"},
   machineAttention: {
+    refreshItems: "Refresh issues",
     summary: {"unknown_settings":"TLS settings awaiting verification · {{count}}","unknown":"Certificate observations unavailable · {{count}}","expired":"Expired certificates · {{count}}","expiring":"Certificates expiring within 7 days · {{count}}","retained":"Previous certificates retained after reload failure · {{count}}","not_yet_valid":"Certificates not yet valid · {{count}}"},
     checks: "Node & certificate checks",
     inspect: "Inspect issues for {{name}}",
@@ -1523,6 +1587,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     unknown: "Count unavailable",
   },
   machineFilters: {
+    refreshList: "Refresh list",
     search: "Search server names",
     all: "All connection states",
     apply: "Search",
@@ -1532,6 +1597,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Change the name or connection filter. Other servers may be outside this view.",
   },
   fleet: {
+    refreshSummary: "Refresh overview",
     title: "Server overview",
     hint: "All servers you can manage, independent of list filters. Control connection is not proxy health. Known online members are deduplicated across fresh observations and exclude loopback traffic; missing observations are unknown.",
     servers: "Servers",
@@ -1628,6 +1694,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Control-panel actions for this server. Agent runtime logs and node-specific events are not included yet.",
   },
   machineSetup: {
+    pendingHint: "Prepare the Agent on a server you manage, then generate a pairing token.",
     uncertain:
       "Creation is unconfirmed and the name is preserved. Retry verifies the same request without creating a duplicate server.",
     title: "Connect and run the server",
@@ -1710,7 +1777,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     connected: "Connected",
     stale: "Heartbeat overdue",
     empty: "No servers yet",
-    emptyHint: "Add a server, then pair its Agent to start receiving reports.",
+    emptyHint: "Add a server and pair its Agent when you want to contribute your own lines. You can already use imported or shared lines.",
     createHint:
       "Choose a recognizable name. Adding a record does not install an Agent or start a proxy.",
   },
@@ -1771,6 +1838,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     discard: "Discard changes",
   },
   nodeMetadata: {
+    blockedHostnames: "Blocked destinations",
+    blockedHostnamesHint: "Exclude this node for up to 16 destinations, one per line. Use ai.example for one host, .corp.example for a domain and its subdomains, or a network such as 192.0.2.0/24 or 2001:db8::/32.",
+    blockedCount: "{{count}} blocked destinations",
     allRegions: "All region labels",
     edit: "Edit labels",
     editNamed: "Edit labels for {{name}}",
@@ -1779,7 +1849,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     regionHint:
       "Two-letter region code, for example JP. Leave blank for unknown.",
     tags: "Tags",
-    tagsHint: "One tag per line, up to 10 unique tags of 32 characters each.",
+    tagsHint: "One tag per line, up to 10 unique tags of 32 characters each. Templates and scripts can use these tags to choose lines for a purpose.",
     impact:
       "Saving affects subscriptions that follow these labels. Connection credentials stay associated with the same node identity.",
     unknown: "Region unknown",
@@ -1828,6 +1898,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     next: "Next",
   },
   subscriptions: {
+    historicalRecord: "Historical cost and traffic record",
     recordHint:
       "Private monthly cost and traffic notes. These records do not limit traffic or change your subscription link or node configuration.",
     saveRecord: "Save record",
@@ -1849,6 +1920,8 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     save: "Save changes",
     target: "Mihomo uses YAML, sing-box uses JSON, and Surge uses .conf. Existing template and script nodes, groups and rules are converted to the selected format. Unsupported protocols or transports must be adjusted before saving.",
     chooseSources: "Choose sources",
+    usagePrivacySummary: "Source owners can see your display name and download records. Your subscription details stay private.",
+    usagePrivacyDetails: "Usage records and privacy",
     usagePrivacy:
       "Using a friend's source records the associated member and download times and counts. Source owners will be able to see your display name, reference counts and download records, but not private subscription names, other sources or browsing history. Records are attributed to the subscription owner, even if a link is forwarded; they do not identify who is actually online.",
     sourcesHint:
@@ -1900,15 +1973,15 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     effectiveOff: "No shared IP limit is currently enabled.",
     accountHint:
       "Copies of the same account share usage across members and apply the stricter settings. Only sources you manage are listed below; friends’ private sources remain hidden.",
-    title: "Distribution IP budget",
-    hint: "Limit distinct network IPs receiving these nodes within a time window. All subscriptions using a source share its budget.",
+    title: "Subscription download IP budget",
+    hint: "Limit distinct network IPs receiving these nodes within a time window. All subscription addresses and formats using a source share its budget.",
     count: "{{value}} network IPs recorded in the current window",
     boundary:
       "These records count network IPs admitted to receive nodes, not online devices. They cannot guarantee compliance with upstream limits.",
-    enabled: "Enable distribution IP limit",
+    enabled: "Limit subscription download IPs",
     behavior:
       "When full, new IPs omit this source from their configuration. IPs already in the window may refresh. All sources in the budget group use this policy.",
-    max: "Maximum distinct network IPs",
+    max: "Maximum distinct download IPs",
     window: "Rolling window",
     hours: "{{value}} h",
     days: "{{value}} d",
@@ -1929,6 +2002,15 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     confirmMerge: "Merge budgets",
   },
   sourceDetail: {
+    statusPaused: "Providing nodes is paused. You and your friends can no longer use this source in newly downloaded configurations.",
+    statusRefreshPaused: "Refreshing is paused. Existing nodes remain available under the current sharing settings.",
+    statusArchived: "Archived. Refreshing and distribution have stopped. Restoring keeps the previous pause settings.",
+    purposes: "Source purposes",
+    purposesHint: "Enter a hostname, a suffix such as .corp.example (includes the domain and its subdomains), or a network such as 10.8.0.0/16. Leave the tag empty to include all its nodes. People with access to this source can see these rules.",
+    destinationKind: { hostname: "Hostname", suffix: "Domain and subdomains", cidr: "IP network" },
+    purposeFields: { name: "Purpose name", target: "Destination", tag: "Candidate node tag (optional)" },
+    addPurpose: "Add purpose rule", removePurpose: "Remove rule", allPurposeNodes: "All nodes in this source", purposeTag: "Tag · {{tag}}",
+    purposeInvalid: "Check the purpose name and destination. Use the network address for a CIDR and enter each destination only once.",
     backToSource: "Back to source",
     overview: "Overview",
     nodes: "Nodes",
@@ -1955,6 +2037,13 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     hint: "Manage this source and its nodes. Recipients see authorized summaries; only the owner can edit connection settings.",
   },
   sourceNodes: {
+    saveNode: "Save node",
+    upstream: "Upstream details",
+    upstreamFor: "Upstream details for {{name}}",
+    upstreamDescription: "From the last successful import. Your subscription template can change the final routes.",
+    domainHints: "Suggested domains",
+    importedGroups: "Recorded upstream groups",
+    purposes: { ai: "AI", gaming: "Gaming", streaming: "Streaming" },
     keepPassword:
       "Leave blank to keep the saved credential. The website never reads or displays the previous password or UUID.",
     manualHint:
@@ -1991,6 +2080,11 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Saved nodes automatically join subscriptions that use all nodes from this source. Fixed selections remain unchanged.",
   },
   sourceLifecycle: {
+    moreActions: "More actions",
+    affectedMembers_one: "{{count}} member has a subscription that uses this source.",
+    affectedMembers_other: "{{count}} members have subscriptions that use this source.",
+    moreAffected_one: "{{count}} more member",
+    moreAffected_other: "{{count}} more members",
     title: "Source state and maintenance",
     hint: "Refresh controls upstream fetching; distribution controls delivering nodes to subscriptions. They are independent. Resuming or restoring preserves the other settings.",
     pause_refresh: "Pause refresh",
@@ -2028,18 +2122,22 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     refreshPaused: "Refresh paused",
   },
   sourceSync: {
-    waiting: "Waiting for refresh interval",
-    waitUntil: "The site refresh interval applies. The next attempt is eligible at {{date}}. You do not need to submit again.",
-    help: "Saving and syncing",
-    hint: "Save the source first, then sync nodes in the background. Retry a failed sync here without adding the source again. A saved source is not evidence that the upstream works; it cannot be used until nodes are synced.",
-    queued: "Saved · waiting to sync",
+    httpStatus: "HTTP {{status}} · {{reason}}",
+    authenticationRequired: "The provider requires authentication. Check the subscription URL and the credentials supplied by your provider.",
+    downloadForbidden: "The provider declined the download from PalsProxy. If the link works in your client, ask your provider whether it offers a subscription URL for server-side sync.",
+    urlUnavailable: "Check that the subscription URL is current and complete.",
+    upstreamServerError: "The upstream returned a server error. Try again later.",
+    waiting: "Waiting for automatic refresh",
+    waitUntil: "The next automatic refresh can start at {{date}}.",
+    help: "About refreshes",
+    hint: "Saving a subscription URL starts the first fetch immediately. A manual refresh starts a new attempt and shows the result here.",
+    queued: "Waiting to start",
     running: "Syncing",
     failed: "Sync failed",
     never: "Not synced yet",
     succeeded: "Sync succeeded",
     noSnapshot: "No valid node snapshot yet.",
-    retryFirst:
-      "Your source is saved. Check or replace the upstream URL, then retry.",
+    lastAttempt: "Last refresh failed. {{reason}}",
     stale: "The last valid nodes are retained and may be outdated.",
     retry: "Retry sync",
     cancelled: "Sync cancelled",
@@ -2058,7 +2156,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     manual: "Enter nodes manually",
     url: "Upstream subscription URL",
     urlHint:
-      "Use a public HTTPS subscription URL. Stored encrypted and never shown again. Imports nodes only, not rules or remote providers. Requires the controlled fetcher service.",
+      "Paste the full HTTPS subscription URL from your provider, including any query parameters.",
     refresh: "Refresh upstream",
     changeURL: "Replace upstream URL",
     changeURLHint:
@@ -2091,9 +2189,6 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     trafficSummary: "Monthly traffic",
     traffic: "Monthly allowance (GB)",
     notes: "Notes",
-    approvalHint:
-      "Selecting a group approves the current members listed below. Future members need your approval. Exclusions always take precedence.",
-    approveCurrent: "Approve current members",
     exclusions: "Excluded members ({{count}})",
     exclusions_one: "Excluded member ({{count}})",
     exclusionHint:
@@ -2118,12 +2213,12 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     empty: "No visible sources yet. Start by adding your own nodes.",
     safeNodes:
       "Only names and protocols are shown. Addresses and passwords are not disclosed.",
-    edit: "Edit source name",
+    edit: "Edit name and purposes",
     replace: "Replace node list",
     archive: "Archive source",
     restore: "Restore source",
     createHint:
-      "Private by default. Passwords are encrypted and never returned in lists. Cost and allowance are records only.",
+      "New sources are private by default. You can change who can use this source below.",
     replaceHint:
       "This replaces the entire list: enter all nodes. Renaming keeps node identity; changing a connection or password creates a new identity.",
   },
@@ -2309,7 +2404,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     rename: "Save name",
     groupImpactCounts: "How members are counted",
     groupImpactCountsHint:
-      "Counts cover active members in the group before or after this change, excluding the source owner. Retained access includes valid approvals through other groups. Pending approval excludes explicitly blocked members.",
+      "Counts cover active members in the group before or after this change, excluding the source owner. Retained access includes access through other shared groups. Explicit exclusions take priority.",
     groupTargetStatus: "After saving · {{status}}",
     groupImpactSources: "Related source effects",
     groupMoreImpact: "Load more sources",
@@ -2327,10 +2422,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "{{count}} related shares visible to you. Other sources you cannot see may also be affected.",
     groupImpactUnavailable:
       "This key cannot read sources, so sharing effects are unavailable.",
-    groupImpact_gained: "Access restored",
+    groupImpact_gained: "Access gained",
     groupImpact_lost: "Access lost",
     groupImpact_retained: "Access retained",
-    groupImpact_pending: "Awaiting contributor approval",
     groupImpactLoaded: "Showing {{count}} of {{total}} visible sources.",
     groupImpactLoaded_one: "Showing {{count}} of {{total}} visible source.",
     groupImpactLoaded_other: "Showing {{count}} of {{total}} visible sources.",
@@ -2347,9 +2441,11 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     nextPage: "Next page",
     createKey: "Create key",
     keyHint:
-      "Let local scripts or coding agents use the API. Access is limited by selected actions, resource IDs and your current role.",
-    keyCreateHint:
-      "Sign in within the last 10 minutes. Retry this form after a network failure without duplication. If you close it, check the list first.",
+      "Your key has your current account permissions. Give it to a trusted tool and choose an expiration.",
+    keyCreateHint: "The key has your current account permissions, including modifying or deleting your resources.",
+    keyNameExample: "e.g. My assistant",
+    keyPermissionsChanged: "Configured",
+    keyRetryHint: "Retry this form with the same details. If you closed it, check your key list before creating another.",
     keyCopyFailed: "Could not copy the key. Select the key above and copy it manually.",
     keyOnce:
       "Save the key now; the list never displays its secret. The same request can be retried for 24 hours while authorized, until expiry or revocation.",
@@ -2357,10 +2453,10 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     copyKey: "Copy key",
     done: "Done",
     keyName: "Key name",
-    permissions: "Allowed actions",
+    permissions: "Extra permissions",
     allowCreate: "Allow new groups and add them to this key’s resource scope",
     emptySelection:
-      "An empty resource selection grants no access, not all resources. Member directory access returns public details only.",
+      "Personal scripts and basic subscription management are included. To edit your source settings or manage a server, select the relevant permissions and resources.",
     allowedGroups: "Allowed groups",
     allowedMembers: "Members this key may manage",
     validity: "Validity",
@@ -2368,10 +2464,10 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     keyExpires: "Expires {{date}}",
     revoke: "Revoke",
     revoked: "Revoked",
-    allowedSubscriptions: "Allowed subscriptions",
-    allowSubscriptionCreate: "Allow creating subscriptions",
+    allowedSubscriptions: "Subscriptions for the advanced actions above",
+    allowSubscriptionCreate: "Allow cloning selected subscriptions",
     subscriptionKeyHint:
-      "Saving subscriptions also requires Read selected sources and access to every input source. Retrieving a private link requires the separate link permission.",
+      "To clone a subscription, also select its input sources and grant read access to them.",
     scope: {
       "recipes:read": "Read selected recipe code and versions",
       "recipes:write": "Upload recipe versions (does not execute)",
@@ -2380,15 +2476,15 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "machines:read": "Read selected servers",
       "machines:write": "Create servers and rename",
       "machines:enroll": "Manage pairing and credentials",
-      "sources:read": "Read selected sources",
+      "sources:read": "Read selected source history and node details, or use those sources for advanced processing",
       "sources:write": "Edit own selected sources",
       "sources:policy": "Manage own source IP budgets",
       "sharing:usage:read":
         "View recipients and distribution records for own sources",
-      "subscriptions:read": "Read selected subscriptions",
-      "subscriptions:write": "Create and update own subscriptions",
+      "subscriptions:read": "View history, generation records and extra links for selected subscriptions",
+      "subscriptions:write": "Restore a version, regenerate output or apply custom processing",
       "subscriptions:links":
-        "Retrieve and reset own private subscription links",
+        "Manage extra links and preview full configurations",
       "sources:share": "Change own source sharing",
       "notices:read": "Read visible notices",
       "invitations:manage": "Manage invitations",
@@ -2396,7 +2492,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
  "invitations:write": "Create and revoke own invitations",
       "activity:read": "Read your activity",
       "profile:write": "Update your public profile",
-      "members:read": "Read public member directory",
+      "members:read": "Read member information for group management",
       "groups:read": "Read selected groups",
       "groups:manage": "Manage selected groups",
       "members:manage": "Manage selected members",
@@ -2580,6 +2676,7 @@ reauthenticateGithubHint: "Sensitive operations require a recent sign-in. Verify
     inviteExpires: "Invitation expires {{date}}",
   },
   errors: {
+    subscription_link_reset_required: "This subscription link was revoked. Reset the link to get a new address.",
  agent_capacity_exceeded:"Agent pairing capacity is full. Check the deployment budget.",
     probe_not_configured: "The operator has not configured connection checks.",
     probe_protocol_unsupported: "This protocol does not yet support a temporary probe identity.",
@@ -2616,6 +2713,13 @@ reauthenticateGithubHint: "Sensitive operations require a recent sign-in. Verify
     subscription_empty:
       "There are no usable nodes to generate a configuration.",
     mihomo_h2_vless_unavailable: "Mihomo cannot use VLESS over HTTP/2 with UDP or multiplexing. Use sing-box with TLS, or select another transport. No nodes were silently removed.",
+    surge_unsupported_settings: "Surge requires two consecutive listener ports and cannot use the silent or error log levels. Check your template settings.",
+    surge_unsupported_transport: "One or more nodes use transport options that Surge cannot express.",
+    surge_unsupported_cipher: "One or more nodes use a cipher that Surge does not support.",
+    sing_box_unsupported_geoip: "sing-box cannot use GEOIP rules. Use default routing or replace GEOIP with domains or CIDR ranges in the template.",
+    sing_box_unsupported_transport: "One or more nodes use transport options that sing-box cannot express.",
+    sing_box_unsupported_encryption: "One or more nodes use VLESS encryption that sing-box does not support.",
+    owner_route_constraints_too_large: "Routing restrictions exceed the configuration limit. Reduce the selected lines and try again.",
     subscription_render_failed:
       "The selected nodes cannot produce a valid configuration. Check the sources.",
     source_url_blocked:
@@ -2623,6 +2727,8 @@ reauthenticateGithubHint: "Sensitive operations require a recent sign-in. Verify
     source_fetch_failed: "Unable to fetch the subscription. Try again later.",
     source_fetch_timeout: "The subscription request timed out.",
     source_http_error: "The upstream rejected the request or is unavailable.",
+    source_upstream_auth_error: "The upstream denied access. Check the subscription URL, credentials and request headers.",
+    source_upstream_rate_limited: "The upstream is rate-limiting requests. Try again later.",
     source_redirect_limit: "Invalid or excessive upstream redirects.",
     source_response_too_large: "The subscription exceeds the size limit.",
     source_invalid_content:

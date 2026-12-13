@@ -77,11 +77,15 @@ export function useCircleCommand<T>(
         body: JSON.stringify(input),
       });
     },
-    onSuccess: () => {
+    onSuccess: (_result, variables) => {
       pending.current = null;
       void client.invalidateQueries({ queryKey: ["circle"] });
-      void client.invalidateQueries({ queryKey: ["auth"] });
-      void client.invalidateQueries({ queryKey: ["instance-status"] });
+      if (/^\/(?:me|admin\/(?:members|access))(?:\/|$)/.test(variables.path)) {
+        void client.invalidateQueries({ queryKey: ["auth", "session"] });
+      }
+      if (variables.path === "/admin/site") {
+        void client.invalidateQueries({ queryKey: ["instance-status"] });
+      }
     },
     onError: (error, variables) => {
       // Fetch failures still persist a job outcome. Refetch it without dropping form drafts.

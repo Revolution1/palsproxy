@@ -1,3 +1,4 @@
+import { ListChecks } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PreviewDiagnostics } from "./preview-diagnostics";
 import { configurationPreviewSchema, type z } from "@palsproxy/contracts";
@@ -28,14 +29,15 @@ export function PreviewResult({
         ? groups.get(policy.id)
         : policy.name;
   return (
-    <div className="min-w-0 space-y-3 rounded-md border p-3" role="status">
-      <p className="font-medium">
+    <div className="grid min-w-0 gap-3 border-t pt-5" role="status">
+      <h3 className="flex items-center gap-2">
+        <ListChecks aria-hidden className="size-4 text-info" />
         {t("recipes.previewReady", {
           nodes: number.format(data.nodes.length),
           groups: number.format(data.groups.length),
           rules: number.format(data.rules.length),
         })}
-      </p>
+      </h3>
       <p className="text-sm text-muted-foreground">
         {t("recipes.previewSnapshot")}
       </p>

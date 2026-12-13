@@ -6,11 +6,9 @@ import {
   subscriptionLinkRequests,
   subscriptionLinkResponses,
   subscriptionLinkResponseNames,
-  subscriptionLinkScopes,
 } from "./subscription-links.ts";
 export const subscriptionTargetSchema = z.enum(["clash-meta", "sing-box", "surge"]);
 export type SubscriptionTarget = z.infer<typeof subscriptionTargetSchema>;
-export const subscriptionRecordSchema = sourceRecordSchema.nullable();
 export const outputAliasesSchema = z
   .record(z.uuid(), z.string().trim().min(1).max(80))
   .refine((aliases) => Object.keys(aliases).length <= 100);
@@ -46,7 +44,7 @@ export const subscriptionInputSchema = z
   .object({
     name: z.string().trim().min(1).max(80),
     inputs: outputInputsSchema,
-    target: subscriptionTargetSchema,
+    target: subscriptionTargetSchema.optional(),
     template: subscriptionTemplateSchema.nullable().optional(),
     script: subscriptionTemplateSchema.nullable().optional(),
   })
@@ -57,14 +55,16 @@ export const subscriptionStatusSchema = z
   .object({ status: z.enum(["active", "paused"]) })
   .strict();
 export const subscriptionSummarySchema = subscriptionInputSchema
-  .omit({ inputs: true })
+  .omit({ inputs: true, target: true })
   .extend({
+    target: subscriptionTargetSchema,
     base_node_count: z.number().int().min(1).max(1000).nullable().default(null),
     base_generated_at: z.iso.datetime().nullable().default(null),
     source_count: z.number().int().nonnegative().optional(),
     link_count: z.number().int().min(1).max(50).optional(),
     default_link_status: z.enum(["active", "paused"]).default("active"),
-    record: sourceRecordSchema.nullable().default(null),
+    default_link_requires_reset: z.boolean().default(false),
+    record: sourceRecordSchema.nullable().default(null).meta({ readOnly: true }),
     id: z.uuid(),
     status: z.enum(["active", "paused"]),
     revision: z.number().int().positive(),
@@ -92,7 +92,19 @@ export const subscriptionsResponseSchema = z
     next_cursor: z.uuid().nullable(),
   })
   .strict();
+export const subscriptionConfigurationRequestSchema = z.object({
+  target: subscriptionTargetSchema.optional(),
+}).strict();
+
+export const incompatibleOptionSchema = z.enum(["XHTTP", "ECH"]);
+export const incompatibleNodesSchema = z.array(z.object({
+  node_id: z.uuid(), source_id: z.uuid(), name: z.string(), protocol: z.string(),
+  unsupported_option: incompatibleOptionSchema.optional(),
+}).strict()).max(1000);
+export type IncompatibleNodes = z.infer<typeof incompatibleNodesSchema>;
+
 const configurationFields = {
+ incompatible: incompatibleNodesSchema.optional(),
  subscription_id:z.uuid(), revision:z.number().int().positive(),
  generated_at:z.iso.datetime(),
  omitted:z.array(z.object({source_id:z.uuid(),reason:z.string()}).strict()).max(50),
@@ -100,10 +112,11 @@ const configurationFields = {
 const yamlConfiguration = z.object({...configurationFields,target:z.literal("clash-meta"),format:z.literal("yaml"),yaml:z.string().max(1048576)}).strict();
 const jsonConfiguration = z.object({...configurationFields,target:z.literal("sing-box"),format:z.literal("json"),json:z.string().max(1048576)}).strict();
 const confConfiguration = z.object({...configurationFields,target:z.literal("surge"),format:z.literal("conf"),conf:z.string().max(1048576)}).strict();
+const configurationRoutingSchema = z.object({ nodes: z.number().int().nonnegative(), groups: z.number().int().nonnegative(), specific_rules: z.number().int().nonnegative() }).strict();
 export const subscriptionConfigurationSchema = z.discriminatedUnion("format",[
- yamlConfiguration.extend({redacted:z.literal(true),distribution_checked:z.literal(false)}),
- jsonConfiguration.extend({redacted:z.literal(true),distribution_checked:z.literal(false)}),
- confConfiguration.extend({redacted:z.literal(true),distribution_checked:z.literal(false)}),
+ yamlConfiguration.extend({routing:configurationRoutingSchema,redacted:z.literal(true),distribution_checked:z.literal(false)}),
+ jsonConfiguration.extend({routing:configurationRoutingSchema,redacted:z.literal(true),distribution_checked:z.literal(false)}),
+ confConfiguration.extend({routing:configurationRoutingSchema,redacted:z.literal(true),distribution_checked:z.literal(false)}),
 ]);
 export const subscriptionFullConfigurationSchema = z.discriminatedUnion("format",[
  yamlConfiguration.extend({redacted:z.literal(false),distribution_checked:z.literal(true)}),
@@ -166,12 +179,6 @@ export const subscriptionOperations = [
     authentication: "session_or_key",
   },
   {
-    id: "updateSubscriptionRecord",
-    method: "PUT",
-    path: "/api/v1/subscriptions/{id}/record",
-    authentication: "session_or_key",
-  },
-  {
     id: "getSubscriptionLink",
     method: "GET",
     path: "/api/v1/subscriptions/{id}/link",
@@ -228,11 +235,10 @@ export const subscriptionRequestSchemas = {
  requestSubscriptionGeneration:z.object({}).strict(),
   restoreSubscription:subscriptionRestoreRequestSchema,
   previewSubscriptionRestore:z.object({}).strict(),
-  getFullSubscriptionConfiguration:z.object({}).strict(),
-  previewSubscriptionConfiguration:z.object({}).strict(),
+  getFullSubscriptionConfiguration:subscriptionConfigurationRequestSchema,
+  previewSubscriptionConfiguration:subscriptionConfigurationRequestSchema,
   cloneSubscription: subscriptionCloneSchema,
   ...subscriptionLinkRequests,
-  updateSubscriptionRecord: subscriptionRecordSchema,
   createSubscription: subscriptionInputSchema,
   updateSubscription: subscriptionInputSchema,
   setSubscriptionStatus: subscriptionStatusSchema,
@@ -275,7 +281,6 @@ export const subscriptionResponseNames = {
   cloneSubscription: "Subscription",
   deleteSubscription: "Ok",
   ...subscriptionLinkResponseNames,
-  updateSubscriptionRecord: "Ok",
   getSubscriptionLink: "SubscriptionLink",
   listSubscriptions: "Subscriptions",
   getSubscription: "Subscription",
@@ -284,26 +289,11 @@ export const subscriptionResponseNames = {
   setSubscriptionStatus: "Ok",
   rotateSubscriptionLink: "Ok",
 };
-export const subscriptionOperationScopes = {
- requestSubscriptionGeneration:"subscriptions:write",
- listSubscriptionGenerations:"subscriptions:read",
- listSubscriptionSourceUpdates:"subscriptions:read",
-  listSubscriptionFailures:"subscriptions:read",
-  restoreSubscription:"subscriptions:write",
-  previewSubscriptionRestore:"subscriptions:read",
-  listSubscriptionHistory:"subscriptions:read",getSubscriptionHistory:"subscriptions:read",
-  getFullSubscriptionConfiguration:"subscriptions:links",
-  previewSubscriptionConfiguration:"subscriptions:read",
-  previewBuiltinSubscription: "sources:read",
-  cloneSubscription: "subscriptions:write",
-  deleteSubscription: "subscriptions:write",
-  ...subscriptionLinkScopes,
-  updateSubscriptionRecord: "subscriptions:write",
-  getSubscriptionLink: "subscriptions:links",
-  listSubscriptions: "subscriptions:read",
-  getSubscription: "subscriptions:read",
-  createSubscription: "subscriptions:write",
-  updateSubscription: "subscriptions:write",
-  setSubscriptionStatus: "subscriptions:write",
-  rotateSubscriptionLink: "subscriptions:links",
-} as const;
+
+/** A subscription name is a label, never a filesystem path. */
+export function subscriptionFilename(name: string, format?: "yaml" | "json" | "conf") {
+  const label = name.replace(/[\p{Cs}\p{Cc}\u202a-\u202e\u2066-\u2069<>:"/\\|?*]+/gu, " ")
+    .replace(/'{2,}/g, "’").trim().replace(/^[. ]+|[. ]+$/g, "") || "PalsProxy";
+  const stem = label.replace(/\.(yaml|yml|json|conf)$/i, "").trimEnd() || "PalsProxy";
+  return format ? stem + "." + format : stem;
+}

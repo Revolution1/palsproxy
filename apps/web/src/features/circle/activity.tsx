@@ -6,7 +6,9 @@ import {
   activityResultSchema,
   z,
 } from "@palsproxy/contracts";
-import { errorKey } from "../../i18n";
+import { formatErrorCode } from "../../i18n";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../components/ui/collapsible";
+import { AuditMemberFilter } from "./audit-member-filter";
 import { ActivityTarget } from "./activity-target";
 import { useTranslation } from "react-i18next";
 import { activitySchema, activityObjectSchema } from "@palsproxy/contracts";
@@ -99,30 +101,10 @@ export function Activity({
         <div className="flex flex-wrap items-center gap-3">
           {audit && (
             <>
-              <form
-                className="flex w-full gap-2 sm:w-auto"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setFilter(
-                    "actor_id",
-                    String(
-                      new FormData(e.currentTarget).get("actor_id") ?? "",
-                    ).trim(),
-                  );
-                }}
-              >
-                <Input
-                  key={search.get("actor_id") ?? ""}
-                  name="actor_id"
-                  aria-label={t("adminAudit.actor")}
-                  placeholder={t("adminAudit.actor")}
-                  className="min-w-0 sm:w-64"
-                  defaultValue={search.get("actor_id") ?? ""}
-                />
-                <Button type="submit" variant="outline">
-                  {t("adminAudit.filter")}
-                </Button>
-              </form>
+              <AuditMemberFilter
+                id={search.get("actor_id") ?? ""}
+                onChange={(id) => setFilter("actor_id", id)}
+              />
               <SelectField
                 aria-label={t("activityView.result")}
                 className="w-full sm:w-48"
@@ -234,6 +216,30 @@ export function Activity({
             </Button>
           </div>
         )}
+        {audit && (
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button variant="ghost" size="sm">{t("adminAudit.actor")}</Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="pt-2">
+              <form className="flex max-w-md gap-2" onSubmit={(event) => {
+                event.preventDefault();
+                const value = new FormData(event.currentTarget).get("actor_id");
+                setFilter("actor_id", String(value ?? "").trim());
+              }}>
+                <Input
+                  key={search.get("actor_id") ?? ""}
+                  name="actor_id"
+                  aria-label={t("adminAudit.actor")}
+                  placeholder={t("adminAudit.actor")}
+                  className="min-w-0"
+                  defaultValue={search.get("actor_id") ?? ""}
+                />
+                <Button type="submit" variant="outline">{t("adminAudit.filter")}</Button>
+              </form>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
         <QueryView query={query}>
           <ol className="m-0! grid list-none divide-y divide-border p-0!">
             {!query.isError &&
@@ -299,7 +305,7 @@ export function Activity({
                     {event.error_code && (
                       <div className="space-y-1 text-muted-foreground">
                         <p className="text-sm">
-                          {t(errorKey(event.error_code))}
+                          {formatErrorCode(event.error_code)}
                         </p>
                         <p className="text-xs">
                           {t("activityView.taskReference")}{" "}

@@ -45,8 +45,6 @@ export class RecipeCatalogService {
     });
   }
   async dependencies(id: string, cursor = "", version?: string) {
-    if (this.p.kind === "key" && !this.p.scopes?.includes("subscriptions:read"))
-      throw new AppError("forbidden", 403, "密钥没有订阅读取权限。");
     if (cursor && !z.uuid().safeParse(cursor).success)
       throw new AppError("invalid_input", 400, "依赖游标无效。");
     const rows = await this.repo.dependencies(

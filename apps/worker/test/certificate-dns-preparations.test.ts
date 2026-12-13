@@ -116,7 +116,7 @@ test("in-flight DNS authorization revocation prevents preparation and replay can
   );
 });
 
-test("DNS preparation requires both explicit Key resources and current task authorization", async (t) => {
+test("DNS preparation uses member ownership and rechecks Key revocation", async (t) => {
   const { env, p, input, machine, node, receipt, repo, f, dns } =
     await ready(t);
   let calls = 0;
@@ -127,12 +127,6 @@ test("DNS preparation requires both explicit Key resources and current task auth
   const service = new CertificateDNSPreparationsService(env, issuer);
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [machine], allow_create: false },
-      dns_connections: { existing_ids: [], allow_create: false },
-    },
   );
   const kp = {
     ...p,
@@ -140,21 +134,10 @@ test("DNS preparation requires both explicit Key resources and current task auth
     key_id: key.key.id,
     hash: await digest(key.token),
   };
-  await assert.rejects(
-    service.prepare(kp, machine, node.node_id, input.request_id),
-  );
+  const foreignKey = await f.createKey("bob");
+  const foreign = { ...kp, id: f.ids.bob, key_id: foreignKey.key.id, hash: await digest(foreignKey.token) };
+  await assert.rejects(service.prepare(foreign, machine, node.node_id, input.request_id));
   assert.equal(calls, 0);
-  await f.db
-    .prepare("UPDATE api_keys SET resource_policy=? WHERE id=?")
-    .bind(
-      JSON.stringify({
-        ...f.policy,
-        machines: { existing_ids: [machine], allow_create: false },
-        dns_connections: { existing_ids: [dns.id], allow_create: false },
-      }),
-      key.key.id,
-    )
-    .run();
   await service.prepare(kp, machine, node.node_id, input.request_id);
   await f.db
     .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")

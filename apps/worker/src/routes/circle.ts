@@ -26,7 +26,6 @@ import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
   z,
-  type KeyScope,
   profileUpdateSchema,
   memberListFiltersSchema,
   managedMemberListFiltersSchema,
@@ -46,9 +45,9 @@ import { CircleService } from "../services/circle.ts";
 import { AppError } from "../services/errors.ts";
 export const circleRoutes = new Hono<AppEnv>();
 type C = Context<AppEnv>;
-const service = async (c: C, scope?: KeyScope) =>
-  new CircleService(c.env, await businessPrincipal(c, scope));
-const memberService=async(c:C,scope?:KeyScope)=>new MemberService(c.env,await businessPrincipal(c,scope));
+const service = async (c: C, access?: "authenticated") =>
+  new CircleService(c.env, await businessPrincipal(c, access));
+const memberService=async(c:C,access?:"authenticated")=>new MemberService(c.env,await businessPrincipal(c,access));
 // Scoped middleware must not intercept /auth or /setup routes mounted later.
 for (const path of [
   "/invitations",
@@ -72,10 +71,10 @@ for (const path of [
   );
 circleRoutes.get("/members/:id", async (c) => {
   c.header("Cache-Control", "private, no-store");
-  return c.json(await (await service(c, "members:read")).publicMember(id(c)));
+  return c.json(await (await service(c, "authenticated")).publicMember(id(c)));
 });
 circleRoutes.get("/members", async (c) => {
-  const s = await service(c, "members:read");
+  const s = await service(c, "authenticated");
   const { cursor: _cursor, ...filters } = c.req.query();
   const parsed = memberListFiltersSchema.safeParse(filters);
   if (!parsed.success)
@@ -90,7 +89,7 @@ circleRoutes.get("/members", async (c) => {
 });
 circleRoutes.use("/me", bodyLimit({ maxSize: 180224, onError: () => { throw new AppError("request_too_large", 413, "资料请求过大。"); } }));
 circleRoutes.get("/members/:id/avatar/:hash", async (c) => {
-  const s = await memberService(c, "members:read");
+  const s = await memberService(c, "authenticated");
   const hash = c.req.param("hash");
   if (!/^[a-f0-9]{64}$/.test(hash)) throw new AppError("invalid_input", 400, "头像版本无效。");
   const png = await s.avatar(id(c), hash);
@@ -99,43 +98,43 @@ circleRoutes.get("/members/:id/avatar/:hash", async (c) => {
   return c.body(png);
 });
 circleRoutes.patch("/me", async (c) => {
-  const s = await memberService(c, "profile:write");
+  const s = await memberService(c, "authenticated");
   const input = await body(c, profileUpdateSchema);
   await s.profile(input.display_name, input.bio, input.avatar_png);
   return c.json({ ok: true });
 });
 circleRoutes.get("/admin/overview", async c => {
-  const p = await businessPrincipal(c, "site:manage");
+  const p = await businessPrincipal(c, "authenticated");
   c.header("Cache-Control", "private, no-store");
   return c.json(await new AdminOverviewService(c.env, p).read());
 });
 circleRoutes.get("/admin/members", async (c) => {
   c.header("Cache-Control","private, no-store");
-  const s = await memberService(c, "members:manage");
+  const s = await memberService(c, "authenticated");
   const { cursor: _cursor, ...filters } = c.req.query();
   const parsed = managedMemberListFiltersSchema.safeParse(filters);
   if (!parsed.success) throw new AppError("invalid_input", 400, "成员筛选无效。", false, validationIssues(parsed.error.issues));
   return c.json(await s.members(cursor(c), parsed.data));
 });
-circleRoutes.get("/admin/members/:id",async c=>{const s=await memberService(c,"members:manage");c.header("Cache-Control","private, no-store");return c.json(await s.managedMember(id(c)));});
+circleRoutes.get("/admin/members/:id",async c=>{const s=await memberService(c,"authenticated");c.header("Cache-Control","private, no-store");return c.json(await s.managedMember(id(c)));});
 circleRoutes.patch("/admin/members/:id", async (c) => {
-  const s = await memberService(c, "members:manage");
+  const s = await memberService(c, "authenticated");
   await s.updateMember(id(c), revision(c), await body(c, memberUpdateSchema));
   return c.json({ ok: true });
 });
 circleRoutes.get("/admin/site", async (c) =>
-  c.json(await new SiteService(c.env,await businessPrincipal(c,"site:manage")).site()),
+  c.json(await new SiteService(c.env,await businessPrincipal(c,"authenticated")).site()),
 );
 circleRoutes.patch("/admin/site", async (c) => {
-  const s = new SiteService(c.env,await businessPrincipal(c,"site:manage"));
+  const s = new SiteService(c.env,await businessPrincipal(c,"authenticated"));
   await s.updateSite(revision(c), await body(c, siteInputSchema));
   return c.json({ ok: true });
 });
 circleRoutes.get("/groups", async (c) =>
-  c.json(await (await service(c, "groups:read")).groups(cursor(c))),
+  c.json(await (await service(c, "authenticated")).groups(cursor(c))),
 );
 circleRoutes.post("/groups", async (c) => {
-  const s = await service(c, "groups:manage");
+  const s = await service(c, "authenticated");
   return c.json(
     await s.createGroup(
       (await body(c, groupInputSchema)).name,
@@ -145,21 +144,21 @@ circleRoutes.post("/groups", async (c) => {
   );
 });
 circleRoutes.post("/groups/:id/preview", async (c) => {
-  const p = await businessPrincipal(c, "groups:manage");
+  const p = await businessPrincipal(c, "authenticated");
   return c.json(await new GroupChangeService(c.env, p).preview(id(c), revision(c), await body(c, groupChangeProposalSchema), cursor(c)));
 });
 circleRoutes.patch("/groups/:id", async (c) => {
-  const s = await service(c, "groups:manage");
+  const s = await service(c, "authenticated");
   await s.updateGroup(id(c), revision(c), await body(c, groupUpdateSchema));
   return c.json({ ok: true });
 });
 circleRoutes.delete("/groups/:id", async (c) => {
-  const s = await service(c, "groups:manage");
+  const s = await service(c, "authenticated");
   await s.deleteGroup(id(c), revision(c), await body(c, groupDeleteSchema));
   return c.json({ ok: true });
 });
 circleRoutes.put("/groups/:id/members", async (c) => {
-  const s = await service(c, "groups:manage");
+  const s = await service(c, "authenticated");
   await s.setGroupMembers(
     id(c),
     revision(c),
@@ -187,12 +186,12 @@ circleRoutes.post("/api-keys/:id/revoke", async (c) => {
   return c.json({ ok: true });
 });
 
-const invites=async(c:C,scope?:KeyScope)=>new InvitationService(c.env,await businessPrincipal(c,scope));
+const invites=async(c:C,access?:"authenticated")=>new InvitationService(c.env,await businessPrincipal(c,access));
 circleRoutes.get("/invitations", async (c) =>
-  c.json(await (await invites(c, "invitations:read")).invitations(cursor(c))),
+  c.json(await (await invites(c, "authenticated")).invitations(cursor(c))),
 );
 circleRoutes.post("/invitations", async (c) => {
-  const s = await invites(c, "invitations:write");
+  const s = await invites(c, "authenticated");
   return c.json(
     await s.invitation(
       (await body(c, invitationCreateSchema)).email,
@@ -203,45 +202,45 @@ circleRoutes.post("/invitations", async (c) => {
   );
 });
 circleRoutes.post("/invitations/:id/reveal", async (c) => {
-  const s = await invites(c);
+  const s = await invites(c, "authenticated");
   await body(c, z.object({}).strict());
   c.header("Cache-Control", "private, no-store");
   return c.json(await s.revealInvitation(id(c)));
 });
 circleRoutes.post("/invitations/:id/revoke", async (c) => {
-  const s = await invites(c, "invitations:write");
+  const s = await invites(c, "authenticated");
   await body(c, z.object({}).strict());
   await s.revokeInvitation(id(c));
   return c.json({ ok: true });
 });
 circleRoutes.get("/activity", async (c) => {
   c.header("Cache-Control", "private, no-store");
-  return c.json(await new ActivityService(c.env, await businessPrincipal(c, "activity:read")).list(c.req.query()));
+  return c.json(await new ActivityService(c.env, await businessPrincipal(c, "authenticated")).list(c.req.query()));
 });
 
-circleRoutes.get('/admin/audit',async c=>{const p=await businessPrincipal(c,'site:manage');c.header('Cache-Control','private, no-store');return c.json(await new AdminAuditService(c.env,p).list(c.req.query()));});
+circleRoutes.get('/admin/audit',async c=>{const p=await businessPrincipal(c,"authenticated");c.header('Cache-Control','private, no-store');return c.json(await new AdminAuditService(c.env,p).list(c.req.query()));});
 
-circleRoutes.get("/admin/access",async c=>{c.header("Cache-Control","private, no-store");return c.json(await new AccessPolicyService(c.env,await businessPrincipal(c,"site:manage")).read());});
-circleRoutes.patch("/admin/access",async c=>{const service=new AccessPolicyService(c.env,await businessPrincipal(c,"site:manage"));return c.json(await service.update(revision(c),await body(c,accessPolicyInputSchema)));});
+circleRoutes.get("/admin/access",async c=>{c.header("Cache-Control","private, no-store");return c.json(await new AccessPolicyService(c.env,await businessPrincipal(c,"authenticated")).read());});
+circleRoutes.patch("/admin/access",async c=>{const service=new AccessPolicyService(c.env,await businessPrincipal(c,"authenticated"));return c.json(await service.update(revision(c),await body(c,accessPolicyInputSchema)));});
 
-circleRoutes.get("/me/access",async c=>{c.header("Cache-Control","private, no-store");return c.json(await (await invites(c,"members:read")).personalAccess());});
+circleRoutes.get("/me/access",async c=>{c.header("Cache-Control","private, no-store");return c.json(await new InvitationService(c.env, await businessPrincipal(c, "authenticated")).personalAccess());});
 
-circleRoutes.get('/notices',async c=>{c.header('Cache-Control','private, no-store');return c.json(await new NoticesService(c.env,await businessPrincipal(c,'notices:read')).list(cursor(c),false));});
-circleRoutes.get('/admin/notices',async c=>{c.header('Cache-Control','private, no-store');return c.json(await new NoticesService(c.env,await businessPrincipal(c,'site:manage')).list(cursor(c),true));});
-circleRoutes.post('/admin/notices',async c=>c.json(await new NoticesService(c.env,await businessPrincipal(c,'site:manage')).create(await body(c,noticeInputSchema),c.req.header('Idempotency-Key')),201));
-circleRoutes.patch('/admin/notices/:id',async c=>c.json(await new NoticesService(c.env,await businessPrincipal(c,'site:manage')).edit(id(c),revision(c),await body(c,noticeInputSchema))));
-for(const action of ['publish','withdraw'])circleRoutes.post('/admin/notices/:id/'+action,async c=>{const service=new NoticesService(c.env,await businessPrincipal(c,'site:manage'));await body(c,z.object({}).strict());return c.json(await service.transition(id(c),revision(c),action==='publish'));});
+circleRoutes.get('/notices',async c=>{c.header('Cache-Control','private, no-store');return c.json(await new NoticesService(c.env,await businessPrincipal(c,"authenticated")).list(cursor(c),false));});
+circleRoutes.get('/admin/notices',async c=>{c.header('Cache-Control','private, no-store');return c.json(await new NoticesService(c.env,await businessPrincipal(c,"authenticated")).list(cursor(c),true));});
+circleRoutes.post('/admin/notices',async c=>c.json(await new NoticesService(c.env,await businessPrincipal(c,"authenticated")).create(await body(c,noticeInputSchema),c.req.header('Idempotency-Key')),201));
+circleRoutes.patch('/admin/notices/:id',async c=>c.json(await new NoticesService(c.env,await businessPrincipal(c,"authenticated")).edit(id(c),revision(c),await body(c,noticeInputSchema))));
+for(const action of ['publish','withdraw'])circleRoutes.post('/admin/notices/:id/'+action,async c=>{const service=new NoticesService(c.env,await businessPrincipal(c,"authenticated"));await body(c,z.object({}).strict());return c.json(await service.transition(id(c),revision(c),action==='publish'));});
 
-circleRoutes.get("/admin/limits",async c=>c.json(await new UsagePolicyService(c.env,await businessPrincipal(c,"site:manage")).read()));
-circleRoutes.patch("/admin/limits",async c=>{const service=new UsagePolicyService(c.env,await businessPrincipal(c,"site:manage"));return c.json(await service.update(revision(c),await body(c,usagePolicyInputSchema)));});
+circleRoutes.get("/admin/limits",async c=>c.json(await new UsagePolicyService(c.env,await businessPrincipal(c,"authenticated")).read()));
+circleRoutes.patch("/admin/limits",async c=>{const service=new UsagePolicyService(c.env,await businessPrincipal(c,"authenticated"));return c.json(await service.update(revision(c),await body(c,usagePolicyInputSchema)));});
 
-circleRoutes.get("/admin/resources",async c=>c.json(await new SourceGovernanceService(c.env,await businessPrincipal(c,"site:manage")).list(c.req.query())));
-circleRoutes.post("/admin/resources/:id/governance",async c=>{const service=new SourceGovernanceService(c.env,await businessPrincipal(c,"site:manage"));return c.json(await service.update(id(c),revision(c),await body(c,sourceGovernanceInputSchema)));});
+circleRoutes.get("/admin/resources",async c=>c.json(await new SourceGovernanceService(c.env,await businessPrincipal(c,"authenticated")).list(c.req.query())));
+circleRoutes.post("/admin/resources/:id/governance",async c=>{const service=new SourceGovernanceService(c.env,await businessPrincipal(c,"authenticated"));return c.json(await service.update(id(c),revision(c),await body(c,sourceGovernanceInputSchema)));});
 
-circleRoutes.get('/admin/operations',async c=>{c.header('Cache-Control','private, no-store');return c.json(await new OperationsService(c.env,await businessPrincipal(c,'site:manage')).list(c.req.query()));});
-circleRoutes.post('/admin/operations/:kind/:id',async c=>c.json(await new OperationsService(c.env,await businessPrincipal(c,'site:manage')).act(c.req.param('kind'),id(c),await body(c,operationActionSchema),c.req.header('Idempotency-Key'))));
+circleRoutes.get('/admin/operations',async c=>{c.header('Cache-Control','private, no-store');return c.json(await new OperationsService(c.env,await businessPrincipal(c,"authenticated")).list(c.req.query()));});
+circleRoutes.post('/admin/operations/:kind/:id',async c=>c.json(await new OperationsService(c.env,await businessPrincipal(c,"authenticated")).act(c.req.param('kind'),id(c),await body(c,operationActionSchema),c.req.header('Idempotency-Key'))));
 
-circleRoutes.get('/admin/storage-retention',async c=>{c.header('Cache-Control','private, no-store');return c.json(await new StorageRetentionService(c.env,await businessPrincipal(c,'site:manage')).read())});
-circleRoutes.patch('/admin/storage-retention',async c=>c.json(await new StorageRetentionService(c.env,await businessPrincipal(c,'site:manage')).update(revision(c),await body(c,storageRetentionInputSchema))));
+circleRoutes.get('/admin/storage-retention',async c=>{c.header('Cache-Control','private, no-store');return c.json(await new StorageRetentionService(c.env,await businessPrincipal(c,"authenticated")).read())});
+circleRoutes.patch('/admin/storage-retention',async c=>c.json(await new StorageRetentionService(c.env,await businessPrincipal(c,"authenticated")).update(revision(c),await body(c,storageRetentionInputSchema))));
 
-circleRoutes.get("/admin/database-budget",async c=>c.json(await new DatabaseBudgetService(c.env).read(await businessPrincipal(c,"site:manage"))));
+circleRoutes.get("/admin/database-budget",async c=>c.json(await new DatabaseBudgetService(c.env).read(await businessPrincipal(c,"authenticated"))));

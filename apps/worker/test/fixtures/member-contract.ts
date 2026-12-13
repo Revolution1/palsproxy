@@ -1,3 +1,6 @@
+import { SubscriptionDownload } from "../../src/services/subscription-download.ts";
+import { SubscriptionService } from "../../src/services/subscriptions.ts";
+import { SourceService } from "../../src/services/sources.ts";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { encode } from "fast-png";
@@ -159,7 +162,7 @@ export async function memberContract(
         [groupId, bob.id],
       );
       await tx.query(
-        "INSERT INTO api_keys(id,member_id,name,token_hash,scopes,resource_policy,created_at,expires_at) VALUES($1,$2,'Synthetic statistics key',$3,'[]','{}',$4,$5)",
+        "INSERT INTO api_keys(id,member_id,name,token_hash,created_at,expires_at) VALUES($1,$2,'Synthetic statistics key',$3,$4,$5)",
         [keyId, bob.id, keyHash, now, now + 86400],
       );
     });
@@ -177,7 +180,7 @@ export async function memberContract(
         .bind(groupId, bob.id),
       f.env
         .DB!.prepare(
-          "INSERT INTO api_keys(id,member_id,name,token_hash,scopes,resource_policy,created_at,expires_at) VALUES(?,?,'Synthetic statistics key',?,'[]','{}',?,?)",
+          "INSERT INTO api_keys(id,member_id,name,token_hash,created_at,expires_at) VALUES(?,?,'Synthetic statistics key',?,?,?)",
         )
         .bind(keyId, bob.id, keyHash, now, now + 86400),
     ]);
@@ -186,6 +189,48 @@ export async function memberContract(
     bob.id,
   );
   assert.equal((await svc.managedMember(bob.id)).active_keys, 1);
+  f.env.DATA_ENCRYPTION_KEY = "b".repeat(64);
+  const source = await new SourceService(f.env, bob.p).create(
+    {
+      name: "Retained after suspension",
+      kind: "manual",
+      sharing: { visibility: "private", groups: [], excluded_member_ids: [] },
+      record: {
+        monthly_cost: null,
+        monthly_traffic_gb: null,
+        currency: "USD",
+        notes: "",
+      },
+      nodes: [
+        {
+          name: "Synthetic",
+          protocol: "trojan",
+          server: "fixture.invalid",
+          sni: "fixture.invalid",
+          port: 443,
+          password: "synthetic-only",
+          udp: true,
+          alpn: [],
+          network: "tcp",
+          security: "tls",
+        },
+      ],
+    },
+    "member-contract-source",
+  );
+  const subscriptions = new SubscriptionService(f.env, bob.p);
+  const subscription = await subscriptions.create(
+    {
+      name: "Retained subscription",
+      inputs: [
+        { source_id: source.id, required: false, selector: { mode: "all" } },
+      ],
+    },
+    "member-contract-subscription",
+  );
+  const credential = await subscriptions.link(subscription.id);
+  const download = new SubscriptionDownload(f.env);
+  assert.equal((await download.resolve(credential.token)).p.id, bob.id);
   const b = await svc.managedMember(bob.id);
   const results = await Promise.allSettled([
     svc.updateMember(bob.id, b.revision, {
@@ -218,6 +263,25 @@ export async function memberContract(
     null,
     "Reactivation never revives revoked sessions",
   );
+  await assert.rejects(() => download.resolve(credential.token), {
+    code: "not_found",
+  });
+  const rawRestored = await auth.issue(bob.id, "github", 0);
+  const restored = new SubscriptionService(f.env, {
+    ...bob.p,
+    hash: await digest(rawRestored),
+  });
+  const kept = await restored.get(subscription.id);
+  assert.equal(kept.default_link_requires_reset, true);
+  assert.equal(kept.status, "active");
+  await restored.rotate(subscription.id, kept.revision);
+  assert.equal(
+    (await download.resolve((await restored.link(subscription.id)).token)).p.id,
+    bob.id,
+  );
+  await assert.rejects(() => download.resolve(credential.token), {
+    code: "not_found",
+  });
   const revokedKey = f.env.PG
     ? await f.env.PG.read((tx) =>
         tx.first<{ revoked: boolean }>(

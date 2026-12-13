@@ -1,3 +1,7 @@
+import { CredentialService } from "../../src/services/credentials.ts";
+import { RecipePreviewService } from "../../src/services/recipe-preview.ts";
+import { recipePreviewStore } from "../../src/repositories/recipe-preview-store.ts";
+import { keyCreateSchema } from "@palsproxy/contracts";
 import { SiteDNSRepository } from "../../src/repositories/site-dns.ts";
 import { PgSiteDNS } from "../../src/repositories/postgres/site-dns.ts";
 import { AgentPresenceService } from "../../src/services/agent-presence.ts";
@@ -153,6 +157,16 @@ export async function managedSubscriptionContract(
       preview_token: preview.preview_token,
     });
   };
+  const credentials = new CredentialService(env, alice);
+  const key = await credentials.createKey(keyCreateSchema.parse({
+    name: "Built-in preview", expires_in_days: 1,
+
+  }), "managed-preview-key");
+  const keyPrincipal: Principal = {
+    id: alice.id, role: alice.role, kind: "key", key_id: key.key.id, hash: await digest(key.token),
+      created_at: key.key.created_at,
+  };
+  const keyPreview = new RecipePreviewService(env, keyPrincipal);
   await share("circle");
   assert.equal(
     (await new SourceService(env, alice).get(source.id)).nodes.length,
@@ -187,7 +201,7 @@ export async function managedSubscriptionContract(
       { source_id: source.id, required: true, selector: { mode: "all" } },
     ],
   });
-  const subscriptions = new SubscriptionService(env, alice);
+  const subscriptions = new SubscriptionService(env, keyPrincipal);
   await assert.rejects(() =>
     subscriptions.create(input, "managed-before-agent-ack"),
   );
@@ -251,14 +265,19 @@ export async function managedSubscriptionContract(
   assert.equal(control.configuration.revision, configured.revision);
   const prepared = await new ManagedSourceReader(env, alice).prepare(source.id);
   await managedSourceStore(env).assertCurrent(alice, prepared.guard);
+  const builtin = await keyPreview.builtin({ inputs: input.inputs });
+  assert.deepEqual(builtin, await new RecipePreviewService(env, alice).builtin({ inputs: input.inputs }));
+  assert.equal(builtin.nodes.length, 1);
+  for (const secret of [aliceSecret, ownerSecret]) assert.equal(JSON.stringify(builtin).includes(secret), false);
   const subscription = await subscriptions.create(
     input,
     "managed-subscription-create",
   );
-  const secret = await new SubscriptionLinksService(env, alice).secret(
+  const secret = await subscriptions.link(subscription.id);
+  assert.equal(secret.token, (await new SubscriptionLinksService(env, alice).secret(
     subscription.id,
     "default",
-  );
+  )).token);
   const download = new SubscriptionDownload(env);
   const output = await download.generate(secret.token, "192.0.2.4");
   assert.equal(output.node_count, 1);
@@ -282,6 +301,10 @@ export async function managedSubscriptionContract(
   );
   // Old prepared bytes must fail at the final delivery transaction after sharing is withdrawn.
   await share("private");
+  await assert.rejects(() => keyPreview.builtin({ inputs: input.inputs }));
+  await assert.rejects(() => recipePreviewStore(env).assertCurrent(
+    keyPrincipal, null, null, [{ id: source.id, revision: prepared.guard.source_revision }], [prepared.guard],
+  ), { code: "revision_conflict" });
   await assert.rejects(
     () => managedSourceStore(env).assertCurrent(alice, prepared.guard),
     { code: "managed_source_changed" },

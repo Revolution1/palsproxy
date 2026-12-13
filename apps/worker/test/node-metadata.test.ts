@@ -41,7 +41,7 @@ test("labels normalize region codes, bound unique tags and match only explicit m
   );
 });
 
-test("owner labels persist by stable identity, drive downloads, and reject stale, foreign and out-of-scope writes", async (t) => {
+test("owner labels persist by stable identity, drive downloads, and reject stale or foreign writes", async (t) => {
   const f = await circleFixture(t, {
     runtime: true,
     origin: "http://127.0.0.1:18831",
@@ -90,14 +90,11 @@ test("owner labels persist by stable identity, drive downloads, and reject stale
       .status,
     404,
   );
-  const key = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [], allow_create: false },
-  });
+  const key = await f.createKey("bob");
   assert.equal(
     (await f.request(path, key.token, "PUT", metadata, { "If-Match": '"2"' }))
       .status,
-    403,
+    404,
   );
   let current = await (
     await f.request(`/sources/${source.id}`, "alice")
@@ -147,10 +144,7 @@ test("owner labels persist by stable identity, drive downloads, and reject stale
   assert.equal(current.nodes[0].id, source.nodes[0].id);
   assert.deepEqual(current.nodes[0].metadata, metadata);
   assert.match(await (await download()).text(), /Renamed/);
-  const allowed = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-  });
+  const allowed = await f.createKey("alice");
   assert.equal(
     (
       await f.request(

@@ -15,7 +15,6 @@ import { ResourceRecordSummary } from "../../components/resource-record-summary"
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { SourceUsage } from "../source-library/usage";
-import { StopSourceSharing } from "../source-library/stop-sharing";
 import { useCircleQuery } from "./hooks";
 import { QueryView, Pager, Feedback } from "./common";
 
@@ -109,10 +108,6 @@ export function MyShares() {
                     {t("sourceUsage.manageSharing")}
                   </Link>
                 </Button>
-                <StopSourceSharing
-                  sourceId={source.id}
-                  sourceName={source.name}
-                />
                 <Button asChild variant="ghost">
                   <Link to={"/sources/" + source.id}>
                     {t("shell.viewSource")}

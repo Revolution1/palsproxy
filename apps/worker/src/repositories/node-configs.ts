@@ -29,22 +29,30 @@ export const publication = z.object({
 // Internal publication boundary. Caller must generate/encrypt the exact member
 // configuration before this call. No public route accepts arbitrary ciphertext.
 export class NodeConfigRepository extends CircleRepository {
-  async archiveImpact(p:Principal,machineId:string,nodeId:string,scope:'machines:read'|'machines:write'='machines:read') {
-    const keyCheck=p.kind==='key'?"AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value=?) AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))":"";
-    const rows=await this.db.batch([...this.principalGuard(p),this.statement(`SELECT n.id AS node_id,m.revision AS machine_revision,(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1) AS node_revision,n.archived_at,m.enrollment_state,(EXISTS(SELECT 1 FROM dns_operations WHERE node_id=n.id AND state NOT IN ('confirmed','cancelled')) OR EXISTS(SELECT 1 FROM site_node_dns WHERE node_id=n.id AND state IN ('pending','submitting','unconfirmed'))) AS dns_operation_pending,COALESCE((SELECT json_array_length(records) FROM node_domain_bindings WHERE node_id=n.id),0) AS retained_dns_records FROM node_instances n JOIN machines m ON m.id=n.machine_id WHERE m.id=? AND n.id=? AND m.owner_id=? ${keyCheck}`,machineId,nodeId,p.id,...(p.kind==='key'?[p.hash,scope]:[]))]);
-    const row=rows.at(-1)!.results[0] as {node_id:string;machine_revision:number;node_revision:number;archived_at:string|null;enrollment_state:string;dns_operation_pending:number;retained_dns_records:number}|undefined;
-    if(!row)throw new AppError(scope==='machines:write'?'revision_conflict':'not_found',scope==='machines:write'?409:404,'节点不存在或不可访问。');
-    return {node_id:row.node_id,node_revision:row.node_revision,machine_revision:row.machine_revision,can_archive:!row.archived_at&&!row.dns_operation_pending&&['paired','revoked'].includes(row.enrollment_state),dns_operation_pending:!!row.dns_operation_pending,retained_dns_records:row.retained_dns_records};
+  async archiveImpact(p:Principal,machineId:string,nodeId:string,conflictOnMissing=false) {
+    const affected = `SELECT member.id,member.display_name FROM members member WHERE member.status='active' AND member.id IN (
+      SELECT g.member_id FROM node_version_members g WHERE g.node_id=n.id AND g.revision=(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)
+      UNION SELECT sub.owner_id FROM subscriptions sub,json_each(sub.inputs) input
+      JOIN source_managed_nodes binding ON binding.source_id=json_extract(input.value,'$.source_id') AND binding.node_id=n.id
+      WHERE json_extract(input.value,'$.selector.mode') IN ('all','rules')
+        OR n.id IN (SELECT value FROM json_each(input.value,'$.selector.node_ids'))
+    )`;
+    const rows=await this.db.batch([...this.principalGuard(p),this.statement(`SELECT n.id AS node_id,m.revision AS machine_revision,(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1) AS node_revision,n.archived_at,m.enrollment_state,(EXISTS(SELECT 1 FROM dns_operations WHERE node_id=n.id AND state NOT IN ('confirmed','cancelled')) OR EXISTS(SELECT 1 FROM site_node_dns WHERE node_id=n.id AND state IN ('pending','submitting','unconfirmed'))) AS dns_operation_pending,COALESCE((SELECT json_array_length(records) FROM node_domain_bindings WHERE node_id=n.id),0) AS retained_dns_records,
+      (SELECT COUNT(*) FROM (${affected})) AS affected_member_count,
+      (SELECT json_group_array(json_object('id',id,'display_name',display_name)) FROM (${affected} ORDER BY member.id LIMIT 50)) AS affected_members
+       FROM node_instances n JOIN machines m ON m.id=n.machine_id WHERE m.id=? AND n.id=? AND m.owner_id=?`,machineId,nodeId,p.id,)]);
+    const row=rows.at(-1)!.results[0] as {node_id:string;machine_revision:number;node_revision:number;archived_at:string|null;enrollment_state:string;dns_operation_pending:number;retained_dns_records:number;affected_member_count:number;affected_members:string}|undefined;
+    if(!row)throw new AppError(conflictOnMissing?'revision_conflict':'not_found',conflictOnMissing?409:404,'节点不存在或不可访问。');
+    return {node_id:row.node_id,node_revision:row.node_revision,machine_revision:row.machine_revision,can_archive:!row.archived_at&&!row.dns_operation_pending&&['paired','revoked'].includes(row.enrollment_state),dns_operation_pending:!!row.dns_operation_pending,retained_dns_records:row.retained_dns_records,affected_members:JSON.parse(row.affected_members) as {id:string;display_name:string}[],affected_member_count:row.affected_member_count};
   }
   async archive(p:Principal,machineId:string,nodeId:string,machineRevision:number,nodeRevision:number,retainDNSRecords=false) {
     if(!z.uuid().safeParse(machineId).success||!z.uuid().safeParse(nodeId).success||!Number.isSafeInteger(machineRevision)||machineRevision<1||machineRevision>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(nodeRevision)||nodeRevision<1)throw new AppError('invalid_input',400,'节点归档输入无效。');
     const guard=crypto.randomUUID(),now=new Date().toISOString();
-    const keyCheck=p.kind==='key'?"AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:write') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))":"";
-    const impact=await this.archiveImpact(p,machineId,nodeId,'machines:write');
+    const impact=await this.archiveImpact(p,machineId,nodeId,true);
     if(impact.dns_operation_pending)throw new AppError('node_dns_pending',409,'请先取消尚未提交的 DNS 操作或核对已提交结果，再归档节点。');
     if(impact.retained_dns_records && !retainDNSRecords)throw new AppError('dns_retention_confirmation_required',409,'归档将保留 DNS 记录，请明确确认。');
     await this.write(p,'node.archived',nodeId,[
-      this.statement(`INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m JOIN node_instances n ON n.machine_id=m.id WHERE m.id=? AND m.owner_id=? AND m.revision=? AND m.desired_revision<9007199254740991 AND m.enrollment_state IN ('paired','revoked') AND n.id=? AND n.archived_at IS NULL AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id)=? ${keyCheck}) THEN 1 ELSE 0 END`,guard,machineId,p.id,machineRevision,nodeId,nodeRevision,...(p.kind==='key'?[p.hash]:[])),
+      this.statement(`INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m JOIN node_instances n ON n.machine_id=m.id WHERE m.id=? AND m.owner_id=? AND m.revision=? AND m.desired_revision<9007199254740991 AND m.enrollment_state IN ('paired','revoked') AND n.id=? AND n.archived_at IS NULL AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id)=?) THEN 1 ELSE 0 END`,guard,machineId,p.id,machineRevision,nodeId,nodeRevision,),
       this.statement('DELETE FROM auth_transaction_guards WHERE id=?',guard),
       this.statement("INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN NOT EXISTS(SELECT 1 FROM dns_operations WHERE node_id=? AND state NOT IN ('confirmed','cancelled')) AND NOT EXISTS(SELECT 1 FROM site_node_dns WHERE node_id=? AND state IN ('pending','submitting','unconfirmed')) AND (?=1 OR NOT EXISTS(SELECT 1 FROM node_domain_bindings WHERE node_id=?)) THEN 1 ELSE 0 END",guard,nodeId,nodeId,retainDNSRecords?1:0,nodeId),
       this.statement('DELETE FROM auth_transaction_guards WHERE id=?',guard),
@@ -56,13 +64,12 @@ export class NodeConfigRepository extends CircleRepository {
     ]);
     return {ok:true as const};
   }
-  async list(p:Principal,machineId:string,scope:"machines:read"|"machines:write"="machines:read",filter:{status?:"active"|"archived";cursor?:string;nodeId?:string}={}) {
+  async list(p:Principal,machineId:string,filter:{status?:"active"|"archived";cursor?:string;nodeId?:string}={}) {
     const guard=crypto.randomUUID();
-    const keyCheck=p.kind==='key'?"AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value=?) AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))":"";
     let result;
     try { result=await this.db.batch([
       ...this.principalGuard(p),
-      this.statement(`INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m WHERE m.id=? AND m.owner_id=? ${keyCheck}) THEN 1 ELSE 0 END`,guard,machineId,p.id,...(p.kind==='key'?[p.hash,scope]:[])),
+      this.statement(`INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m WHERE m.id=? AND m.owner_id=?) THEN 1 ELSE 0 END`,guard,machineId,p.id,),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?",guard),
       this.statement("SELECT id,revision,desired_revision FROM machines WHERE id=?",machineId),
       this.statement(`SELECT n.id AS node_id,n.name,n.paused,n.archived_at,v.revision,v.config_ciphertext,(SELECT json_object('name',d.name,'state',d.state) FROM site_node_dns d WHERE d.node_id=n.id) AS site_dns,
@@ -74,14 +81,13 @@ export class NodeConfigRepository extends CircleRepository {
     return {machine:result.at(-2)!.results[0] as {id:string;revision:number;desired_revision:number},nodes:result.at(-1)!.results as Array<{site_dns:string|null;node_id:string;archived_at:string|null;paused:number;name:string;revision:number;config_ciphertext:string;member_ids:string;inactive_member_ids:string}>};
   }
   override async readReceipt(p: Principal, id: string) {
-    // Replay authorizes again, including the key's current machine scope.
+    // Replay rechecks the current actor and machine ownership.
     // A later configuration or archival invalidates this creation response.
-    const keyCheck = p.kind === "key" ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:write') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))" : "";
     let results;
     try {
       results=await this.db.batch([
         ...this.principalGuard(p),
-        this.statement(`SELECT r.*,CASE WHEN r.resource_kind='node' THEN EXISTS(SELECT 1 FROM node_instances n JOIN machines m ON m.id=n.machine_id WHERE n.id=r.resource_id AND m.owner_id=? AND m.enrollment_state='paired' AND n.archived_at IS NULL AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id)=1 AND EXISTS(SELECT 1 FROM node_config_versions WHERE node_id=n.id AND revision=1 AND sealed=1) AND NOT EXISTS(SELECT 1 FROM node_version_members v JOIN members u ON u.id=v.member_id WHERE v.node_id=n.id AND v.revision=1 AND u.status<>'active') ${keyCheck}) ELSE 0 END AS available FROM operation_receipts r WHERE r.id=?`,p.id,...(p.kind==='key'?[p.hash]:[]),id),
+        this.statement(`SELECT r.*,CASE WHEN r.resource_kind='node' THEN EXISTS(SELECT 1 FROM node_instances n JOIN machines m ON m.id=n.machine_id WHERE n.id=r.resource_id AND m.owner_id=? AND m.enrollment_state='paired' AND n.archived_at IS NULL AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id)=1 AND EXISTS(SELECT 1 FROM node_config_versions WHERE node_id=n.id AND revision=1 AND sealed=1) AND NOT EXISTS(SELECT 1 FROM node_version_members v JOIN members u ON u.id=v.member_id WHERE v.node_id=n.id AND v.revision=1 AND u.status<>'active')) ELSE 0 END AS available FROM operation_receipts r WHERE r.id=?`,p.id,id),
       ]);
     } catch(error) {
       if(String(error).includes('CHECK constraint failed'))throw new AppError('revision_conflict',409,'权限已改变。');
@@ -101,10 +107,7 @@ export class NodeConfigRepository extends CircleRepository {
       this.statement("INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines WHERE id=? AND owner_id=? AND revision=? AND enrollment_state='paired' AND desired_revision<9007199254740991) THEN 1 ELSE 0 END",guard,data.machineId,p.id,data.machineRevision),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?",guard),
     ];
-    if (p.kind === "key") statements.push(
-      this.statement("INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:write') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=?)) THEN 1 ELSE 0 END",guard,p.hash,data.machineId),
-      this.statement("DELETE FROM auth_transaction_guards WHERE id=?",guard),
-    );
+
     statements.push(
       this.statement("INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN (SELECT COUNT(*) FROM node_instances WHERE machine_id=? AND archived_at IS NULL AND id<>?)<100 AND NOT EXISTS(SELECT 1 FROM node_instances n LEFT JOIN node_listeners l ON l.node_id=n.id WHERE n.machine_id=? AND n.archived_at IS NULL AND n.id<>? AND (l.node_id IS NULL OR (l.port<=? AND COALESCE(l.port_end,l.port)>=? AND (l.address=? OR l.wildcard=1 OR ?=1)))) THEN 1 ELSE 0 END",guard,data.machineId,data.nodeId,data.machineId,data.nodeId,data.portEnd??data.port,data.port,address,wildcard),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?",guard),

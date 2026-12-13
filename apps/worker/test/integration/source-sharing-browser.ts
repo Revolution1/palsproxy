@@ -60,13 +60,13 @@ test("unified sharing previews before saving, keeps policy conflict drafts, and 
     );
     await activateWithKeyboard(
       page.getByRole("checkbox", {
-        name: en ? "Enable distribution IP limit" : "启用分发 IP 限制",
+        name: en ? "Limit subscription download IPs" : "启用订阅下载 IP 限制",
         exact: true,
       }),
       "Space",
     );
     const limit = page.getByRole("spinbutton", {
-      name: en ? "Maximum distinct network IPs" : "最多不同出口 IP 数",
+      name: en ? "Maximum distinct download IPs" : "最多不同下载 IP 数",
       exact: true,
     });
     await limit.fill("0");
@@ -193,7 +193,7 @@ test("unified sharing previews before saving, keeps policy conflict drafts, and 
     );
     await activateWithKeyboard(
       page.getByRole("alertdialog").getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Review and keep draft" : "检查后保留草稿",
         exact: true,
       }),
     );
@@ -252,15 +252,25 @@ test("unified sharing previews before saving, keeps policy conflict drafts, and 
         exact: true,
       }),
     );
-    await activateWithKeyboard(preview);
-    await review.waitFor();
+    // The write receipt allows leaving the form while its source read is still in flight.
+    let releaseRead!: () => void;
+    const readGate = new Promise<void>((resolve) => { releaseRead = resolve; });
+    const sourceRead = origin + "/api/v1/sources/" + s.id;
+    await page.route(sourceRead, async (route: any) => {
+      if (route.request().method() === "GET") await readGate;
+      return route.fallback();
+    });
+    const scopeSaved = page.waitForResponse(
+      (r: any) => r.request().method() === "PUT" && r.url().endsWith("/sharing"),
+    );
     await activateWithKeyboard(
-      review.getByRole("button", {
+      page.getByRole("button", {
         name: en ? "Save sharing settings" : "保存分享设置",
         exact: true,
       }),
     );
-    await review.waitFor({ state: "hidden" });
+    assert.equal((await scopeSaved).status(), 200);
+    assert.equal(await review.count(), 0);
     assert.equal(writes.length, 3);
     assert.equal(
       (
@@ -274,28 +284,31 @@ test("unified sharing previews before saving, keeps policy conflict drafts, and 
       ).status,
       200,
     );
-    await activateWithKeyboard(
-      page.getByRole("tab", { name: en ? "Usage" : "使用情况", exact: true }),
-    );
-    await page
-      .getByRole("tab", { name: en ? "Usage" : "使用情况", exact: true })
-      .and(page.locator('[aria-selected="true"]'))
-      .waitFor();
+    try {
+      await page.getByText(en ? "Saved" : "已保存", { exact: true }).first().waitFor();
+      await activateWithKeyboard(
+        page.getByRole("tab", { name: en ? "Usage" : "使用情况", exact: true }),
+      );
+      await page
+        .getByRole("tab", { name: en ? "Usage" : "使用情况", exact: true })
+        .and(page.locator('[aria-selected="true"]'))
+        .waitFor();
+      assert.equal(await page.getByRole("alertdialog").count(), 0);
+    } finally {
+      releaseRead();
+      await page.unroute(sourceRead);
+    }
     await activateWithKeyboard(
       page.getByRole("tab", {
         name: en ? "Sharing and limits" : "分享与限制",
         exact: true,
       }),
     );
-    await page
-      .getByText(
-        en
-          ? "Current members confirmed: 2 · New members awaiting confirmation: 1"
-          : "当前名单已确认 2 人 · 新增待确认 1 人",
-        { exact: true },
-      )
-      .waitFor();
-    assert.equal((await f.request(`/sources/${s.id}`, "admin")).status, 404);
+    await page.getByRole("checkbox", {
+      name: `Sharing group ${lang} (3)`,
+      exact: true,
+    }).waitFor();
+    assert.equal((await f.request(`/sources/${s.id}`, "admin")).status, 200);
     const createdSub = await f.request("/subscriptions", "bob", "POST", {
       name: "Private member subscription",
       target: "clash-meta",
@@ -359,7 +372,7 @@ test("unified sharing previews before saving, keeps policy conflict drafts, and 
       409,
     );
     assert.equal((await f.request(`/sources/${s.id}`, "owner")).status, 200);
-    assert.equal((await f.request(`/sources/${s.id}`, "admin")).status, 404);
+    assert.equal((await f.request(`/sources/${s.id}`, "admin")).status, 200);
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

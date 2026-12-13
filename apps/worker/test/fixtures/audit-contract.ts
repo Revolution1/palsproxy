@@ -226,12 +226,8 @@ export async function auditContract(
   );
   const credentials = new CredentialService(env, p),
     input = keyCreateSchema.parse({
-      name: "Audit scoped key",
-      scopes: ["activity:read", "groups:read", "members:manage"],
-      resource_policy: {
-        groups: { existing_ids: [groupId], allow_create: false },
-        members: { existing_ids: [aliceId] },
-      },
+      name: "Owner audit key",
+
       expires_in_days: 1,
     });
   const key = await credentials.createKey(input, "audit-key-original");
@@ -242,8 +238,6 @@ export async function auditContract(
       hash: await digest(key.token),
       key_id: key.key.id,
       created_at: key.key.created_at,
-      scopes: input.scopes,
-      policy: input.resource_policy,
     },
     cached = new ActivityService(env, kp),
     cachedMembers = new MemberService(env, kp);
@@ -256,38 +250,16 @@ export async function auditContract(
     (await cachedMembers.members("", { group_id: groupId })).items.length,
     1,
   );
-  await assert.rejects(new AdminAuditService(env, kp).list({}), {
-    code: "forbidden",
-  });
+  assert.ok((await new AdminAuditService(env, kp).list({})).items.length);
   assert.equal(
     (await cached.list({ object: "api_key", resource_id: key.key.id })).items[0]
-      .target,
-    null,
+      .target?.name,
+    key.key.name,
   );
-  await query(
-    "UPDATE api_keys SET resource_policy=? WHERE id=?",
-    "UPDATE api_keys SET resource_policy=$1 WHERE id=$2",
-    [
-      JSON.stringify({
-        ...input.resource_policy,
-        groups: { existing_ids: [], allow_create: false },
-      }),
-      key.key.id,
-    ],
-  );
-  assert.equal(
-    (await cached.list({ object: "group", resource_id: groupId })).items[0]
-      .target,
-    null,
-  );
-  await assert.rejects(cachedMembers.members("", { group_id: groupId }), {
-    code: "forbidden",
-  });
   const siteKey = await credentials.createKey(
     keyCreateSchema.parse({
       ...input,
       name: "Audit manager key",
-      scopes: ["site:manage"],
     }),
     "audit-manager-key-original",
   );
@@ -295,7 +267,6 @@ export async function auditContract(
     ...kp,
     hash: await digest(siteKey.token),
     key_id: siteKey.key.id,
-    scopes: ["site:manage"],
   };
   assert.ok(
     (await new AdminAuditService(env, manager).list(filters)).items.length,
@@ -343,11 +314,7 @@ export async function auditContract(
   const personal = await api("/activity?object=site&resource_id=instance");
   assert.equal(personal.status, 200);
   assert.equal((await personal.json()).items[0].target.name, "Audited site");
-  await query(
-    "UPDATE api_keys SET scopes=? WHERE id=?",
-    "UPDATE api_keys SET scopes=$1 WHERE id=$2",
-    [JSON.stringify(["groups:read"]), key.key.id],
-  );
+  await credentials.revokeKey(key.key.id);
   await assert.rejects(cached.list({}), { code: "forbidden" });
   await auth.logout(raw);
   await assert.rejects(admin.list({}), { code: "forbidden" });

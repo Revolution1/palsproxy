@@ -130,15 +130,10 @@ test("real Worker script preview uses safe inputs, preserves renamed nodes and r
   assert.deepEqual(composed.diagnostics, data.diagnostics);
   assert.equal(composed.settings["mixed-port"], 7894);
   assert(!JSON.stringify(composed).includes("synthetic-secret"));
-  const key = await f.createKey("alice", ["recipes:read", "sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-    recipes: { existing_ids: [template.id], allow_create: false },
-  });
-  assert.notEqual(
-    (await f.request(combinedPath, key.token, "POST", combination)).status,
-    200,
-  );
+  const key = await f.createKey("alice");
+  const keyed = await f.request(combinedPath, key.token, "POST", combination);
+  assert.equal(keyed.status, 200);
+  assert.deepEqual(await keyed.json(), composed);
   const combinedFailure = await f.request(combinedPath, "alice", "POST", {
     ...combination,
     script: { recipe_id: recipe.id, version: 2 },

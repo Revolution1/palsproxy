@@ -1,4 +1,5 @@
 import { recipePreviewStore } from "../../src/repositories/recipe-preview-store.ts";
+import { SubscriptionOutput } from "../../src/services/subscription-output.ts";
 import { RecipePreviewService } from "../../src/services/recipe-preview.ts";
 import { runQuickJSRecipe } from "../../src/adapters/recipe-quickjs.ts";
 import { SourceUsageService } from "../../src/services/source-usage.ts";
@@ -120,6 +121,22 @@ export async function recipePreviewContract(
       preview_token: preview.preview_token,
     });
   }
+  const credentials = new CredentialService(env, alice);
+  const ki = keyCreateSchema.parse({
+    name: "Preview reader",
+
+
+    expires_in_days: 1,
+  });
+  const key = await credentials.createKey(ki, "preview-empty-reader-key");
+  const kp: Principal = {
+    ...alice,
+    kind: "key",
+    key_id: key.key.id,
+    hash: await digest(key.token),
+
+
+  };
   await share("circle");
   const input = subscriptionInputSchema.parse({
     name: "Daily",
@@ -149,11 +166,26 @@ export async function recipePreviewContract(
     { name: "Pinned", bundle },
     "delivery-asset-create",
   );
+  const privateAsset = await new RecipeService(env, p).create(
+    { name: "Owner only", bundle },
+    "other-members-private-asset",
+  );
+  const memberAssets = new RecipeService(env, kp);
+  assert.deepEqual((await memberAssets.list()).items.map((item) => item.id), [asset.id]);
+  await assert.rejects(memberAssets.read(privateAsset.id, 1), { code: "not_found" });
+  await assert.rejects(
+    memberAssets.append(privateAsset.id, 1, bundle, "other-members-private-edit"),
+    { code: "not_found" },
+  );
   const preview = new RecipePreviewService(env, alice);
   const builtin = await preview.builtin({ inputs: input.inputs });
+  const keyPreview = new RecipePreviewService(env, kp);
+  assert.deepEqual(await keyPreview.builtin({ inputs: input.inputs }), builtin);
+  assert.equal(JSON.stringify(builtin).includes("synthetic-subscription"), false);
   assert.equal(builtin.nodes.length, 1);
   assert.equal(builtin.distribution_checked, false);
   const template = await preview.preview(asset.id, 1, { inputs: input.inputs });
+  assert.deepEqual(await keyPreview.preview(asset.id, 1, { inputs: input.inputs }), template);
   assert.equal(template.nodes.length, 1);
   assert(!JSON.stringify(template).includes("synthetic-subscription"));
   assert(!JSON.stringify(template).includes("synthetic.invalid"));
@@ -204,35 +236,35 @@ export async function recipePreviewContract(
     return result;
   };
   await assert.rejects(
-    () => preview.preview(script.id, 1, { inputs: input.inputs }),
+    () => keyPreview.preview(script.id, 1, { inputs: input.inputs }),
     { code: "revision_conflict" },
   );
   env.RECIPE_RUNNER = run;
   await assert.rejects(() => preview.builtin({ inputs: input.inputs }));
-  const credentials = new CredentialService(env, p);
-  const ki = keyCreateSchema.parse({
-    name: "Preview reader",
-    scopes: ["sources:read"],
-    resource_policy: {
-      sources: { existing_ids: [], allow_create: false },
-      subscriptions: { existing_ids: [], allow_create: false },
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [] },
-    },
-    expires_in_days: 1,
-  });
-  const key = await credentials.createKey(ki, "preview-empty-reader-key");
-  const kp: Principal = {
-    ...p,
-    kind: "key",
-    key_id: key.key.id,
-    hash: await digest(key.token),
-    scopes: ki.scopes,
-    policy: ki.resource_policy,
-  };
   const guard = recipePreviewStore(env);
+  await assert.rejects(() => keyPreview.builtin({ inputs: input.inputs }));
+  await assert.rejects(() => guard.assertCurrent(kp, null, null, [{ id: source.id, revision: source.revision }], []), { code: "revision_conflict" });
   await guard.assertCurrent(kp, null, null, [], []);
-  await credentials.revokeKey(key.key.id);
+  // Change authorization after the real source reads, before the response can leave the service.
+  async function rejectInFlight(change: () => Promise<unknown>) {
+    const prepare = SubscriptionOutput.prototype.prepare;
+    const intercepted = t.mock.method(SubscriptionOutput.prototype, "prepare",
+      async function (this: SubscriptionOutput, ...args: Parameters<typeof prepare>) {
+        const ready = await prepare.apply(this, args);
+        await change();
+        return ready;
+      }, { times: 1 });
+    try {
+      await assert.rejects(() => keyPreview.builtin({ inputs: input.inputs }), { code: "revision_conflict" });
+      assert.equal(intercepted.mock.callCount(), 1);
+    } finally {
+      intercepted.mock.restore();
+    }
+  }
+  await share("circle");
+  await rejectInFlight(() => share("private"));
+  await share("circle");
+  await rejectInFlight(() => credentials.revokeKey(key.key.id));
   await assert.rejects(() => guard.assertCurrent(kp, null, null, [], []), {
     code: "revision_conflict",
   });

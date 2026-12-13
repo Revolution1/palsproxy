@@ -4,7 +4,7 @@ import {
   credentialStore,
   credentialPolicy,
 } from "../repositories/governance.ts";
-import { requireFresh, requireManager, type Principal } from "./principal.ts";
+import { requireFresh, type Principal } from "./principal.ts";
 import { idempotent } from "./idempotency.ts";
 import { digest } from "./setup.ts";
 import { nowSeconds, randomToken } from "./auth.ts";
@@ -28,11 +28,7 @@ export class CredentialService {
     );
     return {
       items: rows.slice(0, 50).map((r) =>
-        keySchema.parse({
-          ...r,
-          scopes: JSON.parse(r.scopes),
-          resource_policy: JSON.parse(r.resource_policy),
-        }),
+        keySchema.parse(r),
       ),
       next_cursor: rows.length > 50 ? rows[49].id : null,
     };
@@ -40,7 +36,6 @@ export class CredentialService {
   async createKey(input: KeyInput, requestKey?: string) {
     this.session();
     requireFresh(this.p);
-    if (input.scopes.some((s) => s.endsWith(":manage"))) requireManager(this.p);
     // One repository per command keeps concurrent receipt preparation independent.
     const repo = credentialStore(this.env, this.p);
     return idempotent(
@@ -66,8 +61,6 @@ export class CredentialService {
             key: {
               id,
               name: input.name,
-              scopes: input.scopes,
-              resource_policy: input.resource_policy,
               created_at: now,
               expires_at: now + input.expires_in_days * 86400,
               revoked_at: null,

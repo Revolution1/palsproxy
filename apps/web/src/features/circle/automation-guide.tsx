@@ -1,3 +1,4 @@
+import { Code2, Download, FileJson, Layers, ListChecks, Radio, Server } from "lucide-react";
 import {
   Tabs,
   TabsList,
@@ -7,6 +8,13 @@ import {
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 
+const tasks = [
+  { value: "sources", Icon: Radio },
+  { value: "subscriptions", Icon: Layers },
+  { value: "assets", Icon: Code2 },
+  { value: "machines", Icon: Server },
+];
+
 export function AutomationGuide() {
   const { t } = useTranslation();
   return (
@@ -14,15 +22,20 @@ export function AutomationGuide() {
       <h2>{t("automationGuide.title")}</h2>
       <p className="hint">{t("automationGuide.description")}</p>
       <div className="flex flex-wrap gap-2">
-        <Button asChild><a href="/downloads/palsproxy-skill.tar.gz" download>{t("automationGuide.download")}</a></Button>
+        <Button asChild variant="outline">
+          <a href="/downloads/palsproxy-skill.tar.gz" download>
+            <Download aria-hidden="true" /> {t("automationGuide.download")}
+          </a>
+        </Button>
         <Button asChild variant="outline">
           <a href="/api/v1/capabilities" target="_blank" rel="noreferrer">
+            <ListChecks aria-hidden="true" />
             {t("automationGuide.capabilities")}
           </a>
         </Button>
         <Button asChild variant="outline">
           <a href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
-            OpenAPI
+            <FileJson aria-hidden="true" /> OpenAPI
           </a>
         </Button>
       </div>
@@ -44,13 +57,14 @@ export function AutomationGuide() {
       <h3 className="font-medium">{t("automationTasks.title")}</h3>
       <Tabs defaultValue="sources">
         <TabsList className="h-auto flex-wrap justify-start">
-          {["sources", "subscriptions", "assets", "machines"].map((task) => (
+          {tasks.map(({ value: task, Icon }) => (
             <TabsTrigger key={task} value={task}>
+              <Icon aria-hidden="true" />
               {t("automationTasks." + task + ".title")}
             </TabsTrigger>
           ))}
         </TabsList>
-        {["sources", "subscriptions", "assets", "machines"].map((task) => (
+        {tasks.map(({ value: task }) => (
           <TabsContent key={task} value={task} className="space-y-3">
             <p className="text-sm text-muted-foreground">
               {t("automationTasks." + task + ".permissions")}

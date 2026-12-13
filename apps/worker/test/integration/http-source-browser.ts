@@ -69,7 +69,7 @@ test('Authenticated proxy source creation and edit preserve credentials and load
    await editor.getByLabel(en?'Node name':'节点名称',{exact:true}).fill(renamedName);
    if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,`${protocol}-source-edit-${lang}.png`),fullPage:true,animations:'disabled'});
    await editor.getByRole('button',{name:en?'Review node changes':'检查节点变更',exact:true}).click();
-   const review=page.getByRole('alertdialog');await review.getByRole('button',{name:en?'Confirm action':'确认操作',exact:true}).click();await editor.waitFor({state:'hidden'});
+   const review=page.getByRole('alertdialog');await review.getByRole('button',{name:en ? "Save node" : "保存节点",exact:true}).click();await editor.waitFor({state:'hidden'});
    const created=await f.request('/subscriptions','alice','POST',{name:label+' verify',target:protocol==='naive'?'sing-box':'clash-meta',inputs:[{source_id:source.id,required:true,selector:{mode:'all'}}]});assert.equal(created.status,201);
    const sub=await created.json(),link=await(await f.request(`/subscriptions/${sub.id}/link`,'alice')).json();const download=await f.request(new URL(link.url).pathname.replace('/api/v1',''),'unknown');assert.equal(download.status,200);
    const text=await download.text();const proxy=readProxy(text);assert.equal(protocol==='hysteria'?proxy['auth-str']:proxy.password,secret);if(protocol==='naive'){if(process.env.PALSPROXY_BROWSER_UOT==='1')assert.deepEqual(proxy.udp_over_tcp,{enabled:true,version:2});if(process.env.PALSPROXY_BROWSER_QUIC==='1')assert.equal(proxy.quic,true);assert.equal(proxy.username,'private-naive-user');assert.deepEqual(proxy.tls,{enabled:true,server_name:'tls.example.invalid'});}else if(implicitTLS){assert.equal(proxy['skip-cert-verify'],false);assert.equal(proxy.sni,'tls.example.invalid');}else if(protocol==='mieru'){assert.equal(proxy.username,'private-mieru-user');assert.equal(proxy.transport,'UDP');assert.equal(proxy['port-range'],'20000-20010');assert.equal(proxy.port,undefined);}else{assert.equal(proxy.username,'private-http-user');assert.equal(proxy.tls,true);}assert.equal(proxy.type,protocol==='socks'?'socks5':protocol);
@@ -87,7 +87,7 @@ test('Authenticated proxy source creation and edit preserve credentials and load
     assert.equal(await editor.getByLabel(en?'Node password':'节点密码',{exact:true}).inputValue(),'');
    }
    await editor.getByRole('button',{name:en?'Review node changes':'检查节点变更',exact:true}).click();
-   await page.getByRole('alertdialog').getByRole('button',{name:en?'Confirm action':'确认操作',exact:true}).click();await editor.waitFor({state:'hidden'});
+   await page.getByRole('alertdialog').getByRole('button',{name:en ? "Save node" : "保存节点",exact:true}).click();await editor.waitFor({state:'hidden'});
    const anonymous=await f.request(new URL(link.url).pathname.replace('/api/v1',''),'unknown');assert.equal(anonymous.status,200);
    const anonymousProxy=readProxy(await anonymous.text());if(implicitTLS||protocol==='mieru'){assert.equal(protocol==='hysteria'?anonymousProxy['auth-str']:anonymousProxy.password,replacement);assert.equal(anonymousProxy.type,protocol);if(protocol==='tuic')assert.equal(anonymousProxy.uuid,identity);}else{assert(!('username' in anonymousProxy));assert(!('password' in anonymousProxy));}
 

@@ -8,7 +8,7 @@ import {
   activateWithKeyboard,
 } from "../fixtures/spa-browser.ts";
 
-test("H2 compatibility explains recovery without losing the subscription draft in both languages", async (t) => {
+test("H2 source creation selects a usable format without requiring a format choice in either language", async (t) => {
   const origin = "http://127.0.0.1:18911",
     f = await circleFixture(t, { runtime: true, origin }),
     browser = await launchBrowser();
@@ -81,21 +81,6 @@ test("H2 compatibility explains recovery without losing the subscription draft i
       name: en ? "Create subscription" : "创建订阅",
       exact: true,
     });
-    await activateWithKeyboard(create);
-    const alert = page
-      .getByRole("alert")
-      .filter({ hasText: en ? "Mihomo cannot use VLESS" : "Mihomo 无法使用" });
-    await alert.waitFor();
-    assert.equal(await name.inputValue(), "H2 recovery " + lang);
-    await alert.scrollIntoViewIfNeeded();
-    await shot("h2-recovery");
-    await page
-      .getByRole("combobox", {
-        name: en ? "Client format" : "客户端格式",
-        exact: true,
-      })
-      .click();
-    await page.getByRole("option", { name: "sing-box", exact: true }).click();
     await activateWithKeyboard(create);
     await page.waitForURL(/#\/subscriptions\/[a-f0-9-]+$/);
     const id = page.url().split("/").at(-1)!;

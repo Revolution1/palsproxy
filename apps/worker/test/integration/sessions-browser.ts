@@ -143,7 +143,7 @@ test("sign out others confirms, cancels and retries a lost response without revo
       },
     );
     const confirm = dialog.getByRole("button", {
-      name: en ? "Confirm action" : "确认操作",
+      name: en ? "Sign out other sessions" : "退出其他会话",
       exact: true,
     });
     await activateWithKeyboard(confirm);
@@ -212,7 +212,7 @@ test("an older login can recover through normal password sign-in before revoking
   );
   const dialog = page.getByRole("alertdialog");
   await activateWithKeyboard(
-    dialog.getByRole("button", { name: "确认操作", exact: true }),
+    dialog.getByRole("button", { name: "退出其他会话", exact: true }),
   );
   await dialog.getByRole("alert").filter({ hasText: "请重新登录" }).waitFor();
   assert.ok(await auth.session(other));
@@ -234,7 +234,7 @@ test("an older login can recover through normal password sign-in before revoking
     page.getByRole("button", { name: "退出其他会话", exact: true }),
   );
   await activateWithKeyboard(
-    dialog.getByRole("button", { name: "确认操作", exact: true }),
+    dialog.getByRole("button", { name: "退出其他会话", exact: true }),
   );
   await dialog.waitFor({ state: "hidden" });
   assert.equal(await auth.session(other), null);

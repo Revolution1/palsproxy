@@ -10,15 +10,9 @@ test("enrollment issuance is scoped, recoverable and invalidated after replaceme
   });
   assert.equal(created.status, 201);
   const machine = await created.json();
-  const key = await f.createKey("alice", ["machines:enroll"], {
-    ...f.policy,
-    machines: { existing_ids: [machine.id] },
-  });
-  const write = await f.createKey("alice", ["machines:write"], {
-    ...f.policy,
-    machines: { existing_ids: [machine.id] },
-  });
-  const empty = await f.createKey("alice", ["machines:enroll"]);
+  const key = await f.createKey("alice");
+  const write = await f.createKey("bob");
+  const empty = await f.createKey("owner");
   const issue = (who: string, rev: number, requestKey = crypto.randomUUID()) =>
     f.request(
       "/machines/" + machine.id + "/enrollment",
@@ -27,8 +21,8 @@ test("enrollment issuance is scoped, recoverable and invalidated after replaceme
       {},
       { "If-Match": `"${rev}"`, "Idempotency-Key": requestKey },
     );
-  assert.equal((await issue(write.token, 1)).status, 403);
-  assert.equal((await issue(empty.token, 1)).status, 403);
+  assert.equal((await issue(write.token, 1)).status, 409);
+  assert.equal((await issue(empty.token, 1)).status, 409);
   assert.equal((await issue("owner", 1)).status, 409);
   const requestKey = crypto.randomUUID();
   const responses = await Promise.all([

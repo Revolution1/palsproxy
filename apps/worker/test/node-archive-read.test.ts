@@ -35,12 +35,9 @@ test("archived node details are owner scoped, read only and archived inventory p
   );
   for (const who of ["bob", "owner"])
     assert.equal((await f.request(path, who)).status, 404);
-  const key = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal((await f.request(path, key.token)).status, 200);
-  const outside = await f.createKey("alice", ["machines:read"]);
+  const outside = await f.createKey("bob");
   assert.equal((await f.request(path, outside.token)).status, 404);
   for (const operation of ["state", "archive"])
     assert.equal(

@@ -45,14 +45,13 @@ export class DNSBindingsRepository extends NodeDNSPreviewsRepository {
     const guard = crypto.randomUUID();
     await this.write(p, "node.dns_binding.detached", node, [
       this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM node_domain_bindings b JOIN node_instances n ON n.id=b.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=b.connection_id WHERE m.id=? AND n.id=? AND n.archived_at IS NULL AND b.owner_id=? AND m.owner_id=b.owner_id AND d.owner_id=b.owner_id AND b.operation_id=? AND b.revision=? ${this.access(p, true)}) AND NOT EXISTS(SELECT 1 FROM dns_operations WHERE node_id=? AND state NOT IN ('confirmed','cancelled')) THEN 1 ELSE 0 END`,
+        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM node_domain_bindings b JOIN node_instances n ON n.id=b.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=b.connection_id WHERE m.id=? AND n.id=? AND n.archived_at IS NULL AND b.owner_id=? AND m.owner_id=b.owner_id AND d.owner_id=b.owner_id AND b.operation_id=? AND b.revision=?) AND NOT EXISTS(SELECT 1 FROM dns_operations WHERE node_id=? AND state NOT IN ('confirmed','cancelled')) THEN 1 ELSE 0 END`,
         guard,
         machine,
         node,
         p.id,
         operationId,
         revision,
-        ...(p.kind === "key" ? [p.hash] : []),
         node,
       ),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
@@ -63,9 +62,8 @@ export class DNSBindingsRepository extends NodeDNSPreviewsRepository {
     const rows = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT r.*,EXISTS(SELECT 1 FROM (SELECT node_id,operation_id,owner_id,connection_id FROM node_domain_bindings UNION ALL SELECT node_id,operation_id,owner_id,connection_id FROM node_domain_binding_history) b JOIN node_instances n ON n.id=b.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=b.connection_id WHERE b.operation_id=r.resource_id AND r.resource_kind='dns_binding' AND b.owner_id=? AND m.owner_id=b.owner_id AND d.owner_id=b.owner_id ${this.access(p, true)}) AS available FROM operation_receipts r WHERE r.id=?`,
+        `SELECT r.*,EXISTS(SELECT 1 FROM (SELECT node_id,operation_id,owner_id,connection_id FROM node_domain_bindings UNION ALL SELECT node_id,operation_id,owner_id,connection_id FROM node_domain_binding_history) b JOIN node_instances n ON n.id=b.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=b.connection_id WHERE b.operation_id=r.resource_id AND r.resource_kind='dns_binding' AND b.owner_id=? AND m.owner_id=b.owner_id AND d.owner_id=b.owner_id) AS available FROM operation_receipts r WHERE r.id=?`,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
         id,
       ),
     ]);
@@ -75,24 +73,18 @@ export class DNSBindingsRepository extends NodeDNSPreviewsRepository {
     );
   }
   async binding(p: Principal, machine: string, node: string) {
-    const key =
-      p.kind === "key"
-        ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:read') AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='dns:read') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))"
-        : "";
     const rows = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT n.id FROM node_instances n JOIN machines m ON m.id=n.machine_id WHERE m.id=? AND n.id=? AND m.owner_id=? ${key}`,
+        `SELECT n.id FROM node_instances n JOIN machines m ON m.id=n.machine_id WHERE m.id=? AND n.id=? AND m.owner_id=?`,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...["node_domain_bindings", "node_domain_binding_history"].map(
         (table, index) =>
           this.statement(
-            `SELECT b.*,o.node_revision,d.name AS connection_name,d.status AS connection_status,CASE WHEN 1=1 ${this.access(p, false)} THEN 1 ELSE 0 END AS available FROM ${table} b JOIN node_instances n ON n.id=b.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=b.connection_id JOIN dns_operations o ON o.id=b.operation_id WHERE n.id=? AND m.id=? AND b.owner_id=? AND m.owner_id=b.owner_id AND d.owner_id=b.owner_id ${index ? "AND b.reason<>'updated' ORDER BY b.detached_at DESC,b.operation_id DESC LIMIT 1" : ""}`,
-            ...(p.kind === "key" ? [p.hash] : []),
+            `SELECT b.*,o.node_revision,d.name AS connection_name,d.status AS connection_status,CASE WHEN 1=1 THEN 1 ELSE 0 END AS available FROM ${table} b JOIN node_instances n ON n.id=b.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=b.connection_id JOIN dns_operations o ON o.id=b.operation_id WHERE n.id=? AND m.id=? AND b.owner_id=? AND m.owner_id=b.owner_id AND d.owner_id=b.owner_id ${index ? "AND b.reason<>'updated' ORDER BY b.detached_at DESC,b.operation_id DESC LIMIT 1" : ""}`,
             node,
             machine,
             p.id,

@@ -2,7 +2,9 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Copy, Eye, QrCode } from "lucide-react";
-import { subscriptionLinkSchema } from "@palsproxy/contracts";
+import { LinkCompatibility } from "./format-compatibility";
+import { OutputFormat } from "./output-format";
+import { subscriptionLinkSchema, type SubscriptionTarget } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import {
@@ -20,12 +22,14 @@ export function SubscriptionLinkControls({
   id,
   revision,
   linkId,
+  initialTarget = "clash-meta",
   disabled = false,
   expanded = false,
 }: {
   id: string;
   revision?: number;
   linkId?: string;
+  initialTarget?: SubscriptionTarget;
   disabled?: boolean;
   expanded?: boolean;
 }) {
@@ -36,6 +40,7 @@ export function SubscriptionLinkControls({
     url: string;
     mode: "text" | "qr";
   } | null>(null);
+  const [target, setTarget] = useState<SubscriptionTarget>(initialTarget);
   const [copied, setCopied] = useState(false);
   const [fallback, setFallback] = useState(false);
   useEffect(() => () => request.current?.abort(), []);
@@ -63,16 +68,19 @@ export function SubscriptionLinkControls({
         void client.invalidateQueries({ queryKey: ["circle"] });
         throw new ApiError("revision_conflict", "Subscription changed.");
       }
+      const link = new URL(result.url);
+      link.searchParams.set("target", target);
+      const url = link.toString();
       if (action !== "copy") {
-        setDisclosure({ url: result.url, mode: action });
+        setDisclosure({ url, mode: action });
         return;
       }
       try {
-        await navigator.clipboard.writeText(result.url);
+        await navigator.clipboard.writeText(url);
         if (!controller.signal.aborted) setCopied(true);
       } catch {
         if (!controller.signal.aborted) {
-          setDisclosure({ url: result.url, mode: "text" });
+          setDisclosure({ url, mode: "text" });
           setFallback(true);
         }
       }
@@ -86,6 +94,13 @@ export function SubscriptionLinkControls({
           {t("subscriptionOverview.hiddenLink")}
         </p>
       )}
+      <OutputFormat value={target} disabled={unavailable} onChange={(next) => {
+        setTarget(next);
+        setDisclosure(null);
+        setCopied(false);
+        setFallback(false);
+        mutation.reset();
+      }} />
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -123,6 +138,9 @@ export function SubscriptionLinkControls({
           {t("subscriptions.copied")}
         </p>
       )}
+      {!disabled && (copied || disclosure?.mode === "text") && (
+        <LinkCompatibility id={id} target={target} />
+      )}
       {disclosure?.mode === "text" && (
         <div className="grid gap-2 min-w-0">
           {fallback && <p role="status">{t("subscriptions.copyFallback")}</p>}
@@ -156,6 +174,7 @@ export function SubscriptionLinkControls({
           <DialogDescription>
             {t("subscriptionOverview.qrHint")}
           </DialogDescription>
+          {!disabled && disclosure?.mode === "qr" && <LinkCompatibility id={id} target={target} />}
           {disclosure?.mode === "qr" && (
             <Suspense fallback={<p role="status">{t("common.loading")}</p>}>
               <LinkQR

@@ -72,12 +72,11 @@ export class DNSOperationsRepository extends NodeDNSPreviewsRepository {
     const result = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT v.* FROM node_dns_previews v JOIN node_instances n ON n.id=v.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=v.connection_id WHERE m.id=? AND n.id=? AND m.owner_id=? AND d.owner_id=m.owner_id AND v.id=? ${this.access(p, true)}`,
+        `SELECT v.* FROM node_dns_previews v JOIN node_instances n ON n.id=v.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=v.connection_id WHERE m.id=? AND n.id=? AND m.owner_id=? AND d.owner_id=m.owner_id AND v.id=?`,
         machine,
         node,
         p.id,
         previewId,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = result.at(-1)!.results[0] as
@@ -133,12 +132,15 @@ export class DNSOperationsRepository extends NodeDNSPreviewsRepository {
     const result = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT o.* FROM dns_operations o JOIN machines m ON m.id=o.machine_id JOIN dns_connections d ON d.id=o.connection_id WHERE o.id=? AND o.owner_id=? AND m.owner_id=o.owner_id AND d.owner_id=o.owner_id ${this.access(p, write)}`,
+        `SELECT o.* FROM dns_operations o JOIN machines m ON m.id=o.machine_id JOIN dns_connections d ON d.id=o.connection_id WHERE o.id=? AND o.owner_id=? AND m.owner_id=o.owner_id AND d.owner_id=o.owner_id`,
         id,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
-    ]);
+    ]).catch((error: unknown) => {
+      if (String(error).includes("CHECK constraint failed"))
+        throw new AppError("not_found", 404, "操作不存在或不可访问。");
+      throw error;
+    });
     if (!result.at(-1)!.results[0])
       throw new AppError("not_found", 404, "操作不存在或不可访问。");
     return operationSchema.parse(result.at(-1)!.results[0]);
@@ -148,11 +150,10 @@ export class DNSOperationsRepository extends NodeDNSPreviewsRepository {
     const rows = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT o.id FROM dns_operations o JOIN machines m ON m.id=o.machine_id JOIN dns_connections d ON d.id=o.connection_id WHERE m.id=? AND o.node_id=? AND o.owner_id=? AND m.owner_id=o.owner_id AND d.owner_id=o.owner_id ${this.access(p, false)} ORDER BY o.created_at DESC,o.rowid DESC LIMIT 1`,
+        `SELECT o.id FROM dns_operations o JOIN machines m ON m.id=o.machine_id JOIN dns_connections d ON d.id=o.connection_id WHERE m.id=? AND o.node_id=? AND o.owner_id=? AND m.owner_id=o.owner_id AND d.owner_id=o.owner_id ORDER BY o.created_at DESC,o.rowid DESC LIMIT 1`,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0] as { id: string } | undefined;
@@ -163,9 +164,8 @@ export class DNSOperationsRepository extends NodeDNSPreviewsRepository {
     const rows = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT r.*,EXISTS(SELECT 1 FROM dns_operations o JOIN machines m ON m.id=o.machine_id JOIN dns_connections d ON d.id=o.connection_id WHERE o.id=r.resource_id AND r.resource_kind='dns_operation' AND o.owner_id=? AND m.owner_id=o.owner_id AND d.owner_id=o.owner_id ${this.access(p, true)}) AS available FROM operation_receipts r WHERE r.id=?`,
+        `SELECT r.*,EXISTS(SELECT 1 FROM dns_operations o JOIN machines m ON m.id=o.machine_id JOIN dns_connections d ON d.id=o.connection_id WHERE o.id=r.resource_id AND r.resource_kind='dns_operation' AND o.owner_id=? AND m.owner_id=o.owner_id AND d.owner_id=o.owner_id) AS available FROM operation_receipts r WHERE r.id=?`,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
         id,
       ),
     ]);
@@ -184,7 +184,7 @@ export class DNSOperationsRepository extends NodeDNSPreviewsRepository {
       guard = crypto.randomUUID();
     return [
       this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 ${this.query(p, true, ["submitting", "unconfirmed", "conflict"].includes(op.state))} AND d.zone_id=? AND EXISTS(SELECT 1 FROM json_each(d.names) WHERE value=?)) AND EXISTS(SELECT 1 FROM machines m JOIN dns_connections d ON d.owner_id=m.owner_id WHERE m.id=? AND d.id=? AND m.owner_id=? ${this.access(p, true)}) THEN 1 ELSE 0 END`,
+        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 ${this.query(p, true, ["submitting", "unconfirmed", "conflict"].includes(op.state))} AND d.zone_id=? AND EXISTS(SELECT 1 FROM json_each(d.names) WHERE value=?)) AND EXISTS(SELECT 1 FROM machines m JOIN dns_connections d ON d.owner_id=m.owner_id WHERE m.id=? AND d.id=? AND m.owner_id=?) THEN 1 ELSE 0 END`,
         guard,
         ...this.values(p, op.machine_id, op.node_id, input),
         op.zone_id,
@@ -192,7 +192,6 @@ export class DNSOperationsRepository extends NodeDNSPreviewsRepository {
         op.machine_id,
         op.connection_id,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
       ...(op.kind === "create" ? [] : this.bindingGuard(op)),
@@ -247,12 +246,11 @@ export class DNSOperationsRepository extends NodeDNSPreviewsRepository {
     const guard = crypto.randomUUID();
     await this.write(p, "node.dns_operation.cancelled", op.node_id, [
       this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m JOIN dns_connections d ON d.owner_id=m.owner_id WHERE m.id=? AND d.id=? AND m.owner_id=? ${this.access(p, true)}) THEN 1 ELSE 0 END`,
+        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m JOIN dns_connections d ON d.owner_id=m.owner_id WHERE m.id=? AND d.id=? AND m.owner_id=?) THEN 1 ELSE 0 END`,
         guard,
         op.machine_id,
         op.connection_id,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
       this.statement(

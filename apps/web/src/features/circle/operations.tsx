@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { CircleAlert, Clock3, RefreshCw } from "lucide-react";
 import { formatDate } from "../../i18n";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -105,6 +106,7 @@ export function Operations() {
           onClick={() => void query.refetch()}
           disabled={query.isFetching}
         >
+          <RefreshCw aria-hidden />
           {t("operations.refresh")}
         </Button>
       </div>
@@ -125,43 +127,6 @@ export function Operations() {
       <QueryView query={query}>
         {query.data && (
           <>
-            <section className="rounded-lg border p-5 space-y-3">
-              <h2>{t("operations.components")}</h2>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {[
-                  [
-                    "fetcher",
-                    query.data.components.fetcher
-                      ? "configured"
-                      : "unconfigured",
-                  ],
-                  [
-                    "scripts",
-                    query.data.components.scripts
-                      ? "configured"
-                      : "unconfigured",
-                  ],
-                  ["generation", "scheduled"],
-                ].map(([key, value]) => (
-                  <div key={key}>
-                    <p className="text-sm">{t("operations." + key)}</p>
-                    <Badge variant="outline">{t("operations." + value)}</Badge>
-                  </div>
-                ))}
-                <div>
-                  <p className="text-sm">{t("operations.agents")}</p>
-                  <strong>
-                    {query.data.components.agents ??
-                      t("operations.unavailable")}
-                  </strong>
-                </div>
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {t("operations.observation", {
-                  time: time(query.data.sampled_at),
-                })}
-              </p>
-            </section>
             <section className="grid gap-3">
               {query.data.items.map((task) => (
                 <article
@@ -184,6 +149,27 @@ export function Operations() {
                       {t("operations.states." + task.state)}
                     </Badge>
                   </div>
+                  {["queued", "running", "pending", "unknown"].includes(
+                    task.state,
+                  ) && (
+                    <p className="flex items-start gap-2 text-sm leading-relaxed">
+                      {task.state === "unknown" || task.kind === "script" ? (
+                        <CircleAlert
+                          aria-hidden="true"
+                          className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400"
+                        />
+                      ) : (
+                        <Clock3
+                          aria-hidden="true"
+                          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                        />
+                      )}
+                      {t(
+                        "operations.guidance." +
+                          (task.kind === "script" ? "unknown" : task.state),
+                      )}
+                    </p>
+                  )}
                   <p className="break-all text-xs text-muted-foreground">
                     {task.id}
                   </p>
@@ -226,6 +212,43 @@ export function Operations() {
               {query.data.items.length === 0 && (
                 <p className="rounded-lg border p-6">{t("operations.empty")}</p>
               )}
+            </section>
+            <section className="rounded-lg border p-5 space-y-3">
+              <h2>{t("operations.components")}</h2>
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  [
+                    "fetcher",
+                    query.data.components.fetcher
+                      ? "configured"
+                      : "unconfigured",
+                  ],
+                  [
+                    "scripts",
+                    query.data.components.scripts
+                      ? "configured"
+                      : "unconfigured",
+                  ],
+                  ["generation", "onDemand"],
+                ].map(([key, value]) => (
+                  <div key={key}>
+                    <p className="text-sm">{t("operations." + key)}</p>
+                    <Badge variant="outline">{t("operations." + value)}</Badge>
+                  </div>
+                ))}
+                <div>
+                  <p className="text-sm">{t("operations.agents")}</p>
+                  <strong>
+                    {query.data.components.agents ??
+                      t("operations.unavailable")}
+                  </strong>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {t("operations.observation", {
+                  time: time(query.data.sampled_at),
+                })}
+              </p>
             </section>
             <Pager
               cursor={cursor}
@@ -277,7 +300,7 @@ export function Operations() {
                 } catch {}
               }}
             >
-              {t("operations.confirm")}
+              {t(command.isPending ? "common.working" : "operations." + selected.action)}
             </Button>
             <Button
               variant="outline"

@@ -1,8 +1,9 @@
 import{AgentCapacityNotice}from"./capacity";
+import { Activity, Plus, RefreshCw, Search } from "lucide-react";
 import {MachineAttentionSummary} from "./attention-summary";
 import {siteDateTimeFormat} from "../../i18n";
 import {MachineFleetSummary} from "./fleet-summary";
-import { MachineListMonitor } from "./list-monitor";
+import { MachineListMonitor, monitorAnchor } from "./list-monitor";
 import {
   Select,
   SelectTrigger,
@@ -85,6 +86,11 @@ export function MachineLibrary() {
   const now = useMachineClock();
   const { id: selected } = useParams();
   const navigate = useNavigate();
+  const selectMonitor = (id: string) => {
+    const next = new URLSearchParams(search);
+    next.set("monitor", id);
+    void navigate({ search: "?" + next.toString(), hash: "#" + monitorAnchor });
+  };
   const setSelected = (id: string | null) =>
     navigate(id ? "/machines/" + id : "/machines");
   const query = useCircleQuery(
@@ -92,6 +98,7 @@ export function MachineLibrary() {
     machinesResponseSchema,
     cursor,
   );
+  const noServers = !!query.data && !query.data.items.length && !filtered && !cursor;
   const number = new Intl.NumberFormat(i18n.language);
   const date = siteDateTimeFormat(i18n.language, {
     dateStyle: "medium",
@@ -113,30 +120,32 @@ export function MachineLibrary() {
         description={t("machines.hint")}
         action={
           <div className="flex gap-2">
-            <Button
+            {!noServers && <Button
               variant="outline"
               disabled={query.isFetching}
               onClick={() => void query.refetch()}
             >
-              {t("machines.refresh")}
-            </Button>
+              <RefreshCw aria-hidden />
+              {t("machineFilters.refreshList")}
+            </Button>}
             <Button disabled={budgetFull} onClick={() => setCreating(true)}>
+              <Plus aria-hidden />
               {t("machines.create")}
             </Button>
           </div>
         }
       />
       <AgentCapacityNotice onFull={setBudgetFull} />
-      <MachineFleetSummary />
+      {!noServers && <MachineFleetSummary />}
       <section className="panel resource-list">
-        <form
+        {!noServers && <form
           className="mb-6 flex flex-wrap items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault();
             updateFilter("q", draft.trim());
           }}
         >
-          <div className="min-w-0 flex-1 space-y-2">
+          <div className="grid min-w-0 flex-1 gap-2">
             <Label htmlFor="machine-search">{t("machineFilters.search")}</Label>
             <Input
               id="machine-search"
@@ -145,7 +154,7 @@ export function MachineLibrary() {
               maxLength={80}
             />
           </div>
-          <div className="w-full space-y-2 sm:w-48">
+          <div className="grid w-full gap-2 sm:w-48">
             <Label htmlFor="machine-connection">
               {t("machines.connection")}
             </Label>
@@ -177,6 +186,7 @@ export function MachineLibrary() {
             </Select>
           </div>
           <Button type="submit" variant="outline">
+            <Search aria-hidden />
             {t("machineFilters.apply")}
           </Button>
           {filtered && (
@@ -196,7 +206,7 @@ export function MachineLibrary() {
               {t("machineFilters.clear")}
             </Button>
           )}
-        </form>
+        </form>}
         <QueryView query={query}>
           {!query.isError &&
             (query.data?.items.length ? (
@@ -234,14 +244,9 @@ export function MachineLibrary() {
                           aria-label={t("machineListMonitor.open", {
                             name: machine.name,
                           })}
-                          onClick={() =>
-                            setSearch((previous) => {
-                              const next = new URLSearchParams(previous);
-                              next.set("monitor", machine.id);
-                              return next;
-                            })
-                          }
+                          onClick={() => selectMonitor(machine.id)}
                         >
+                          <Activity aria-hidden className="text-info" />
                           {t("machineDetail.monitoring")}
                         </Button></div>
                       </TableCell>
@@ -365,6 +370,7 @@ export function MachineLibrary() {
         )}
       </section>
       <MachineListMonitor
+        choose={selectMonitor}
         fallbackId={query.isError ? undefined : query.data?.items[0]?.id}
       />
     </>

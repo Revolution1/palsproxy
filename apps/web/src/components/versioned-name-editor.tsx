@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   okSchema,
@@ -27,7 +28,7 @@ export function VersionedNameEditor({
   field?: "name" | "site_name";
   path: string;
   method?: string;
-  label: string;
+  label: ReactNode;
   inputId: string;
   submitLabel: string;
 }) {

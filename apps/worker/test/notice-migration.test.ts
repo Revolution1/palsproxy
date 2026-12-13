@@ -6,7 +6,7 @@ import { migrationStatements } from "./fixtures/migration-statements.ts";
 
 test("0092 preserves populated operation receipts and permits notices", async (t) => {
   const f = await circleFixture(t, { runtime: true });
-  await f.createKey("alice", ["members:read"]);
+  await f.createKey("alice");
   const snapshot = () => f.db.prepare("SELECT * FROM operation_receipts ORDER BY id").all();
   const before = await snapshot();
   assert.ok(before.results.length > 0);

@@ -238,18 +238,12 @@ test("authorization revoked after visibility prevents dispatch and mismatched re
   );
 });
 
-test("challenge automation keeps write-only dispatch and read-only recovery scopes distinct", async (t) => {
+test("challenge automation permits owned recovery and rejects revoked Key dispatch", async (t) => {
   const x = await setup(t);
   const { digest } = await import("../src/services/setup.ts");
-  const policy = {
-    ...x.f.policy,
-    machines: { existing_ids: [x.machine], allow_create: false },
-    dns_connections: { existing_ids: [x.dns.id], allow_create: false },
-  };
+
   const writer = await x.f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:write"],
-    policy,
   );
   const wp = {
     ...x.p,
@@ -267,13 +261,11 @@ test("challenge automation keeps write-only dispatch and read-only recovery scop
       .state,
     "accepted",
   );
-  await assert.rejects(
-    x.service().recover(wp, x.machine, x.node.node_id, x.input.request_id),
-  );
+  assert.equal((await x.service().recover(wp, x.machine, x.node.node_id, x.input.request_id)).state, "accepted");
+  await x.f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?").bind(writer.key.id).run();
+  await assert.rejects(x.service().start(wp, x.machine, x.node.node_id, x.input.request_id));
   const reader = await x.f.createKey(
     "alice",
-    ["machines:read", "dns:read"],
-    policy,
   );
   const rp = {
     ...x.p,
@@ -281,9 +273,7 @@ test("challenge automation keeps write-only dispatch and read-only recovery scop
     key_id: reader.key.id,
     hash: await digest(reader.token),
   };
-  await assert.rejects(
-    x.service().retry(rp, x.machine, x.node.node_id, x.input.request_id),
-  );
+  assert.equal((await x.service().retry(rp, x.machine, x.node.node_id, x.input.request_id)).state, "accepted");
   x.flags.valid = true;
   assert.equal(
     (

@@ -2,40 +2,22 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import {
   z,
-  sourceAliasSchema,
-  sourceProtocolSchema,
-  recipeParameterValuesSchema,
+  recipeContextSchema,
   recipeParameterDefinitionsSchema,
   resolveRecipeParameters,
 } from "@palsproxy/contracts";
 import { RecipeError, type RecipeInputNode } from "../src/recipe.ts";
-const fixtureSchema = z
-  .object({
-    sdkVersion: z.literal("1"),
-    target: z.literal("clash-meta"),
-    parameterDefinitions: recipeParameterDefinitionsSchema.optional(),
-    params: recipeParameterValuesSchema.optional(),
-    nodes: z
-      .array(
-        z
-          .object({
-            ref: z.string().refine((value) => {
-              const parts = value.split(":");
-              return (
-                parts.length === 2 &&
-                parts.every((part) => z.uuid().safeParse(part).success)
-              );
-            }),
-            source_alias: sourceAliasSchema.optional(),
-            name: z.string().min(1).max(80),
-            protocol: sourceProtocolSchema,
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(1000),
-  })
-  .strict()
+const localNode = recipeContextSchema.shape.nodes.element.extend({
+  ref: z.string().refine((value) => {
+    const parts = value.split(":");
+    return parts.length === 2 && parts.every((part) => z.uuid().safeParse(part).success);
+  }),
+  name: z.string().min(1).max(80),
+});
+const fixtureSchema = recipeContextSchema.extend({
+  parameterDefinitions: recipeParameterDefinitionsSchema.optional(),
+  nodes: z.array(localNode).min(1).max(1000),
+})
   .superRefine((value, ctx) => {
     const sources = new Map<string, string | undefined>();
     const aliases = new Map<string, string>();
@@ -97,12 +79,13 @@ export function localContextNodes(
   )
     throw new RecipeError("invalid_local_context");
   const nodes: RecipeInputNode[] = parsed.data.nodes.map((item) => {
-    const [source_id, node_id] = item.ref.toLowerCase().split(":");
+    const { ref, name, protocol, ...metadata } = item;
+    const [source_id, node_id] = ref.toLowerCase().split(":");
     return {
       source_id,
       node_id,
-      ...(item.source_alias ? { source_alias: item.source_alias } : {}),
-      node: { name: item.name, protocol: item.protocol },
+      ...metadata,
+      node: { name, protocol },
     };
   });
 

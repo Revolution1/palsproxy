@@ -187,12 +187,6 @@ test("only unsubmitted operations can cancel after configuration changes; stale 
   assert.equal((await repo.operation(p, op.id)).state, "cancelled");
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [b.machine], allow_create: false },
-      dns_connections: { existing_ids: [connection.id], allow_create: false },
-    },
   );
   const kp = { ...p, kind: "key" as const, hash: await digest(key.token) };
   const next = await repo.prepare(kp, b.machine, b.node.node_id, b.preview.id);
@@ -206,7 +200,7 @@ test("only unsubmitted operations can cancel after configuration changes; stale 
   });
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.dns_connections.existing_ids',json('[]')) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(kp.hash)
     .run();
@@ -533,13 +527,10 @@ test("node archival checks current DNS impact and cannot strand a pending operat
   assert.equal(initial.retained_dns_records, 0);
   assert.equal(initial.dns_operation_pending, false);
   assert.equal((await f.request(base + "/archive-impact", "bob")).status, 404);
-  const key = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal(
     (await f.request(base + "/archive-impact", key.token)).status,
-    404,
+    200,
   );
   const op = await repo.prepare(p, a.machine, a.node.node_id, a.preview.id);
   const { NodeConfigRepository } =
@@ -664,6 +655,8 @@ test("archiving detaches an active binding and preserves readable immutable DNS 
       "can_archive",
       "dns_operation_pending",
       "retained_dns_records",
+      "affected_members",
+      "affected_member_count",
     ].sort(),
   );
   const headers = { "If-Match": `"${impact.machine_revision}"` };
@@ -711,20 +704,12 @@ test("archiving detaches an active binding and preserves readable immutable DNS 
   assert.equal(binding.latest_detached.records.length, 1);
   assert.equal(binding.latest_detached.records[0].address, "192.0.2.1");
   assert.equal((await f.request(base + "/dns-binding", "bob")).status, 404);
-  const noGrant = await f.createKey("alice", ["machines:read", "dns:read"], {
-    ...f.policy,
-    machines: { existing_ids: [a.machine], allow_create: false },
-    dns_connections: { existing_ids: [], allow_create: false },
-  });
+  const noGrant = await f.createKey("alice");
   assert.equal(
     (await f.request(base + "/dns-binding", noGrant.token)).status,
-    404,
+    200,
   );
-  const readKey = await f.createKey("alice", ["machines:read", "dns:read"], {
-    ...f.policy,
-    machines: { existing_ids: [a.machine], allow_create: false },
-    dns_connections: { existing_ids: [op.connection_id], allow_create: false },
-  });
+  const readKey = await f.createKey("alice");
   assert.equal(
     (await f.request(base + "/dns-binding", readKey.token)).status,
     200,
@@ -885,13 +870,7 @@ test("manual detach is atomic, scoped, retryable and cannot detach a newer bindi
   );
   assert.equal((await f.request(path, "alice", "POST", input)).status, 400);
   const limited = await f.createKey(
-    "alice",
-    ["machines:read", "machines:write", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [a.machine], allow_create: false },
-      dns_connections: { existing_ids: [], allow_create: false },
-    },
+    "owner",
   );
   assert.equal(
     (await f.request(path, limited.token, "POST", input, headers)).status,
@@ -899,12 +878,6 @@ test("manual detach is atomic, scoped, retryable and cannot detach a newer bindi
   );
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:read", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [a.machine], allow_create: false },
-      dns_connections: { existing_ids: [connection.id], allow_create: false },
-    },
   );
   // Local detachment does not require a still-valid provider credential.
   await new DNSConnectionsService(f.env, p).rotate(
@@ -979,13 +952,13 @@ test("manual detach is atomic, scoped, retryable and cannot detach a newer bindi
   );
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.dns_connections.existing_ids',json('[]')) WHERE id=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?",
     )
     .bind(key.key.id)
     .run();
   assert.equal(
     (await f.request(path, key.token, "POST", input, headers)).status,
-    409,
+    401,
   );
   const spec = await (await f.request("/openapi.json", "alice")).json();
   const route =
@@ -1079,24 +1052,13 @@ test("binding mutation previews persist exact owned intent and reject changed au
   );
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [a.machine], allow_create: false },
-      dns_connections: { existing_ids: [], allow_create: false },
-    },
   );
   const kp = { ...p, kind: "key" as const, hash: await digest(key.token) };
-  await assert.rejects(
-    () =>
-      new DNSMutationPreviewsService(f.env, kp, service.provider).preview(
-        a.machine,
-        a.node.node_id,
-        input,
-      ),
-    { code: "revision_conflict" },
+  const keyed = await new DNSMutationPreviewsService(f.env, kp, service.provider).preview(
+    a.machine, a.node.node_id, input,
   );
-  assert.equal(reads, 1);
+  assert.equal(keyed.state, "changes");
+  assert.equal(reads, 2);
   await assert.rejects(
     () =>
       service.repo.saveMutation(p, a.machine, a.node.node_id, input as any, {

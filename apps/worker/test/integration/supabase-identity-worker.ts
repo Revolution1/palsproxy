@@ -355,11 +355,8 @@ test(
       assert.equal(r.status, 200);
       const keyInput = {
         name: "Cloud governance key",
-        scopes: ["site:manage"],
-        resource_policy: {
-          groups: { existing_ids: [], allow_create: false },
-          members: { existing_ids: [] },
-        },
+
+
         expires_in_days: 1,
       };
       const keyHeaders = {

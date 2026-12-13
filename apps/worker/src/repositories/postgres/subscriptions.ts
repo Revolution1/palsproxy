@@ -64,6 +64,8 @@ export const receiptSchema = z.object({
 });
 export type SubscriptionAction =
   | "subscription_source_updates"
+  | "subscription_recipe_targets"
+  | "subscription_apply_recipe"
   | "generation_request"
   | "generation_request_receipt"
   | "generation_request_clean"
@@ -87,7 +89,6 @@ export type SubscriptionAction =
   | "subscription_create"
   | "subscription_update"
   | "subscription_remove"
-  | "subscription_record"
   | "subscription_status"
   | "subscription_rotate"
   | "subscription_assert_link"
@@ -122,7 +123,9 @@ export class PgSubscriptions implements SubscriptionStore {
           async (tx) =>
             (
               await tx.first<{ result: unknown }>(
-                action === "subscription_source_updates"
+                action === "subscription_apply_recipe" || action === "subscription_recipe_targets"
+                  ? "SELECT subscription_apply_recipe_v1($1,$2::jsonb,$3) AS result"
+                  : action === "subscription_source_updates"
                   ? "SELECT subscription_source_updates_v1($1,$2::jsonb,$3) AS result"
                   : action.startsWith("generation_request")
                     ? "SELECT subscription_generation_request_v1($1,$2::jsonb,$3) AS result"
@@ -222,48 +225,28 @@ export class PgSubscriptions implements SubscriptionStore {
       p,
     );
   };
-  update: SubscriptionStore["update"] = async (
-    p,
-    id,
-    revision,
-    input,
-    checks,
-    summary,
-    history,
-  ) => {
+  update: SubscriptionStore["update"] = async (p, id, revision, input, checks, summary, history) => {
     await this.call(
       "subscription_update",
-      {
-        id,
-        revision,
-        input,
-        checks,
-        summary,
-        history,
-        receipt: this.receipt,
-        audit_id: crypto.randomUUID(),
-      },
+      { id, revision, input, checks, summary, history, receipt: this.receipt, audit_id: crypto.randomUUID() },
       z.null(),
       p,
     );
+  };
+  applicationTargets: SubscriptionStore["applicationTargets"] = (p, application) =>
+    this.call("subscription_recipe_targets", { application }, z.array(rowSchema.pick({
+      id: true, name: true, status: true, revision: true,
+    })), p);
+  applyRecipe: SubscriptionStore["applyRecipe"] = async (p, application, changes) => {
+    await this.call("subscription_apply_recipe", {
+      application,
+      changes: changes.map((change) => ({ ...change, audit_id: crypto.randomUUID() })),
+    }, z.null(), p);
   };
   remove: SubscriptionStore["remove"] = async (p, id, revision) => {
     await this.call(
       "subscription_remove",
       { id, revision, audit_id: crypto.randomUUID() },
-      z.null(),
-      p,
-    );
-  };
-  setRecord: SubscriptionStore["setRecord"] = async (
-    p,
-    id,
-    revision,
-    record,
-  ) => {
-    await this.call(
-      "subscription_record",
-      { id, revision, record, audit_id: crypto.randomUUID() },
       z.null(),
       p,
     );

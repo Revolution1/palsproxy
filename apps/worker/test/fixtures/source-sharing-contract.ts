@@ -166,18 +166,12 @@ export async function sourceSharingContract(
   assert.equal((await policies.get(source.id)).max_unique_ips, 7);
   const circle = new CircleService(env, p),
     group = await circle.createGroup("Friends", "sharing-group-create");
-  await circle.setGroupMembers(group.id, group.revision, [aliceId]);
-  const updated = (await circle.groups("")).items.find(
-    (g) => g.id === group.id,
-  )!;
   const grouped = await sharing.preview(
     source.id,
     sourceSharingProposalSchema.parse({
       sharing: {
         visibility: "groups",
-        groups: [
-          { id: group.id, revision: updated.revision, member_ids: [aliceId] },
-        ],
+        groups: [{ id: group.id }],
         excluded_member_ids: [],
       },
       distribution: null,
@@ -185,11 +179,12 @@ export async function sourceSharingContract(
   );
   await sharing.save(source.id, grouped.revision, {
     ...grouped.proposal,
-    preview_token: grouped.preview_token,
   });
+  await assert.rejects(aliceSources.get(source.id));
+  await circle.setGroupMembers(group.id, group.revision, [aliceId]);
   assert.equal((await aliceSources.get(source.id)).id, source.id);
   const stale = await sharing.inspect(source.id, grouped.proposal);
-  await circle.setGroupMembers(group.id, updated.revision, []);
+  await circle.setGroupMembers(group.id, group.revision + 1, []);
   await assert.rejects(
     sharing.repo.save(
       p,
@@ -203,23 +198,19 @@ export async function sourceSharingContract(
   await assert.rejects(aliceSources.get(source.id));
   const credentials = new CredentialService(env, p),
     keyInput = keyCreateSchema.parse({
-      name: "Share only",
-      scopes: ["sources:share"],
-      resource_policy: {
-        sources: { existing_ids: [source.id], allow_create: false },
-        groups: { existing_ids: [], allow_create: false },
-        members: { existing_ids: [] },
-      },
+      name: "Personal sharing assistant",
+
       expires_in_days: 1,
     });
-  const key = await credentials.createKey(keyInput, "sharing-only-key-create"),
+  const key = await credentials.createKey(
+      keyInput,
+      "personal-sharing-key-create",
+    ),
     kp: Principal = {
       ...p,
       kind: "key",
       key_id: key.key.id,
       hash: await digest(key.token),
-      scopes: keyInput.scopes,
-      policy: keyInput.resource_policy,
     },
     ks = new SourceSharingService(env, kp);
   const privateProposal = sourceSharingProposalSchema.parse({
@@ -231,16 +222,21 @@ export async function sourceSharingContract(
     ...keyPreview.proposal,
     preview_token: keyPreview.preview_token,
   });
-  const deniedPolicy = await policies.get(source.id);
-  await assert.rejects(
-    ks.preview(source.id, {
-      ...privateProposal,
-      distribution: {
-        revision: deniedPolicy.revision,
-        policy: { enabled: false, max_unique_ips: 9, window_seconds: 3600 },
-      },
-    }),
-  );
+  const currentPolicy = await policies.get(source.id);
+  const policyPreview = await ks.preview(source.id, {
+    ...privateProposal,
+    distribution: {
+      revision: currentPolicy.revision,
+      policy: { enabled: false, max_unique_ips: 9, window_seconds: 3600 },
+    },
+  });
+  await ks.save(source.id, policyPreview.revision, {
+    ...policyPreview.proposal,
+    preview_token: policyPreview.preview_token,
+  });
+  const savedPolicy = await policies.get(source.id);
+  assert.equal(savedPolicy.revision, currentPolicy.revision + 1);
+  assert.equal(savedPolicy.max_unique_ips, 9);
   const beforeRevoke = await ks.preview(source.id, privateProposal);
   await credentials.revokeKey(key.key.id);
   await assert.rejects(

@@ -40,6 +40,24 @@ for (const lang of ["zh-CN", "en"])
       .waitFor();
     await page.getByText("alice", { exact: true }).waitFor();
     await activateWithKeyboard(
+      page.getByRole("button", {
+        name: lang === "en" ? "Filter by member" : "按成员筛选",
+        exact: true,
+      }),
+    );
+    const picker = page.getByRole("dialog");
+    await picker.getByRole("textbox", {
+      name: lang === "en" ? "Search nicknames" : "搜索昵称",
+    }).fill("alice");
+    await activateWithKeyboard(picker.getByRole("button", { name: /alice/ }));
+    assert.equal(new URLSearchParams(page.url().split("?")[1]).get("actor_id"), f.ids.alice);
+    await activateWithKeyboard(
+      page.getByRole("button", {
+        name: lang === "en" ? "Clear member filter" : "清除成员筛选",
+        exact: true,
+      }),
+    );
+    await activateWithKeyboard(
       page
         .getByRole("button", {
           name: lang === "en" ? "Filter by actor" : "只看此操作人",
@@ -49,7 +67,7 @@ for (const lang of ["zh-CN", "en"])
     );
     assert.ok(page.url().includes("actor_id="));
     await page.reload();
-    await page.getByText("alice", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "alice", exact: true }).waitFor();
     await page.screenshot({
       path: resolve(
         process.env.PALSPROXY_SCREENSHOT_DIR || "/tmp",

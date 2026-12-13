@@ -23,12 +23,11 @@ import { limbSum, batchDeltaJSON } from "./machine-usage.ts";
 /** One authorized snapshot across the directory; no UI cursor or per-server requests. */
 export class MachineFleetRepository extends CircleRepository {
   async read(p: Principal, now = new Date()) {
-    if (p.kind === "key" && !p.scopes?.includes("machines:read"))
-      throw new AppError("forbidden", 403, "服务器读取权限不足。");
+
     const observed = now.toISOString(),
       month = observed.slice(0, 7) + "-01T00:00:00.000Z";
-    const authorized = `WITH authorized AS (SELECT m.* FROM machine_runtime m WHERE m.owner_id=? ${p.kind === "key" ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:read') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))" : ""})`;
-    const args = p.kind === "key" ? [p.id, p.hash] : [p.id];
+    const authorized = `WITH authorized AS (SELECT m.* FROM machine_runtime m WHERE m.owner_id=? )`;
+    const args = [p.id];
     const results = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(

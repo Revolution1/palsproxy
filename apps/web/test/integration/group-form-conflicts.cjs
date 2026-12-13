@@ -142,7 +142,7 @@ const { randomUUID } = require("node:crypto");
       .click();
     await page
       .getByRole("alertdialog")
-      .getByRole("button", { name: "确认操作", exact: true })
+      .getByRole("button", { name: "检查后保留草稿", exact: true })
       .click();
     pending = page.waitForResponse(
       (r) =>

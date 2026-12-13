@@ -1,3 +1,4 @@
+import { CircleMinus, CirclePlus } from "lucide-react";
 import { ApiError } from "../../lib/api";
 import { useGroupChangePreview } from "./use-group-change-preview";
 import { ScrollArea } from "../../components/ui/scroll-area";
@@ -122,10 +123,12 @@ export function GroupChangeConfirm({
                       {source.name}
                     </h3>
                     <dl className="m-0! grid grid-cols-2 gap-2 text-sm">
-                      {(["gained", "lost", "retained", "pending"] as const).map(
+                      {(["gained", "lost", "retained"] as const).map(
                         (kind) => (
                           <div key={kind}>
-                            <dt className="text-muted-foreground">
+                            <dt className="flex items-center gap-1.5 text-muted-foreground">
+                              {kind === "gained" && <CirclePlus className="size-3.5" aria-hidden="true" />}
+                              {kind === "lost" && <CircleMinus className="size-3.5 text-destructive" aria-hidden="true" />}
                               {t("circle.groupImpact_" + kind)}
                             </dt>
                             <dd className="m-0! font-medium">

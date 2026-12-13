@@ -24,7 +24,7 @@ dnsConnectionRoutes.get("/dns-connections", async (c) =>
   c.json(
     await new DNSConnectionsService(
       c.env,
-      await businessPrincipal(c, "dns:read"),
+      await businessPrincipal(c, "authenticated"),
     ).list(c.req.query("cursor") ?? ""),
   ),
 );
@@ -32,7 +32,7 @@ dnsConnectionRoutes.get("/dns-connections/:id", async (c) =>
   c.json(
     await new DNSConnectionsService(
       c.env,
-      await businessPrincipal(c, "dns:read"),
+      await businessPrincipal(c, "authenticated"),
     ).read(id(c)),
   ),
 );
@@ -48,7 +48,7 @@ dnsConnectionRoutes.post(
     c.json(
       await new DNSConnectionsService(
         c.env,
-        await businessPrincipal(c, "dns:write"),
+        await businessPrincipal(c, "authenticated"),
       ).create(
         await body(c, dnsConnectionCreateSchema),
         c.req.header("Idempotency-Key"),
@@ -60,7 +60,7 @@ dnsConnectionRoutes.put("/dns-connections/:id/credential", async (c) =>
   c.json(
     await new DNSConnectionsService(
       c.env,
-      await businessPrincipal(c, "dns:write"),
+      await businessPrincipal(c, "authenticated"),
     ).rotate(
       id(c),
       revision(c),
@@ -74,7 +74,7 @@ dnsConnectionRoutes.post("/dns-connections/:id/revoke", async (c) => {
   return c.json(
     await new DNSConnectionsService(
       c.env,
-      await businessPrincipal(c, "dns:write"),
+      await businessPrincipal(c, "authenticated"),
     ).revoke(id(c), revision(c), c.req.header("Idempotency-Key")),
   );
 });

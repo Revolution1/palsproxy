@@ -1,3 +1,4 @@
+import { UpstreamUsage } from "../source-library/upstream-usage";
 import { matchesNodeSelector } from "@palsproxy/subscriptions/selection";
 import { useTranslation } from "react-i18next";
 import { useCircleQuery } from "../circle/hooks";
@@ -52,6 +53,7 @@ export function SourceSummary({
               ))}
           </ul>
         )}
+        {compact && query.data?.kind === "subscription_url" && <div className="mt-3 border-t pt-3"><UpstreamUsage source={query.data} /></div>}
         </>}
       </QueryView>
     </li>

@@ -75,7 +75,7 @@ test("overview and task attention filters share time windows and states", async 
   assert.equal(overview.operation_attention.items[0].id, unknown);
   assert.equal(overview.operation_attention.items[0].state, "unknown");
   assert.ok(!JSON.stringify(overview).includes("SECRET"));
-  const key = await f.createKey("owner", ["site:manage"]);
+  const key = await f.createKey("owner");
   for (const kind of ["sync", "generation", "script"]) {
     const response = await f.request(
       "/admin/operations?state=attention&kind=" + kind,
@@ -119,11 +119,11 @@ test("overview and task attention filters share time windows and states", async 
   );
   assert.equal((await f.request("/admin/overview", "alice")).status, 403);
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+    .prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?")
     .bind(key.key.id)
     .run();
   assert.equal(
     (await f.request("/admin/operations?state=attention", key.token)).status,
-    403,
+    401,
   );
 });

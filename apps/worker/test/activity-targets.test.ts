@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activitySchema, keyPolicySchema } from "@palsproxy/contracts";
+import { activitySchema} from "@palsproxy/contracts";
 import { circleFixture } from "./fixtures/circle.ts";
 import { digest } from "../src/services/setup.ts";
 import { ActivityService } from "../src/services/activity.ts";
@@ -30,7 +30,7 @@ async function activity(
   return activitySchema.parse(await response.json()).items;
 }
 
-test("source targets use current sharing and live Key scopes/resource selections without leaking retired names", async (t) => {
+test("source targets use current sharing and live credentials without leaking retired names", async (t) => {
   const f = await circleFixture(t);
   const source = await (
     await f.request("/sources", "alice", "POST", sourceInput)
@@ -48,20 +48,8 @@ test("source targets use current sharing and live Key scopes/resource selections
     (await activity(f)).find((row) => row.id === first.id)!.target?.name,
     "Current route name",
   );
-  const policy = {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-  };
-  const narrow = await f.createKey("alice", ["activity:read"], policy);
-  assert.equal(
-    (await activity(f, narrow.token)).find((row) => row.id === first.id)!
-      .target,
-    null,
-  );
   const key = await f.createKey(
     "alice",
-    ["activity:read", "sources:read"],
-    policy,
   );
   assert.equal(
     (await activity(f, key.token)).find((row) => row.id === first.id)!.target
@@ -74,37 +62,11 @@ test("source targets use current sharing and live Key scopes/resource selections
     kind: "key" as const,
     hash: await digest(key.token),
     created_at: 1,
-    scopes: ["activity:read" as const, "sources:read" as const],
-    policy: keyPolicySchema.parse(policy),
+
+    key_id: key.key.id,
   };
-  await f.db
-    .prepare("UPDATE api_keys SET resource_policy=? WHERE token_hash=?")
-    .bind(
-      JSON.stringify({
-        ...policy,
-        sources: { existing_ids: [], allow_create: false },
-      }),
-      p.hash,
-    )
-    .run();
-  assert.equal(
-    (await new ActivityService(f.env, p).list({})).items.find(
-      (row) => row.id === first.id,
-    )!.target,
-    null,
-  );
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=?,scopes=? WHERE token_hash=?",
-    )
-    .bind(JSON.stringify(policy), JSON.stringify(["activity:read"]), p.hash)
-    .run();
-  assert.equal(
-    (await new ActivityService(f.env, p).list({})).items.find(
-      (row) => row.id === first.id,
-    )!.target,
-    null,
-  );
+  await f.db.prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?").bind(key.key.id).run();
+  await assert.rejects(new ActivityService(f.env, p).list({}), { code: "forbidden" });
   await f.db
     .prepare(
       "INSERT INTO audit_events(id,actor_id,action,resource_id,created_at) VALUES(?,?,'source.updated',?,?)",
@@ -197,13 +159,15 @@ test("activity targets resolve subscriptions, named links, machines and fixed re
     rows.find((row) => row.resource_id === recipe)!.target?.version,
     1,
   );
-  const key = await f.createKey("alice", ["activity:read"]);
+  const key = await f.createKey("alice");
+  const keyRows = await activity(f, key.token);
+  assert.equal(keyRows.find((row) => row.resource_id === recipe)?.target?.version, 1);
   assert.equal(
-    (await activity(f, key.token))
+    keyRows
       .filter((row) =>
-        [subscription.id, machine.id, recipe].includes(row.resource_id),
+        [subscription.id, machine.id].includes(row.resource_id),
       )
-      .every((row) => row.target === null),
+      .every((row) => row.target !== null),
     true,
   );
   assert.equal(JSON.stringify(rows).includes("synthetic-activity-node"), false);
@@ -281,24 +245,14 @@ test("node targets use parent ownership while invitation and site targets retain
   assert.equal(row.target?.kind, "node");
   assert.equal(row.target?.parent_id, machineId);
   assert.equal(row.target?.name, "Travel node");
-  const key = await f.createKey("alice", ["activity:read", "machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [machineId], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal(
     (await activity(f, key.token)).find((event) => event.id === row.id)!.target
       ?.name,
     "Travel node",
   );
-  const other = await f.createKey("alice", ["activity:read", "machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [], allow_create: false },
-  });
-  assert.equal(
-    (await activity(f, other.token)).find((event) => event.id === row.id)!
-      .target,
-    null,
-  );
+  const other = await f.createKey("bob");
+  assert.equal((await activity(f, other.token)).some((event) => event.id === row.id), false);
   const inviteResponse = await f.request("/invitations", "owner", "POST", {
     email: "private-invite@example.invalid",
   });

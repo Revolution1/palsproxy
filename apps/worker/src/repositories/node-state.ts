@@ -22,13 +22,9 @@ export class NodeStateRepository extends CircleRepository {
     )
       throw new AppError("invalid_input", 400, "节点状态输入无效。");
     const guard = crypto.randomUUID();
-    const key =
-      p.kind === "key"
-        ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:write') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))"
-        : "";
     await this.write(p, paused ? "node.paused" : "node.resumed", nodeId, [
       this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM node_instances n JOIN machines m ON m.id=n.machine_id WHERE n.id=? AND n.machine_id=? AND n.archived_at IS NULL AND m.owner_id=? AND m.revision=? AND m.desired_revision<9007199254740991 AND (m.enrollment_state='paired' OR (?=1 AND m.enrollment_state='revoked')) AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)=? ${key}) THEN 1 ELSE 0 END`,
+        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM node_instances n JOIN machines m ON m.id=n.machine_id WHERE n.id=? AND n.machine_id=? AND n.archived_at IS NULL AND m.owner_id=? AND m.revision=? AND m.desired_revision<9007199254740991 AND (m.enrollment_state='paired' OR (?=1 AND m.enrollment_state='revoked')) AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)=?) THEN 1 ELSE 0 END`,
         guard,
         nodeId,
         machineId,
@@ -36,7 +32,6 @@ export class NodeStateRepository extends CircleRepository {
         machineRevision,
         paused ? 1 : 0,
         nodeRevision,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
       this.statement(

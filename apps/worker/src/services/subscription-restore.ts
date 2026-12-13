@@ -120,16 +120,7 @@ export class SubscriptionRestoreService {
     key?: string,
   ) {
     const subscriptions = new SubscriptionService(this.env, this.p);
-    subscriptions.scope("subscriptions:write");
     const current = await subscriptions.get(id);
-    const historyRepo = subscriptionHistoryStore(this.env, this.p);
-    await historyRepo.assertCurrent(
-      this.p,
-      id,
-      current.revision,
-      undefined,
-      true,
-    );
     try {
       return await idempotent(
         this.env,
@@ -173,7 +164,6 @@ export class SubscriptionRestoreService {
               409,
               "来源或处理结果已改变，请重新对比。",
             );
-          validated.checks.readSubscription = { id, revision };
           const existing = await subscriptions.owned(id);
           const response = {
             subscription_id: id,

@@ -17,7 +17,6 @@ export class SubscriptionGenerationRequest {
   async request(id: string, revision: number, key?: string) {
     const repo = subscriptionGenerationRequestStore(this.env, this.p);
     const subscriptions = new SubscriptionService(this.env, this.p);
-    subscriptions.scope("subscriptions:write");
     return idempotent(
       this.env,
       repo,

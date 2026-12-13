@@ -1,23 +1,30 @@
 import {
   recipePreviewInputSchema,
+  validationIssues,
   recipePreviewSchema,
   builtinPreviewInputSchema,
   configurationPreviewSchema,
+  type SubscriptionTarget,
+  type OutputInputs,
+  type RouteIssue,
 } from "@palsproxy/contracts";
 import { compileStoredRecipe } from "./recipe-compiler.ts";
 import {
   RecipeError,
   recipeContext,
-  prepareRecipe,
+  recipeNodeRef,
   builtinRecipe,
   recipeDiagnostics,
 } from "@palsproxy/subscriptions/recipe";
 import { RecipeService } from "./recipes.ts";
-import { SubscriptionOutput } from "./subscription-output.ts";
+import { compatibleSubscriptionNodes, SubscriptionOutput } from "./subscription-output.ts";
 import { recipePreviewStore } from "../repositories/recipe-preview-store.ts";
 import type { Bindings } from "../types.ts";
 import type { Principal } from "./principal.ts";
 import { AppError } from "./errors.ts";
+import { prepareRoutedRecipe, renderRedactedSubscription } from "@palsproxy/subscriptions/output";
+import { RenderError } from "@palsproxy/subscriptions/render";
+import { clientCompatibilityError } from "./subscription-errors.ts";
 export class RecipePreviewService {
   readonly env: Bindings;
   readonly p: Principal;
@@ -25,32 +32,69 @@ export class RecipePreviewService {
     this.env = env;
     this.p = p;
   }
+  private async prepare(inputs: OutputInputs, target: SubscriptionTarget) {
+    const prepared = await new SubscriptionOutput(this.env, this.p).prepare(inputs);
+    const compatibility = compatibleSubscriptionNodes(inputs, prepared.nodes, target);
+    const context = new Map(recipeContext(prepared.nodes).nodes.map((node) => [node.ref, node]));
+    return {
+      ...prepared,
+      originalNodes: prepared.nodes,
+      nodes: compatibility.nodes,
+      incompatible: compatibility.incompatible.map((item) => ({
+        ...context.get(recipeNodeRef(item))!,
+        ...(item.unsupported_option ? { unsupported_option: item.unsupported_option } : {}),
+      })),
+      omitted: [
+        ...prepared.omitted,
+        ...Array.from(compatibility.skipped, (source_id) => ({
+          source_id,
+          reason: "incompatible_protocol",
+        })),
+      ],
+    };
+  }
+  private validateRender(...args: Parameters<typeof renderRedactedSubscription>) {
+    try {
+      renderRedactedSubscription(...args);
+    } catch (error) {
+      const compatibility = clientCompatibilityError(error);
+      if (compatibility) throw compatibility;
+      if (error instanceof RecipeError || error instanceof RenderError)
+        throw new AppError("subscription_render_failed", 409, "当前客户端无法生成此配置。");
+      throw error;
+    }
+  }
   async builtin(raw: unknown) {
     const parsed = builtinPreviewInputSchema.safeParse(raw);
     if (!parsed.success)
       throw new AppError("invalid_input", 400, "试运行输入无效。");
-    if (this.p.kind === "key" && !this.p.scopes?.includes("sources:read"))
-      throw new AppError("forbidden", 403, "试运行需要来源读取权限。");
-    const prepared = await new SubscriptionOutput(this.env, this.p).prepare(
-      parsed.data.inputs,
-    );
-    const plan = builtinRecipe(prepared.nodes);
+    const { target } = parsed.data;
+    const prepared = await this.prepare(parsed.data.inputs, target);
+    const routeIssues: RouteIssue[] = [];
+    const builtin = builtinRecipe(prepared.nodes, prepared.originalNodes, routeIssues, prepared.purposeSources, target);
+    this.validateRender(target, prepared.nodes, builtin);
+    const { plan } = prepareRoutedRecipe(prepared.nodes, builtin);
     const response = configurationPreviewSchema.parse({
       state: "preview",
+      target,
+      incompatible: prepared.incompatible,
       nodes: recipeContext(prepared.nodes).nodes,
       groups: plan.groups,
       rules: plan.rules,
       settings: {},
       omitted: prepared.omitted,
       distribution_checked: false,
-      diagnostics: recipeDiagnostics(prepared.nodes, prepared.nodes),
+      diagnostics: {
+        ...recipeDiagnostics(prepared.nodes, prepared.nodes),
+        ...(routeIssues.length ? { upstream_routes: routeIssues } : {}),
+      },
     });
     this.checkSize(response);
     await recipePreviewStore(this.env).assertCurrent(
       this.p,
       null,
       null,
-      prepared.candidates,
+      prepared.checkedSources,
       prepared.managed,
     );
     return response;
@@ -67,8 +111,6 @@ export class RecipePreviewService {
     const parsed = recipePreviewInputSchema.safeParse(raw);
     if (!parsed.success)
       throw new AppError("invalid_input", 400, "试运行输入无效。");
-    if (this.p.kind === "key" && !this.p.scopes?.includes("sources:read"))
-      throw new AppError("forbidden", 403, "试运行需要来源读取权限。");
     const recipe = await new RecipeService(this.env, this.p).read(id, version);
     if (recipe.bundle.payload.kind === "script" && !this.env.RECIPE_RUNNER)
       throw new AppError(
@@ -82,9 +124,8 @@ export class RecipePreviewService {
           parsed.data.script.version,
         )
       : undefined;
-    const prepared = await new SubscriptionOutput(this.env, this.p).prepare(
-      parsed.data.inputs,
-    );
+    const { target } = parsed.data;
+    const prepared = await this.prepare(parsed.data.inputs, target);
     let compiled;
     try {
       compiled = await compileStoredRecipe(
@@ -102,23 +143,29 @@ export class RecipePreviewService {
           error.code === "script_busy" ? 503 : 400,
           "脚本试运行未完成。",
           error.code === "script_busy",
+          error.path.length ? validationIssues([error]) : undefined,
         );
       if (error instanceof RecipeError)
         throw new AppError(
           "invalid_recipe_template",
           400,
           "模板语义或节点引用无效。",
+          false,
+          error.path.length ? validationIssues([error]) : undefined,
         );
       throw error;
     }
-    const output = prepareRecipe(prepared.nodes, compiled.plan).nodes;
+    this.validateRender(target, prepared.nodes, compiled.plan, compiled.settings);
+    const { nodes: output, plan } = prepareRoutedRecipe(prepared.nodes, compiled.plan);
     const response = recipePreviewSchema.parse({
       recipe_id: id,
       version,
       state: "preview",
+      target,
+      incompatible: prepared.incompatible,
       nodes: recipeContext(output).nodes,
-      groups: compiled.plan.groups,
-      rules: compiled.plan.rules,
+      groups: plan.groups,
+      rules: plan.rules,
       settings: compiled.settings,
       omitted: prepared.omitted,
       distribution_checked: false,
@@ -129,7 +176,7 @@ export class RecipePreviewService {
       this.p,
       id,
       version,
-      prepared.candidates,
+      prepared.checkedSources,
       prepared.managed,
       parsed.data.script,
     );

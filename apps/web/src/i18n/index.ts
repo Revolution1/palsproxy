@@ -62,4 +62,16 @@ export function errorKey(error: unknown) {
     ? "errors." + code
     : "errors.generic";
 }
+/** Source sync records may carry the HTTP status observed at the upstream. */
+export function formatErrorCode(code: string) {
+  const status = /^source_http_([1-5]\d{2})$/.exec(code)?.[1];
+  if (!status) return i18n.t(errorKey(code));
+  let reason = "errors.source_http_error";
+  if (status === "401") reason = "sourceSync.authenticationRequired";
+  else if (status === "403") reason = "sourceSync.downloadForbidden";
+  else if (status === "429") reason = "errors.source_upstream_rate_limited";
+  else if (status === "404" || status === "410") reason = "sourceSync.urlUnavailable";
+  else if (status.startsWith("5")) reason = "sourceSync.upstreamServerError";
+  return i18n.t("sourceSync.httpStatus", { status, reason: i18n.t(reason) });
+}
 export default i18n;

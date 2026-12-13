@@ -57,11 +57,8 @@ export async function groupCatalogContract(
   });
   const input = keyCreateSchema.parse({
     name: "Group creator",
-    scopes: ["groups:read", "groups:manage"],
-    resource_policy: {
-      groups: { existing_ids: [], allow_create: true },
-      members: { existing_ids: [] },
-    },
+
+
     expires_in_days: 1,
   });
   const key = await new CredentialService(env, p).createKey(
@@ -74,35 +71,24 @@ export async function groupCatalogContract(
     hash: await digest(key.token),
     key_id: key.key.id,
     created_at: key.key.created_at,
-    scopes: input.scopes,
-    policy: input.resource_policy,
+
+
   };
   const keyed = new CircleService(env, kp);
-  assert.equal((await keyed.groups("")).items.length, 0);
+  assert.equal((await keyed.groups("")).items.length, 1);
   const group = await keyed.createGroup(
     "Key group",
     "catalog-key-group-create",
   );
-  assert.equal((await keyed.groups("")).items[0].id, group.id);
+  assert((await keyed.groups("")).items.some((item) => item.id === group.id));
   assert.deepEqual(
     await keyed.createGroup("Key group", "catalog-key-group-create"),
     group,
   );
-  if (env.PG)
-    await env.PG.transaction((tx) =>
-      tx.query("UPDATE api_keys SET scopes=$1 WHERE id=$2", [
-        JSON.stringify(["profile:write"]),
-        key.key.id,
-      ]),
-    );
-  else
-    await env
-      .DB!.prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-      .bind(JSON.stringify(["profile:write"]), key.key.id)
-      .run();
+  await new CredentialService(env, p).revokeKey(key.key.id);
   await assert.rejects(keyed.groups(""), { code: "forbidden" });
   await assert.rejects(
-    keyed.createGroup("No stale scope", "catalog-key-scope-revoked"),
+    keyed.createGroup("Revoked key", "catalog-key-revoked"),
   );
   const target = await svc.createGroup(
     "Change lifecycle",
@@ -160,18 +146,13 @@ export async function groupCatalogContract(
     snapshotId = crypto.randomUUID(),
     sharing = JSON.stringify({
       visibility: "groups",
-      groups: [{ id: target.id, member_ids: [p.id] }],
+      groups: [{ id: target.id }],
       excluded_member_ids: [],
     });
   await query(
     "INSERT INTO sources(id,owner_id,name,kind,visibility,sharing,record,snapshot_id,created_at) VALUES(?,?,'Shared source','manual','groups',?,'{}',?,?)",
     "INSERT INTO sources(id,owner_id,name,kind,visibility,sharing,record,snapshot_id,created_at) VALUES($1,$2,'Shared source','manual','groups',$3::jsonb,'{}',$4,$5)",
     [sourceId, p.id, sharing, snapshotId, new Date().toISOString()],
-  );
-  await query(
-    "INSERT INTO source_group_grants(source_id,group_id,member_id) VALUES(?,?,?)",
-    "INSERT INTO source_group_grants(source_id,group_id,member_id) VALUES($1,$2,$3)",
-    [sourceId, target.id, p.id],
   );
   const deleteProposal = { action: "delete" as const };
   const beforeDelete = await change.preview(target.id, 4, deleteProposal);

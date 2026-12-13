@@ -27,7 +27,9 @@ test("periodic source creation and settings work in Chinese desktop and English 
     };
     const screenshot = async (name: string) => {
       await page.locator("main").focus();
-      await page.locator("main").evaluate((element: HTMLElement) => element.blur());
+      await page
+        .locator("main")
+        .evaluate((element: HTMLElement) => element.blur());
       await page.evaluate(() => window.scrollTo(0, 0));
       if (process.env.PALSPROXY_SCREENSHOT_DIR)
         await page.screenshot({
@@ -45,7 +47,12 @@ test("periodic source creation and settings work in Chinese desktop and English 
       );
     };
     await page.goto(origin + "/#/sources/new");
-    await page.getByRole("button", {name: en ? "Advanced sync settings" : "高级同步设置", exact: true}).click();
+    await page
+      .getByRole("button", {
+        name: en ? "Advanced sync settings" : "高级同步设置",
+        exact: true,
+      })
+      .click();
     await page
       .getByRole("textbox", {
         name: en ? "Source name" : "来源名称",
@@ -65,6 +72,15 @@ test("periodic source creation and settings work in Chinese desktop and English 
     const id = page.url().split("#/sources/")[1];
     const current = async () =>
       (await f.request(`/sources/${id}`, "alice")).json();
+    const showSettings = async () => {
+      await page
+        .getByRole("button", {
+          name: en ? "Import settings" : "导入设置",
+          exact: true,
+        })
+        .click();
+    };
+    await showSettings();
     const section = page
       .getByRole("heading", {
         name: en ? "Import settings" : "导入设置",
@@ -106,6 +122,7 @@ test("periodic source creation and settings work in Chinese desktop and English 
       )
       .waitFor();
     await page.reload();
+    await showSettings();
     await section.waitFor();
     assert.equal((await current()).remote.refresh.interval_seconds, 3600);
     assert.equal(
@@ -119,10 +136,7 @@ test("periodic source creation and settings work in Chinese desktop and English 
     );
     await screenshot("settings");
     // Revoke a real Key delegation through the API, then recover through the UI.
-    const key = await f.createKey("alice", ["sources:write"], {
-      ...f.policy,
-      sources: { existing_ids: [id], allow_create: false },
-    });
+    const key = await f.createKey("alice");
     const revision = (await current()).revision;
     assert.equal(
       (
@@ -145,6 +159,7 @@ test("periodic source creation and settings work in Chinese desktop and English 
       200,
     );
     await page.reload();
+    await showSettings();
     const blocked = section.getByText(
       en
         ? "Periodic refresh is blocked. Check the account and source configuration, then choose an interval and save to reauthorize."
@@ -189,7 +204,13 @@ test("periodic source creation and settings work in Chinese desktop and English 
         .innerText(),
       en ? "Every 6 hours" : "每 6 小时",
     );
-    await page.waitForFunction((label: string) => Array.from(document.querySelectorAll<HTMLButtonElement>("button")).some(button => button.textContent?.trim() === label && !button.disabled), en ? "Save import settings" : "保存导入设置");
+    await page.waitForFunction(
+      (label: string) =>
+        Array.from(document.querySelectorAll<HTMLButtonElement>("button")).some(
+          (button) => button.textContent?.trim() === label && !button.disabled,
+        ),
+      en ? "Save import settings" : "保存导入设置",
+    );
     await screenshot("save-failed");
     const recovered = page.waitForResponse(
       (r: any) => r.url() === settingsURL && r.status() === 200,
@@ -215,7 +236,11 @@ test("periodic source creation and settings work in Chinese desktop and English 
     await save.click();
     assert.equal((await disabled).status(), 200);
     assert.equal((await current()).remote.refresh.status, "disabled");
-    await section.getByText(en ? "Currently refreshed manually." : "当前为手动刷新。", {exact: true}).waitFor();
+    await section
+      .getByText(en ? "Currently refreshed manually." : "当前为手动刷新。", {
+        exact: true,
+      })
+      .waitFor();
     await page.waitForLoadState("networkidle");
     assert.deepEqual(errors, []);
     await context.close();

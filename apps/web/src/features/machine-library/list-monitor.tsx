@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams, useLocation, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { machineSchema } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
@@ -7,11 +7,28 @@ import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { MachineMonitoring } from "./monitoring";
 import { MachinePicker } from "./picker";
-export function MachineListMonitor({ fallbackId }: { fallbackId?: string }) {
+export const monitorAnchor = "server-monitor";
+export function MachineListMonitor({ fallbackId, choose }: {
+  fallbackId?: string;
+  choose: (id: string) => void;
+}) {
   const { t } = useTranslation(),
-    [search, setSearch] = useSearchParams(),
+    [search] = useSearchParams(),
+    location = useLocation(),
     [open, setOpen] = useState(false);
   const id = search.get("monitor") || fallbackId;
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (location.hash !== "#" + monitorAnchor || !heading.current) return;
+    const target = heading.current;
+    const trigger = document.activeElement;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+    return () => {
+      if (trigger instanceof HTMLButtonElement && trigger.isConnected && target === document.activeElement)
+        trigger.focus();
+    };
+  }, [location.hash, location.key]);
   return (
     <section
       className="mt-6 min-w-0 space-y-4"
@@ -19,7 +36,7 @@ export function MachineListMonitor({ fallbackId }: { fallbackId?: string }) {
     >
       <div className="panel flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2>{t("machineListMonitor.title")}</h2>
+          <h2 ref={heading} id={monitorAnchor} tabIndex={-1} className="scroll-mt-24">{t("machineListMonitor.title")}</h2>
           <Button variant="outline" onClick={() => setOpen(true)}>
             {t("machineListMonitor.choose")}
           </Button>
@@ -39,11 +56,7 @@ export function MachineListMonitor({ fallbackId }: { fallbackId?: string }) {
         <MachinePicker
           close={() => setOpen(false)}
           choose={(id) => {
-            setSearch((previous) => {
-              const next = new URLSearchParams(previous);
-              next.set("monitor", id);
-              return next;
-            });
+            choose(id);
             setOpen(false);
           }}
         />

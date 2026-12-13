@@ -81,53 +81,14 @@ test("restore preview compares saved inputs under current permissions without ch
     (await f.request(preview, "alice", "POST", { apply: true })).status,
     400,
   );
-  const readonly = await f.createKey("alice", ["subscriptions:read"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [sub.id], allow_create: false },
-  });
-  assert.equal(
-    (await f.request(preview, readonly.token, "POST", {})).status,
-    403,
-  );
-  const key = await f.createKey(
-    "alice",
-    ["subscriptions:read", "sources:read"],
-    {
-      ...f.policy,
-      subscriptions: { existing_ids: [sub.id], allow_create: false },
-      sources: { existing_ids: [source.id], allow_create: false },
-    },
-  );
+  const key = await f.createKey("alice");
   assert.equal((await f.request(preview, key.token, "POST", {})).status, 200);
-  const writeKey = await f.createKey(
-    "alice",
-    ["subscriptions:read", "subscriptions:write", "sources:read"],
-    {
-      ...f.policy,
-      subscriptions: { existing_ids: [sub.id], allow_create: false },
-      sources: { existing_ids: [source.id], allow_create: false },
-    },
-  );
+  const writeKey = await f.createKey("alice");
   const validate = SubscriptionService.prototype.validate;
   let revokeId = key.key.id;
-  SubscriptionService.prototype.validate = async function (input) {
-    const result = await validate.call(this, input);
-    if (revokeId === key.key.id) {
-      await f.db
-        .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-        .bind(
-          JSON.stringify(["subscriptions:read", "subscriptions:write"]),
-          revokeId,
-        )
-        .run();
-    } else {
-      await f.db
-        .prepare(
-          "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.sources.existing_ids',json('[]')) WHERE id=?",
-        )
-        .bind(revokeId)
-        .run();
-    }
+  SubscriptionService.prototype.validate = async function (...args) {
+    const result = await validate.apply(this, args);
+    await f.db.prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?").bind(revokeId).run();
     return result;
   };
   try {

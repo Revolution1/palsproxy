@@ -30,3 +30,40 @@ for(const protocol of ['trojan','vmess','vless'])test(`${protocol} XHTTP URI pre
  else assert.throws(()=>parseSubscription('vmess://'+btoa(JSON.stringify({...wire,mode:'unknown'}))));
  }
 });
+
+test("Mihomo relative XHTTP routes retain their effective paths for upload and separate download", () => {
+ const wire={name:"XHTTP",type:"vless",uuid:crypto.randomUUID(),server:"node.example.test",port:443,tls:true,network:"xhttp",
+   "xhttp-opts":{mode:"stream-up",path:"upload","download-settings":{path:"download"}}};
+ const node=parseSubscription(stringify({proxies:[wire]})).nodes[0]!;
+ assert.equal(node.protocol,"vless");
+ assert.equal(node.xhttp_path,"/upload");
+ assert.equal(node.xhttp_extra?.downloadSettings?.xhttpSettings?.path,"/download");
+ const opts=parse(renderMihomo([{source_id:crypto.randomUUID(),node_id:crypto.randomUUID(),node}])).proxies[0]["xhttp-opts"];
+ assert.equal(opts.path,"/upload");
+ assert.equal(opts["download-settings"].path,"/download");
+ for(const path of ["//other.invalid","bad#route","bad%2","bad\\route"]) {
+   assert.throws(()=>parseSubscription(stringify({proxies:[{...wire,"xhttp-opts":{path}}]})));
+ }
+});
+
+test("Mihomo split XHTTP preserves the download TLS fingerprint and verification policy", () => {
+  const proxy = {
+    name: "Split TLS", type: "vless", uuid: crypto.randomUUID(), server: "node.example.test",
+    port: 443, tls: true, network: "xhttp", "client-fingerprint": "firefox", "skip-cert-verify": true,
+    "ech-opts": {enable: true, "query-server-name":"lookup.example.test"},
+  };
+  function project(download: Record<string, unknown>) {
+    const wire = {...proxy, "xhttp-opts":{mode:"stream-up", "download-settings":download}};
+    const node = parseSubscription(stringify({proxies:[wire]})).nodes[0]!;
+    return parse(renderMihomo([{source_id:crypto.randomUUID(), node_id:crypto.randomUUID(), node}])).proxies[0];
+  }
+  const retained = project({"skip-cert-verify": false});
+  assert.deepEqual(retained["ech-opts"], proxy["ech-opts"]);
+  assert.equal(retained["skip-cert-verify"], true);
+  const down = retained["xhttp-opts"]["download-settings"];
+  assert.equal(down["skip-cert-verify"], false);
+  assert.equal(down["client-fingerprint"], "firefox");
+  assert(!("ech-opts" in down));
+  assert.equal(project({"skip-cert-verify": false, "client-fingerprint": ""})["xhttp-opts"]["download-settings"]["client-fingerprint"], "");
+  assert.throws(() => project({}), {code:"source_unsupported_node"});
+});

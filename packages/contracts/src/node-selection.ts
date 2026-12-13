@@ -26,7 +26,7 @@ export const nodeSelectorSchema = z.discriminatedUnion("mode", [
       name_contains: z.string().trim().max(80).default(""),
       protocols: z
         .array(sourceProtocolSchema)
-        .max(2)
+        .max(sourceProtocolSchema.options.length)
         .refine((values) => new Set(values).size === values.length)
         .default([]),
     })

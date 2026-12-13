@@ -8,7 +8,6 @@ import { RecipePreviewService } from "../src/services/recipe-preview.ts";
 import { RecipePreviewRepository } from "../src/repositories/recipe-preview.ts";
 import { SubscriptionOutput } from "../src/services/subscription-output.ts";
 import type { Principal } from "../src/services/principal.ts";
-import { keyPolicySchema } from "@palsproxy/contracts";
 async function fixture(t: Parameters<typeof circleFixture>[0]) {
   const f = await circleFixture(t),
     p: Principal = {
@@ -81,8 +80,8 @@ test("real-source template preview is redacted, has no distribution side effects
   const operation =
     api.paths["/api/v1/recipes/{id}/versions/{version}/preview"].post;
   assert(operation.requestBody);
-  assert.equal(operation["x-required-scope"], "recipes:read");
-  assert(operation["x-additional-scope-conditions"]["sources:read"]);
+  assert.equal(operation["x-required-scope"], undefined);
+  assert.equal(operation["x-additional-scope-conditions"], undefined);
   assert.equal(preview.nodes.length, 1);
   assert.equal(preview.nodes[0].name, "Safe name");
   assert.equal(preview.distribution_checked, false);
@@ -139,25 +138,15 @@ test("real-source template preview is redacted, has no distribution side effects
     { code: "recipe_execution_unavailable" },
   );
 });
-test("preview checks both current recipe and source grants after preparation, including source scope revocation", async (t) => {
+test("preview checks both current recipe and source grants after preparation, including credential revocation", async (t) => {
   const f = await fixture(t),
-    key = await f.createKey("alice", ["recipes:read", "sources:read"], {
-      ...f.policy,
-      recipes: { existing_ids: [f.recipe.id], allow_create: false },
-      sources: { existing_ids: [f.source.id], allow_create: false },
-    });
+    key = await f.createKey("alice");
   const p: Principal = {
     id: f.ids.alice,
     role: "member",
     kind: "key",
     hash: await digest(key.token),
     key_id: key.key.id,
-    scopes: ["recipes:read", "sources:read"],
-    policy: keyPolicySchema.parse({
-      ...f.policy,
-      recipes: { existing_ids: [f.recipe.id], allow_create: false },
-      sources: { existing_ids: [f.source.id], allow_create: false },
-    }),
     created_at: 100,
   };
   assert.equal(
@@ -169,10 +158,7 @@ test("preview checks both current recipe and source grants after preparation, in
     1,
   );
   const prepared = await new SubscriptionOutput(f.env, p).prepare(f.inputs);
-  await f.db
-    .prepare("UPDATE api_keys SET scopes='[\"recipes:read\"]' WHERE id=?")
-    .bind(key.key.id)
-    .run();
+  await f.request("/api-keys/" + key.key.id + "/revoke", "alice", "POST", {});
   await assert.rejects(
     new RecipePreviewRepository(f.env.DB).assertCurrent(
       p,
@@ -187,7 +173,7 @@ test("preview checks both current recipe and source grants after preparation, in
     new RecipePreviewService(f.env, p).preview(f.recipe.id, 1, {
       inputs: f.inputs,
     }),
-    { code: "revision_conflict" },
+    { code: "not_found" },
   );
 });
 
@@ -284,9 +270,7 @@ test("built-in preview preserves subscription selection and aliases without cred
     { ...f.inputs[0], output_aliases: { [detail.nodes[0].id]: "My alias" } },
     { source_id: missing, required: false, selector: { mode: "all" } },
   ] };
-  const key = await f.createKey("alice", ["sources:read"], {
-    ...f.policy, sources: { existing_ids: [f.source.id, missing], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   for (const who of ["alice", key.token]) {
     const response = await f.request("/subscriptions/preview", who, "POST", input);
     assert.equal(response.status, 200);
@@ -303,12 +287,124 @@ test("built-in preview preserves subscription selection and aliases without cred
   }
   assert.notEqual((await f.request("/subscriptions/preview", "bob", "POST", { inputs: f.inputs })).status, 200);
   assert.equal((await f.request("/subscriptions/preview", "alice", "POST", { ...input, template: null })).status, 400);
-  const wrongScope = await f.createKey("alice", ["subscriptions:read"]);
-  assert.equal((await f.request("/subscriptions/preview", wrongScope.token, "POST", input)).status, 403);
+  const personal = await f.createKey("alice");
+  assert.equal((await f.request("/subscriptions/preview", personal.token, "POST", input)).status, 200);
   for (const table of ["subscriptions", "source_ip_issues"])
     assert.equal(await f.db.prepare(`SELECT count(*) AS n FROM ${table}`).first("n"), 0);
   const openapi = await (await f.request("/openapi.json")).json();
-  assert.equal(openapi.paths["/api/v1/subscriptions/preview"].post["x-required-scope"], "sources:read");
+  assert.equal(openapi.paths["/api/v1/subscriptions/preview"].post["x-required-scope"], undefined);
+});
+
+test("client trials preserve upstream groups and identify incompatible nodes", async (t) => {
+  const f = await fixture(t);
+  const update = await f.request(
+    `/sources/${f.source.id}/nodes`,
+    "alice",
+    "PUT",
+    {
+      nodes: [
+        {
+          name: "Safe name",
+          protocol: "ss",
+          server: "private.example.invalid",
+          port: 443,
+          cipher: "aes-128-gcm",
+          password: "synthetic-never-output",
+        },
+        {
+          name: "VLESS route",
+          protocol: "vless",
+          server: "other.example.invalid",
+          port: 443,
+          password: "123e4567-e89b-42d3-a456-426614174000",
+          encryption: "none",
+          security: "tls",
+          sni: "other.example.invalid",
+        },
+        {
+          name: "VLESS XHTTP",
+          protocol: "vless",
+          network: "xhttp",
+          server: "xhttp.example.invalid",
+          port: 443,
+          password: "123e4567-e89b-42d3-a456-426614174001",
+          sni: "xhttp.example.invalid",
+        },
+        {
+          name: "ECH route",
+          protocol: "trojan",
+          server: "ech.example.invalid",
+          port: 443,
+          password: "synthetic-ech-secret",
+          sni: "ech.example.invalid",
+          ech_dns: {},
+        },
+      ],
+    },
+    { "If-Match": '"1"' },
+  );
+  assert.equal(update.status, 200, await update.clone().text());
+  const current = await (await f.request(`/sources/${f.source.id}`, "alice")).json();
+  const metadata = await f.request(
+    `/sources/${f.source.id}/nodes/${current.nodes[0].id}/metadata`,
+    "alice",
+    "PUT",
+    { region: null, tags: ["altlayer-infra"] },
+    { "If-Match": `"${current.revision}"` },
+  );
+  assert.equal(metadata.status, 200, await metadata.clone().text());
+  await f.db.prepare(
+    `UPDATE source_snapshots SET safe_nodes=json_set(safe_nodes,
+      '$[0].upstream_groups',json_array('AI'), '$[1].upstream_groups',json_array('AI'),
+      '$[1].upstream_routes',json_array(json_object('hostname','special.example','purpose','ai'))) WHERE id=?`,
+  ).bind(current.snapshot_id).run();
+  const surge = await f.request("/subscriptions/preview", "alice", "POST", {
+    inputs: f.inputs,
+    target: "surge",
+  });
+  assert.equal(surge.status, 200, await surge.clone().text());
+  const result = await surge.json();
+  assert.equal(result.target, "surge");
+  assert.equal(result.nodes.length, 1);
+  assert.deepEqual(result.nodes[0].upstream_groups, ["AI"]);
+  assert.deepEqual(result.nodes[0].tags, ["altlayer-infra"]);
+  assert.equal(result.groups[1].name, "AI candidates");
+  assert.deepEqual(result.diagnostics.upstream_routes, [{ hostname: "special.example", reason: "no_eligible_candidate" }]);
+  assert.deepEqual(result.rules[0], { type: "DOMAIN", value: "special.example", policy: { kind: "builtin", name: "REJECT" } });
+  assert.deepEqual(result.incompatible.map((n: { name: string; unsupported_option?: string }) => [n.name, n.unsupported_option]), [
+    ["VLESS route", undefined], ["VLESS XHTTP", undefined], ["ECH route", "ECH"],
+  ]);
+  assert(!JSON.stringify(result).includes("synthetic-never-output"));
+  const template = await f.request(`/recipes/${f.recipe.id}/versions/1/preview`, "alice", "POST", {
+    inputs: f.inputs,
+    target: "sing-box",
+  });
+  assert.equal(template.status, 200, await template.clone().text());
+  const composed = await template.json();
+  assert.equal(composed.target, "sing-box");
+  assert.equal(composed.nodes.length, 3);
+  assert.deepEqual(composed.incompatible.map((n: { name: string; unsupported_option?: string }) => [n.name, n.unsupported_option]), [
+    ["VLESS XHTTP", "XHTTP"],
+  ]);
+  const saved = await f.request("/subscriptions", "alice", "POST", {
+    name: "Mixed formats",
+    inputs: f.inputs,
+    target: "surge",
+  });
+  assert.equal(saved.status, 201, await saved.clone().text());
+  const subscription = await saved.json();
+  const differentFormat = await f.request(
+    `/subscriptions/${subscription.id}/configuration-preview`,
+    "alice",
+    "POST",
+    { target: "sing-box" },
+  );
+  assert.equal(differentFormat.status, 200, await differentFormat.clone().text());
+  const configuration = await differentFormat.json();
+  assert.equal(JSON.parse(configuration.json).outbounds.filter((node: { type: string }) => node.type === "vless").length, 1);
+  assert.deepEqual(configuration.incompatible.map((n: { name: string; unsupported_option?: string }) => [n.name, n.unsupported_option]), [
+    ["VLESS XHTTP", "XHTTP"],
+  ]);
 });
 
 test("built-in final guards reject revoked source grants and sessions without a recipe binding", async (t) => {
@@ -321,4 +417,24 @@ test("built-in final guards reject revoked source grants and sessions without a 
   const next = await new SubscriptionOutput(f.env, f.p).prepare(f.inputs);
   await f.db.prepare("UPDATE sessions SET revoked_at=1 WHERE token_hash=?").bind(f.p.hash).run();
   await assert.rejects(repo.assertCurrent(f.p, null, null, next.candidates, next.managed), { code: "revision_conflict" });
+});
+
+test("a shared purpose still protects its destination when a subscription selection excludes the whole declaring source", async (t) => {
+  const f = await fixture(t);
+  const corp = await (await f.request("/sources", "alice", "POST", {
+    name: "Company", kind: "manual", nodes: [{ name: "Office", protocol: "trojan",
+      server: "corp.example", sni: "corp.example", port: 443, password: "fixture" }],
+  })).json();
+  const hostname = "git.corp.example";
+  const edit = { name: corp.name, sharing: corp.sharing, status: corp.status,
+    purposes: [{ name: "Company Infra", hostname, tag: "office" }] };
+  const patch = await f.request("/sources/" + corp.id, "alice", "PATCH", edit, { "If-Match": '"1"' });
+  assert.equal(patch.status, 200, await patch.clone().text());
+  const inputs = [...f.inputs, { source_id: corp.id, required: false, selector: { mode: "fixed" as const, node_ids: [crypto.randomUUID()] } }];
+  const result = await new RecipePreviewService(f.env, f.p).builtin({ inputs, target: "clash-meta" });
+  assert.equal(result.nodes.length, 1);
+  assert.deepEqual(result.rules[0], { type: "DOMAIN", value: hostname, policy: { kind: "builtin", name: "REJECT" } });
+  const output = await new SubscriptionOutput(f.env, f.p).generate(inputs, "192.0.2.1", true, undefined, undefined, undefined, "sing-box");
+  assert.deepEqual(JSON.parse(output.text).route.rules[0], { domain: [hostname], action: "reject" });
+  assert.deepEqual(output.source_ids, [f.source.id]);
 });

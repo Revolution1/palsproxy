@@ -18,7 +18,9 @@ test('managed projection isolates member credentials and uses client connection 
  const yaml=renderMihomo([a]),output=parse(yaml);
  assert.equal(output.proxies[0].password,'a'.repeat(64));
  assert.equal(output.proxies[0].sni,'tls.example.invalid');
- for(const forbidden of ['b'.repeat(64),alice,bob,input.machine_id,'local-only','0.0.0.0','8443','certificate_ref','members'])assert.equal(yaml.includes(forbidden),false);
+ // Match the listener as an address, not a substring of the private route 10.0.0.0/8.
+ assert.doesNotMatch(yaml,/(?:^|[^\d.])0\.0\.0\.0(?:$|[^\d.])/);
+ for(const forbidden of ['b'.repeat(64),alice,bob,input.machine_id,'local-only','8443','certificate_ref','members'])assert.equal(yaml.includes(forbidden),false);
  assert.equal(JSON.stringify(input),before);
  assert.equal(projectManagedNode(input,crypto.randomUUID()),null);
  input.config.members=input.config.members.filter(m=>m.member_id!==alice);

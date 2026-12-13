@@ -1,23 +1,24 @@
-import {sourceProtocolSchema} from "./protocols.ts";
+import { routeDestinationSchema } from "./node-metadata.ts";
 import { z } from "zod";
 import {
-  sourceAliasSchema,
+  subscriptionTargetSchema,
+  incompatibleOptionSchema,
   outputInputsSchema,
   subscriptionTemplateSchema,
 } from "./subscriptions.ts";
-import { recipePlanSchema, recipeNodeRefSchema } from "./recipe.ts";
+import { recipeContextSchema, recipePlanSchema, recipeNodeRefSchema } from "./recipe.ts";
 import { recipeSettingsSchema } from "./recipe-template.ts";
 import { recipeParameterValuesSchema } from "./recipe-parameters.ts";
-const previewNodeSchema = z
-  .object({
-    ref: recipeNodeRefSchema,
-    name: z.string(),
-    protocol: sourceProtocolSchema,
-    source_alias: sourceAliasSchema.optional(),
-  })
-  .strict();
+const previewNodeSchema = recipeContextSchema.shape.nodes.element;
+const routeIssueReason = z.enum(["conflicting_purposes", "conflicting_source_purposes", "no_eligible_candidate"]);
+const [exact, suffix, network] = routeDestinationSchema.options;
+const routeIssueSchema = z.union([
+  exact.extend({ reason: routeIssueReason }), suffix.extend({ reason: routeIssueReason }), network.extend({ reason: routeIssueReason }),
+]);
+export type RouteIssue = z.infer<typeof routeIssueSchema>;
 export const previewDiagnosticsSchema = z
   .object({
+    upstream_routes: z.array(routeIssueSchema).max(2000).optional(),
     candidate_count: z.number().int().min(0).max(1000),
     output_count: z.number().int().min(0).max(1000),
     removed: z.array(previewNodeSchema).max(1000),
@@ -37,6 +38,7 @@ export const previewDiagnosticsSchema = z
 export const recipePreviewInputSchema = z
   .object({
     inputs: outputInputsSchema,
+    target: subscriptionTargetSchema.default("clash-meta"),
     script: subscriptionTemplateSchema.omit({ params: true }).optional(),
     params: recipeParameterValuesSchema.optional(),
     script_params: recipeParameterValuesSchema.optional(),
@@ -51,18 +53,9 @@ export const recipePreviewSchema = z
     recipe_id: z.uuid(),
     version: z.number().int().positive(),
     state: z.literal("preview"),
-    nodes: z
-      .array(
-        z
-          .object({
-            ref: recipeNodeRefSchema,
-            name: z.string(),
-            protocol: sourceProtocolSchema,
-    source_alias: sourceAliasSchema.optional(),
-          })
-          .strict(),
-      )
-      .max(1000),
+    target: subscriptionTargetSchema,
+    nodes: z.array(previewNodeSchema).max(1000),
+    incompatible: z.array(previewNodeSchema.extend({ unsupported_option: incompatibleOptionSchema.optional() })).max(1000),
     groups: recipePlanSchema.shape.groups,
     rules: recipePlanSchema.shape.rules,
     settings: recipeSettingsSchema,
@@ -74,7 +67,7 @@ export const recipePreviewSchema = z
   })
   .strict();
 export const builtinPreviewInputSchema = z
-  .object({ inputs: outputInputsSchema })
+  .object({ inputs: outputInputsSchema, target: subscriptionTargetSchema.default("clash-meta") })
   .strict();
 export const configurationPreviewSchema = recipePreviewSchema.omit({
   recipe_id: true,

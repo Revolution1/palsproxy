@@ -78,13 +78,7 @@ export const dnsConnectionOperations = [
     authentication: "session_or_key",
   },
 ] as const;
-export const dnsConnectionScopes = {
-  listDNSConnections: "dns:read",
-  getDNSConnection: "dns:read",
-  createDNSConnection: "dns:write",
-  rotateDNSConnection: "dns:write",
-  revokeDNSConnection: "dns:write",
-} as const;
+
 export const dnsConnectionResponses = {
   listDNSConnections: "DNSConnections",
   getDNSConnection: "DNSConnection",

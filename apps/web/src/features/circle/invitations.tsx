@@ -1,3 +1,4 @@
+import { Ban, Eye } from "lucide-react";
 import { InvitationReveal } from "./invitation-reveal";
 import { useState, useContext } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +18,7 @@ import {
   TableRow,
   TableCell,
 } from "../../components/ui/table";
+import { Heading } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
 import { InvitationForm } from "../auth/account";
 import { formatDate } from "../../i18n";
@@ -51,6 +53,7 @@ export function Invitations() {
           disabled={state !== "active" || !access.data?.can_invite}
           onClick={() => setRevealing(i.id)}
         >
+          <Eye aria-hidden="true" />
           {t("inviteAdmin.reveal")}
         </Button>
       )}
@@ -67,6 +70,7 @@ export function Invitations() {
             variant="outline"
             disabled={state !== "active" || revoke.isPending}
           >
+            <Ban aria-hidden="true" />
             {t("circle.revoke")}
           </Button>
         }
@@ -75,6 +79,7 @@ export function Invitations() {
   );
   return (
     <div className="space-y-6">
+      <Heading title={t("circle.invitations")} description={t("circle.invitationListHint")} />
       <QueryView query={access}>
         {access.data?.can_invite ? (
           <InvitationForm />
@@ -85,9 +90,7 @@ export function Invitations() {
       {revealing && (
         <InvitationReveal id={revealing} close={() => setRevealing(null)} />
       )}
-      <section className="panel space-y-5">
-        <h2>{t("circle.invitations")}</h2>
-        <p>{t("circle.invitationListHint")}</p>
+      <section className="panel space-y-5" aria-label={t("circle.invitations")}>
         <Feedback error={revoke.error} />
         <QueryView query={query}>
           <div className="hidden sm:block">

@@ -1,3 +1,4 @@
+import { Radio } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { adminOverviewSchema, z } from "@palsproxy/contracts";
@@ -15,12 +16,15 @@ export function AdminSourceAttention({ summary }: { summary: Summary }) {
       aria-label={t("adminSourceAttention.title")}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2>{t("adminSourceAttention.title")}</h2>
+        <h2 className="flex items-center gap-2">
+          <Radio className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          {t("adminSourceAttention.title")}
+        </h2>
         <Button variant="outline" asChild>
           <Link to="/admin/resources?attention=any">
-            {t("adminSourceAttention.viewAll", {
-              count: formatNumber(summary.count),
-            })}
+            <span className={summary.count > 0 ? "font-semibold text-warning" : undefined}>
+              {t("adminSourceAttention.viewAll", { count: formatNumber(summary.count) })}
+            </span>
           </Link>
         </Button>
       </div>

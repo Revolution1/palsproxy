@@ -170,37 +170,19 @@ test("cross-owner account policy remains stricter without giving access to the o
     404,
   );
 });
-test("creation keys need policy scope only when a policy is supplied, and replays cannot create extra policies or reset them", async (t) => {
+test("member keys can initialize owned policies, and replays cannot create extra policies or reset them", async (t) => {
   const f = await circleFixture(t),
     resources = {
       ...f.policy,
       sources: { existing_ids: [], allow_create: true },
     };
-  const write = await f.createKey("alice", ["sources:write"], resources);
-  assert.equal(
-    (
-      await f.request("/sources", write.token, "POST", {
-        ...input,
-        distribution: policy,
-      })
-    ).status,
-    403,
-  );
-  assert.equal(
-    (
-      await f.request("/sources", write.token, "POST", {
-        ...input,
-        distribution: { ...policy, enabled: false },
-      })
-    ).status,
-    403,
-  );
+  const write = await f.createKey("alice");
   const plain = await create(f, input, write.token);
   assert.equal((await status(f, plain.id)).enabled, false);
+  const explicit = await create(f, { ...input, distribution: policy }, write.token);
+  assert.equal((await status(f, explicit.id)).enabled, true);
   const key = await f.createKey(
       "alice",
-      ["sources:write", "sources:policy"],
-      resources,
     ),
     requestKey = crypto.randomUUID();
   const body = {
@@ -238,12 +220,9 @@ test("creation keys need policy scope only when a policy is supplied, and replay
     409,
   );
 });
-test("revoking policy scope between preparation and creation rolls back source, policy, task and receipt", async (t) => {
+test("revoking the key between preparation and creation rolls back source, policy, task and receipt", async (t) => {
   const f = await circleFixture(t),
-    key = await f.createKey("alice", ["sources:write", "sources:policy"], {
-      ...f.policy,
-      sources: { existing_ids: [], allow_create: true },
-    });
+    key = await f.createKey("alice");
   const p: Principal = {
     id: f.ids.alice,
     role: "member",
@@ -251,20 +230,14 @@ test("revoking policy scope between preparation and creation rolls back source, 
     hash: await digest(key.token),
     key_id: key.key.id,
     created_at: 0,
-    scopes: ["sources:write", "sources:policy"],
-    policy: {
-      ...f.policy,
-      sources: { existing_ids: [], allow_create: true },
-      subscriptions: { existing_ids: [], allow_create: false },
-      machines: { existing_ids: [], allow_create: false },
-      recipes: { existing_ids: [], allow_create: false },
-    },
+
+
   };
   const service = new SourceService(f.env, p),
     original = service.repo.create.bind(service.repo);
   service.repo.create = async (...args) => {
     await f.db
-      .prepare("UPDATE api_keys SET scopes='[\"sources:write\"]' WHERE id=?")
+      .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
       .bind(key.key.id)
       .run();
     return original(...args);

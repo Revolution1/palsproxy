@@ -1,9 +1,17 @@
 import { mihomoXHTTPExtra, mihomoXHTTPPath } from "./xhttp-extra.ts";
 import { RenderError } from "./render-error.ts";
 import { effectiveH2Hosts } from "@palsproxy/contracts";
-import type { ManualNode } from "@palsproxy/contracts";
+import type { ManualNode, SubscriptionTarget } from "@palsproxy/contracts";
 
 type TLSNode = Extract<ManualNode, { protocol: "trojan" | "vmess" | "vless" }>;
+
+/** Connection options that cannot be represented at all in this target. */
+export function incompatibleNodeOption(target: SubscriptionTarget, node: ManualNode) {
+  if ("network" in node && node.network === "xhttp" && (target !== "clash-meta" || node.protocol !== "vless"))
+    return "XHTTP";
+  if (target === "surge" && (("ech_config_list" in node && node.ech_config_list) || ("ech_dns" in node && node.ech_dns)))
+    return "ECH";
+}
 
 /** Explicit client projections; protocol transports never pass arbitrary fields through. */
 export function mihomoTransport(node: ManualNode) {
@@ -29,7 +37,7 @@ export function mihomoTransport(node: ManualNode) {
         },
       };
     case "xhttp":
-      if (node.protocol !== "vless")
+      if (incompatibleNodeOption("clash-meta", node))
         throw new RenderError("mihomo_unsupported_transport");
       return {
         network: "xhttp",
@@ -70,6 +78,8 @@ export function mihomoTransport(node: ManualNode) {
 }
 
 export function singBoxTransport(node: TLSNode) {
+  if (incompatibleNodeOption("sing-box", node))
+    throw new RenderError("sing_box_unsupported_transport");
   switch (node.network) {
     case "h2":
       if (
@@ -86,8 +96,6 @@ export function singBoxTransport(node: TLSNode) {
             : {}),
         },
       };
-    case "xhttp":
-      throw new RenderError("sing_box_unsupported_transport");
     case "httpupgrade":
       return {
         transport: {

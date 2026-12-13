@@ -31,7 +31,6 @@ export class StorageRetentionRepository extends CircleRepository {
     try {
       const rows = await this.db.batch([
           ...this.principalGuard(p),
-          ...this.credentialScopeGuard(p, "site:manage"),
           this.statement(policySQL),
         ]),
         result = rows.at(-1)!,
@@ -76,7 +75,6 @@ export class StorageRetentionRepository extends CircleRepository {
     requireManager(p);
     const v = storageRetentionInputSchema.parse(input);
     await this.write(p, "site.storage_retention_updated", "instance", [
-      ...this.credentialScopeGuard(p, "site:manage"),
       this.statement(
         "UPDATE storage_retention_policy SET enabled=?,budget_bytes=?,high_percent=?,low_percent=?,minimum_days=?,revision=revision+1 WHERE id=1 AND revision=?",
         +v.enabled,

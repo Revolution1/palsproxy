@@ -116,7 +116,7 @@ test("local D1 backup restores encrypted templates, plugin credentials and Surge
   const activeLink = (await (
     await f.request(`/subscriptions/${subscription.id}/link`, "alice")
   ).json()) as any;
-  const key = await f.createKey("owner", ["members:read"]);
+  const key = await f.createKey("owner");
   assert.equal(
     (await f.request(`/api-keys/${key.key.id}/revoke`, "owner", "POST", {}))
       .status,

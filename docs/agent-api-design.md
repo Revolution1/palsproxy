@@ -4,10 +4,9 @@
 
 ## 当前实现与调用入口
 
-截至 2026-11-02，真实接口已覆盖初始化、认证、圈子/成员/分组、受限 API Key、来源与分发策略、个人订阅、模板/隔离脚本、服务器/节点和监控。先读取实例的 /api/v1/capabilities 与 /api/v1/openapi.json，再按 [产品 skill](../skills/palsproxy/SKILL.md) 操作。认证配置见 [authentication](authentication.md)，来源与订阅分别见 [来源库](source-library.md) 和 [订阅管理](subscriptions.md)。
+成员的 API Key 继承本人当前业务权限。服务端按每次操作检查 Key 有效性、成员状态、角色、资源所有权和分享授权。密钥管理等要求近期登录的动作使用本人会话。[产品规则](product-rules.md)
 
-普通流程为选择来源、一次创建或更新 /subscriptions、按授权读取订阅链接。上传代码和试运行是独立动作，应用时明确绑定版本。以下规划中的 pools/profiles/builds/releases/endpoints、operations 与 Key 自轮换等名称保留作为设计背景；实际请求路径、scope 和重试方式以当前 OpenAPI 为准。调用者不得根据规划表假定接口存在。
-
+先读取实例的 `/api/v1/capabilities` 与 `/api/v1/openapi.json`。普通成员选择来源后一次保存订阅，再按客户端格式领取链接。上传代码、隔离试运行和显式应用是独立动作。实际操作见[产品 skill](../skills/palsproxy/SKILL.md)。
 
 初始化使用部署者配置的 SETUP_SECRET（32–256 字符），同源网页或 CLI 发送 Bearer header 和 Idempotency-Key，body 为 siteName/ownerName/ownerEmail。重复同请求返回 200，新建返回 201，已初始化冲突 409；仅登记待验证所有者，不创建会话/API Key。持久化/未迁移错误 503，错误含 request_id 与下一步提示。详见 [本地实例](local-instance.md)。
 
@@ -15,38 +14,16 @@
 
 UI 与 agent 共用领域服务和 /api/v1。无仅 UI 可调用的隐藏业务接口。
 固定资源 ID、版本、分页、结构化错误与异步操作状态，让 agent 不依赖页面文本或猜测。
-OpenAPI 是接口形状唯一来源；未来由其生成 SDK/文档，CI 检查 operationId、scope、幂等规则和页面映射。
+OpenAPI 是接口形状唯一来源；未来由其生成 SDK/文档，CI 检查 operationId、授权边界、幂等规则和页面映射。
 skill 描述工作流和领域边界，不复制全部接口定义。初期 HTTP 即可；不依赖 MCP，也不以 CLI 作为必要中间层。
 
-## 认证与权限（含后续规划）
+## 身份与授权
 
-Authorization: Bearer <API_KEY>，TLS；仅显式本地开发允许 HTTP。
-密钥随机生成、服务端仅存摘要和可识别前缀，日志不记录原值；摘要校验、限流、过期和撤销在每个请求执行。
-API Key = member + scopes + resource_constraints。scopes 不授予所有权；成员的共享资源也受当前授权约束。
-机器凭证和订阅令牌不能调用管理 API，成员 API Key 不能模拟机器用量上报。
-首次 Key 由登录成员经近期认证创建；凭证轮换通过受限 rotation 操作（不能扩大权限、资源范围或有效期上限）。新旧切换窗口明确，撤销支持立即生效。
+成员的 Bearer Key 仅在签发时显示原值，服务端保存可识别前缀和摘要。每次业务请求复核凭证与当前用户权限。机器凭证用于 Agent 与控制面通信，订阅令牌用于下载配置。
 
-| Scope                                  | 能力                                                                            |
-| -------------------------------------- | ------------------------------------------------------------------------------- |
-| sources:read / write / refresh / share | 脱敏读取、创建编辑、抓取刷新、修改自有来源授权                                  |
-| sources:secrets:read                   | 读取本人拥有来源的原始秘密；不因来源共享而授予                                  |
-| pools:read / write                     | 当前可用池的读取，授权范围内的池编辑                                            |
-| recipes:read / write / share           | 配方内容与版本；分享需单独 scope                                                |
-| profiles:read / write                  | 方案和草稿管理                                                                  |
-| builds:create / read                   | 触发构建、脱敏诊断及 diff                                                       |
-| artifacts:read-sensitive               | 完整预览/产物，包含节点凭证                                                     |
-| releases:publish                       | 发布/回滚成功产物，仍检查依赖权限                                               |
-| endpoints:read-secret                  | 按需读取本人订阅入口链接；Key 本身仍只显示一次                                  |
-| endpoints:write                        | 创建、轮换、撤销订阅入口；创建/轮换返回新秘密；后续读取需 endpoints:read-secret |
-| machines:read / write / enroll         | 机器管理、配置、一次性注册令牌                                                  |
-| sources:moderate                       | 隔离异常来源，必须同时具备管理员角色；无内容读取权                              |
-| members:manage                         | 管理邀请与成员，还必须具有管理员角色                                            |
-| keys:rotate / revoke-self              | 受约束轮换或撤销当前 Key，不允许自行提权                                        |
+## 历史端点草案
 
-历史规划的任务 Key 例（当前 Key 请使用 OpenAPI 声明的 scope）：profiles:read/write、recipes:read/write、sources:read、builds:create/read，限制一个 Profile 及指定 Recipe/Source。创建资源后自动绑定到 Key 允许的所有者/父级范围；不得通过创建获得无约束全局资源访问。
-需要“生成配置并发布”时才增加 releases:publish；仅编辑算法不需要 sources:secrets:read。
-
-## 端点目录（规划）
+以下为早期规划，部分资源、动作和单独授权方式已取消。当前调用者使用上方的实例发现入口。
 
 | 域           | 路径 / 动作                                                                                                                                     |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -70,13 +70,7 @@ export const dnsOperations = [
     authentication: "session_or_key",
   },
 ] as const;
-export const dnsOperationScopes = {
-  recoverNodeDNSOperation: "machines:write",
-  confirmNodeDNS: "machines:write",
-  getNodeDNSOperation: "machines:read",
-  retryNodeDNSOperation: "machines:write",
-  cancelNodeDNSOperation: "machines:write",
-} as const;
+
 export const dnsOperationResponses = {
   recoverNodeDNSOperation: "DNSOperation",
   confirmNodeDNS: "DNSOperation",

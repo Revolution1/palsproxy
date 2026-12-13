@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
 
-test("only newly created managed sources join an opted-in creating key atomically", async (t) => {
+test("all current owner keys access managed sources; revocation prevents partial node creation", async (t) => {
   const f = await circleFixture(t);
   let port = 45000;
   const settings = () => ({
@@ -21,7 +21,7 @@ test("only newly created managed sources join an opted-in creating key atomicall
       "/machines",
       token,
       "POST",
-      { name: "Scoped machine" },
+      { name: "Managed machine" },
       { "Idempotency-Key": crypto.randomUUID() },
     );
     assert.equal(response.status, 201);
@@ -44,64 +44,26 @@ test("only newly created managed sources join an opted-in creating key atomicall
       },
     );
   }
-  for (const scenario of [
-    { write: true, create: true, readable: true },
-    { write: false, create: true, readable: false },
-    { write: true, create: false, readable: false },
-  ]) {
-    const key = await f.createKey(
-      "alice",
-      [
-        "machines:read",
-        "machines:write",
-        "sources:read",
-        ...(scenario.write ? ["sources:write" as const] : []),
-      ],
-      {
-        ...f.policy,
-        machines: { existing_ids: [], allow_create: true },
-        sources: { existing_ids: [], allow_create: scenario.create },
-      },
-    );
-    const m = await createMachine(key.token);
-    assert.equal((await addNode(m.id, key.token)).status, 201);
-    assert.equal(
-      (await f.request("/sources/" + m.id, key.token)).status,
-      scenario.readable ? 200 : 403,
-    );
-  }
-  // Adding nodes to a machine with an existing source must not grant that source.
+  const key = await f.createKey("alice");
+  const created = await createMachine(key.token);
+  assert.equal((await addNode(created.id, key.token)).status, 201);
+  assert.equal((await f.request("/sources/" + created.id, key.token)).status, 200);
+  const otherKey = await f.createKey("alice");
+  assert.equal((await f.request("/sources/" + created.id, otherKey.token)).status, 200);
+  const outsider = await f.createKey("bob");
+  assert.equal((await f.request("/sources/" + created.id, outsider.token)).status, 404);
+  assert.equal((await addNode(created.id, outsider.token, 2)).status, 409);
+  // Keys issued after source creation have the owner's same current authority.
   const existing = await createMachine("alice");
   assert.equal((await addNode(existing.id, "alice")).status, 201);
-  const later = await f.createKey(
-    "alice",
-    ["machines:write", "sources:read", "sources:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [existing.id], allow_create: false },
-      sources: { existing_ids: [], allow_create: true },
-    },
-  );
+  const later = await f.createKey("alice");
   assert.equal((await addNode(existing.id, later.token, 2)).status, 201);
-  assert.equal(
-    (await f.request("/sources/" + existing.id, later.token)).status,
-    403,
-  );
-  // A full source grant list must roll back the first node/source together.
-  const full = await f.createKey(
-    "alice",
-    ["machines:read", "machines:write", "sources:read", "sources:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [], allow_create: true },
-      sources: {
-        existing_ids: Array.from({ length: 100 }, () => crypto.randomUUID()),
-        allow_create: true,
-      },
-    },
-  );
-  const m = await createMachine(full.token);
-  assert.equal((await addNode(m.id, full.token)).status, 409);
+  assert.equal((await f.request("/sources/" + existing.id, later.token)).status, 200);
+  // Revocation must prevent both the first node and its automatic source.
+  const revoked = await f.createKey("alice");
+  const m = await createMachine(revoked.token);
+  assert.equal((await f.request("/api-keys/" + revoked.key.id + "/revoke", "alice", "POST", {})).status, 200);
+  assert.equal((await addNode(m.id, revoked.token)).status, 401);
   assert.equal(
     (await f.db
       .prepare("SELECT COUNT(*) AS n FROM sources WHERE id=?")

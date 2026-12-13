@@ -184,7 +184,6 @@ class D1Notices extends NoticesRepository {
     await this.db
       .batch([
         ...this.principalGuard(p),
-        ...this.credentialScopeGuard(p, "site:manage"),
         this.statement(
           "UPDATE operation_receipts SET response_sealed=NULL,response_json=NULL WHERE id IN(SELECT r.id FROM operation_receipts r JOIN notices n ON n.id=r.resource_id WHERE r.resource_kind='notice' AND n.created_by=? AND r.expires_at<=? AND (r.response_sealed IS NOT NULL OR r.response_json IS NOT NULL) ORDER BY r.expires_at LIMIT 64)",
           p.id,

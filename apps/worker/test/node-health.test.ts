@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {nodeHealthEvidence,type Machine,type AgentPresence,keyPolicySchema} from '@palsproxy/contracts';
+import {nodeHealthEvidence,type Machine,type AgentPresence,} from '@palsproxy/contracts';
 import {circleFixture} from './fixtures/circle.ts';
 import {sharedManagedSource} from './fixtures/managed-record.ts';
 import {NodeHealthRepository} from '../src/repositories/node-health.ts';
@@ -29,10 +29,9 @@ test('node health is owner scoped, current-key constrained and contains no conne
  const response=await f.request(path,'alice');assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');const body=await response.json();assert.equal(body.overall,'unknown');assert.equal(body.node_revision,1);assert(!JSON.stringify(body).includes('example.invalid'));assert(!('settings' in body));
  for(const actor of ['owner','bob'])assert.equal((await f.request(path,actor)).status,404);
  assert.equal((await f.request(`/machines/${crypto.randomUUID()}/nodes/${n.node_id}/health`,'alice')).status,404);
- const policy={...f.policy,machines:{existing_ids:[id],allow_create:false}},key=await f.createKey('alice',['machines:read'],policy),p={id:f.ids.alice,role:'member' as const,kind:'key' as const,created_at:100,hash:await digest(key.token),scopes:['machines:read' as const],policy:keyPolicySchema.parse(policy)},repo=new NodeHealthRepository(f.db);
+ const key=await f.createKey('alice'),p={id:f.ids.alice,role:'member' as const,kind:'key' as const,created_at:100,hash:await digest(key.token)},repo=new NodeHealthRepository(f.db);
  assert.equal((await repo.read(p,id,n.node_id)).node_id,n.node_id);
- await f.db.prepare("UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.machines.existing_ids',json('[]')) WHERE token_hash=?").bind(p.hash).run();await assert.rejects(repo.read(p,id,n.node_id),{code:'not_found'});
- await f.db.prepare('UPDATE api_keys SET resource_policy=?,scopes=\'[]\' WHERE token_hash=?').bind(JSON.stringify(policy),p.hash).run();await assert.rejects(repo.read(p,id,n.node_id),{code:'not_found'});
+ await f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?").bind(p.hash).run();await assert.rejects(repo.read(p,id,n.node_id),{code:'not_found'});
  const api=await(await f.request('/openapi.json')).json();assert.equal(api.paths['/api/v1/machines/{id}/nodes/{nodeId}/health'].get.operationId,'getNodeHealth');
 });
 

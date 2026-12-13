@@ -31,8 +31,8 @@ test("saved URL source shows background progress, retains failures, and retries 
       calls++;
       await gate;
       return new Response(
-        fail ? "unavailable" : uri,
-        { status: fail ? 422 : 200 },
+        fail ? "private upstream response" : uri,
+        { status: fail ? 403 : 200 },
       );
     },
   });
@@ -106,6 +106,18 @@ test("saved URL source shows background progress, retains failures, and retries 
         .isEnabled(),
       true,
     );
+    await page.getByText(/HTTP 403/).waitFor();
+    const failureText = await page.getByRole("main").innerText();
+    assert.ok(failureText.includes(en ? "server-side sync" : "可供服务器同步的订阅地址"));
+    assert.ok(!failureText.includes("token=synthetic"));
+    assert.ok(!failureText.includes("private upstream response"));
+    const [retry] = await Promise.all([
+      page.waitForResponse((response: { url(): string }) => response.url().endsWith("/sources/" + id + "/refresh")),
+      activateWithKeyboard(page.getByRole("button", { name: en ? "Retry sync" : "重试同步", exact: true })),
+    ]);
+    assert.equal(retry.status(), 503);
+    assert.equal((await retry.json()).error.upstream_status, 403);
+    await page.getByRole("alert").getByText(en ? "Request reference" : "请求编号", { exact: false }).waitFor();
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
         path: resolve(
@@ -115,9 +127,6 @@ test("saved URL source shows background progress, retains failures, and retries 
         fullPage: true,
       });
     fail = false;
-    // Advance the synthetic previous attempt beyond the real configured refresh interval.
-    // The production claim guard remains active and is also exercised by budget tests.
-    await f.db.prepare("UPDATE source_fetch_attempts SET attempted_at=unixepoch()-(SELECT refresh_minutes*60 FROM usage_policy WHERE id=1)-1 WHERE source_id=?").bind(id).run();
     await activateWithKeyboard(page
       .getByRole("button", {
         name: en ? "Retry sync" : "重试同步",
@@ -146,7 +155,7 @@ test("saved URL source shows background progress, retains failures, and retries 
         .prepare("SELECT COUNT(*) AS n FROM source_sync_jobs WHERE source_id=?")
         .bind(id)
         .first())!.n,
-      2,
+      3,
     );
     assert.equal(
       await page.evaluate(
@@ -169,5 +178,5 @@ test("saved URL source shows background progress, retains failures, and retries 
       });
     await assertAuditSurface(page);await context.close();
   }
-  assert.equal(calls, 4);
+  assert.equal(calls, 6);
 });

@@ -5,7 +5,7 @@ import { MachineRepository } from "../src/repositories/machines.ts";
 import { digest } from "../src/services/setup.ts";
 import { machinesResponseSchema } from "@palsproxy/contracts";
 
-test("machine reads require ownership and explicit key resources without exposing credentials", async (t) => {
+test("machine reads require current ownership for member keys without exposing credentials", async (t) => {
   const f = await circleFixture(t),
     repo = new MachineRepository(f.db);
   const p = {
@@ -37,10 +37,7 @@ test("machine reads require ownership and explicit key resources without exposin
     (await f.request("/machines?cursor=invalid", "alice", "GET")).status,
     400,
   );
-  const scoped = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [first] },
-  });
+  const scoped = await f.createKey("alice");
   const get = (path: string, token: string) =>
     f.request(path, "unknown", "GET", undefined, {
       Authorization: "Bearer " + token,
@@ -48,24 +45,18 @@ test("machine reads require ownership and explicit key resources without exposin
   assert.deepEqual(
     (await (await get("/machines", scoped.token)).json()).items.map(
       (v: { id: string }) => v.id,
-    ),
-    [first],
+    ).sort(),
+    [first, second].sort(),
   );
-  assert.equal((await get("/machines/" + second, scoped.token)).status, 404);
-  const empty = await f.createKey("alice", ["machines:read"]);
+  assert.equal((await get("/machines/" + second, scoped.token)).status, 200);
+  const empty = await f.createKey("bob");
   assert.deepEqual(await (await get("/machines", empty.token)).json(), {
     items: [],
     next_cursor: null,
   });
-  const wrong = await f.createKey("alice", ["members:read"], {
-    ...f.policy,
-    machines: { existing_ids: [first] },
-  });
-  assert.equal((await get("/machines", wrong.token)).status, 403);
-  const owner = await f.createKey("owner", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [first] },
-  });
+  const wrong = await f.createKey("bob");
+  assert.equal((await get("/machines", wrong.token)).status, 200);
+  const owner = await f.createKey("owner");
   assert.equal((await get("/machines/" + first, owner.token)).status, 404);
   await f.db.batch(
     Array.from({ length: 50 }, (_, i) =>
@@ -100,7 +91,7 @@ test("machine reads require ownership and explicit key resources without exposin
   );
   assert.equal(
     (await (await get("/machines", scoped.token)).json()).items.length,
-    1,
+    50,
   );
   await repo
     .statement("UPDATE api_keys SET revoked_at=1 WHERE id=?", scoped.key.id)

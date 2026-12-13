@@ -39,6 +39,8 @@ export function SourceImportSettings({
   });
   const command = useCircleCommand(okSchema),
     disabled = command.isPending || busy || source.status !== "active";
+  const refreshOnSave = state.form.watch("input_format") !== (source.remote?.input_format ?? "auto") ||
+    state.form.watch("upstream_headers") !== undefined;
   return (
     <section className="source-form-fields grid gap-4 rounded-lg border border-border p-4">
       <h2>{t("sourceImport.title")}</h2>
@@ -129,7 +131,7 @@ export function SourceImportSettings({
         />
         <div className="flex flex-wrap gap-2">
           <Button disabled={disabled || !state.dirty || state.stale}>
-            {t("sourceImport.save")}
+            {t(refreshOnSave ? "sourceImport.saveAndRefresh" : "sourceImport.save")}
           </Button>
           <Button
             type="button"

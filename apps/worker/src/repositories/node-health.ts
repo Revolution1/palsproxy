@@ -18,16 +18,22 @@ export class NodeHealthRepository extends CircleRepository {
     now = new Date(),
     tls?: { revision: number; required: boolean },
   ) {
-    const results = await this.db.batch([
-      ...this.principalGuard(p),
-      this.statement(
-        `SELECT m.enrollment_state,m.desired_revision,m.heartbeat,m.last_received_at,n.id AS node_id,n.protocol,n.paused,n.archived_at,(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1) AS revision,s.payload,d.observation AS dns_observation,e.node_revision AS expected_revision,e.ipv4 AS expected_ipv4,e.ipv6 AS expected_ipv6 FROM machine_runtime m JOIN node_instances n ON n.machine_id=m.id LEFT JOIN machine_presence_runtime s ON s.machine_id=m.id LEFT JOIN node_dns_observations d ON d.node_id=n.id LEFT JOIN node_dns_expectations e ON e.node_id=n.id WHERE m.id=? AND n.id=? AND m.owner_id=? ${p.kind === "key" ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:read') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))" : ""}`,
-        machineId,
-        nodeId,
-        p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
-      ),
-    ]);
+    let results;
+    try {
+      results = await this.db.batch([
+        ...this.principalGuard(p),
+        this.statement(
+          `SELECT m.enrollment_state,m.desired_revision,m.heartbeat,m.last_received_at,n.id AS node_id,n.protocol,n.paused,n.archived_at,(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1) AS revision,s.payload,d.observation AS dns_observation,e.node_revision AS expected_revision,e.ipv4 AS expected_ipv4,e.ipv6 AS expected_ipv6 FROM machine_runtime m JOIN node_instances n ON n.machine_id=m.id LEFT JOIN machine_presence_runtime s ON s.machine_id=m.id LEFT JOIN node_dns_observations d ON d.node_id=n.id LEFT JOIN node_dns_expectations e ON e.node_id=n.id WHERE m.id=? AND n.id=? AND m.owner_id=? `,
+          machineId,
+          nodeId,
+          p.id,
+        ),
+      ]);
+    } catch (error) {
+      if (String(error).includes("CHECK constraint failed"))
+        throw new AppError("not_found", 404, "节点不存在或不可访问。");
+      throw error;
+    }
     return projectNodeHealth(
       machineId,
       nodeId,

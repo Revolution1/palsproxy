@@ -149,17 +149,17 @@ test("machine usage totals retain precision across epochs, deduplicate samples a
       ...f.policy,
       machines: { existing_ids: [machine], allow_create: false },
     },
-    key = await f.createKey("alice", ["machines:read"], policy);
+    key = await f.createKey("alice");
   assert.equal((await f.request(path, key.token)).status, 200);
   assert.equal((await f.request(summaryPath, key.token)).status, 200);
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.machines.existing_ids',json('[]')) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(await digest(key.token))
     .run();
-  assert.equal((await f.request(path, key.token)).status, 404);
-  assert.equal((await f.request(summaryPath, key.token)).status, 404);
+  assert.equal((await f.request(path, key.token)).status, 401);
+  assert.equal((await f.request(summaryPath, key.token)).status, 401);
   await service.archive(machine, node.node_id, 2, { node_revision: 1 });
   const archived = machineUsageSchema.parse(
     await (await f.request(path, "alice")).json(),

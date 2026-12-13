@@ -120,7 +120,7 @@ function WorkflowStatus({
           </section>
         ) : null}
       </QueryView>
-      {query.data?.workflow && <CertificateRenewal machineId={props.machineId} nodeId={props.node.node_id} requestId={task.request_id} canEnable={w?.state==='completed'}/>}
+      {query.data?.workflow && <CertificateRenewal machineId={props.machineId} nodeId={props.node.node_id} requestId={task.request_id} canEnable={w?.state==='completed'} canResume={w?.state==='cancelled'}/>}
       {!query.isError &&
         query.data &&
         (w?.state === "completed" ||
@@ -201,6 +201,7 @@ function ApplicationFields({
           connection_revision: connection.revision,
           environment: node.certificate_environment,
           deploy: true,
+          renew_after_install: true,
         },
       });
       onClose();

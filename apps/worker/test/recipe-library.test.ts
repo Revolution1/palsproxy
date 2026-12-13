@@ -88,24 +88,8 @@ test("recipe library counts all fixed versions once per readable subscription an
   assert.equal(own.items[0].sdk_version, "1");
   assert(!JSON.stringify(own).includes("Private sub"));
   assert(!JSON.stringify(own).includes(bundle.payload.source));
-  const key = await f.createKey("alice", ["recipes:read"], {
-    ...f.policy,
-    recipes: { existing_ids: [asset.id], allow_create: false },
-    subscriptions: { existing_ids: [subs[0].id], allow_create: false },
-  });
-  assert.equal((await list(key.token)).items[0].subscription_count, null);
-  await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind(JSON.stringify(["recipes:read", "subscriptions:read"]), key.key.id)
-    .run();
-  assert.equal((await list(key.token)).items[0].subscription_count, 1);
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
-  assert.equal((await list(key.token)).items[0].subscription_count, 0);
+  const key = await f.createKey("alice");
+  assert.deepEqual(await list(key.token), own);
   assert.deepEqual((await list("bob")).items, []);
   const scriptBundle = {
     sdk_version: "1",

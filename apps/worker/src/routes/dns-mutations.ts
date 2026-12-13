@@ -21,7 +21,7 @@ dnsMutationRoutes.get(base + "/dns-mutation-preview", async (c) =>
   c.json(
     await new DNSMutationCommandsService(
       c.env,
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
     ).read(id(c), id(c, "nodeId")),
   ),
 );
@@ -29,7 +29,7 @@ dnsMutationRoutes.post(base + "/dns-mutation-preview", limit, async (c) =>
   c.json(
     await new DNSMutationCommandsService(
       c.env,
-      await businessPrincipal(c, "machines:write"),
+      await businessPrincipal(c, "authenticated"),
     ).preview(
       id(c),
       id(c, "nodeId"),
@@ -41,7 +41,7 @@ dnsMutationRoutes.post(base + "/dns-mutation", limit, async (c) =>
   c.json(
     await new DNSMutationCommandsService(
       c.env,
-      await businessPrincipal(c, "machines:write"),
+      await businessPrincipal(c, "authenticated"),
     ).confirm(
       id(c),
       id(c, "nodeId"),

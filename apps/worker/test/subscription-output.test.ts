@@ -44,7 +44,7 @@ const choose = (id: string, required = false): OutputInputs[number] => ({
   required,
   selector: { mode: "all" },
 });
-test("real encrypted sources feed generation; a full account is omitted without leaking its credentials or adding DIRECT", async (t) => {
+test("real encrypted sources feed generation; a full account is omitted without leaking its credentials or changing the proxy fallback", async (t) => {
   const f = await fixture(t),
     limited = await f.create("limited"),
     free = await f.create("free");
@@ -70,7 +70,10 @@ test("real encrypted sources feed generation; a full account is omitted without 
     "synthetic-free",
   );
   assert.ok(!second.text.includes("synthetic-limited"));
-  assert.ok(!second.text.includes("DIRECT"));
+  const routes = (text: string) => text.slice(text.indexOf("\nrules:"));
+  assert.deepEqual(routes(second.text), routes(first.text));
+  assert.match(routes(second.text), /MATCH,PalsProxy\s*$/);
+  assert.doesNotMatch(second.text, /MATCH,DIRECT/);
   assert.deepEqual(second.omitted, [
     { source_id: limited.id, reason: "ip_limit" },
   ]);

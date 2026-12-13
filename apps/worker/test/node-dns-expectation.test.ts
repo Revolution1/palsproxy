@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { nodeDNSObservation, keyPolicySchema } from "@palsproxy/contracts";
+import { nodeDNSObservation,  } from "@palsproxy/contracts";
 import { compareDNS } from "../src/domain/node-dns-comparison.ts";
 import { circleFixture } from "./fixtures/circle.ts";
 import { sharedManagedSource } from "./fixtures/managed-record.ts";
@@ -173,23 +173,20 @@ test("expected addresses are guarded, idempotent diagnostic settings independent
     ).status,
     400,
   );
-  const key = await f.createKey("alice", ["machines:read", "machines:write"], {
-      ...f.policy,
-      machines: { existing_ids: [id], allow_create: false },
-    }),
+  const key = await f.createKey("alice"),
     kp = {
       ...p,
       kind: "key" as const,
       hash: await digest(key.token),
-      scopes: ["machines:read" as const, "machines:write" as const],
-      policy: keyPolicySchema.parse({
+
+      policy: {
         ...f.policy,
         machines: { existing_ids: [id], allow_create: false },
-      }),
+      },
     };
   await f.db
     .prepare(
-      "UPDATE api_keys SET scopes='[\"machines:read\"]' WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(kp.hash)
     .run();
@@ -206,7 +203,7 @@ test("expected addresses are guarded, idempotent diagnostic settings independent
   assert.equal(
     (await f.request(path, key.token, "PUT", input, { "If-Match": '"2"' }))
       .status,
-    403,
+    401,
   );
   const writes = await Promise.all(
     ["192.0.2.2", "192.0.2.3"].map((address) =>

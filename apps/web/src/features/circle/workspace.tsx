@@ -7,6 +7,7 @@ import {
   lazy,
   Suspense,
   useState,
+  useRef,
   useEffect,
 } from "react";
 import {
@@ -18,6 +19,7 @@ import {
   NavLink,
   Link,
   useLocation,
+  useNavigationType,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -36,6 +38,7 @@ import {
   ChevronRight,
   LayoutDashboard,
   ClipboardList,
+  FolderTree,
   Network,
   Gauge,
   ShieldCheck,
@@ -128,7 +131,7 @@ const personalNav = [
   ["/subscriptions", "subscriptions.title", Layers],
   ["/sources", "sources.title", Radio],
   ["/circle", "circle.title", Users],
-  ["/notices", "notices.title", Mail],
+  ["/notices", "notices.title", Megaphone],
   ["/invitations", "circle.invitations", Mail],
   ["/recipes", "recipes.title", Code2],
   ["/machines", "machines.title", Server],
@@ -144,7 +147,7 @@ const adminNavGroups = [
     items: [
       ["/admin/users", "circle.memberAdmin", Users],
       ["/admin/invites", "circle.invitations", Mail],
-      ["/admin/groups", "circle.groups", Users],
+      ["/admin/groups", "circle.groups", FolderTree],
     ],
   },
   {
@@ -226,10 +229,15 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
       ? location.pathname === path
       : location.pathname.startsWith(path),
   );
+  const navigationType = useNavigationType();
+  const previousLocation = useRef(location);
   useEffect(() => {
     setMenu(false);
-    window.scrollTo(0, 0);
-  }, [location.pathname, location.search]);
+    const previous = previousLocation.current;
+    previousLocation.current = location;
+    const returningFromAnchor = navigationType === "POP" && previous.pathname === location.pathname && previous.hash;
+    if (!location.hash && !returningFromAnchor) window.scrollTo(0, 0);
+  }, [location, navigationType]);
   const navigation = (
     <>
       <Link className="brand" to="/subscriptions">
@@ -246,7 +254,7 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
                 end={path === "/admin"}
                 onClick={() => setMenu(false)}
               >
-                <Icon size={18} />
+                <Icon size={18} aria-hidden="true" />
                 {t(label)}
               </NavLink>
             ))}
@@ -381,7 +389,7 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
                 />
                 <Route
                   path="/automation"
-                  element={<Keys manager={manager} />}
+                  element={<Keys />}
                 />
                 <Route
                   path="/keys"

@@ -173,12 +173,11 @@ export class PgRecipes implements RecipeStore {
     p,
     id,
     versionNumber,
-    scope = "recipes:read",
   ) =>
     this.call(
       "recipe_version",
       p,
-      { id, version: versionNumber, scope },
+      { id, version: versionNumber },
       version,
     );
   list: RecipeStore["list"] = (p, cursor, kind) =>

@@ -10,7 +10,6 @@ import type { Bindings } from "../types.ts";
 import { CircleRepository } from "../repositories/circle.ts";
 import {
   requireManager,
-  resource,
   type Principal,
 } from "./principal.ts";
 import { AppError } from "./errors.ts";
@@ -43,8 +42,7 @@ export class CircleService {
     filters: ManagedMemberListFilters = {},
   ) {
     if (managed) return new MemberService(this.env,this.p).members(cursor,filters);
-    if (filters.group_id) resource(this.p, "groups", filters.group_id);
-    try{return page(await memberStore(this.env,this.p).directory(this.p, cursor, filters));}catch(error){if(String(error).includes("CHECK constraint failed"))throw new AppError("forbidden",403,"成员读取权限已改变。");throw error;}
+    return page(await memberStore(this.env, this.p).directory(this.p, cursor, filters));
   }
   managedMember(id:string){return new MemberService(this.env,this.p).managedMember(id);}
   async publicMember(id: string) {
@@ -62,8 +60,7 @@ export class CircleService {
   }
   async createGroup(name: string, requestKey?: string) {
     requireManager(this.p);
-    if (this.p.kind === "key" && !this.p.policy!.groups.allow_create)
-      throw new AppError("forbidden", 403, "密钥不能创建分组。");
+
     const repo = groupCatalogStore(this.env, this.p);
     return idempotent(
       this.env,
@@ -94,7 +91,7 @@ export class CircleService {
     input: z.infer<typeof groupUpdateSchema>,
   ) {
     requireManager(this.p);
-    resource(this.p, "groups", id);
+
     const checks = input.preview_token ? await new GroupChangeService(this.env, this.p).guard(id, revision, input) : undefined;
     return groupCatalogStore(this.env, this.p).changeGroup(this.p, id, revision, input, checks);
   }
@@ -104,7 +101,7 @@ export class CircleService {
     input: z.infer<typeof groupDeleteSchema>,
   ) {
     requireManager(this.p);
-    resource(this.p, "groups", id);
+
     let checks;
     try {
       checks = await new GroupChangeService(this.env, this.p).guard(
@@ -122,7 +119,7 @@ export class CircleService {
   }
   setGroupMembers(id: string, revision: number, memberIds: string[]) {
     requireManager(this.p);
-    resource(this.p, "groups", id);
+
     return groupCatalogStore(this.env, this.p).replaceGroupMembers(this.p, id, revision, memberIds);
   }
   keys(cursor:string){return new CredentialService(this.env,this.p).keys(cursor);}

@@ -126,12 +126,7 @@ export const certificateOrderOperations = [
     authentication: "session_or_key",
   },
 ] as const;
-export const certificateOrderScopes = {
-  getCertificateOrder: "machines:read",
-  startCertificateOrder: "machines:write",
-  recoverCertificateOrder: "machines:read",
-  retryCertificateOrder: "machines:write",
-} as const;
+
 export const certificateOrderResponses = {
   getCertificateOrder: "CertificateOrder",
   startCertificateOrder: "CertificateOrder",

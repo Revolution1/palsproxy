@@ -40,7 +40,7 @@ async function fixture(t: any) {
   return { ...f, source, input, service };
 }
 
-test("base summary records validated output and configuration time, independent of link and record updates", async (t) => {
+test("base summary records validated output and configuration time, independent of link and status updates", async (t) => {
   const f = await fixture(t);
   const sub = await f.service.create(f.input, crypto.randomUUID());
   assert.equal(sub.base_node_count, 3);
@@ -48,14 +48,8 @@ test("base summary records validated output and configuration time, independent 
   const path = "/subscriptions/" + sub.id;
   const get = async () => await (await f.request(path, "alice")).json();
   assert.equal((await f.service.list("")).items[0].base_node_count, 3);
-  await f.service.setRecord(sub.id, 1, {
-    monthly_cost: 10,
-    currency: "CNY",
-    monthly_traffic_gb: 100,
-    notes: "",
-  });
-  await f.service.status(sub.id, 2, "paused");
-  await f.service.rotate(sub.id, 3);
+  await f.service.status(sub.id, 1, "paused");
+  await f.service.rotate(sub.id, 2);
   assert.equal((await get()).base_generated_at, sub.base_generated_at);
   const fixed: SubscriptionInput = {
     ...f.input,
@@ -66,14 +60,14 @@ test("base summary records validated output and configuration time, independent 
       },
     ],
   };
-  await f.service.update(sub.id, 4, fixed);
+  await f.service.update(sub.id, 3, fixed);
   const updated = await get();
   assert.equal(updated.base_node_count, 1);
   assert.ok(
     Date.parse(updated.base_generated_at) >= Date.parse(sub.base_generated_at!),
   );
   assert.equal(updated.status, "paused");
-  await assert.rejects(() => f.service.update(sub.id, 4, f.input), {
+  await assert.rejects(() => f.service.update(sub.id, 3, f.input), {
     code: "revision_conflict",
   });
   assert.deepEqual(await get(), updated);

@@ -3,7 +3,6 @@ import {
   certificateTaskJoins,
   certificateResourceAuthority,
 } from "./certificate-task-access.ts";
-import { machineDNSAccess } from "./machine-dns-access.ts";
 import type { Principal } from "../services/principal.ts";
 import type { CertificateWorkflowBinding } from "../domain/certificate-workflow.ts";
 import { AppError } from "../services/errors.ts";
@@ -22,11 +21,10 @@ export class CertificateRenewalsRepository extends CertificateTasksRepository {
     const rows = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT rp.node_id,rp.state,rp.revision,rp.base_request_id,rp.next_run_at,rp.active_request_id,rp.last_error,rp.updated_at ${joins} WHERE c.machine_id=? AND c.node_id=? AND rp.owner_id=? AND m.owner_id=rp.owner_id AND d.owner_id=rp.owner_id ${machineDNSAccess(p, write)}`,
+        `SELECT rp.node_id,rp.state,rp.revision,rp.base_request_id,rp.next_run_at,rp.active_request_id,rp.last_error,rp.updated_at ${joins} WHERE c.machine_id=? AND c.node_id=? AND rp.owner_id=? AND m.owner_id=rp.owner_id AND d.owner_id=rp.owner_id`,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     return certificateRenewalResponseSchema.parse({
@@ -44,13 +42,12 @@ export class CertificateRenewalsRepository extends CertificateTasksRepository {
     if (!input.enabled) {
       await this.write(p, "node.certificate_renewal_disabled", node, [
         this.statement(
-          `UPDATE certificate_renewal_policies SET state='disabled',revision=revision+1,last_error=NULL,updated_at=unixepoch() WHERE node_id=? AND owner_id=? AND revision=? AND EXISTS(SELECT 1 ${certificateTaskJoins} WHERE c.id=certificate_renewal_policies.base_request_id AND c.machine_id=? AND c.node_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, true)})`,
+          `UPDATE certificate_renewal_policies SET state='disabled',revision=revision+1,last_error=NULL,updated_at=unixepoch() WHERE node_id=? AND owner_id=? AND revision=? AND EXISTS(SELECT 1 ${certificateTaskJoins} WHERE c.id=certificate_renewal_policies.base_request_id AND c.machine_id=? AND c.node_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id)`,
           node,
           p.id,
           input.revision,
           machine,
           node,
-          ...(p.kind === "key" ? [p.hash] : []),
         ),
         ...this.guard(),
       ]);
@@ -74,7 +71,7 @@ export class CertificateRenewalsRepository extends CertificateTasksRepository {
    AND d.status='active' AND d.revision=c.connection_revision AND EXISTS(SELECT 1 FROM json_each(d.names) WHERE value=c.server_name)
    AND EXISTS(SELECT 1 FROM node_certificate_selections WHERE node_id=c.node_id AND request_id=c.id)
    AND NOT EXISTS(SELECT 1 FROM certificate_tasks pending WHERE pending.node_id=c.node_id AND pending.state<>'cancelled' AND pending.completed_at IS NULL)
-   AND ((?=0 AND NOT EXISTS(SELECT 1 FROM certificate_renewal_policies WHERE node_id=c.node_id)) OR EXISTS(SELECT 1 FROM certificate_renewal_policies WHERE node_id=c.node_id AND revision=?)) ${machineDNSAccess(p, true)}
+   AND ((?=0 AND NOT EXISTS(SELECT 1 FROM certificate_renewal_policies WHERE node_id=c.node_id)) OR EXISTS(SELECT 1 FROM certificate_renewal_policies WHERE node_id=c.node_id AND revision=?))
    ON CONFLICT(node_id) DO UPDATE SET base_request_id=excluded.base_request_id,creator_key_hash=excluded.creator_key_hash,submitter_kind=excluded.submitter_kind,state='active',revision=certificate_renewal_policies.revision+1,next_run_at=excluded.next_run_at,active_request_id=NULL,last_error=NULL,updated_at=unixepoch()`,
         p.kind === "key" ? p.hash : null,
         p.kind,
@@ -89,7 +86,6 @@ export class CertificateRenewalsRepository extends CertificateTasksRepository {
         binding.account_key_sha256,
         input.revision,
         input.revision,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);

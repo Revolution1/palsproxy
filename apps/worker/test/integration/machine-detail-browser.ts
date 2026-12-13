@@ -5,7 +5,7 @@ import { circleFixture } from "../fixtures/circle.ts";
 import { sharedManagedSource } from "../fixtures/managed-record.ts";
 import { digest } from "../../src/services/setup.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
-test("server tasks have stable deep links, scoped events, visible records and responsive layout", async (t) => {
+test("server tasks have stable deep links, scoped events, records in settings and responsive layout", async (t) => {
   const origin = "http://127.0.0.1:18888",
     f = await circleFixture(t, { runtime: true, origin });
   const m = { id: await sharedManagedSource(f) };
@@ -66,12 +66,9 @@ test("server tasks have stable deep links, scoped events, visible records and re
       });
       await active.waitFor();
       assert.equal(await active.getAttribute("data-state"), "active");
-      await page
-        .getByRole("button", {
-          name: en ? "Edit record" : "编辑记录",
-          exact: true,
-        })
-        .waitFor();
+      const recordAction = page.getByRole("button", { name: en ? "Edit record" : "编辑记录", exact: true });
+      if (tab === "settings") await recordAction.waitFor();
+      else assert.equal(await recordAction.count(), 0);
       assert.equal(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -129,7 +126,7 @@ test("server tasks have stable deep links, scoped events, visible records and re
           }),
         );
         await attention
-          .getByRole("button", { name: en ? "Refresh" : "刷新", exact: true })
+          .getByRole("button", { name: en ? "Refresh issues" : "刷新待处理事项", exact: true })
           .click();
         await attention.getByRole("alert").waitFor();
         assert.equal(await attention.getByRole("link").count(), 0);
@@ -146,7 +143,7 @@ test("server tasks have stable deep links, scoped events, visible records and re
         );
         await page.unroute(certPath);
         await attention
-          .getByRole("button", { name: en ? "Refresh" : "刷新", exact: true })
+          .getByRole("button", { name: en ? "Refresh issues" : "刷新待处理事项", exact: true })
           .click();
         await attention.getByRole("link").first().waitFor();
         const region = page.getByRole("region", {

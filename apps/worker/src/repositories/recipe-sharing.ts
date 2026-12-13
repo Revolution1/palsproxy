@@ -20,7 +20,6 @@ export class RecipeSharingRepository extends RecipeRepository {
     version: number | null,
   ) {
     await this.write(p, "recipe.sharing_updated", id, [
-      ...this.keyGuard(p, "recipes:write", id),
       this.statement(
         `UPDATE recipe_shares SET published_version=?,revision=revision+1,updated_at=? WHERE recipe_id=? AND revision=? AND revision<9007199254740991 AND EXISTS(SELECT 1 FROM recipes r WHERE r.id=recipe_shares.recipe_id AND r.owner_id=?) AND (? IS NULL OR EXISTS(SELECT 1 FROM recipe_versions v WHERE v.recipe_id=recipe_shares.recipe_id AND v.version=?))`,
         version,
@@ -38,7 +37,6 @@ export class RecipeSharingRepository extends RecipeRepository {
     try {
       const results = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.keyGuard(p, "recipes:read", id),
         this.statement(
           `SELECT r.id,r.name,r.kind,r.owner_id,m.display_name,s.revision AS share_revision,v.version,v.created_at,v.content_ciphertext FROM recipe_shares s JOIN recipes r ON r.id=s.recipe_id JOIN members m ON m.id=r.owner_id JOIN recipe_versions v ON v.recipe_id=s.recipe_id AND v.version=s.published_version WHERE r.id=? AND m.status='active'`,
           id,
@@ -54,27 +52,12 @@ export class RecipeSharingRepository extends RecipeRepository {
   }
   async shares(p: Principal, cursor: string, kind?: "template" | "script") {
     try {
-      const guard = crypto.randomUUID();
       const results = await this.db.batch([
         ...this.principalGuard(p),
-        ...(p.kind === "key"
-          ? [
-              this.statement(
-                "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM api_keys k,json_each(k.scopes) scope WHERE k.token_hash=? AND scope.value='recipes:read') THEN 1 ELSE 0 END",
-                guard,
-                p.hash,
-              ),
-              this.statement(
-                "DELETE FROM auth_transaction_guards WHERE id=?",
-                guard,
-              ),
-            ]
-          : []),
         this.statement(
-          `SELECT r.id,r.name,r.kind,r.owner_id,m.display_name,s.revision AS share_revision,v.version,v.created_at FROM recipe_shares s JOIN recipes r ON r.id=s.recipe_id JOIN members m ON m.id=r.owner_id JOIN recipe_versions v ON v.recipe_id=r.id AND v.version=s.published_version WHERE m.status='active' AND r.id>? ${kind ? "AND r.kind=?" : ""} ${p.kind === "key" ? "AND EXISTS(SELECT 1 FROM api_keys k,json_each(k.resource_policy,'$.recipes.existing_ids') grant_id WHERE k.token_hash=? AND grant_id.value=r.id)" : ""} ORDER BY r.id LIMIT 51`,
+          `SELECT r.id,r.name,r.kind,r.owner_id,m.display_name,s.revision AS share_revision,v.version,v.created_at FROM recipe_shares s JOIN recipes r ON r.id=s.recipe_id JOIN members m ON m.id=r.owner_id JOIN recipe_versions v ON v.recipe_id=r.id AND v.version=s.published_version WHERE m.status='active' AND r.id>? ${kind ? "AND r.kind=?" : ""} ORDER BY r.id LIMIT 51`,
           cursor,
           ...(kind ? [kind] : []),
-          ...(p.kind === "key" ? [p.hash] : []),
         ),
       ]);
       return results.at(-1)!.results as unknown as Omit<

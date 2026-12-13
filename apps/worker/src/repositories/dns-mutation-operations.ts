@@ -24,12 +24,11 @@ export class DNSMutationOperationsRepository extends DNSOperationsRepository {
     const rows = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT v.* FROM node_dns_mutation_previews v JOIN node_instances n ON n.id=v.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=v.connection_id WHERE m.id=? AND n.id=? AND m.owner_id=? AND d.owner_id=m.owner_id AND v.id=? ${this.access(p, true)}`,
+        `SELECT v.* FROM node_dns_mutation_previews v JOIN node_instances n ON n.id=v.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=v.connection_id WHERE m.id=? AND n.id=? AND m.owner_id=? AND d.owner_id=m.owner_id AND v.id=?`,
         machine,
         node,
         p.id,
         previewId,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const raw = rows.at(-1)!.results[0] as

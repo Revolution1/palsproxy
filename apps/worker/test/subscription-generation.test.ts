@@ -1,5 +1,4 @@
 import { SubscriptionGenerationRepository } from "../src/repositories/subscription-generations.ts";
-import { scheduled } from "../src/scheduled.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
@@ -52,10 +51,10 @@ async function fixture(t: any) {
   return { ...f, source, other, input, sub, service, path, due, history };
 }
 
-test("automatic checks use the real saved output, deduplicate unchanged results and never issue IPs or credentials", async (t) => {
+test("generation execution uses the real saved output, deduplicate unchanged results and never issue IPs or credentials", async (t) => {
   const f = await fixture(t);
   assert.equal((await f.history()).status, "pending");
-  await scheduled({ cron: "2-59/10 * * * *", scheduledTime: 0 } as any, f.env);
+  await f.service.runPending();
   let history = await f.history();
   assert.equal(history.status, "succeeded");
   assert.equal(history.items.length, 1);
@@ -236,25 +235,13 @@ test("source changes or subscription pause during generation prevent stale succe
   assert.equal((await f.service.repo.claim()).length, 0);
 });
 
-test("generation history uses live Key scope, stable pagination and current membership", async (t) => {
+test("generation history checks current ownership, stable pagination and current membership", async (t) => {
   const f = await fixture(t);
   await f.service.runPending();
-  const key = await f.createKey("alice", ["subscriptions:read"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [f.sub.id], allow_create: false },
-  });
-  const wrong = await f.createKey("alice", ["subscriptions:read"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [], allow_create: false },
-  });
-  assert.equal(
-    (await f.request(f.path + "/generations", key.token)).status,
-    200,
-  );
-  assert.equal(
-    (await f.request(f.path + "/generations", wrong.token)).status,
-    403,
-  );
+  const key = await f.createKey("alice");
+  assert.equal((await f.request(f.path + "/generations", key.token)).status, 200);
+  const other = await f.createKey("bob");
+  assert.equal((await f.request(f.path + "/generations", other.token)).status, 404);
   const inserts = Array.from({ length: 51 }, () =>
     f.db
       .prepare(

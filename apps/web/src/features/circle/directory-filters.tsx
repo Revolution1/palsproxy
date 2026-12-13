@@ -45,7 +45,7 @@ export function DirectoryFilters({
           onChange={(event) => onChange("q", event.target.value)}
         />
         <SelectField
-          className="min-h-[44px]! w-full sm:w-48"
+          className="w-full sm:w-48"
           value={group || "all"}
           aria-label={t("circle.filterGroup")}
           onChange={(event) =>
@@ -69,7 +69,6 @@ export function DirectoryFilters({
         {(name || group) && (
           <Button
             variant="ghost"
-            className="min-h-[44px]!"
             onClick={() => {
               onChange("q", "");
               onChange("group_id", "");

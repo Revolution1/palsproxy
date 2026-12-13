@@ -6,7 +6,7 @@ import {
   migrationStatements,
   beforeSourceLifecycle,
 } from "./fixtures/migration-statements.ts";
-import { keyPolicySchema } from "@palsproxy/contracts";
+
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
@@ -99,6 +99,8 @@ test("managed bindings enforce ownership and intersect source visibility with cu
   );
   for (const sql of migrationStatements(bindings))
     await f.db.prepare(sql).run();
+  const purposes = await readFile(new URL("../../../packages/database/migrations/0139_source_purposes.sql", import.meta.url), "utf8");
+  await f.db.prepare(purposes.trim()).run();
   await restoreGovernance();
   await f.db
     .prepare("INSERT INTO source_managed_nodes(source_id,node_id) VALUES(?,?)")
@@ -344,20 +346,16 @@ test("managed bindings enforce ownership and intersect source visibility with cu
       .bind(source, foreignNode.node_id)
       .run(),
   );
-  const policy = keyPolicySchema.parse({
-    ...f.policy,
-    sources: { existing_ids: [source], allow_create: false },
-  });
-  const key = await f.createKey("alice", ["sources:read"], policy);
+  const key = await f.createKey("alice");
   const kp: Principal = {
     ...alice,
     kind: "key",
     hash: await digest(key.token),
-    policy,
+
   };
   assert.equal((await repo.managedSnapshot(kp, source)).nodes.length, 1);
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE token_hash=?")
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?")
     .bind(kp.hash)
     .run();
   await assert.rejects(() => repo.managedSnapshot(kp, source), {

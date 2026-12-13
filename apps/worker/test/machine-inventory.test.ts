@@ -4,7 +4,7 @@ import { circleFixture } from "./fixtures/circle.ts";
 import { sharedManagedSource } from "./fixtures/managed-record.ts";
 import { MachineRepository } from "../src/repositories/machines.ts";
 import { digest } from "../src/services/setup.ts";
-import { machineSchema, keyPolicySchema } from "@palsproxy/contracts";
+import { machineSchema,  } from "@palsproxy/contracts";
 import type { Principal } from "../src/services/principal.ts";
 test("machine inventory counts current/paused/archived nodes and rechecks cached key grants", async (t) => {
   const f = await circleFixture(t),
@@ -66,30 +66,30 @@ test("machine inventory counts current/paused/archived nodes and rechecks cached
       ...f.policy,
       machines: { existing_ids: [id], allow_create: false },
     },
-    key = await f.createKey("alice", ["machines:read"], policy);
+    key = await f.createKey("alice");
   const principal: Principal = {
     id: f.ids.alice,
     role: "member",
     kind: "key",
     hash: await digest(key.token),
     created_at: 100,
-    scopes: ["machines:read"],
-    policy: keyPolicySchema.parse(policy),
+
+
   };
   const repo = new MachineRepository(f.db);
   assert.equal((await repo.list(principal)).length, 1);
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE token_hash=?")
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?")
     .bind(principal.hash)
     .run();
-  assert.deepEqual(await repo.list(principal), []);
+  await assert.rejects(() => repo.list(principal));
   await f.db
     .prepare(
-      "UPDATE api_keys SET scopes='[\"machines:read\"]',resource_policy=json_set(resource_policy,'$.machines.existing_ids',json('[]')) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(principal.hash)
     .run();
-  assert.deepEqual(await repo.list(principal), []);
+  await assert.rejects(() => repo.list(principal));
   const { node_counts, ...legacy } = item;
   assert.equal(machineSchema.parse(legacy).node_counts, null);
   const created = await (

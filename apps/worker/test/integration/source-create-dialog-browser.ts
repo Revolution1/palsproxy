@@ -17,13 +17,20 @@ test("source creation retains the library, uses a desktop dialog and full-screen
     await page.waitForURL(/#\/sources\/new\?q=preserved$/);
     const dialog = page.getByRole("dialog", {name: en ? "Add source" : "添加来源", exact: true});
     await dialog.waitFor();
-    assert.equal(await dialog.getByRole("combobox", {name: en ? "Refresh interval" : "刷新周期", exact: true}).count(), 0);
+    assert.equal(await dialog.getByRole("combobox", {name: en ? "Refresh interval" : "刷新周期", exact: true}).innerText(), en ? "Every 6 hours" : "每 6 小时");
+    const nameBox = await dialog.getByRole("textbox", {name: en ? "Source name" : "来源名称", exact: true}).boundingBox();
+    const typeBox = await dialog.getByRole("combobox", {name: en ? "Source type" : "来源类型", exact: true}).boundingBox();
+    assert.ok(nameBox && typeBox);
+    assert.equal(nameBox.height, en ? 44 : 36);
+    assert.equal(typeBox.height, nameBox.height);
+    if (!en) assert.equal(typeBox.y, nameBox.y);
     const saveRect = await dialog.getByRole("button", {name: en ? "Save source" : "保存来源", exact: true}).boundingBox();
     assert.ok(saveRect && saveRect.y >= 0 && saveRect.y + saveRect.height <= (en ? 844 : 1000));
     await dialog.getByRole("button", {name: en ? "Help for Upstream subscription URL" : "上游订阅链接说明", exact: true}).click();
     await page.getByRole("tooltip").waitFor();
     assert.ok((await page.getByRole("tooltip").innerText()).includes("HTTPS"));
-    await dialog.getByRole("textbox", {name: en ? "Source name" : "来源名称", exact: true}).click();
+    await page.keyboard.press("Tab");
+    await page.getByRole("tooltip").waitFor({state: "hidden"});
     const rect = await dialog.boundingBox();
     assert.ok(rect);
     if (en) {

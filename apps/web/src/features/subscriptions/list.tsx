@@ -82,7 +82,7 @@ export default function Subscriptions() {
                   </span>
                 </div>
               </div>
-              <RecordSummary value={p.record} />
+              {p.record && <RecordSummary value={p.record} />}
               <div className="row card-actions">
                 <Button
                   disabled={!available}

@@ -27,6 +27,7 @@ async function prepare(f: Fixture) {
       await f.request("/sources", "alice", "POST", {
         name: "Periodic fixture",
         kind: "subscription_url",
+        refresh_interval_seconds: null,
         url: "https://example.invalid/sub/" + crypto.randomUUID(),
       })
     ).json(),

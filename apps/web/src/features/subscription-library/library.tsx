@@ -1,7 +1,7 @@
 import { useSearchUpdate } from "../../lib/use-search-update";
 import { readSourceSelection } from "../../lib/source-selection";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { Plus, ArrowRight } from "lucide-react";
+import { Plus, ArrowRight, Link2 } from "lucide-react";
 import { Heading, Empty } from "../../components/ui/common";
 import { SubscriptionCard } from "./card";
 import { SelectField } from "../../components/fields";
@@ -10,7 +10,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ResourcePage } from "../../components/resource-page";
 import { SubscriptionDetail } from "./detail";
 import { useTranslation } from "react-i18next";
-import { subscriptionsResponseSchema } from "@palsproxy/contracts";
+import { sourcesResponseSchema, subscriptionsResponseSchema } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, Pager } from "../circle/common";
 import { SubscriptionEditor } from "./editor";
@@ -47,7 +47,6 @@ export function SubscriptionLibrary() {
             readSourceSelection(search, "create").ids.length
               ? {
                   name: "",
-                  target: "clash-meta",
                   inputs: readSourceSelection(search, "create").ids.map(
                     (source_id) => ({
                       source_id,
@@ -76,7 +75,7 @@ function SubscriptionList() {
   const { search, updateSearch } = useSearchUpdate();
   const cursor = search.get("cursor") ?? "";
   const params = new URLSearchParams();
-  for (const key of ["q", "status", "target"])
+  for (const key of ["q", "status"])
     if (search.get(key)) params.set(key, search.get(key)!);
   const filtered = params.size > 0;
   const query = useCircleQuery(
@@ -85,6 +84,7 @@ function SubscriptionList() {
     cursor,
   );
   const items = query.data?.items ?? [];
+  const firstSubscription = !!query.data && !items.length && !filtered && !cursor;
   const filter = (key: string, value: string) => updateSearch((next) => {
     next.delete("cursor");
     if (value && value !== "all") next.set(key, value);
@@ -100,53 +100,44 @@ function SubscriptionList() {
         title={t("subscriptions.title")}
         help={t("subscriptions.hint")}
         description={t("subscriptions.hint")}
-        action={
+        action={!firstSubscription && (
           <Button asChild>
             <Link to="/subscriptions/new">
               <Plus size={16} />
               {t("subscriptions.create")}
             </Link>
           </Button>
-        }
+        )}
       />
-      <div className="toolbar subscription-list-toolbar">
-        <Input
-          className="max-w-sm"
-          aria-label={t("shell.searchSubscriptions")}
-          placeholder={t("shell.searchSubscriptions")}
-          maxLength={80}
-          value={search.get("q") ?? ""}
-          onChange={(e) => filter("q", e.target.value)}
-        />
-        <div className="w-full sm:w-40">
-          <SelectField
-            aria-label={t("subscriptionList.status")}
-            value={search.get("status") ?? "all"}
-            onChange={(event) => filter("status", event.target.value)}
-          >
-            <option value="all">{t("subscriptionList.allStatuses")}</option>
-            <option value="active">{t("subscriptions.active")}</option>
-            <option value="paused">{t("subscriptions.paused")}</option>
-          </SelectField>
+      {!firstSubscription && (
+        <div className="toolbar subscription-list-toolbar">
+          <Input
+            className="max-w-sm"
+            aria-label={t("shell.searchSubscriptions")}
+            placeholder={t("shell.searchSubscriptions")}
+            maxLength={80}
+            value={search.get("q") ?? ""}
+            onChange={(e) => filter("q", e.target.value)}
+          />
+          <div className="w-full sm:w-40">
+            <SelectField
+              aria-label={t("subscriptionList.status")}
+              value={search.get("status") ?? "all"}
+              onChange={(event) => filter("status", event.target.value)}
+            >
+              <option value="all">{t("subscriptionList.allStatuses")}</option>
+              <option value="active">{t("subscriptions.active")}</option>
+              <option value="paused">{t("subscriptions.paused")}</option>
+            </SelectField>
+          </div>
+          <Button asChild variant="ghost">
+            <Link to="/sources">
+              {t("shell.browseSources")}
+              <ArrowRight size={16} />
+            </Link>
+          </Button>
         </div>
-        <div className="w-full sm:w-56">
-          <SelectField
-            aria-label={t("subscriptionList.target")}
-            value={search.get("target") ?? "all"}
-            onChange={(event) => filter("target", event.target.value)}
-          >
-            <option value="all">{t("subscriptionList.allTargets")}</option>
-            <option value="clash-meta">Mihomo (Clash Meta)</option>
-            <option value="sing-box">sing-box</option>
-          </SelectField>
-        </div>
-        <Button asChild variant="ghost">
-          <Link to="/sources">
-            {t("shell.browseSources")}
-            <ArrowRight size={16} />
-          </Link>
-        </Button>
-      </div>
+      )}
       <QueryView query={query}>
         {query.data?.total !== undefined && (
           <p role="status" className="subscription-list-total text-sm text-muted-foreground">
@@ -158,7 +149,8 @@ function SubscriptionList() {
             <SubscriptionCard key={item.id} item={item} />
           ))}
         </div>
-        {!items.length && (
+        {firstSubscription && <FirstSubscription />}
+        {!firstSubscription && !items.length && (
           <Empty
             title={t(filtered ? "shell.noMatches" : "subscriptions.empty")}
           >
@@ -168,7 +160,7 @@ function SubscriptionList() {
               </Button>
             )}
             <Button asChild>
-              <Link to="/subscriptions/new">{t("subscriptions.create")}</Link>
+              <Link to="/subscriptions/new"><Plus aria-hidden="true" /> {t("subscriptions.create")}</Link>
             </Button>
           </Empty>
         )}
@@ -179,5 +171,46 @@ function SubscriptionList() {
         />
       </QueryView>
     </>
+  );
+}
+
+
+function FirstSubscription() {
+  const { t } = useTranslation();
+  const sources = useCircleQuery(
+    "/sources?view=all&status=active",
+    sourcesResponseSchema,
+  );
+  const hasReadySource = sources.data?.items.some((source) =>
+    source.nodes.length > 0 && source.managed_ready !== false && !source.distribution_paused,
+  );
+  const hasNoSources =
+    sources.isSuccess && sources.data.items.length === 0 && !sources.data.next_cursor;
+  const hint = hasReadySource
+    ? "subscriptionList.readyHint"
+    : hasNoSources
+      ? "subscriptionList.noSourcesHint"
+      : "subscriptionList.firstHint";
+  return (
+    <section className="grid justify-items-start gap-3 rounded-xl border bg-card p-5 sm:p-8">
+      <span className="rounded-lg bg-muted p-2.5">
+        <Link2 className="size-5" aria-hidden="true" />
+      </span>
+      <h2 className="text-xl font-semibold">{t("subscriptionList.firstTitle")}</h2>
+      <p className="text-sm text-muted-foreground">
+        {t(hint)}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild>
+          <Link to={hasNoSources ? "/sources/new" : "/subscriptions/new"}>
+            <Plus aria-hidden="true" />
+            {t(hasNoSources ? "sources.add" : "subscriptions.create")}
+          </Link>
+        </Button>
+        <Button asChild variant="outline">
+          <Link to={hasNoSources ? "/sources?view=friends" : "/sources"}>{t("shell.browseSources")}</Link>
+        </Button>
+      </div>
+    </section>
   );
 }

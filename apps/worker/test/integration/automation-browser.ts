@@ -18,7 +18,7 @@ import { circleFixture } from "../fixtures/circle.ts";
 
 
 for (const lang of ["zh-CN", "en"]) {
-  test(`automation guidance and task presets ${lang}`, async (t) => {
+  test(`automation guidance and current member key ${lang}`, async (t) => {
     const origin = "http://127.0.0.1:18827";
     const f = await circleFixture(t, { runtime: true, origin });
     const machine = await (
@@ -93,8 +93,8 @@ for (const lang of ["zh-CN", "en"]) {
     );
 
     for (const name of lang === "en"
-      ? ["Add a source", "Create subscription", "Test assets", "Manage nodes"]
-      : ["添加来源", "创建订阅", "测试资产", "管理节点"]) {
+      ? ["Add a source", "Create subscription", "Templates and scripts", "Manage nodes"]
+      : ["添加来源", "创建订阅", "模板与脚本", "管理节点"]) {
       await activateWithKeyboard(page.getByRole("tab", { name, exact: true }));
       assert.equal(
         await page.getByRole("tabpanel").locator("blockquote").count(),
@@ -108,228 +108,46 @@ for (const lang of ["zh-CN", "en"]) {
       ),
       fullPage: true,
     });
+    const policyUrl = origin + "/api/v1/me/access";
+    await page.route(policyUrl, (route: DirectoryRoute) => route.fulfill({
+      status: 503, contentType: "application/json",
+      body: JSON.stringify({ error: { code: "storage_unavailable" } }),
+    }));
     await activateWithKeyboard(
       page.getByRole("button", {
         name: lang === "en" ? "Create key" : "创建密钥",
         exact: true,
       }),
     );
-    await activateWithKeyboard(page.locator("#key-preset"));
-    await activateWithKeyboard(
-      page.getByRole("option", {
-        name: lang === "en" ? "Read server status" : "查看服务器状态",
-        exact: true,
-      }),
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("alert").waitFor();
+    await page.locator("#key-name").fill("Pending key");
+    assert.equal(await dialog.getByRole("button", { name: lang === "en" ? "Create key" : "创建密钥", exact: true }).isDisabled(), true);
+    await page.unroute(policyUrl);
+    await activateWithKeyboard(dialog.getByRole("button", { name: lang === "en" ? "Check again" : "重新检查", exact: true }));
+    await page.locator("#key-validity").waitFor();
+    assert.equal(await page.locator("#key-name").inputValue(), "Pending key");
+    assert.equal(await dialog.getByRole("checkbox").count(), 0);
+    assert.equal(await dialog.getByRole("combobox").count(), 1);
+    const issued = page.waitForResponse((response: any) =>
+      response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/api-keys",
     );
-    assert.equal(
-      await page
-        .getByRole("dialog")
-        .getByRole("checkbox", { checked: true })
-        .count(),
-      1,
-    );
-    // Task presets expose the resources needed for their complete task, without creation grants.
-    for (const [label, count] of (lang === "en"
-      ? [
-          ["Upload and test assets", 3],
-          ["Test and apply assets to subscriptions", 5],
-          ["Maintain server nodes", 2],
-        ]
-      : [
-          ["上传并测试资产", 3],
-          ["测试资产并应用到订阅", 5],
-          ["维护服务器节点", 2],
-        ]) as [string, number][]) {
-      await activateWithKeyboard(page.locator("#key-preset"));
-      await activateWithKeyboard(
-        page.getByRole("option", { name: label, exact: true }),
-      );
-      assert.equal(
-        await page
-          .getByRole("dialog")
-          .getByRole("checkbox", { checked: true })
-          .count(),
-        count,
-      );
-    }
-    await activateWithKeyboard(page.locator("#key-preset"));
-    await activateWithKeyboard(
-      page.getByRole("option", {
-        name: lang === "en" ? "Read server status" : "查看服务器状态",
-        exact: true,
-      }),
-    );
-    await page
-      .getByRole("checkbox", {
-        name:
-          lang === "en" ? "Read selected DNS connections" : "读取选定 DNS 授权",
-        exact: true,
-      })
-      .check();
-    assert.equal(
-      await page.locator("#key-preset").innerText(),
-      lang === "en" ? "Custom permissions" : "自定义权限",
-    );
-    await page
-      .getByRole("dialog")
-      .getByText(lang === "en" ? "DNS connections" : "DNS 连接", {
-        exact: true,
-      })
-      .waitFor();
-    await page.screenshot({
-      path: resolve(
-        process.env.PALSPROXY_SCREENSHOT_DIR || "/tmp",
-        `automation-preset-${lang}.png`,
-      ),
-      fullPage: true,
-    });
-    assert.equal(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-      true,
-    );
-    await page
-      .getByRole("checkbox", {
-        name: "Selected automation server",
-        exact: true,
-      })
-      .check();
-    await page.locator("#key-name").fill("Read server and DNS");
-    await activateWithKeyboard(
-      page
-        .getByRole("dialog")
-        .getByRole("button", {
-          name: lang === "en" ? "Create key" : "创建密钥",
-          exact: true,
-        }),
-    );
-    await page
-      .getByRole("textbox", {
-        name: lang === "en" ? "Key secret" : "密钥原文",
-        exact: true,
-      })
-      .waitFor();
-    await activateWithKeyboard(
-      page.getByRole("button", {
-        name: lang === "en" ? "Done" : "完成",
-        exact: true,
-      }),
-    );
+    await activateWithKeyboard(dialog.getByRole("button", {
+      name: lang === "en" ? "Create key" : "创建密钥", exact: true,
+    }));
+    const result = await issued;
+    assert.equal(result.status(), 201);
+    assert.deepEqual(Object.keys(result.request().postDataJSON()).sort(), ["expires_in_days", "name"]);
+    await dialog.getByRole("textbox", {name: lang === "en" ? "Key secret" : "密钥原文", exact: true}).waitFor();
+    await activateWithKeyboard(dialog.getByRole("button", {name: lang === "en" ? "Done" : "完成", exact: true}));
     await page.reload();
-    await page.getByText("Read server and DNS", { exact: true }).waitFor();
+    await page.getByText("Pending key", {exact: true}).waitFor();
     const keys = await (await f.request("/api-keys", "alice")).json();
-    const key = keys.items.find(
-      (item: { name: string }) => item.name === "Read server and DNS",
-    );
-    assert.deepEqual([...key.scopes].sort(), ["dns:read", "machines:read"]);
-    assert.deepEqual(key.resource_policy.dns_connections, {
-      existing_ids: [],
-      allow_create: false,
-    });
-    assert.equal(key.last_used_at, null);
-    assert.deepEqual(key.resource_policy.machines.existing_ids, [machine.id]);
-    await activateWithKeyboard(
-      page.getByRole("button", {
-        name: lang === "en" ? "Resource IDs" : "查看资源 ID",
-        exact: true,
-      }),
-    );
-    await page.getByText(machine.id, { exact: true }).waitFor();
-    await page
-      .getByText("Selected automation server", { exact: true })
-      .waitFor();
-    await page
-      .getByText(
-        lang === "en"
-          ? "No existing resources selected."
-          : "未授权任何已有资源。",
-        { exact: true },
-      )
-      .waitFor();
-    await page.screenshot({
-      path: resolve(
-        process.env.PALSPROXY_SCREENSHOT_DIR || "/tmp",
-        `automation-created-${lang}.png`,
-      ),
-      fullPage: true,
-    });
-    const expand = page.getByRole("button", {
-      name: lang === "en" ? "Resource IDs" : "查看资源 ID",
-      exact: true,
-    });
-    await activateWithKeyboard(expand);
-    const directoryURL = "**/api/v1/machines";
-    await page.route(directoryURL, (route: DirectoryRoute) =>
-      route.fulfill({
-        status: 503,
-        contentType: "application/json",
-        body: JSON.stringify({
-          error: {
-            code: "storage_unavailable",
-            message: "Unavailable",
-            retryable: true,
-          },
-        }),
-      }),
-    );
-    await activateWithKeyboard(expand);
-    await page
-      .getByText(
-        lang === "en"
-          ? "Could not refresh resource names. Previous names are hidden."
-          : "资源名称刷新失败，已隐藏旧名称。",
-        { exact: true },
-      )
-      .waitFor();
-    assert.equal(
-      await page
-        .getByText("Selected automation server", { exact: true })
-        .count(),
-      0,
-    );
-    await page.unroute(directoryURL);
-    await activateWithKeyboard(
-      page.getByRole("button", {
-        name: lang === "en" ? "Retry names" : "重新读取名称",
-        exact: true,
-      }),
-    );
-    await page
-      .getByText("Selected automation server", { exact: true })
-      .waitFor();
-    await activateWithKeyboard(expand);
-    await page.route(directoryURL, (route: DirectoryRoute) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ items: [], next_cursor: null }),
-      }),
-    );
-    await activateWithKeyboard(expand);
-    await page
-      .getByText(
-        lang === "en"
-          ? "Not in the currently accessible directory"
-          : "当前可访问目录中不可见",
-        { exact: true },
-      )
-      .waitFor();
-    assert.equal(
-      await page
-        .getByText("Selected automation server", { exact: true })
-        .count(),
-      0,
-    );
-    await page.getByText(machine.id, { exact: true }).waitFor();
-    await page.screenshot({
-      path: resolve(
-        process.env.PALSPROXY_SCREENSHOT_DIR || "/tmp",
-        "automation-unavailable-" + lang + ".png",
-      ),
-      fullPage: true,
-    });
-    await page.unroute(directoryURL);
+    const key = keys.items.find((item: {name: string}) => item.name === "Pending key");
+    assert(key);
+    assert.equal(Object.hasOwn(key, "scopes"), false);
+    assert.equal(Object.hasOwn(key, "resource_policy"), false);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
     await assertAuditSurface(page);
     await context.close();

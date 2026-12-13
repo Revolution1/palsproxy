@@ -24,7 +24,7 @@ dnsOperationRoutes.get(path, async (c) =>
   c.json(
     await new DNSOperationsService(
       c.env,
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
     ).latest(id(c), id(c, "nodeId")),
   ),
 );
@@ -32,7 +32,7 @@ dnsOperationRoutes.post(path, async (c) =>
   c.json(
     await new DNSOperationsService(
       c.env,
-      await businessPrincipal(c, "machines:write"),
+      await businessPrincipal(c, "authenticated"),
     ).confirm(
       id(c),
       id(c, "nodeId"),
@@ -46,7 +46,7 @@ dnsOperationRoutes.post(path + "/:operationId/retry", async (c) => {
   return c.json(
     await new DNSOperationsService(
       c.env,
-      await businessPrincipal(c, "machines:write"),
+      await businessPrincipal(c, "authenticated"),
     ).retry(id(c), id(c, "nodeId"), id(c, "operationId"), revision(c)),
   );
 });
@@ -55,7 +55,7 @@ dnsOperationRoutes.post(path + "/:operationId/cancel", async (c) => {
   return c.json(
     await new DNSOperationsService(
       c.env,
-      await businessPrincipal(c, "machines:write"),
+      await businessPrincipal(c, "authenticated"),
     ).cancel(
       id(c),
       id(c, "nodeId"),
@@ -70,7 +70,7 @@ dnsOperationRoutes.post(path + "/:operationId/recover", async (c) =>
   c.json(
     await new DNSOperationsService(
       c.env,
-      await businessPrincipal(c, "machines:write"),
+      await businessPrincipal(c, "authenticated"),
     ).recover(
       id(c),
       id(c, "nodeId"),

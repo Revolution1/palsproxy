@@ -6,7 +6,7 @@ import {
 } from "@palsproxy/contracts";
 import { type GroupChangeState } from "../repositories/group-change.ts";
 import type { Bindings } from "../types.ts";
-import { requireManager, resource, type Principal } from "./principal.ts";
+import { requireManager, type Principal } from "./principal.ts";
 import { AppError } from "./errors.ts";
 import { secretDigest } from "../crypto/secrets.ts";
 
@@ -22,9 +22,7 @@ export class GroupChangeService {
   }
   async inspect(id: string, revision: number, request: Proposal) {
     requireManager(this.p);
-    resource(this.p, "groups", id);
-    if (this.p.kind === "key" && !this.p.scopes?.includes("members:read"))
-      throw new AppError("forbidden", 403, "预览名单需要成员读取权限。");
+
     const { preview_token: _token, ...proposal } = request;
     const snapshot = await this.repo.snapshot(this.p, id);
     const state = JSON.parse(snapshot) as GroupChangeState;
@@ -66,21 +64,18 @@ export class GroupChangeService {
         source.owner_id === memberId ||
         (source.status === "active" &&
           !source.excluded.includes(memberId) &&
-          source.grants.some((grant) => {
+          source.sharing_groups.some((grant) => {
             const group =
-              after && grant.group_id === id
+              after && grant.id === id
                 ? afterGroup
-                : state.groups.find((g) => g.id === grant.group_id);
+                : state.groups.find((g) => g.id === grant.id);
             return (
-              grant.member_id === memberId &&
-              group?.status === "active" &&
-              group.members.includes(memberId)
+              group?.status === "active" && group.members.includes(memberId)
             );
           }));
       let gained_count = 0,
         lost_count = 0,
-        retained_count = 0,
-        pending_count = 0;
+        retained_count = 0;
       for (const member of state.members.filter(
         (m) =>
           m.status === "active" &&
@@ -92,17 +87,6 @@ export class GroupChangeService {
         if (!before && after) gained_count++;
         if (before && !after) lost_count++;
         if (before && after) retained_count++;
-        if (
-          !after &&
-          afterGroup.status === "active" &&
-          afterGroup.members.includes(member.id) &&
-          source.status === "active" &&
-          !source.excluded.includes(member.id) &&
-          !source.grants.some(
-            (g) => g.group_id === id && g.member_id === member.id,
-          )
-        )
-          pending_count++;
       }
       return {
         id: source.id,
@@ -110,7 +94,6 @@ export class GroupChangeService {
         gained_count,
         lost_count,
         retained_count,
-        pending_count,
       };
     });
     const preview = groupChangePreviewSchema.parse({
@@ -118,10 +101,7 @@ export class GroupChangeService {
       revision,
       added: added.map(({ id, display_name }) => ({ id, display_name })),
       removed: removed.map(({ id, display_name }) => ({ id, display_name })),
-      sources_scope:
-        this.p.kind === "key" && !this.p.scopes?.includes("sources:read")
-          ? "unavailable"
-          : "visible",
+      sources_scope: "visible",
       sources: sources.slice(0, 50),
       total_sources: sources.length,
       next_cursor: sources.length > 50 ? sources[49].id : null,
@@ -130,6 +110,8 @@ export class GroupChangeService {
         JSON.stringify([
           "group-change",
           this.p.id,
+          this.p.kind,
+          this.p.hash,
           id,
           revision,
           proposal,

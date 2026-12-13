@@ -5,7 +5,7 @@ import { Response, type Request } from "miniflare";
 import { circleFixture } from "../fixtures/circle.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 
-test("specified import format survives reload, saves without fetching, protects drafts and retains valid nodes after a mismatch in Chinese desktop and English mobile", async (t) => {
+test("import format changes refresh automatically, folded settings preserve drafts and mismatches retain valid nodes in Chinese desktop and English mobile", async (t) => {
   const origin = "http://127.0.0.1:18805";
   let fetches = 0;
   const uri =
@@ -15,14 +15,11 @@ test("specified import format survives reload, saves without fetching, protects 
   const f = await circleFixture(t, {
       runtime: true,
       origin,
-      
-      
+
       outboundService: async (req: Request) => {
         assert.equal(req.method, "GET");
         fetches++;
-        return new Response(
-          uri,
-        );
+        return new Response(uri);
       },
     }),
     browser = await launchBrowser();
@@ -108,6 +105,15 @@ test("specified import format survives reload, saves without fetching, protects 
     assert.equal(initial.remote.input_format, "clash");
     assert.equal(initial.remote.format, null);
     assert.equal(initial.nodes.length, 0);
+    const showSettings = async () => {
+      await page
+        .getByRole("button", {
+          name: en ? "Import settings" : "导入设置",
+          exact: true,
+        })
+        .click();
+    };
+    await showSettings();
     const section = page
       .getByRole("heading", {
         name: en ? "Import settings" : "导入设置",
@@ -115,7 +121,9 @@ test("specified import format survives reload, saves without fetching, protects 
       })
       .locator("..");
     const save = section.getByRole("button", {
-        name: en ? "Save import settings" : "保存导入设置",
+        name: en
+          ? /^Save (?:import settings|and refresh)$/
+          : /^保存(?:导入设置|并刷新)$/,
         exact: true,
       }),
       cancel = section.getByRole("button", {
@@ -142,16 +150,27 @@ test("specified import format survives reload, saves without fetching, protects 
       clash,
     );
     await choose(section, uriLabel);
+    await showSettings();
+    await showSettings();
+    assert.equal(
+      await section
+        .getByRole("combobox", { name: formatName, exact: true })
+        .innerText(),
+      uriLabel,
+    );
     const before = fetches;
     await save.click();
-    await section.getByRole("status").waitFor();
+    await page
+      .getByText(en ? "Sync succeeded" : "同步成功", { exact: true })
+      .waitFor();
     const saved = await current();
     assert.equal(puts, 1);
-    assert.equal(fetches, before);
+    assert.equal(fetches, before + 1);
     assert.equal(saved.remote.input_format, "uri");
-    assert.equal(saved.snapshot_id, initial.snapshot_id);
-    assert.equal(saved.remote.format, null);
+    assert.notEqual(saved.snapshot_id, initial.snapshot_id);
+    assert.equal(saved.remote.format, "uri");
     await page.reload();
+    await showSettings();
     await page
       .getByRole("heading", {
         name: en ? "Import settings" : "导入设置",
@@ -164,15 +183,6 @@ test("specified import format survives reload, saves without fetching, protects 
         .innerText(),
       uriLabel,
     );
-    await page
-      .getByRole("button", {
-        name: en ? "Retry sync" : "重试同步",
-        exact: true,
-      })
-      .click();
-    await page
-      .getByText(en ? "Sync succeeded" : "同步成功", { exact: true })
-      .waitFor();
     const ready = await current();
     assert.equal(ready.nodes.length, 1);
     assert.equal(ready.remote.format, "uri");
@@ -208,7 +218,7 @@ test("specified import format survives reload, saves without fetching, protects 
           `/sources/${id}/import-settings`,
           "alice",
           "PUT",
-          { input_format: "auto" },
+          { input_format: "uri", refresh_interval_seconds: 3600 },
           { "If-Match": `"${ready.revision}"` },
         )
       ).status,
@@ -238,7 +248,7 @@ test("specified import format survives reload, saves without fetching, protects 
     await page
       .getByRole("alertdialog")
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Review and keep draft" : "检查后保留草稿",
         exact: true,
       })
       .click();
@@ -247,16 +257,10 @@ test("specified import format survives reload, saves without fetching, protects 
     await save.click();
     await section.getByRole("status").waitFor();
     assert.equal(puts, 3);
-    assert.equal(fetches, before + 1);
-    await page
-      .getByRole("button", {
-        name: en ? "Refresh upstream" : "刷新上游",
-        exact: true,
-      })
-      .click();
     await page
       .getByText(en ? "Sync failed" : "同步失败", { exact: true })
       .waitFor();
+    assert.equal(fetches, before + 2);
     const failed = await current();
     assert.equal(failed.snapshot_id, ready.snapshot_id);
     assert.deepEqual(failed.nodes, ready.nodes);

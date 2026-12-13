@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { blockedHostnamesSchema, sourcePurposesSchema, nodeTagsSchema, upstreamGroupsSchema, upstreamRoutesSchema } from "./node-metadata.ts";
 import { safeNodeSchema } from "./sources.ts";
 import { recipeParameterValuesSchema } from "./recipe-parameters.ts";
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
@@ -68,6 +69,9 @@ export const recipePlanSchema = z
               policy,
             })
             .strict(),
+          z.object({ type: z.literal("GEOIP"), value: z.string().regex(/^[A-Z]{2}$/), policy }).strict(),
+          z.object({ type: z.literal("IP-CIDR"), value: z.cidrv4(), policy }).strict(),
+          z.object({ type: z.literal("IP-CIDR6"), value: z.cidrv6(), policy }).strict(),
           z.object({ type: z.literal("MATCH"), policy }).strict(),
         ]),
       )
@@ -84,5 +88,5 @@ export const recipeContextSchema = z.object({
   sdkVersion: z.literal("1"),
   target: z.literal("clash-meta"),
   params: recipeParameterValuesSchema.optional(),
-  nodes: z.array(z.object({ref: recipeNodeRefSchema, name: z.string(), source_alias: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/).optional(), protocol: safeNodeSchema.shape.protocol}).strict()),
+  nodes: z.array(z.object({ref: recipeNodeRefSchema, name: z.string(), source_purposes: sourcePurposesSchema.optional(), upstream_groups: upstreamGroupsSchema.optional(), upstream_routes: upstreamRoutesSchema.optional(), tags: nodeTagsSchema.optional(), blocked_hostnames: blockedHostnamesSchema.optional(), source_alias: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/).optional(), protocol: safeNodeSchema.shape.protocol}).strict()),
 }).strict();

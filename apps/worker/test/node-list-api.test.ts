@@ -24,10 +24,10 @@ test('node list is an owner-only safe projection with current key access and ina
  for(const member of raw.members)assert.equal(text.includes(member.password),false);
  assert.equal(text.includes('password'),false);assert.equal(text.includes('config_ciphertext'),false);
  for(const who of ['owner','bob'])assert.equal((await f.request(path,who)).status,404);
- const key=await f.createKey('alice',['machines:read'],{...f.policy,machines:{existing_ids:[machine],allow_create:false}});
+ const key=await f.createKey('alice');
  assert.equal((await f.request(path,'alice','GET',undefined,{Authorization:'Bearer '+key.token})).status,200);
  const kp:Principal={...p,kind:'key',hash:await digest(key.token)};
- await f.db.prepare("UPDATE api_keys SET resource_policy=? WHERE token_hash=?").bind(JSON.stringify({...f.policy,machines:{existing_ids:[],allow_create:false}}),kp.hash).run();
+ await f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?").bind(kp.hash).run();
  await assert.rejects(()=>new NodeConfigService(f.env,kp).list(machine),{code:'not_found'});
  await f.db.prepare("UPDATE members SET status='suspended' WHERE id=?").bind(f.ids.bob).run();
  const inactive=await new NodeConfigService(f.env,p).list(machine);assert.deepEqual(inactive.items[0].inactive_member_ids,[f.ids.bob]);

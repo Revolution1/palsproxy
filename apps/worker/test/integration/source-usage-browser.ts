@@ -81,7 +81,7 @@ test("usage shows distinct empty/bound/distributed states, group routes and hone
             status: current.status,
             sharing: {
               visibility: "groups",
-              groups: [{ id: group.id, revision: 2, member_ids: [f.ids.bob] }],
+              groups: [{ id: group.id }],
               excluded_member_ids: [],
             },
           },

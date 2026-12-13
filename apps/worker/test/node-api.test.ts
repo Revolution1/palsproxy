@@ -6,7 +6,7 @@ import { digest } from '../src/services/setup.ts';
 import { nodeCreatedSchema } from '@palsproxy/contracts';
 import type { Principal } from '../src/services/principal.ts';
 
-test('node HTTP create enforces owner/key scope, paired state, revisions and idempotency',async(t)=>{
+test('node HTTP create enforces current ownership, paired state, revisions and idempotency',async(t)=>{
  const f=await circleFixture(t),machine=crypto.randomUUID();
  const p:Principal={id:f.ids.alice,role:'member',kind:'session',hash:await digest(f.cookies.alice.split('=')[1]),created_at:100};
  await new MachineRepository(f.db).create(p,machine,{name:'test'});
@@ -19,9 +19,9 @@ test('node HTTP create enforces owner/key scope, paired state, revisions and ide
  for(const who of ['owner','bob'])assert.equal((await f.request(path,who,'POST',input,headers)).status,409);
  assert.equal((await f.request(path,'alice','POST',input,{'If-Match':'"1"','Idempotency-Key':''})).status,400);
  assert.equal((await f.request(path,'alice','POST',input,{'Idempotency-Key':headers['Idempotency-Key'],'If-Match':''})).status,400);
- const key=await f.createKey('alice',['machines:read'],{...f.policy,machines:{existing_ids:[machine],allow_create:false}});
- assert.equal((await f.request(path,'alice','POST',input,{...headers,Authorization:'Bearer '+key.token})).status,403);
- const scoped=await f.createKey('alice',['machines:write'],{...f.policy,machines:{existing_ids:[],allow_create:false}});
+ const key=await f.createKey('bob');
+ assert.equal((await f.request(path,'alice','POST',input,{...headers,Authorization:'Bearer '+key.token})).status,409);
+ const scoped=await f.createKey('bob');
  assert.equal((await f.request(path,'alice','POST',input,{...headers,Authorization:'Bearer '+scoped.token})).status,409);
  const response=await f.request(path,'alice','POST',input,headers);assert.equal(response.status,201);
  const created=nodeCreatedSchema.parse(await response.json());assert.equal(created.machine_revision,2);assert.equal(created.member_count,1);
@@ -32,7 +32,7 @@ test('node HTTP create enforces owner/key scope, paired state, revisions and ide
  assert.equal(await f.db.prepare('SELECT count(*) AS n FROM node_instances').first('n'),1);
  const openapi=await (await f.request('/openapi.json','alice')).json() as {paths:Record<string,any>};
  const operation=openapi.paths['/api/v1/machines/{id}/nodes'].post;
- assert.equal(operation.operationId,'createNode');assert.equal(operation['x-required-scope'],'machines:write');
+ assert.equal(operation.operationId,'createNode');assert.equal(operation['x-required-scope'],undefined);
  assert.ok(operation.responses['201']);
  for(const name of ['If-Match','Idempotency-Key'])assert.ok(operation.parameters.some((p:{name:string;required:boolean})=>p.name===name&&p.required));
 });

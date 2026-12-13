@@ -74,8 +74,8 @@ test("Naive formal source API hides secrets, requires compatible output and uses
     0,
   );
   const created = await f.request("/subscriptions", "alice", "POST", {
-    ...spec,
-    target: "sing-box",
+    name: spec.name,
+    inputs: spec.inputs,
   });
   assert.equal(created.status, 201, await created.clone().text());
   const sub = await created.json(),
@@ -87,6 +87,9 @@ test("Naive formal source API hides secrets, requires compatible output and uses
   assert(!preview.json.includes("naive-secret-canary"));
   assert(!preview.json.includes("private-user"));
   const link = await (await f.request(path + "/link", "alice")).json();
+  const incompatible = await f.request(path + "/configuration-preview", "alice", "POST", { target: "surge" });
+  assert.equal(incompatible.status, 409);
+  assert.equal((await incompatible.json()).error.code, "subscription_required_source");
   const downloaded = await f.dispatch(link.url, { method: "GET", headers: {} });
   assert.equal(downloaded.status, 200, await downloaded.clone().text());
   const outbound = (await downloaded.json()).outbounds.find(
@@ -98,4 +101,17 @@ test("Naive formal source API hides secrets, requires compatible output and uses
     (await f.request(path + "/configuration", "bob", "POST", {})).status,
     404,
   );
+});
+
+test("authenticated HTTP and SOCKS sources keep distinct usernames in their account identity", async () => {
+  const secret = "b".repeat(64), owner = crypto.randomUUID();
+  for (const protocol of ["http", "socks"] as const) {
+    const node = manualNodeSchema.parse({
+      name: "Fixture", protocol, server: "relay.example.invalid", port: 1080,
+      username: "one", password: "same-password", tls: false,
+    });
+    const identity = await sourceIdentities(secret, owner, [node]);
+    assert.deepEqual(identity, await sourceIdentities(secret, owner, [{ ...node, name: "Renamed" }]));
+    assert.notDeepEqual(identity, await sourceIdentities(secret, owner, [manualNodeSchema.parse({ ...node, username: "two" })]));
+  }
 });

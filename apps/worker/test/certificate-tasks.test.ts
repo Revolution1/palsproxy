@@ -125,16 +125,10 @@ test("stale node and DNS authority cannot accept a CSR; invalid tasks remain vis
     "cancelled",
   );
 });
-test("creator Key grants are rechecked from the database before Agent submission", async (t) => {
+test("creator Key revocation is rechecked before Agent submission", async (t) => {
   const { f, machine, node, p, hash, input, svc, dns } = await fixture(t);
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:read", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [machine], allow_create: false },
-      dns_connections: { existing_ids: [dns.id], allow_create: false },
-    },
   );
   const kp: Principal = {
     ...p,
@@ -147,8 +141,8 @@ test("creator Key grants are rechecked from the database before Agent submission
   const expected = await svc.repo.agentIntent(hash, input.request_id),
     verified = await verifyCertificateRequest(raw, expected);
   await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind(JSON.stringify(["machines:read", "dns:read"]), key.key.id)
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
+    .bind(key.key.id)
     .run();
   await assert.rejects(svc.repo.attach(hash, expected, verified));
   await assert.rejects(svc.create(kp, machine, node.node_id, input));

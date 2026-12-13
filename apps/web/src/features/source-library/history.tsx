@@ -14,7 +14,7 @@ import {
   TableHead,
   TableCell,
 } from "../../components/ui/table";
-import { formatDate, errorKey } from "../../i18n";
+import { formatDate, formatErrorCode } from "../../i18n";
 export function SourceHistory({ source }: { source: Source }) {
   const { t } = useTranslation(),
     [params, setParams] = useSearchParams(),
@@ -72,7 +72,7 @@ export function SourceHistory({ source }: { source: Source }) {
                         {t("sourceSync." + event.state)}
                       </Badge>
                       {event.error_code && (
-                        <p className="hint">{t(errorKey(event.error_code))}</p>
+                        <p className="hint">{formatErrorCode(event.error_code)}</p>
                       )}
                     </>
                   ) : (

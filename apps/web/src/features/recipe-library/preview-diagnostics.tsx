@@ -1,3 +1,5 @@
+import { routeDestinationText } from "@palsproxy/contracts";
+import { TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -79,6 +81,32 @@ export function PreviewDiagnostics({
           </CollapsibleContent>
         </Collapsible>
       )}
+      {!!diagnostics.upstream_routes?.length && (
+        <div className="space-y-2 border-t pt-3">
+          <h4 className="flex items-center gap-2 font-medium">
+            <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            {t("previewDiagnostics.routeIssues")}
+          </h4>
+          <ul className="max-h-48 space-y-2 overflow-auto text-sm">
+            {diagnostics.upstream_routes.map((issue) => (
+              <li key={routeDestinationText(issue)} className="break-words">
+                <strong className={issue.reason !== "conflicting_purposes" ? "font-medium text-destructive" : "font-medium"}>{routeDestinationText(issue)}</strong>
+                <span className="block text-muted-foreground">{t("previewDiagnostics." + issue.reason)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {data.incompatible.length > 0 && (
+        <div className="space-y-2 border-t pt-3">
+          <h4 className="font-medium">{t("previewDiagnostics.incompatible_protocol")}</h4>
+          <ul className="max-h-48 space-y-1 overflow-auto text-sm">
+            {data.incompatible.map((node) => (
+              <li key={node.ref} className="break-words">{node.name} · {node.protocol}{node.unsupported_option && ` · ${node.unsupported_option}`}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {data.omitted.length > 0 && (
         <div className="space-y-2 border-t pt-3">
           <h4 className="font-medium">
@@ -119,6 +147,7 @@ function OmittedSource({
     "source_unavailable",
     "selected_node_unavailable",
     "selection_empty",
+    "incompatible_protocol",
   ].includes(item.reason)
     ? item.reason
     : "unknown";

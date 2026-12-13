@@ -41,16 +41,16 @@ test("avatar updates atomically with public profile, is member-only, scoped and 
   assert.deepEqual(decoded.text, {});
   assert.equal(decoded.width, 2);
   assert.equal((await f.request(path(hash), "")).status, 401);
-  const key = await f.createKey("alice", ["profile:write"]);
+  const key = await f.createKey("alice");
   assert.equal(
     (
       await f.request(path(hash), "", "GET", undefined, {
         Authorization: "Bearer " + key.token,
       })
     ).status,
-    403,
+    200,
   );
-  const reader = await f.createKey("bob", ["members:read"]);
+  const reader = await f.createKey("bob");
   assert.equal(
     (
       await f.request(path(hash), "", "GET", undefined, {

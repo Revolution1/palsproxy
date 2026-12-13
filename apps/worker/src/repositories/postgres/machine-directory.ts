@@ -32,7 +32,7 @@ export class PgMachineDirectory {
         p.request_id,
       );
     else if (this.env.PG)
-      raw = await this.env.PG.read(
+      raw = await this.env.PG.transaction(
         async (tx) =>
           (
             await tx.first<{ result: unknown }>(

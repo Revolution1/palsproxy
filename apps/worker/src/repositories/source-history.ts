@@ -10,7 +10,6 @@ export class SourceHistoryRepository extends SourceRepository {
     try {
       const result = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.readGuard(p, id),
         this.statement(
           "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM sources WHERE id=? AND owner_id=? AND deleted_at IS NULL) THEN 1 ELSE 0 END",
           guard,

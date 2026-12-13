@@ -20,7 +20,8 @@
     "db:backup:local": "node apps/worker/tools/database-backup.ts",
     "brand:export": "node tools/export-brand.mjs",
     "licenses:export": "node tools/export-licenses.mjs",
-    "licenses:check": "node tools/export-licenses.mjs --check"
+    "licenses:check": "node tools/export-licenses.mjs --check",
+    "test:browser": "pnpm build && node --test --test-concurrency=1 apps/worker/test/integration/automation-browser.ts apps/worker/test/integration/source-create-browser.ts apps/worker/test/integration/source-subscription-desktop-browser.ts apps/worker/test/integration/subscription-script-binding-browser.ts apps/worker/test/integration/admin-member-details-browser.ts apps/worker/test/integration/site-settings-browser.ts apps/worker/test/integration/governance-browser.ts apps/worker/test/integration/operations-browser.ts"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261028.1",
@@ -31,6 +32,7 @@
     "esbuild": "0.28.2",
     "miniflare": "^4.20260730.0",
     "opentype.js": "^2.0.0",
+    "playwright": "1.65.1",
     "png-to-ico": "^3.0.2",
     "prettier": "^3.9.10",
     "sharp": "^0.35.5",

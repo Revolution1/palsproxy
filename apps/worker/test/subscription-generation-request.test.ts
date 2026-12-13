@@ -91,37 +91,17 @@ test("manual check is durable and idempotent; acknowledgment is not completion a
       ),
     );
 });
-test("manual checks enforce current ownership, write scopes, revision, pause and per-member rate budget", async (t) => {
+test("manual checks enforce current ownership, revision, pause and per-member rate budget", async (t) => {
   const f = await fixture(t);
   assert.equal(
     (await f.requestCheck(crypto.randomUUID(), 1, "bob")).status,
     404,
   );
-  const key = await f.createKey("alice", ["subscriptions:write"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [f.sub.id], allow_create: false },
-  });
-  const readKey = await f.createKey("alice", ["subscriptions:read"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [f.sub.id], allow_create: false },
-  });
-  assert.equal(
-    (await f.requestCheck(crypto.randomUUID(), 1, readKey.token)).status,
-    403,
-  );
+  const key = await f.createKey("alice");
   const receipt = crypto.randomUUID();
   assert.equal((await f.requestCheck(receipt, 1, key.token)).status, 202);
-  await f.db
-    .prepare("UPDATE api_keys SET resource_policy=? WHERE id=?")
-    .bind(
-      JSON.stringify({
-        ...f.policy,
-        subscriptions: { existing_ids: [], allow_create: false },
-      }),
-      key.key.id,
-    )
-    .run();
-  assert.equal((await f.requestCheck(receipt, 1, key.token)).status, 409);
+  await f.db.prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?").bind(key.key.id).run();
+  assert.equal((await f.requestCheck(receipt, 1, key.token)).status, 401);
   assert.equal((await f.requestCheck(crypto.randomUUID(), 2)).status, 409);
   assert.equal((await f.requestCheck()).status, 202);
   assert.equal((await f.requestCheck()).status, 202);
@@ -132,7 +112,7 @@ test("manual checks enforce current ownership, write scopes, revision, pause and
     .run();
   assert.equal((await f.requestCheck(crypto.randomUUID(), 2)).status, 409);
 });
-test("manual request rechecks Key scope during atomic enqueue and merges with an existing live lease", async (t) => {
+test("manual request rechecks Key revocation during atomic enqueue and merges with an existing live lease", async (t) => {
   const f = await fixture(t);
   await f.service.repo.initialize();
   const [claim] = await f.service.repo.claim();
@@ -143,10 +123,7 @@ test("manual request rechecks Key scope during atomic enqueue and merges with an
     (await (await f.request(f.path + "/generations", "alice")).json()).queued,
     false,
   );
-  const key = await f.createKey("alice", ["subscriptions:write"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [f.sub.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const original = SubscriptionGenerationRepository.prototype.request;
   t.mock.method(
     SubscriptionGenerationRepository.prototype,
@@ -156,7 +133,7 @@ test("manual request rechecks Key scope during atomic enqueue and merges with an
       ...args: Parameters<typeof original>
     ) {
       await f.db
-        .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+        .prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?")
         .bind(key.key.id)
         .run();
       return original.apply(this, args);
@@ -255,12 +232,8 @@ test("generation activity correlates coalesced requests, exact results and curre
   await f.db.batch(Array.from({length:60},()=>f.db.prepare("INSERT INTO subscription_generations(subscription_id,configuration_revision,status,node_count,created_at) VALUES(?,1,'succeeded',1,?)").bind(f.sub.id,new Date().toISOString())));
   const older = await (await f.request(f.path + "/generations?cursor=" + (sequence+1),"alice")).json();
   assert.equal(older.items[0].sequence,sequence);
-  const key = await f.createKey("alice", ["activity:read", "subscriptions:read"], {
-    ...f.policy, subscriptions: { existing_ids: [f.sub.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert((await activity(key.token)).some((e: any) => e.target?.kind === "subscription_generation"));
-  await f.db.prepare("UPDATE api_keys SET scopes=? WHERE id=?").bind(JSON.stringify(["activity:read"]),key.key.id).run();
-  assert((await activity(key.token)).every((e: any) => e.target === null));
   assert(!(await activity("bob")).some((e: any) => e.resource_id === f.sub.id));
   await f.db.prepare("DELETE FROM subscriptions WHERE id=?").bind(f.sub.id).run();
   const after = await activity();

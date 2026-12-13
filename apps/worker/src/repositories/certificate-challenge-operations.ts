@@ -41,7 +41,6 @@ export class CertificateChallengeOperationsRepository extends CertificateStageRe
         `SELECT h.*,r.receipt_json ${joins} JOIN certificate_dns_preparations r ON r.request_id=c.id JOIN certificate_challenge_operations h ON h.request_id=c.id WHERE c.id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, write)}`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const raw = rows.at(-1)!.results[0];
@@ -55,7 +54,6 @@ export class CertificateChallengeOperationsRepository extends CertificateStageRe
         `INSERT INTO certificate_challenge_operations(request_id,state,created_at,updated_at) SELECT c.id,'prepared',unixepoch(),unixepoch() ${joins} JOIN certificate_dns_preparations r ON r.request_id=c.id WHERE c.id=? AND c.owner_id=? AND c.state='csr_ready' AND ${live} ${machineDNSAccess(p, true)} AND (json_extract(r.receipt_json,'$.proof.authorization_state')='valid' OR EXISTS(SELECT 1 FROM certificate_txt_operations x WHERE x.request_id=c.id AND x.state IN ('present','not_required'))) ON CONFLICT(request_id) DO UPDATE SET request_id=excluded.request_id`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);
@@ -68,7 +66,6 @@ export class CertificateChallengeOperationsRepository extends CertificateStageRe
         id,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);
@@ -81,7 +78,6 @@ export class CertificateChallengeOperationsRepository extends CertificateStageRe
         `SELECT h.request_id ${joins} JOIN certificate_challenge_operations h ON h.request_id=c.id JOIN certificate_txt_operations x ON x.request_id=c.id WHERE c.id=? AND c.owner_id=? AND h.state='submitted' AND x.state='present' AND ${live} ${machineDNSAccess(p, true)}`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     if (!rows.at(-1)!.results.length)

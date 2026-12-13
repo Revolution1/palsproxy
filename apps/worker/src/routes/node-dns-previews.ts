@@ -12,7 +12,7 @@ nodeDNSPreviewRoutes.get(path, async (c) =>
   c.json(
     await new NodeDNSPreviewsService(
       c.env,
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
     ).read(id(c), id(c, "nodeId")),
   ),
 );
@@ -28,7 +28,7 @@ nodeDNSPreviewRoutes.post(
     c.json(
       await new NodeDNSPreviewsService(
         c.env,
-        await businessPrincipal(c, "machines:write"),
+        await businessPrincipal(c, "authenticated"),
       ).preview(
         id(c),
         id(c, "nodeId"),

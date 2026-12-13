@@ -234,11 +234,7 @@ test("DNS confirmation API commits one receipt and one provider write, exposes s
       (p: any) => p.name === "Idempotency-Key" && p.required,
     ),
   );
-  assert.deepEqual(route.post["x-required-scopes"], [
-    "machines:read",
-    "machines:write",
-    "dns:write",
-  ]);
+  assert.deepEqual(route.post["x-required-scopes"], undefined);
   assert(
     api.paths[
       "/api/v1/machines/{id}/nodes/{nodeId}/dns-operation/{operationId}/retry"
@@ -257,12 +253,6 @@ test("prepared DNS operations remain discoverable after provider errors, cancel 
     await fixture(t);
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:read", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [machine], allow_create: false },
-      dns_connections: { existing_ids: [connection.id], allow_create: false },
-    },
   );
   const headers = {
     Authorization: "Bearer " + key.token,
@@ -313,7 +303,7 @@ test("prepared DNS operations remain discoverable after provider errors, cancel 
   assert.equal(writes(), 0);
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.dns_connections.existing_ids',json('[]')) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(await digest(key.token))
     .run();
@@ -327,12 +317,9 @@ test("prepared DNS operations remain discoverable after provider errors, cancel 
         headers,
       )
     ).status,
-    409,
+    401,
   );
-  assert.deepEqual(
-    await (await f.request(path, "unknown", "GET", undefined, headers)).json(),
-    { operation: null },
-  );
+  assert.equal((await f.request(path, "unknown", "GET", undefined, headers)).status, 401);
   assert.equal(writes(), 0);
 });
 
@@ -449,18 +436,10 @@ test("explicit DNS recovery accepts rotated or replacement grants without repeat
     ).status,
     400,
   );
-  const key = await f.createKey(
-    "alice",
-    ["machines:read", "machines:write", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [machine], allow_create: false },
-      dns_connections: { existing_ids: [connection.id], allow_create: false },
-    },
-  );
+  const key = await f.createKey("bob");
   assert.equal(
     (await f.request(recover, key.token, "POST", input, headers)).status,
-    409,
+    404,
   );
   response = await f.request(
     "/dns-connections/" + connection.id + "/revoke",

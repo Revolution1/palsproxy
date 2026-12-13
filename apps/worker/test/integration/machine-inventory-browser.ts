@@ -120,6 +120,12 @@ test("server inventory separates control/configuration, links counts and hides c
       name: en ? "Monitor a server" : "查看服务器监控",
       exact: true,
     });
+    await monitor.locator("h2:focus").first().waitFor();
+    const headingVisible = await monitor.locator("h2:focus").first().evaluate((heading: HTMLElement) => {
+      const { top, bottom } = heading.getBoundingClientRect();
+      return top >= 0 && bottom <= window.innerHeight;
+    });
+    assert.ok(headingVisible, "opening a row monitor brings its focused heading into view");
     await monitor
       .getByRole("heading", { name: "Travel server", exact: true })
       .waitFor();
@@ -234,8 +240,7 @@ test("server inventory separates control/configuration, links counts and hides c
       }),
     );
     await page
-      .getByRole("button", { name: en ? "Refresh" : "刷新", exact: true })
-      .first()
+      .getByRole("button", { name: en ? "Refresh list" : "刷新列表", exact: true })
       .click();
     await page.getByRole("alert").filter({hasText: en ? "The action could not be completed. Please try again." : "操作未完成，请稍后重试。"}).waitFor();
     assert.equal(
@@ -250,8 +255,7 @@ test("server inventory separates control/configuration, links counts and hides c
     );
     await page.unroute(origin + "/api/v1/machines");
     await page
-      .getByRole("button", { name: en ? "Refresh" : "刷新", exact: true })
-      .first()
+      .getByRole("button", { name: en ? "Refresh list" : "刷新列表", exact: true })
       .click();
     await page.getByRole("link", { name: count, exact: true }).waitFor();
     await page.goto(origin + "/#/machines?cursor=" + id);
@@ -265,11 +269,11 @@ test("server inventory separates control/configuration, links counts and hides c
     await page.goto(origin + "/#/machines");
     await page.getByRole("link", { name: count, exact: true }).waitFor();
     await page.route(origin+'/api/v1/machines/summary',(route:any)=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'internal_error',message:'Unavailable'}})}));
-    await fleet.getByRole('button',{name:en?'Refresh':'刷新',exact:true}).click();
+    await fleet.getByRole('button',{name:en?'Refresh overview':'刷新概览',exact:true}).click();
     await fleet.getByRole('alert').waitFor();
     assert.equal(await fleet.locator('dl').count(),0);
     await page.unroute(origin+'/api/v1/machines/summary');
-    await fleet.getByRole('button',{name:en?'Refresh':'刷新',exact:true}).click();
+    await fleet.getByRole('button',{name:en?'Refresh overview':'刷新概览',exact:true}).click();
     await fleet.getByText(en?'Control connected: 1':'控制已连接：1',{exact:true}).waitFor();
     await page.clock.setFixedTime(new Date(Date.now() + 120000));
     await page

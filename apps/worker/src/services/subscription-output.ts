@@ -5,7 +5,9 @@ import { matchesNodeSelector } from "@palsproxy/subscriptions/selection";
 import type { RecipeCompiler } from "./recipe-compiler.ts";
 import { compileTemplate } from "@palsproxy/subscriptions/template";
 import {
+  type SourcePurposeDeclaration,
   builtinRecipe,
+  filteredBuiltinRecipe,
   recipeNodeRef,
   prepareRecipe,
 } from "@palsproxy/subscriptions/recipe";
@@ -13,8 +15,8 @@ import { ManagedSourceReader } from "./managed-source-reader.ts";
 import type { ManagedGuard } from "../repositories/managed-sources.ts";
 import { z, manualNodeSchema } from "@palsproxy/contracts";
 import type { RenderNode } from "@palsproxy/subscriptions/render";
-import type { SubscriptionTarget } from "@palsproxy/contracts";
-import { renderSubscription } from "@palsproxy/subscriptions/output";
+import type { IncompatibleNodes, SubscriptionTarget } from "@palsproxy/contracts";
+import { incompatibleNodeOption, renderSubscription, supportsNodeProtocol } from "@palsproxy/subscriptions/output";
 import type { Bindings } from "../types.ts";
 import type { ReadPrincipal } from "./principal.ts";
 import { SourceReader } from "./source-reader.ts";
@@ -25,6 +27,39 @@ import { sourceDeliveryStore } from "../repositories/source-delivery-store.ts";
 import { nowSeconds } from "./auth.ts";
 export { outputInputsSchema, type OutputInputs } from "@palsproxy/contracts";
 import { outputInputsSchema, type OutputInputs } from "@palsproxy/contracts";
+export function subscriptionFormatCompatibility(
+  inputs: OutputInputs,
+  nodes: readonly RenderNode[],
+  target: SubscriptionTarget,
+) {
+  const kept: RenderNode[] = [];
+  const incompatible: IncompatibleNodes = [];
+  for (const item of nodes) {
+    const protocolSupported = supportsNodeProtocol(target, item.node.protocol);
+    const option = protocolSupported ? incompatibleNodeOption(target, item.node) : undefined;
+    if (protocolSupported && !option) kept.push(item);
+    else incompatible.push({
+      node_id: item.node_id, source_id: item.source_id,
+      name: item.node.name, protocol: item.node.protocol,
+      ...(option ? { unsupported_option: option } : {}),
+    });
+  }
+  const retained = new Set(kept.map((item) => item.source_id));
+  const skipped = new Set(incompatible.map((item) => item.source_id).filter((id) => !retained.has(id)));
+  let failure: AppError | undefined;
+  if (inputs.some((input) => input.required && skipped.has(input.source_id)))
+    failure = new AppError("subscription_required_source", 409, "必选来源没有此输出格式可用的节点。");
+  else if (!kept.length)
+    failure = new AppError("subscription_empty", 409, "此输出格式没有可用节点。");
+  return { nodes: kept, incompatible, skipped, failure };
+}
+
+export function compatibleSubscriptionNodes(inputs: OutputInputs, nodes: readonly RenderNode[], target: SubscriptionTarget) {
+  const compatibility = subscriptionFormatCompatibility(inputs, nodes, target);
+  if (compatibility.failure) throw compatibility.failure;
+  return compatibility;
+}
+
 export class SubscriptionOutput {
   readonly env: Bindings;
   readonly sources: SourceReader;
@@ -39,13 +74,16 @@ export class SubscriptionOutput {
     this.sources = new SourceReader(env, p);
   }
   /** Internal only: future HTTP callers must separately authorize subscription/secret delivery. */
-  async prepare(raw: OutputInputs) {
+  async prepare(raw: OutputInputs, { requireAllFixed = false } = {}) {
+    const member = this.p.kind === "key" || this.p.kind === "session" ? this.p : undefined;
+    const accessMode = member ? "member_catalog" : undefined;
     const parsed = outputInputsSchema.safeParse(raw);
     if (!parsed.success)
       throw new AppError("invalid_input", 400, "订阅来源选择无效。");
     const managed: ManagedGuard[] = [];
     const candidates: { id: string; revision: number }[] = [],
       nodes: RenderNode[] = [];
+    const purposeSources: (SourcePurposeDeclaration & { revision: number })[] = [];
     const omitted: { source_id: string; reason: string }[] = [];
     const unavailable = (input: OutputInputs[number], reason: string) => {
       if (input.required)
@@ -59,7 +97,7 @@ export class SubscriptionOutput {
     for (const input of parsed.data) {
       let source;
       try {
-        source = await this.sources.get(input.source_id);
+        source = await this.sources.get(input.source_id, accessMode);
       } catch (error) {
         if (error instanceof AppError && error.code === "not_found") {
           unavailable(input, "source_unavailable");
@@ -71,12 +109,15 @@ export class SubscriptionOutput {
         unavailable(input, "source_unavailable");
         continue;
       }
+      if (source.purposes?.length)
+        purposeSources.push({ id: source.id, revision: source.revision, purposes: source.purposes });
+      const facts = new Map(source.nodes.map((node) => [node.id, node]));
       if (source.kind === "managed") {
         try {
           const prepared = await new ManagedSourceReader(
             this.env,
             this.p,
-          ).prepare(source.id);
+          ).prepare(source.id, accessMode);
           if (prepared.guard.source_revision !== source.revision)
             throw new AppError(
               "revision_conflict",
@@ -87,12 +128,11 @@ export class SubscriptionOutput {
             matchesNodeSelector(input.selector, {
               id: n.node_id,
               ...n.node,
-              metadata: source.nodes.find((node) => node.id === n.node_id)
-                ?.metadata,
+              metadata: facts.get(n.node_id)?.metadata,
             }),
           );
           if (
-            input.selector.mode === "fixed" &&
+            requireAllFixed && input.selector.mode === "fixed" &&
             selected.length !== input.selector.node_ids.length
           ) {
             unavailable(input, "selected_node_unavailable");
@@ -105,6 +145,9 @@ export class SubscriptionOutput {
           nodes.push(
             ...selected.map((node) => ({
               ...node,
+              ...(source.purposes?.length ? { source_purposes: source.purposes } : {}),
+              tags: facts.get(node.node_id)?.metadata?.tags,
+              blocked_hostnames: facts.get(node.node_id)?.metadata?.blocked_hostnames,
               ...(input.source_alias
                 ? { source_alias: input.source_alias }
                 : {}),
@@ -139,9 +182,12 @@ export class SubscriptionOutput {
       const snapshot = await this.sources.repo.snapshot(
         source.snapshot_id,
         source.id,
+        member,
       );
-      if (!snapshot)
+      if (!snapshot) {
+        if (member) throw new AppError("revision_conflict", 409, "来源已改变，请重试。");
         throw new AppError("storage_unavailable", 503, "来源快照不可用。");
+      }
       let stored;
       try {
         const plaintext = await unseal(
@@ -170,11 +216,11 @@ export class SubscriptionOutput {
         matchesNodeSelector(input.selector, {
           id: n.id,
           ...n.node,
-          metadata: source.nodes.find((node) => node.id === n.id)?.metadata,
+          metadata: facts.get(n.id)?.metadata,
         }),
       );
       if (
-        input.selector.mode === "fixed" &&
+        requireAllFixed && input.selector.mode === "fixed" &&
         selected.length !== input.selector.node_ids.length
       ) {
         unavailable(input, "selected_node_unavailable");
@@ -185,12 +231,20 @@ export class SubscriptionOutput {
         continue;
       }
       nodes.push(
-        ...selected.map((n) => ({
-          source_id: source.id,
-          ...(input.source_alias ? { source_alias: input.source_alias } : {}),
-          node_id: n.id,
-          node: n.node,
-        })),
+        ...selected.map((n) => {
+          const info = facts.get(n.id);
+          return {
+            source_id: source.id,
+            ...(input.source_alias ? { source_alias: input.source_alias } : {}),
+            ...(source.purposes?.length ? { source_purposes: source.purposes } : {}),
+            upstream_groups: info?.upstream_groups,
+            upstream_routes: info?.upstream_routes,
+            tags: info?.metadata?.tags,
+            blocked_hostnames: info?.metadata?.blocked_hostnames,
+            node_id: n.id,
+            node: n.node,
+          };
+        }),
       );
       candidates.push({ id: source.id, revision: source.revision });
     }
@@ -207,10 +261,16 @@ export class SubscriptionOutput {
         : { ...item, node: { ...item.node, name } };
     });
     // Validate complete candidates before recording issues; never return this unfiltered result.
-    prepareRecipe(namedNodes, builtinRecipe(namedNodes));
+    prepareRecipe(namedNodes, builtinRecipe(namedNodes, namedNodes, undefined, purposeSources));
+    const selectedSources = new Set(candidates.map(({ id }) => id));
+    const checkedSources = candidates.concat(purposeSources
+      .filter(({ id }) => !selectedSources.has(id))
+      .map(({ id, revision }) => ({ id, revision })));
     return {
       inputs: parsed.data,
       candidates,
+      checkedSources,
+      purposeSources,
       nodes: namedNodes,
       omitted,
       managed,
@@ -227,8 +287,9 @@ export class SubscriptionOutput {
   ) {
     if (this.p.kind === "subscription_generation")
       throw new AppError("forbidden", 403, "自动检查不能分发节点。");
-    let { inputs, candidates, nodes, omitted, managed } =
+    let { inputs, candidates, nodes, omitted, managed, checkedSources, purposeSources } =
       await this.prepare(raw);
+    const originalNodes = nodes;
     const unavailable = (input: OutputInputs[number], reason: string) => {
       if (input.required)
         throw new AppError(
@@ -238,6 +299,20 @@ export class SubscriptionOutput {
         );
       omitted.push({ source_id: input.source_id, reason });
     };
+    const compatibility = compatibleSubscriptionNodes(inputs, nodes, target);
+    if (compatibility.incompatible.length) {
+      nodes = compatibility.nodes;
+      candidates = candidates.filter((candidate) => !compatibility.skipped.has(candidate.id));
+      const kept = new Set(nodes.map(recipeNodeRef));
+      managed = managed.filter((guard) => !compatibility.skipped.has(guard.source_id)).map((guard) => ({
+        ...guard,
+        nodes: guard.nodes.filter((node) => kept.has(recipeNodeRef({ source_id: guard.source_id, node_id: node.node_id }))),
+      }));
+      for (const source_id of compatibility.skipped) unavailable(
+        inputs.find((input) => input.source_id === source_id)!,
+        "incompatible_protocol",
+      );
+    }
     const compile =
       compiler ??
       (template === undefined
@@ -310,9 +385,19 @@ export class SubscriptionOutput {
     const text = renderSubscription(
       target,
       filtered,
-      compiled?.plan,
+      compiled?.plan ?? filteredBuiltinRecipe(filtered, originalNodes, purposeSources, target),
       compiled?.settings,
     );
+    const metadataIds = new Set(originalNodes
+      .filter((node) => (node.upstream_routes?.length || node.source_purposes?.length) && !usedSources.has(node.source_id))
+      .map((node) => node.source_id));
+    if (!compile) {
+      // The default plan also consumes declarations from sources with no selected node.
+      for (const source of purposeSources) {
+        if (!usedSources.has(source.id)) metadataIds.add(source.id);
+      }
+    }
+    const routeMetadataSources = checkedSources.filter((source) => metadataIds.has(source.id));
     if (recordDistribution)
       await sourceDeliveryStore(this.env).recordDistribution(
         this.p,
@@ -321,6 +406,7 @@ export class SubscriptionOutput {
         nowSeconds(),
         managed.filter((g) => usedSources.has(g.source_id)),
         authorization,
+        routeMetadataSources,
       );
     return {
       text,

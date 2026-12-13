@@ -6,7 +6,7 @@ import { nodesResponseSchema, type Machine } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { SetupStateBadge } from "./setup-state-badge";
 import { machineSetupState } from "./setup-model";
 export function MachineNodeSummary({
   machine,
@@ -42,18 +42,9 @@ export function MachineNodeSummary({
                 count: query.data.items.length,
               })}
             </p>
-            <Badge variant="secondary" className="self-start">
-              {t(
-                "machineSetup.states." +
-                  machineSetupState(
-                    {
-                      ...machine,
-                      desired_revision: query.data.desired_revision,
-                    },
-                    now,
-                  ),
-              )}
-            </Badge>
+            <SetupStateBadge state={machineSetupState({
+              ...machine, desired_revision: query.data.desired_revision,
+            }, now)} />
             <p className="text-sm text-muted-foreground">
               {t("nodes.versions", {
                 desired: number.format(query.data.desired_revision),

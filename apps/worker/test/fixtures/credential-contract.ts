@@ -158,11 +158,8 @@ export async function credentialContract(
   const input = (overrides: Partial<KeyInput> = {}) =>
     keyCreateSchema.parse({
       name: "Test credentials",
-      scopes: ["site:manage"],
-      resource_policy: {
-        groups: { existing_ids: [], allow_create: false },
-        members: { existing_ids: [] },
-      },
+
+
       expires_in_days: 1,
       ...overrides,
     });
@@ -220,18 +217,13 @@ export async function credentialContract(
   });
   assert.equal(wrongOrigin.status, 403);
   const readKey = await svc.createKey(
-    input({ scopes: ["members:read"] }),
+    input({  }),
     "credentials-readonly-original",
   );
-  assert.equal((await api("/admin/site", readKey.token)).status, 403);
+  assert.equal((await api("/admin/site", readKey.token)).status, 200);
   const memberInput = input({
-    scopes: ["members:manage"],
-    resource_policy: {
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [alice.id] },
-      sources: { existing_ids: [], allow_create: false },
-      subscriptions: { existing_ids: [], allow_create: false },
-    },
+
+
   });
   const memberKey = await svc.createKey(
     memberInput,
@@ -240,12 +232,12 @@ export async function credentialContract(
   const list = await api("/admin/members", memberKey.token);
   assert.equal(list.status, 200);
   assert.deepEqual(
-    (await list.json()).items.map((m: { id: string }) => m.id),
-    [alice.id],
+    (await list.json()).items.map((m: { id: string }) => m.id).sort(),
+    [p.id, alice.id].sort(),
   );
   assert.equal(
     (await api("/admin/members/" + p.id, memberKey.token)).status,
-    403,
+    200,
   );
   const lookup = (await credentialStore(env).findKey(
     await digest(memberKey.token),
@@ -258,25 +250,20 @@ export async function credentialContract(
     hash: await digest(memberKey.token),
     key_id: lookup.id,
     created_at: now,
-    scopes: memberInput.scopes,
-    policy: memberInput.resource_policy,
+
+
   };
   const cached = new MemberService(env, kp);
   await query(
-    "UPDATE api_keys SET resource_policy=? WHERE id=?",
-    "UPDATE api_keys SET resource_policy=$1 WHERE id=$2",
-    [JSON.stringify(input().resource_policy), memberKey.key.id],
+    "UPDATE api_keys SET revoked_at=1 WHERE id=?",
+    "UPDATE api_keys SET revoked_at=1 WHERE id=$1",
+    [memberKey.key.id],
   );
   await assert.rejects(cached.managedMember(alice.id), { code: "forbidden" });
-  await query(
-    "UPDATE api_keys SET scopes=? WHERE id=?",
-    "UPDATE api_keys SET scopes=$1 WHERE id=$2",
-    [JSON.stringify(["members:read"]), memberKey.key.id],
-  );
   await assert.rejects(cached.members(""), { code: "forbidden" });
-  progress("member-scopes-passed");
+  progress("member-revocation-passed");
   const inviteKey = await svc.createKey(
-    input({ scopes: ["invitations:manage"] }),
+    input({  }),
     "credentials-invite-key-original",
   );
   const invitation = await api(
@@ -298,7 +285,7 @@ export async function credentialContract(
         {},
       )
     ).status,
-    403,
+    200,
   );
   assert.equal(
     (
@@ -311,15 +298,12 @@ export async function credentialContract(
     ).status,
     200,
   );
-  // Member-created keys may not grant manager scopes; owners cannot see their private key list.
   progress("invitation-passed");
   const aliceSvc = new CredentialService(env, alice.p);
-  await assert.rejects(
-    aliceSvc.createKey(create, "credentials-alice-forbidden"),
-    { code: "forbidden" },
-  );
+  const ordinaryKey = await aliceSvc.createKey(create, "credentials-alice-ordinary");
+  assert.equal((await api("/admin/site", ordinaryKey.token)).status, 403);
   const aliceKey = await aliceSvc.createKey(
-    input({ scopes: ["profile:write"] }),
+    input({  }),
     "credentials-alice-own-key",
   );
   assert.equal(
@@ -347,8 +331,8 @@ export async function credentialContract(
     kind: "key",
     hash: await digest(adminKey.token),
     key_id: adminLookup.id,
-    scopes: create.scopes,
-    policy: create.resource_policy,
+
+
   });
   a = await members.managedMember(alice.id);
   await members.updateMember(alice.id, a.revision, {
@@ -396,8 +380,8 @@ export async function credentialContract(
     hash: crypto.randomUUID().replaceAll("-", "").repeat(2),
   }));
   await query(
-    "INSERT INTO api_keys(id,member_id,name,token_hash,scopes,resource_policy,created_at,expires_at) SELECT json_extract(value,'$.id'),?,'Capacity fixture',json_extract(value,'$.hash'),'[]','{}',?,? FROM json_each(?)",
-    "INSERT INTO api_keys(id,member_id,name,token_hash,scopes,resource_policy,created_at,expires_at) SELECT x.id,$1,'Capacity fixture',x.hash,'[]','{}',$2,$3 FROM jsonb_to_recordset($4::jsonb) x(id TEXT,hash TEXT)",
+    "INSERT INTO api_keys(id,member_id,name,token_hash,created_at,expires_at) SELECT json_extract(value,'$.id'),?,'Capacity fixture',json_extract(value,'$.hash'),?,? FROM json_each(?)",
+    "INSERT INTO api_keys(id,member_id,name,token_hash,created_at,expires_at) SELECT x.id,$1,'Capacity fixture',x.hash,$2,$3 FROM jsonb_to_recordset($4::jsonb) x(id TEXT,hash TEXT)",
     [p.id, now, now + 86400, JSON.stringify(capacityRows)],
   );
   await assert.rejects(svc.createKey(create, "credentials-over-capacity"), {

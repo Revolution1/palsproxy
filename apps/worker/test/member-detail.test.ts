@@ -26,14 +26,15 @@ test("public member detail matches directory projection and hides inactive membe
     (await f.request(`/members/${crypto.randomUUID()}`, "alice")).status,
     404,
   );
-  const key = await f.createKey("alice", ["members:read"]);
+  const key = await f.createKey("alice");
   const keyed = await f.request(path, key.token);
   assert.equal(keyed.status, 200);
   const publicData = await keyed.json();
-  assert.equal(publicData.visible_share_count, null);
+  assert.equal(publicData.visible_share_count, 0);
   assert.deepEqual(publicData.groups, []);
-  const missing = await f.createKey("alice", ["sources:read"]);
-  assert.equal((await f.request(path, missing.token)).status, 403);
+  const personal = await f.createKey("alice");
+  assert.deepEqual(await (await f.request(path, personal.token)).json(), detail);
+  assert.equal((await f.request("/admin/members/" + f.ids.bob, personal.token)).status, 403);
   await f.env
     .DB!.prepare("UPDATE members SET status='suspended' WHERE id=?")
     .bind(f.ids.bob)

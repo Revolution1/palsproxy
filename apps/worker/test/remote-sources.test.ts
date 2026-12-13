@@ -13,6 +13,7 @@ import { circleFixture } from "./fixtures/circle.ts";
 import { SourceService } from "../src/services/sources.ts";
 import { sourceSchema } from "@palsproxy/contracts";
 import { SourceFetcher } from "../src/adapters/source-fetch.ts";
+import { digest } from "../src/services/setup.ts";
 import { unseal } from "../src/crypto/secrets.ts";
 const url =
   "https://upstream.example.invalid/subscription?token=synthetic-private-url";
@@ -168,10 +169,11 @@ test("refresh preserves node IDs and failed replacements retain the last good sn
   assert.notEqual(source.snapshot_id, firstSnapshot);
   const good = source;
   state.error = "source_http_error";
-  assert.equal(
-    (await refresh("upstream", { url: url + "&bad=1" })).status,
-    503,
-  );
+  const rejected = await refresh("upstream", { url: url + "&bad=1" });
+  assert.equal(rejected.status, 503);
+  const { error } = await rejected.json();
+  assert.equal(error.code, "source_http_error");
+  assert.equal(error.upstream_status, 502);
   source = sourceSchema.parse(
     await (
       await requestAfterSourceInterval(f, "/sources/" + source.id, "alice")
@@ -180,7 +182,8 @@ test("refresh preserves node IDs and failed replacements retain the last good sn
   assert.equal(source.snapshot_id, good.snapshot_id);
   assert.equal(source.revision, good.revision);
   assert.equal(source.remote!.sync!.state, "failed");
-  assert.equal(source.remote!.last_error, "source_http_error");
+  assert.equal(source.remote!.last_error, "source_http_502");
+  assert.equal(source.remote!.sync!.error_code, "source_http_502");
   state.error = "";
   assert.equal((await refresh()).status, 200);
   assert.equal(state.urls.at(-1), url);
@@ -232,7 +235,8 @@ test("failed first sync keeps the saved source; retry requires its owner's curre
     ).json(),
   );
   assert.equal(source.remote!.sync!.state, "failed");
-  assert.equal(source.remote!.last_error, "source_http_error");
+  assert.equal(source.remote!.last_error, "source_http_502");
+  assert.equal(source.remote!.sync!.error_code, "source_http_502");
   assert.equal(source.nodes.length, 0);
   state.error = "";
   state.text = "vless://synthetic-secret@edge.example.invalid:443";
@@ -254,17 +258,11 @@ test("failed first sync keeps the saved source; retry requires its owner's curre
   );
   const calls = state.calls;
   assert.equal((await refresh("bob")).status, 404);
-  const key = await f.createKey("alice", ["sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-  });
-  assert.equal((await refresh(key.token)).status, 403);
+  const key = await f.createKey("bob");
+  assert.equal((await refresh(key.token)).status, 404);
   assert.equal(state.calls, calls);
   state.text = uri;
-  const writer = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-  });
+  const writer = await f.createKey("alice");
   assert.equal((await refresh(writer.token)).status, 200);
   source = sourceSchema.parse(
     await (
@@ -274,6 +272,38 @@ test("failed first sync keeps the saved source; retry requires its owner's curre
   assert.equal(source.nodes.length, 1);
   assert.equal(source.remote!.sync!.state, "succeeded");
 });
+test("an owner can immediately resume a queued retry after upstream rejected the initial fetch", async (t) => {
+  const f = await circleFixture(t);
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return calls === 1 ? new Response(null, {status: 403}) : new Response(uri);
+  });
+  const saved = await f.request("/sources", "alice", "POST", input);
+  const source = sourceSchema.parse(await saved.json());
+  const first = source.remote!.sync!.id;
+  await assert.rejects(SourceService.runSyncJob(f.env, first), {code: "source_upstream_auth_error"});
+  // A previously deployed version could leave a manual retry queued during the site interval.
+  const { id } = source;
+  const token = f.cookies.alice.split("=")[1];
+  const session = await f.auth.requireSession(token);
+  const principal = {id:session.id, role:session.role, hash:await digest(token), kind:"session" as const, created_at:session.created_at};
+  const service = new SourceService(f.env, principal);
+  const queued = await service.syncJob(id, 1);
+  await service.repo.enqueue(principal, queued);
+  const failed = await service.owned(id);
+  assert.equal(failed.remote?.sync?.state, "queued");
+  assert.equal(failed.remote?.sync?.eligible_at ?? null, null);
+  assert.equal(failed.remote?.last_success_at, null);
+  const response = await f.request("/sources/"+id+"/refresh", "alice", "POST", {}, {"If-Match": '"1"'});
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.equal(calls, 2);
+  const refreshed = sourceSchema.parse(await (await f.request("/sources/"+id, "alice")).json());
+  assert.equal(refreshed.nodes.length, 1);
+  assert.equal(refreshed.remote?.sync?.id, queued.id);
+  assert.equal(refreshed.remote?.sync?.state, "succeeded");
+});
+
 test("native fetch rejects local targets, bounds payloads and hides upstream errors", async () => {
   let calls = 0;
   const mock: typeof fetch = async () => {
@@ -346,6 +376,7 @@ test("remote-source migration preserves existing manual sources, snapshots and g
     "0038_source_lifecycle.sql",
     "0039_source_import_format.sql",
     "0040_source_upstream_headers.sql",
+    "0136_source_subscription_usage.sql",
   ]) {
     const next = await readFile(
       new URL("../../../packages/database/migrations/" + file, import.meta.url),
@@ -355,6 +386,8 @@ test("remote-source migration preserves existing manual sources, snapshots and g
       migrationStatements(next).map((statement) => f.db.prepare(statement)),
     );
   }
+  const purposes = await readFile(new URL("../../../packages/database/migrations/0139_source_purposes.sql", import.meta.url), "utf8");
+  await f.db.prepare(purposes.trim()).run();
   await restoreGovernance();
   assert.deepEqual(
     sourceSchema.parse(
@@ -374,7 +407,7 @@ test("invalid refreshed nodes record a safe error while preserving the last good
   const f = await circleFixture(t),
     state = bridge(t, f);
   const s = await createSynced(f);
-  state.text = uri + "\n" + uri.replace("#Node", "#Duplicate");
+  state.text = uri + "\n" + uri.replace("#Node", "?unknown=1#Invalid");
   const r = await requestAfterSourceInterval(
     f,
     "/sources/" + s.id + "/refresh",
@@ -387,7 +420,7 @@ test("invalid refreshed nodes record a safe error while preserving the last good
   const current = await (
     await requestAfterSourceInterval(f, "/sources/" + s.id, "alice")
   ).json();
-  assert.equal(current.remote.last_error, "duplicate_node");
+  assert.equal(current.remote.last_error, "source_unsupported_node");
   assert.equal(current.snapshot_id, s.snapshot_id);
   assert.equal(current.revision, 2);
 });
@@ -445,4 +478,23 @@ test("same subscription URL shares its budget even when the upstream rotates all
   assert.ok(!rows.includes("synthetic"));
   assert.ok(!rows.includes("rotated"));
   assert.ok(!rows.includes("https://"));
+});
+
+test("remote connection aliases retain distinct stable IDs, and identical rows appear once", async (t) => {
+  const f = await circleFixture(t);
+  const upstream = bridge(t, f);
+  const alias = uri.replace("#Node", "#Stream");
+  upstream.text = [uri, alias, uri].join("\n");
+  const source = await createSynced(f);
+  const ids = Object.fromEntries(source.nodes.map(node => [node.name, node.id]));
+  assert.deepEqual(Object.keys(ids).sort(), ["Node", "Stream"]);
+  assert.notEqual(ids.Node, ids.Stream);
+  assert.equal(source.nodes.length, 2);
+
+  upstream.text = [alias, uri].join("\n");
+  const response = await requestAfterSourceInterval(f, "/sources/" + source.id + "/refresh", "alice",
+    "POST", {}, { "If-Match": '"' + source.revision + '"' });
+  assert.equal(response.status, 200);
+  const refreshed = sourceSchema.parse(await (await f.request("/sources/" + source.id, "alice")).json());
+  assert.deepEqual(refreshed.nodes.map(node => node.id), [ids.Stream, ids.Node]);
 });

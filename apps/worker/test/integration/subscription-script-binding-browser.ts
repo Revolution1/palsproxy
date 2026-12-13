@@ -1,4 +1,3 @@
-import { keyPresets } from "../../../web/src/features/circle/key-presets.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
@@ -14,6 +13,11 @@ test("members choose a script, save a subscription and see its processing mode i
       { name: "Excluded node", protocol: "ss", server: "other.invalid", port: 443, cipher: "aes-128-gcm", password: "synthetic-other" }],
   });
   assert.equal(source.status, 201);
+  const { snapshot_id } = await source.json();
+  await f.db.prepare(`UPDATE source_snapshots SET safe_nodes=json_set(safe_nodes,
+    '$[0].upstream_groups',json_array('AI'), '$[0].upstream_routes',json_array(json_object('hostname','shared.example','purpose','ai')),
+    '$[1].upstream_groups',json_array('Gaming'), '$[1].upstream_routes',json_array(json_object('hostname','shared.example','purpose','gaming')))
+    WHERE id=?`).bind(snapshot_id).run();
   const uploaded = await f.request("/recipes", "alice", "POST", {
     name: "My processing",
     bundle: { sdk_version: "1", target: "clash-meta", payload: { kind: "script", language: "javascript",
@@ -54,12 +58,7 @@ test("members choose a script, save a subscription and see its processing mode i
     const stored = await (await f.request("/subscriptions/" + id, "alice")).json();
     assert.deepEqual(stored.script, { recipe_id: script.id, version: 1 });
     assert.equal(stored.template, null);
-    const controlKey = await f.createKey("alice", [...keyPresets.recipeApply], {
-      ...f.policy,
-      recipes: {existing_ids: [script.id], allow_create: false},
-      sources: {existing_ids: stored.inputs.map((item: {source_id: string}) => item.source_id), allow_create: false},
-      subscriptions: {existing_ids: [], allow_create: true},
-    } as Parameters<typeof f.createKey>[2]);
+    const controlKey = await f.createKey("alice");
     const controlInput = {name: "API counterpart " + lang, target: stored.target, inputs: stored.inputs, template: stored.template, script: stored.script};
     const controlResponse = await f.request("/subscriptions", controlKey.token, "POST", controlInput);
     assert.equal(controlResponse.status, 201);
@@ -76,7 +75,7 @@ test("members choose a script, save a subscription and see its processing mode i
     const trial = page.waitForResponse((response: any) => response.url().endsWith(`/recipes/${script.id}/versions/2/preview`));
     await page.getByRole("button", { name: en ? "Run recipe test" : "运行编排测试", exact: true }).click();
     assert.equal((await trial).status(), 200);
-    await page.getByText(en ? "Preview: 1 nodes · 1 groups · 1 rules" : "预览：1 个节点 · 1 个组 · 1 条规则", { exact: true }).waitFor();
+    await page.getByText(en ? "Preview: Nodes 1 · Groups 1 · Rules 1" : "预览：1 个节点 · 1 个组 · 1 条规则", { exact: true }).waitFor();
     await page.getByRole("button", { name: en ? "View processing details" : "查看处理明细", exact: true }).click();
     await page.getByText(en ? "Excluded from output: Excluded node" : "未纳入输出：Excluded node", { exact: true }).waitFor();
     await page.getByText(en ? "Renamed: Node → Processed node" : "改名：Node → Processed node", { exact: true }).waitFor();
@@ -88,7 +87,7 @@ test("members choose a script, save a subscription and see its processing mode i
     assert.equal(unchanged.script.version, 1);
     await page.getByRole("combobox", { name: en ? "Preview configuration" : "试运行配置" }).click();
     await page.getByRole("option", { name: en ? "Currently saved configuration" : "当前已保存配置", exact: true }).click();
-    assert.equal(await page.getByText(en ? "Preview: 1 nodes · 1 groups · 1 rules" : "预览：1 个节点 · 1 个组 · 1 条规则", { exact: true }).count(), 0);
+    assert.equal(await page.getByText(en ? "Preview: Nodes 1 · Groups 1 · Rules 1" : "预览：1 个节点 · 1 个组 · 1 条规则", { exact: true }).count(), 0);
     const savedTrial = page.waitForResponse((response: any) => response.url().endsWith(`/recipes/${script.id}/versions/1/preview`));
     await page.getByRole("button", { name: en ? "Run recipe test" : "运行编排测试", exact: true }).click();
     assert.equal((await savedTrial).status(), 200);
@@ -127,6 +126,8 @@ test("members choose a script, save a subscription and see its processing mode i
     const builtinTrial = page.waitForResponse((response: any) => response.url().endsWith("/subscriptions/preview"));
     await page.getByRole("button", { name: en ? "Run recipe test" : "运行编排测试", exact: true }).click();
     assert.equal((await builtinTrial).status(), 200);
+    await page.getByText(en ? "Sources suggest different purposes. Set a personal rule to choose the route." : "来源建议的用途不同。可用个人规则指定线路。", { exact: true }).waitFor();
+    await page.getByText("shared.example", { exact: true }).waitFor();
     await page.getByText("PalsProxy · select", { exact: true }).waitFor();
     assert.equal((await (await f.request(`/subscriptions/${id}`, "alice")).json()).script.version, 2);
     await page.evaluate(() => window.scrollTo(0, 0));

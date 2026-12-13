@@ -55,7 +55,7 @@ certificateTaskRoutes.get(
   async (c) =>
     c.json(
       await new CertificateRenewalsService(c.env).read(
-        await businessPrincipal(c, "machines:read"),
+        await businessPrincipal(c, "authenticated"),
         id(c),
         id(c, "nodeId"),
       ),
@@ -68,7 +68,7 @@ certificateTaskRoutes.put(
   async (c) =>
     c.json(
       await new CertificateRenewalsService(c.env).configure(
-        await businessPrincipal(c, "machines:write"),
+        await businessPrincipal(c, "authenticated"),
         id(c),
         id(c, "nodeId"),
         await body(c, certificateRenewalInputSchema),
@@ -78,7 +78,7 @@ certificateTaskRoutes.put(
 certificateTaskRoutes.get(path, async (c) =>
   c.json(
     await new CertificateTasksService(c.env).latest(
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
       id(c),
       id(c, "nodeId"),
     ),
@@ -90,7 +90,7 @@ certificateTaskRoutes.post(
   async (c) =>
     c.json(
       await certificateWorkflowStore(c.env).request(
-        await businessPrincipal(c, "machines:write"),
+        await businessPrincipal(c, "authenticated"),
         id(c),
         id(c, "nodeId"),
         id(c, "taskId"),
@@ -99,11 +99,11 @@ certificateTaskRoutes.post(
     ),
 );
 certificateTaskRoutes.post(path + "/automatic", limit(4096), async (c) => {
-  const p = await businessPrincipal(c, "machines:write"),
+  const p = await businessPrincipal(c, "authenticated"),
     input = await body(c, automaticCertificateInputSchema),
-    { deploy, ...intent } = input,
+    { deploy, renew_after_install, ...intent } = input,
     service = new CertificateWorkflowsService(c.env);
-  await service.start(p, id(c), id(c, "nodeId"), intent, deploy);
+  await service.start(p, id(c), id(c, "nodeId"), intent, deploy, renew_after_install);
   return c.json(
     await service.repo.publicStatus(
       p,
@@ -118,7 +118,7 @@ certificateTaskRoutes.post(path + "/automatic", limit(4096), async (c) => {
 certificateTaskRoutes.get(path + "/:taskId/workflow", async (c) =>
   c.json(
     await new CertificateWorkflowsService(c.env).repo.publicStatus(
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
       id(c),
       id(c, "nodeId"),
       id(c, "taskId"),
@@ -129,7 +129,7 @@ certificateTaskRoutes.post(
   path + "/:taskId/workflow/resume",
   limit(1024),
   async (c) => {
-    const p = await businessPrincipal(c, "machines:write");
+    const p = await businessPrincipal(c, "authenticated");
     return c.json(
       await new CertificateWorkflowsService(c.env).resume(
         p,
@@ -144,7 +144,7 @@ certificateTaskRoutes.post(
 certificateTaskRoutes.post(path, limit(4096), async (c) =>
   c.json(
     await new CertificateTasksService(c.env).create(
-      await businessPrincipal(c, "machines:write"),
+      await businessPrincipal(c, "authenticated"),
       id(c),
       id(c, "nodeId"),
       await body(c, certificateTaskCreateSchema),
@@ -155,7 +155,7 @@ certificateTaskRoutes.post(path, limit(4096), async (c) =>
 certificateTaskRoutes.get(path + "/:taskId", async (c) =>
   c.json(
     await new CertificateTasksService(c.env).repo.read(
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
       id(c),
       id(c, "nodeId"),
       id(c, "taskId"),
@@ -164,7 +164,7 @@ certificateTaskRoutes.get(path + "/:taskId", async (c) =>
 );
 certificateTaskRoutes.post(path + "/:taskId/cancel", limit(1024), async (c) => {
   await new CertificateTasksService(c.env).repo.cancel(
-    await businessPrincipal(c, "machines:write"),
+    await businessPrincipal(c, "authenticated"),
     id(c),
     id(c, "nodeId"),
     id(c, "taskId"),
@@ -194,7 +194,7 @@ certificateTaskRoutes.post(
 certificateTaskRoutes.get(path + "/:taskId/order", async (c) =>
   c.json(
     await new CertificateOrderExecutionService(c.env).execute(
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
       id(c),
       id(c, "nodeId"),
       id(c, "taskId"),
@@ -211,7 +211,7 @@ for (const action of ["start", "recover", "retry"] as const) {
         await new CertificateOrderExecutionService(c.env).execute(
           await businessPrincipal(
             c,
-            action === "recover" ? "machines:read" : "machines:write",
+            "authenticated",
           ),
           id(c),
           id(c, "nodeId"),
@@ -254,7 +254,7 @@ certificateTaskRoutes.post(
 certificateTaskRoutes.get(path + "/:taskId/deployment", async (c) =>
   c.json(
     await new CertificateDeploymentsService(c.env).repo.read(
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
       id(c),
       id(c, "nodeId"),
       id(c, "taskId"),
@@ -267,7 +267,7 @@ certificateTaskRoutes.post(
   async (c) =>
     c.json(
       await new CertificateDeploymentsService(c.env).select(
-        await businessPrincipal(c, "machines:write"),
+        await businessPrincipal(c, "authenticated"),
         id(c),
         id(c, "nodeId"),
         id(c, "taskId"),
@@ -279,7 +279,7 @@ certificateTaskRoutes.post(
 certificateTaskRoutes.get(path + "/:taskId/progress", async (c) =>
   c.json(
     await new CertificateDeploymentsService(c.env).repo.progress(
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
       id(c),
       id(c, "nodeId"),
       id(c, "taskId"),

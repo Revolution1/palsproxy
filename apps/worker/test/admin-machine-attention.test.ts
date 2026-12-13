@@ -91,7 +91,7 @@ test("admin runtime summaries match owned server states and expose metadata only
   assert.equal(overview.machine_attention.items[0].state, "failed");
   assert.ok(!JSON.stringify(overview).includes("private-version"));
   assert.ok(!JSON.stringify(overview).includes("boot_id"));
-  const key = await f.createKey("owner", ["site:manage"]);
+  const key = await f.createKey("owner");
   assert.equal((await f.request("/admin/overview", key.token)).status, 200);
   assert.equal((await f.request("/admin/overview", "alice")).status, 403);
   assert.equal(

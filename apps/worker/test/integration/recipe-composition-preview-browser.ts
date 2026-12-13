@@ -142,6 +142,13 @@ test("draft template preview binds a fixed script and independent parameters wit
     await page.getByRole("button", { name: /Preview script ·/ }).click();
     await page.getByLabel("Group name", { exact: true }).fill("Test group");
     await page.getByLabel("Port", { exact: true }).fill("7899");
+    await page.getByRole("combobox", { name: en ? "Output format" : "输出格式", exact: true }).click();
+    await page.getByRole("option", { name: "sing-box", exact: true }).click();
+    if (!en) {
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      const actionBox = await run.boundingBox();
+      assert(actionBox && actionBox.y > 0 && actionBox.y + actionBox.height <= page.viewportSize()!.height);
+    }
     const response = page.waitForResponse(
       (r: any) =>
         r.url().endsWith(`/recipes/${template.id}/versions/1/preview`) &&
@@ -151,6 +158,7 @@ test("draft template preview binds a fixed script and independent parameters wit
     const preview = await response;
     assert.equal(preview.status(), 200);
     const body = preview.request().postDataJSON();
+    assert.equal(body.target, "sing-box");
     assert.deepEqual(body.script, { recipe_id: script.id, version: 1 });
     assert.deepEqual(body.script_params, { label: "Test group" });
     assert.deepEqual(body.params, { port: 7899 });
@@ -163,6 +171,10 @@ test("draft template preview binds a fixed script and independent parameters wit
     await page
       .getByRole("heading", { name: "Test group · select", exact: true })
       .waitFor();
+    const summary = page.getByRole("heading", { name: en ? /^Preview:/ : /^预览：/ });
+    await summary.waitFor();
+    const summaryBox = await summary.boundingBox();
+    assert(summaryBox && summaryBox.y >= 0 && summaryBox.y + summaryBox.height <= page.viewportSize()!.height);
     if (process.env.PALSPROXY_SCREENSHOT_DIR) {
       await page.evaluate(() => window.scrollTo(0, 0));
       await mkdir(process.env.PALSPROXY_SCREENSHOT_DIR, { recursive: true });

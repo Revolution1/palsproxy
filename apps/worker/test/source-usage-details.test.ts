@@ -146,7 +146,7 @@ test("usage distinguishes private, unbound and bound-without-distribution states
   assert.equal(unknown.budget!.capacity, "index_pending");
 });
 
-test("all current approved group paths are shown once; exclusions, pauses, archival and inactive members explain unavailability", async (t) => {
+test("all current sharing groups are shown once; exclusions, pauses, archival and inactive members explain unavailability", async (t) => {
   const f = await circleFixture(t),
     s = await source(f);
   const groups = [];
@@ -166,7 +166,7 @@ test("all current approved group paths are shown once; exclusions, pauses, archi
       ).status,
       200,
     );
-    groups.push({ id: g.id, revision: 2, member_ids: [f.ids.bob] });
+    groups.push({ id: g.id });
   }
   const selected = {
     visibility: "groups" as const,
@@ -204,7 +204,7 @@ test("all current approved group paths are shown once; exclusions, pauses, archi
     { "If-Match": '"2"' },
   );
   current = await row();
-  assert.equal(current.access_reason, "group_not_approved");
+  assert.equal(current.access_reason, "not_in_shared_group");
   assert.equal(current.authorization.kind, "none");
   await f.request(
     `/groups/${groups[1].id}/members`,
@@ -213,7 +213,6 @@ test("all current approved group paths are shown once; exclusions, pauses, archi
     { member_ids: [f.ids.bob] },
     { "If-Match": '"3"' },
   );
-  groups[1].revision = 4;
   await sharing(f, s, {
     ...selected,
     groups: [{ ...groups[1] }],
@@ -302,10 +301,7 @@ test("window budgets deduplicate related sources across owners without exposing 
     ).accepted_ids,
     [],
   );
-  const key = await f.createKey("alice", ["sharing:usage:read"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const viaKey = await usage(f, s.id, "", key.token);
   assert.equal(viaKey.budget!.active_ip_count, 1);
   for (const secret of [
@@ -390,32 +386,23 @@ test("usage totals cover every member before pagination, while deleted bindings 
   assert.equal(history.summary.distributed_members, 53);
 });
 
-test("the final usage batch rejects scopes, ownership, policy or source revision changed after preparation", async (t) => {
+test("the final usage batch rejects Key revocation, ownership, budget policy or source revision changed after preparation", async (t) => {
   const f = await circleFixture(t),
     s = await source(f);
-  const key = await f.createKey("alice", ["sharing:usage:read"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const p: Principal = {
     ...(await actor(f)),
     kind: "key",
     hash: await digest(key.token),
     key_id: key.key.id,
-    scopes: ["sharing:usage:read"],
-    policy: {
-      ...f.policy,
-      sources: { existing_ids: [s.id], allow_create: false },
-      subscriptions: { existing_ids: [], allow_create: false },
-      machines: { existing_ids: [], allow_create: false },
-      recipes: { existing_ids: [], allow_create: false },
-    },
+
+
   };
   const service = new SourceUsageService(f.env, p),
     read = (service.repo as SourceUsageReader).readUsagePage.bind(service.repo);
   (service.repo as SourceUsageReader).readUsagePage = async (...args) => {
     await f.db
-      .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+      .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
       .bind(key.key.id)
       .run();
     return read(...args);

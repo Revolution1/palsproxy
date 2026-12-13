@@ -115,18 +115,12 @@ test("workflow guard fences expired leases and current DNS revocation", async (t
     .run();
   assert.equal(await r.claim(input.request_id, binding), null);
 });
-test("workflow rejects current creator Key scope changes and suspended owners", async (t) => {
+test("workflow rejects revoked creator Keys and suspended owners", async (t) => {
   const x = await fixture(t),
     r = new CertificateWorkflowsRepository(x.f.env.DB),
     input = pins(x);
   const key = await x.f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:read", "dns:write"],
-    {
-      ...x.f.policy,
-      machines: { existing_ids: [x.machine], allow_create: false },
-      dns_connections: { existing_ids: [x.dns.id], allow_create: false },
-    },
   );
   const p = {
     ...x.p,
@@ -137,7 +131,7 @@ test("workflow rejects current creator Key scope changes and suspended owners", 
   await r.start(p, input, binding, true);
   const a = (await r.claim(input.request_id, binding))!;
   await x.f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
     .bind(key.key.id)
     .run();
   await assert.rejects(r.release(a, 1));
@@ -148,18 +142,12 @@ test("workflow rejects current creator Key scope changes and suspended owners", 
     .bind(input.request_id)
     .run();
   assert.equal(await r.claim(input.request_id, binding), null);
-  await x.f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind(
-      JSON.stringify(["machines:read", "machines:write", "dns:write"]),
-      key.key.id,
-    )
-    .run();
-  await x.f.db
-    .prepare("UPDATE members SET status='suspended' WHERE id=?")
-    .bind(x.p.id)
-    .run();
-  assert.equal(await r.claim(input.request_id, binding), null);
+  const suspended = await fixture(t);
+  const other = new CertificateWorkflowsRepository(suspended.f.env.DB);
+  const otherInput = pins(suspended);
+  await other.start(suspended.p, otherInput, binding, true);
+  await suspended.f.db.prepare("UPDATE members SET status='suspended' WHERE id=?").bind(suspended.p.id).run();
+  assert.equal(await other.claim(otherInput.request_id, binding), null);
 });
 test('safe task cancellation atomically cancels its workflow and invalidates the claimed lease',async t=>{
  const x=await fixture(t),r=new CertificateWorkflowsRepository(x.f.env.DB),input=pins(x);

@@ -12,9 +12,9 @@ const audienceSql = `SELECT u.id FROM members u WHERE u.status='active' AND EXIS
  AND s.kind='managed' AND s.status='active' AND s.distribution_paused=0 AND s.deleted_at IS NULL AND owner.status='active' AND m.owner_id=s.owner_id
  AND (u.id=s.owner_id OR (u.id NOT IN (SELECT value FROM json_each(s.sharing,'$.excluded_member_ids'))
  AND (s.visibility='circle' OR (s.visibility='groups' AND EXISTS(
- SELECT 1 FROM source_group_grants sg JOIN member_groups g ON g.id=sg.group_id
- JOIN member_group_members gm ON gm.group_id=sg.group_id AND gm.member_id=sg.member_id
- WHERE sg.source_id=s.id AND sg.member_id=u.id AND g.status='active'
+ SELECT 1 FROM json_each(s.sharing,'$.groups') sg JOIN member_groups g ON g.id=json_extract(sg.value,'$.id')
+ JOIN member_group_members gm ON gm.group_id=g.id
+ WHERE gm.member_id=u.id AND g.status='active'
  )))))
 ) ORDER BY u.id`;
 

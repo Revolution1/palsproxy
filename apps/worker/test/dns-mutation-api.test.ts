@@ -128,13 +128,7 @@ test("DNS mutation API exposes safe previews, pins actions and replays update/de
     404,
   );
   const noConnection = await f.createKey(
-    "alice",
-    ["machines:read", "dns:read"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [machine], allow_create: false },
-      dns_connections: { existing_ids: [], allow_create: false },
-    },
+    "bob",
   );
   assert.equal(
     (await f.request(base + "/dns-mutation-preview", noConnection.token))

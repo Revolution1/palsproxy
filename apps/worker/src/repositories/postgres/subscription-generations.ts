@@ -108,12 +108,12 @@ export class PgSubscriptionGeneration implements SubscriptionGenerationStore {
   initialize: SubscriptionGenerationStore["initialize"] = async () => {
     await this.call("generation_initialize", {}, z.null());
   };
-  claim: SubscriptionGenerationStore["claim"] = (limit = 5, requestedId) => {
+  claim: SubscriptionGenerationStore["claim"] = (limit = 5, requestedId, requestedOnly = false) => {
     if (!Number.isInteger(limit) || limit < 1 || limit > 5)
       throw new AppError("invalid_input", 400, "任务数量无效。");
     return this.call(
       "generation_claim",
-      { limit, requested_id: requestedId },
+      { limit, requested_id: requestedId, requested_only: requestedOnly },
       z.array(principalSchema).max(5),
     );
   };

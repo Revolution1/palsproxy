@@ -38,6 +38,7 @@ export function SessionList({ memberId }: { memberId: string }) {
         <div className="flex flex-wrap gap-2">
           <ConfirmAction
             title={t("sessions.revokeTitle")}
+            confirmLabel={t("sessions.revoke")}
             description={t("sessions.revokeHint")}
             trigger={
               <Button

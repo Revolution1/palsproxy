@@ -3,11 +3,10 @@ import type { Bindings } from "../../types.ts";
 import type { SourceReadActor } from "../../services/source-actor.ts";
 import type { SourceReadStore } from "../../services/source-reader.ts";
 import { AppError } from "../../services/errors.ts";
-/** Native reads recheck current membership, Key grants or persistent refresh authority. */
+/** Native reads recheck current membership, Key validity and current source access. */
 export class PgSourceReader implements SourceReadStore {
   readonly env: Bindings;
   readonly actor: SourceReadActor;
-  protected allowOwnedWrite = false;
   constructor(env: Bindings, actor: SourceReadActor) {
     this.env = env;
     this.actor = actor;
@@ -39,7 +38,6 @@ export class PgSourceReader implements SourceReadStore {
     const payload = {
       ...input,
       principal: p,
-      allow_owned_write: this.allowOwnedWrite,
     };
     let raw: unknown;
     if (this.env.PG_IDENTITY_RPC)
@@ -74,18 +72,29 @@ export class PgSourceReader implements SourceReadStore {
     id,
     ownerId,
     filters = { view: "all" },
+    accessMode,
   ) =>
     this.call(
       "sources_list",
       p,
-      { ...filters, cursor, id, owner_id: ownerId ?? filters.owner_id },
+      {
+        ...filters,
+        cursor,
+        id,
+        owner_id: ownerId ?? filters.owner_id,
+        ...(accessMode === "member_catalog" ? { member_catalog: true } : {}),
+      },
       z.array(sourceSchema).max(51),
     );
-  snapshot: SourceReadStore["snapshot"] = (id, sourceId) =>
+  snapshot: SourceReadStore["snapshot"] = (id, sourceId, previewMember) =>
     this.call(
       "source_snapshot",
-      this.actor,
-      { snapshot_id: id, source_id: sourceId },
+      previewMember ?? this.actor,
+      {
+        snapshot_id: id,
+        source_id: sourceId,
+        ...(previewMember ? { member_catalog: true } : {}),
+      },
       z
         .object({
           id: z.string(),

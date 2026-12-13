@@ -48,9 +48,6 @@ type Action =
   | "source_clean_receipts"
   | "source_assert_node";
 export class PgSources extends PgSourceReader implements SourceStore {
-  // Content mutations read the current encrypted snapshot before replacing it.
-  // SQL still requires a live write grant and ownership when read scope is absent.
-  protected override allowOwnedWrite = true;
   receipt?: Receipt;
   async perform<T>(
     action: Action,
@@ -255,6 +252,7 @@ export class PgSources extends PgSourceReader implements SourceStore {
     inputFormat,
     headers,
     refreshInterval,
+    job,
   ) => {
     await sourceSyncCall(
       this.env,
@@ -266,6 +264,7 @@ export class PgSources extends PgSourceReader implements SourceStore {
         input_format: inputFormat,
         headers,
         refresh_interval: refreshInterval,
+        job,
         audit_id: crypto.randomUUID(),
       },
       z.null(),

@@ -217,13 +217,8 @@ export async function subscriptionSourceUpdatesContract(
   const credentials = new CredentialService(env, alice);
   const ki = keyCreateSchema.parse({
     name: "Updates",
-    scopes: ["subscriptions:read", "sources:read"],
-    resource_policy: {
-      sources: { existing_ids: [source.id], allow_create: false },
-      subscriptions: { existing_ids: [sub.id], allow_create: false },
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [] },
-    },
+
+
     expires_in_days: 1,
   });
   const key = await credentials.createKey(ki, "updates-reader-key");
@@ -232,8 +227,8 @@ export async function subscriptionSourceUpdatesContract(
     kind: "key",
     key_id: key.key.id,
     hash: await digest(key.token),
-    scopes: ki.scopes,
-    policy: ki.resource_policy,
+
+
   };
   const keyed = new SubscriptionSourceUpdatesService(env, kp);
   assert.equal((await keyed.list(sub.id)).items.length, 50);

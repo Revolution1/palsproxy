@@ -32,7 +32,7 @@ const usage = `WITH source AS (${sourceSelection}
     u.first_distributed_at,u.last_distributed_at,COALESCE(u.distribution_count,0) AS distribution_count,
     r.member_id=s.owner_id AS is_owner,
     r.member_id IN (SELECT value FROM json_each(s.sharing,'$.excluded_member_ids')) AS excluded,
-    (SELECT json_group_array(json_object('id',id,'name',name)) FROM (SELECT g.id,g.name FROM source_group_grants sg JOIN member_group_members gm ON gm.group_id=sg.group_id AND gm.member_id=sg.member_id JOIN member_groups g ON g.id=sg.group_id WHERE sg.source_id=s.id AND sg.member_id=r.member_id AND g.status='active' ORDER BY g.id)) AS groups_json
+    (SELECT json_group_array(json_object('id',id,'name',name)) FROM (SELECT g.id,g.name FROM json_each(s.sharing,'$.groups') sg JOIN member_groups g ON g.id=json_extract(sg.value,'$.id') JOIN member_group_members gm ON gm.group_id=g.id WHERE gm.member_id=r.member_id AND g.status='active' ORDER BY g.id)) AS groups_json
   FROM recipients r JOIN members m ON m.id=r.member_id LEFT JOIN refs ON refs.member_id=r.member_id LEFT JOIN source_usage_summaries u ON u.source_id=(SELECT id FROM source) AND u.member_id=r.member_id CROSS JOIN source s
 ), annotated AS (
   SELECT p.*,
@@ -45,7 +45,7 @@ const usage = `WITH source AS (${sourceSelection}
       WHEN s.status<>'active' THEN 'source_archived' WHEN s.distribution_paused=1 THEN 'distribution_paused'
       WHEN is_owner THEN 'available' WHEN excluded THEN 'excluded' WHEN s.visibility='private' THEN 'private'
       WHEN s.visibility='circle' OR (s.visibility='groups' AND json_array_length(groups_json)>0) THEN 'available'
-      ELSE 'group_not_approved' END AS access_reason
+      ELSE 'not_in_shared_group' END AS access_reason
   FROM paths p CROSS JOIN source s
 ), usage AS (
   SELECT member_id,display_name,active_subscriptions,paused_subscriptions,first_distributed_at,last_distributed_at,distribution_count,authorization_json,access_reason,(excluded AND NOT is_owner) AS is_excluded,
@@ -90,7 +90,6 @@ export class SourceUsageReader extends DistributionRepository {
   async readUsageSource(p: Principal, id: string) {
     const results = await this.db.batch([
       ...this.principalGuard(p),
-      ...this.scopeGuard(p, [id], "sharing:usage:read"),
       ...this.ownerGuard(p, id),
       this.statement(
         "SELECT revision,kind FROM sources WHERE id=? AND owner_id=? AND deleted_at IS NULL",
@@ -109,7 +108,6 @@ export class SourceUsageReader extends DistributionRepository {
   ) {
     return this.db.batch([
       ...this.principalGuard(p),
-      ...this.scopeGuard(p, [id], "sharing:usage:read"),
       ...this.ownerGuard(p, id, source.revision),
       ...(observation ? this.observationGuard(observation) : []),
       this.statement(
@@ -127,11 +125,6 @@ export class SourceUsageReader extends DistributionRepository {
     const guard = crypto.randomUUID();
     return [
       ...this.principalGuard(p),
-      ...this.scopeGuard(
-        p,
-        sources.map((source) => source.id),
-        "sharing:usage:read",
-      ),
       this.statement(
         "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN NOT EXISTS(SELECT 1 FROM json_each(?) target WHERE NOT EXISTS(SELECT 1 FROM sources s WHERE s.id=json_extract(target.value,'$.id') AND s.revision=json_extract(target.value,'$.revision') AND s.owner_id=? AND s.deleted_at IS NULL)) THEN 1 ELSE 0 END",
         guard,
@@ -231,8 +224,7 @@ export class SourceUsageReader extends DistributionRepository {
   async listDistribution(p: Principal, sourceId: string, cursor = "") {
     if (p.kind !== "session" && p.kind !== "key")
       throw new AppError("forbidden", 403, "无权查看使用记录。");
-    if (p.kind === "key" && !p.policy?.sources.existing_ids.includes(sourceId))
-      throw new AppError("not_found", 404, "来源不存在。");
+
     try {
       const source = await this.readUsageSource(p, sourceId);
       let observation: AccountObservation | null = null;

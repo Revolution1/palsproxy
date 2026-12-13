@@ -13,23 +13,9 @@ export class SubscriptionSourceUpdatesRepository extends SubscriptionHistoryRepo
     key: number,
   ) {
     const access = sourceReadAccess(p);
-    const scopeGuard = crypto.randomUUID();
     try {
       const results = await this.db.batch([
         ...this.readGuards(p, id, revision),
-        ...(p.kind === "key"
-          ? [
-              this.statement(
-                "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM api_keys k,json_each(k.scopes) scope WHERE k.token_hash=? AND scope.value='sources:read') THEN 1 ELSE 0 END",
-                scopeGuard,
-                p.hash,
-              ),
-              this.statement(
-                "DELETE FROM auth_transaction_guards WHERE id=?",
-                scopeGuard,
-              ),
-            ]
-          : []),
         this.statement(
           `WITH recent AS (
           SELECT j.rowid AS sequence,j.id,j.source_id,s.name AS source_name,j.refresh_generation,j.state,j.finished_at,j.error_code,j.previous_snapshot_id,j.result_snapshot_id
@@ -37,7 +23,6 @@ export class SubscriptionSourceUpdatesRepository extends SubscriptionHistoryRepo
           WHERE j.state IN ('succeeded','failed','cancelled') AND j.finished_at IS NOT NULL
           AND s.id IN (SELECT json_extract(value,'$.source_id') FROM subscriptions sub,json_each(sub.inputs) WHERE sub.id=? AND sub.owner_id=?)
           AND ${access.sql}
-          ${p.kind === "key" ? "AND EXISTS(SELECT 1 FROM api_keys k,json_each(k.resource_policy,'$.sources.existing_ids') grants WHERE k.token_hash=? AND grants.value=s.id)" : ""}
           AND (?=0 OR (j.finished_at,j.rowid)<(?,?))
           ORDER BY j.finished_at DESC,j.rowid DESC LIMIT 51
         ) SELECT r.*,a.safe_nodes AS before_nodes,b.safe_nodes AS after_nodes
@@ -47,7 +32,6 @@ export class SubscriptionSourceUpdatesRepository extends SubscriptionHistoryRepo
           id,
           p.id,
           ...access.args,
-          ...(p.kind === "key" ? [p.hash] : []),
           time,
           time,
           key,

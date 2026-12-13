@@ -226,15 +226,6 @@ function SubscriptionDetail({ profile: p }: { profile: Profile }) {
               </p>
             )}
           </section>
-          <RecordPanel
-            value={p.record}
-            caption="这份订阅默认链接的手动记录，不累加来源成本、不统计链接实际流量，也不改变链接。"
-            onSave={(record) =>
-              update("保存订阅链接成本与流量记录", (d) => {
-                d.profiles.find((item) => item.id === p.id)!.record = record;
-              })
-            }
-          />
           <div className="overview-grid">
             <section className="panel">
               <div className="section-heading">
@@ -375,6 +366,7 @@ function SubscriptionDetail({ profile: p }: { profile: Profile }) {
             当前演示版本 v{p.releasedRevision ?? p.revision}
             。历史恢复和真实自动同步尚未接入。
           </p>
+          {p.record && <RecordPanel value={p.record} caption="这份订阅保留的历史成本与流量记录，仅自己可见。" />}
           <ul className="update-list">
             {data.events
               .filter((e) => e.action.includes(p.name))

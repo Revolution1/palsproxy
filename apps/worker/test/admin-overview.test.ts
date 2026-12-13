@@ -20,9 +20,9 @@ test("admin overview uses real counts and preserves invitation visibility and ro
   await f.request("/invitations/"+ownerInvite.id+"/revoke","owner","POST",{});
   assert.equal((await (await f.request("/admin/overview","owner")).json()).active_invitations,1);
   assert.equal((await f.request("/admin/overview","alice")).status,403);
-  const denied = await f.createKey("owner",["members:read"]);
-  assert.equal((await f.request("/admin/overview",denied.token)).status,403);
-  const allowed = await f.createKey("owner",["site:manage"]);
+  const ownerKey = await f.createKey("owner");
+  assert.equal((await f.request("/admin/overview",ownerKey.token)).status,200);
+  const allowed = await f.createKey("owner");
   assert.equal((await f.request("/admin/overview",allowed.token)).status,200);
   await f.db.prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?").bind(allowed.key.id).run();
   assert.equal((await f.request("/admin/overview",allowed.token)).status,401);

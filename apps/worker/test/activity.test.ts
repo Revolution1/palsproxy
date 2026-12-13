@@ -121,12 +121,12 @@ test("activity filters apply before stable pagination and include opaque session
   );
 });
 
-test("activity checks the current credential and Key scope again at its final read", async (t) => {
+test("activity checks revoked credentials again at its final read", async (t) => {
   const f = await circleFixture(t);
-  const key = await f.createKey("alice", ["activity:read"]);
+  const key = await f.createKey("alice");
   assert.equal((await f.request("/activity", key.token)).status, 200);
-  const narrow = await f.createKey("alice", ["members:read"]);
-  assert.equal((await f.request("/activity", narrow.token)).status, 403);
+  const narrow = await f.createKey("alice");
+  assert.equal((await f.request("/activity", narrow.token)).status, 200);
   const { ActivityService } = await import("../src/services/activity.ts");
   const p = {
     id: f.ids.alice,
@@ -134,10 +134,10 @@ test("activity checks the current credential and Key scope again at its final re
     kind: "key" as const,
     hash: await digest(key.token),
     created_at: Math.floor(Date.now() / 1000),
-    scopes: ["activity:read" as const],
+    key_id: key.key.id,
   };
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE token_hash=?")
+    .prepare("UPDATE api_keys SET revoked_at=1 WHERE token_hash=?")
     .bind(p.hash)
     .run();
   await assert.rejects(

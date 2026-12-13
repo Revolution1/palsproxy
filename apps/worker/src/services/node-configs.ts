@@ -41,7 +41,7 @@ export class NodeConfigService {
   }
   private async listForReconciliation(machineId:string,nodeId:string) {
     if(!z.uuid().safeParse(machineId).success||!z.uuid().safeParse(nodeId).success)throw new AppError('invalid_input',400,'节点 ID 无效。');
-    const snapshot=await this.repo.list(this.principal,machineId,'machines:write');
+    const snapshot=await this.repo.list(this.principal,machineId);
     const row=snapshot.nodes.find(n=>n.node_id===nodeId);
     if(!row)throw new AppError('not_found',404,'节点不存在。');
     return {row,config:await this.readConfig(machineId,row)};
@@ -49,7 +49,7 @@ export class NodeConfigService {
   private async updateConfig(machineId:string,nodeId:string,machineRevision:number,input:unknown,audienceDerived:boolean) {
     const parsed=nodeUpdateSchema.safeParse(input);
     if(!parsed.success||!z.uuid().safeParse(machineId).success||!z.uuid().safeParse(nodeId).success||!Number.isSafeInteger(machineRevision)||machineRevision<1||machineRevision>=Number.MAX_SAFE_INTEGER)throw new AppError('invalid_input',400,'节点修改输入无效。');
-    const data=parsed.data,snapshot=await this.repo.list(this.principal,machineId,'machines:write');
+    const data=parsed.data,snapshot=await this.repo.list(this.principal,machineId);
     const row=snapshot.nodes.find(n=>n.node_id===nodeId);
     if(!row)throw new AppError('not_found',404,'节点不存在。');
     if(snapshot.machine.revision!==machineRevision||row.revision!==data.node_revision)throw new AppError('revision_conflict',409,'节点或服务器版本已改变。');
@@ -100,7 +100,7 @@ export class NodeConfigService {
   }
   private async readNodes(machineId:string,filter:{status?:"active"|"archived";cursor?:string;nodeId?:string}) {
     if(!z.uuid().safeParse(machineId).success)throw new AppError('invalid_input',400,'服务器 ID 无效。');
-    const snapshot=await this.repo.list(this.principal,machineId,"machines:read",filter);
+    const snapshot=await this.repo.list(this.principal,machineId,filter);
     try {
       const items=await Promise.all(snapshot.nodes.slice(0,100).map(async(row)=>{
         const config=await this.readConfig(machineId,row);

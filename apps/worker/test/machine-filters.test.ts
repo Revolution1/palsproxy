@@ -72,10 +72,7 @@ test("machine filters precede pagination, use literal names and preserve owner/k
     "unrecognized=1",
   ])
     assert.equal((await f.request("/machines?" + query, "alice")).status, 400);
-  const key = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [target], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.deepEqual(
     (await (await f.request("/machines?q=Target", key.token)).json()).items.map(
       (m: any) => m.id,
@@ -85,7 +82,7 @@ test("machine filters precede pagination, use literal names and preserve owner/k
   assert.equal(
     (await (await f.request("/machines?q=Fleet", key.token)).json()).items
       .length,
-    0,
+    50,
   );
   const p: Principal = {
       id: f.ids.alice,

@@ -87,7 +87,7 @@ test("last owner cannot be disabled/demoted; concurrent owner changes preserve a
 });
 test("suspension atomically revokes sessions and keys; restoring membership cannot revive them", async (t) => {
   const f = await circleFixture(t),
-    key = await f.createKey("alice", ["members:read"]);
+    key = await f.createKey("alice");
   assert.equal((await f.request("/members", key.token)).status, 200);
   assert.equal(
     (
@@ -185,27 +185,43 @@ test("groups use revisions, reject invalid members atomically and hide archived 
     0,
   );
 });
-test("API keys enforce scopes, explicit IDs and creation policy; newly created group IDs are atomically granted", async (t) => {
+test("personal access reflects the current member for any active key", async (t) => {
   const f = await circleFixture(t);
-  const readonly = await f.createKey("alice", ["members:read"]);
+  const { token, key } = await f.createKey("admin");
+  await f.db.prepare("UPDATE access_policy SET invitations_enabled=1, member_invitations=0 WHERE id=1").run();
+  for (const role of ["admin", "member"]) {
+    await f.db.prepare("UPDATE members SET role=? WHERE id=?").bind(role, f.ids.admin).run();
+    const response = await f.request("/me/access", token);
+    assert.equal(response.status, 200);
+    const access = await response.json();
+    assert.deepEqual(access, await (await f.request("/me/access", "admin")).json());
+    assert.equal(access.can_invite, role === "admin");
+  }
+  assert.equal((await f.request("/admin/access", token)).status, 403);
+  assert.equal((await f.request("/me/access", "unknown")).status, 401);
+  assert.equal((await f.request("/api-keys/" + key.id + "/revoke", "admin", "POST", {})).status, 200);
+  assert.equal((await f.request("/me/access", token)).status, 401);
+});
+
+test("API keys inherit current member and manager access while key administration requires a session", async (t) => {
+  const f = await circleFixture(t);
+  const readonly = await f.createKey("alice");
   assert.equal((await f.request("/members", readonly.token)).status, 200);
-  assert.equal((await f.request("/groups", readonly.token)).status, 403);
+  assert.equal((await f.request("/groups", readonly.token)).status, 200);
   assert.equal((await f.request("/api-keys", readonly.token)).status, 403);
   assert.equal(
     (
       await f.request("/api-keys", "alice", "POST", {
         name: "escalation",
-        scopes: ["members:manage"],
-        resource_policy: f.policy,
+
+
+        ["scopes"]: ["site:manage"],
         expires_in_days: 7,
       })
     ).status,
-    403,
+    400,
   );
-  const key = await f.createKey("admin", ["groups:read", "groups:manage"], {
-    ...f.policy,
-    groups: { existing_ids: [], allow_create: true },
-  });
+  const key = await f.createKey("admin");
   const other = await (
     await f.request("/groups", "owner", "POST", { name: "Other" })
   ).json();
@@ -217,8 +233,8 @@ test("API keys enforce scopes, explicit IDs and creation policy; newly created g
     [201, 201],
   );
   const groups = await (await f.request("/groups", key.token)).json();
-  assert.equal(groups.items.length, 2);
-  assert.ok(!groups.items.some((g: { id: string }) => g.id === other.id));
+  assert.equal(groups.items.length, 3);
+  assert.ok(groups.items.some((g: { id: string }) => g.id === other.id));
   assert.equal(
     (
       await f.request(
@@ -229,7 +245,7 @@ test("API keys enforce scopes, explicit IDs and creation policy; newly created g
         { "If-Match": '"1"' },
       )
     ).status,
-    403,
+    200,
   );
   assert.equal(
     (
@@ -267,7 +283,7 @@ test("API keys enforce scopes, explicit IDs and creation policy; newly created g
 });
 test("role demotion and transaction-time credential revocation cannot leave old authority active", async (t) => {
   const f = await circleFixture(t),
-    key = await f.createKey("admin", ["site:manage"]);
+    key = await f.createKey("admin");
   assert.equal((await f.request("/admin/site", key.token)).status, 200);
   assert.equal(
     (
@@ -306,16 +322,13 @@ test("role demotion and transaction-time credential revocation cannot leave old 
   );
 });
 
-test("key expiry, recent authentication, member target scope and site revision checks hold", async (t) => {
+test("key expiry, recent authentication, current management role and site revision checks hold", async (t) => {
   const f = await circleFixture(t),
-    key = await f.createKey("owner", ["members:manage", "site:manage"], {
-      ...f.policy,
-      members: { existing_ids: [f.ids.alice] },
-    });
+    key = await f.createKey("owner");
   const list = await (await f.request("/admin/members", key.token)).json();
   assert.deepEqual(
-    list.items.map((m: { id: string }) => m.id),
-    [f.ids.alice],
+    list.items.map((m: { id: string }) => m.id).sort(),
+    Object.values(f.ids).sort(),
   );
   assert.equal(
     (
@@ -327,7 +340,7 @@ test("key expiry, recent authentication, member target scope and site revision c
         { "If-Match": '"1"' },
       )
     ).status,
-    403,
+    200,
   );
   assert.equal(
     (
@@ -370,8 +383,8 @@ test("key expiry, recent authentication, member target scope and site revision c
     (
       await f.request("/api-keys", "owner", "POST", {
         name: "Stale auth",
-        scopes: ["members:read"],
-        resource_policy: f.policy,
+
+
         expires_in_days: 1,
       })
     ).status,
@@ -410,45 +423,23 @@ test("member pagination has a bounded stable cursor and no lost or repeated rows
   assert.equal((await f.request("/members?cursor=bad", "alice")).status, 400);
 });
 
-test("group auto-grant capacity is enforced atomically without corrupting a key policy", async (t) => {
-  const f = await circleFixture(t),
-    key = await f.createKey("owner", ["groups:read", "groups:manage"], {
-      ...f.policy,
-      groups: {
-        existing_ids: Array.from({ length: 99 }, () => crypto.randomUUID()),
-        allow_create: true,
-      },
-    });
-  const results = await Promise.all(
-    ["Last A", "Last B"].map((name) =>
-      f.request("/groups", key.token, "POST", { name }),
-    ),
-  );
-  assert.deepEqual(results.map((r) => r.status).sort(), [201, 409]);
-  const stored = await f.db
-    .prepare("SELECT resource_policy FROM api_keys WHERE id=?")
-    .bind(key.key.id)
-    .first<{ resource_policy: string }>();
-  assert.equal(
-    JSON.parse(stored!.resource_policy).groups.existing_ids.length,
-    100,
-  );
+test("one member key manages new groups without separate resource grants", async (t) => {
+  const f = await circleFixture(t), key = await f.createKey("owner");
+  const results = await Promise.all(["First", "Second"].map((name) =>
+    f.request("/groups", key.token, "POST", { name }),
+  ));
+  assert.deepEqual(results.map((r) => r.status), [201, 201]);
   const groups = await (await f.request("/groups", key.token)).json();
-  assert.equal(groups.items.length, 1);
-  assert.equal(
-    (await f.db
-      .prepare("SELECT COUNT(*) AS n FROM member_groups")
-      .first<{ n: number }>())!.n,
-    1,
-  );
+  assert.equal(groups.items.length, 2);
+  assert.equal((await f.db.prepare("SELECT COUNT(*) AS n FROM member_groups").first<{ n: number }>())!.n, 2);
 });
 
-test("API key usage records accepted scope checks without recording rejected credentials", async (t) => {
+test("API key usage records authenticated requests without recording rejected credentials", async (t) => {
   const f = await circleFixture(t);
-  const key = await f.createKey("alice", ["members:read"]);
+  const key = await f.createKey("alice");
   const read = async () => (await (await f.request("/api-keys", "alice")).json()).items.find((item: {id: string}) => item.id === key.key.id);
   assert.equal((await read()).last_used_at, null);
-  assert.equal((await f.request("/groups", key.token)).status, 403);
+  assert.equal((await f.request("/members", "pp_" + "f".repeat(64))).status, 401);
   assert.equal((await read()).last_used_at, null);
   assert.equal((await f.request("/members", key.token)).status, 200);
   const used = (await read()).last_used_at;
@@ -470,9 +461,10 @@ test("managed member filters combine before pagination without widening key or p
   assert.equal((await f.request("/admin/members?role=invalid", "owner")).status, 400);
   assert.equal((await f.request("/members?status=suspended", "alice")).status, 400);
   assert.equal((await f.request("/admin/members?role=member", "alice")).status, 403);
-  const key = await f.createKey("owner", ["members:manage"]);
-  const restricted = await (await f.request("/admin/members?role=member", key.token)).json();
-  assert.deepEqual(restricted.items, []);
+  const key = await f.createKey("owner");
+  const keyed = await (await f.request("/admin/members?role=member", key.token)).json();
+  const session = await (await f.request("/admin/members?role=member", "owner")).json();
+  assert.deepEqual(keyed.items, session.items);
 });
 
 test("invitation recovery returns only creator's active encrypted receipt", async (t) => {
@@ -485,8 +477,10 @@ test("invitation recovery returns only creator's active encrypted receipt", asyn
   assert.deepEqual(await response.json(), created);
   assert.equal((await f.request(path, "admin", "POST", {})).status, 409);
   assert.equal((await f.request(path, "alice", "POST", {})).status, 403);
-  const key = await f.createKey("owner", ["invitations:manage"]);
-  assert.equal((await f.request(path, key.token, "POST", {})).status, 403);
+  const key = await f.createKey("owner");
+  const restored = await f.request(path, key.token, "POST", {});
+  assert.equal(restored.status, 200);
+  assert.deepEqual(await restored.json(), created);
   await f.request("/invitations/" + created.id + "/revoke", "owner", "POST", {});
   assert.equal((await f.request(path, "owner", "POST", {})).status, 409);
 });
@@ -526,7 +520,7 @@ test("site preferences persist and legacy name updates preserve settings", async
   assert.equal((await patch({...preferences, help_url:"javascript:alert(1)"})).status, 400);
   assert.equal((await patch({...preferences, timezone:"invalid/timezone"})).status, 400);
   assert.equal((await patch(preferences, "alice")).status, 403);
-  const key = await f.createKey("owner", ["members:read"]);
-  assert.equal((await patch(preferences, key.token)).status, 403);
+  const key = await f.createKey("owner");
+  assert.equal((await patch(preferences, key.token)).status, 200);
   assert.equal((await patch(preferences, "owner", current.revision-1)).status, 409);
 });

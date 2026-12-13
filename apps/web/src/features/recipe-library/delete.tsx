@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -17,7 +18,7 @@ export function DeleteRecipe({ id }: { id: string }) {
       <p className="text-sm text-muted-foreground">{t("assetDeletion.hint")}</p>
       <div>
         <Button variant="outline" onClick={() => setOpen(true)}>
-          {t("assetDeletion.review")}
+          <Trash2 aria-hidden="true" /> {t("assetDeletion.review")}
         </Button>
       </div>
       {open && <DeletionReview id={id} close={() => setOpen(false)} />}
@@ -89,6 +90,7 @@ function DeletionReview({
           ? t("assetDeletion.versionTitle", { version })
           : t("assetDeletion.title")
       }
+      confirmLabel={uncertain ? t("common.retry") : undefined}
       description={t(
         version ? "assetDeletion.versionWarning" : "assetDeletion.warning",
       )}

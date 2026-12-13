@@ -34,13 +34,7 @@ test("full configuration uses secret authority, current principal guards and sha
     })
   ).json();
   const path = `/subscriptions/${sub.id}/configuration`;
-  const policy = {
-    ...f.policy,
-    subscriptions: { existing_ids: [sub.id], allow_create: false },
-  };
-  const read = await f.createKey("alice", ["subscriptions:read"], policy);
-  const secret = await f.createKey("alice", ["subscriptions:links"], policy);
-  assert.equal((await f.request(path, read.token, "POST", {})).status, 403);
+  const secret = await f.createKey("alice");
   for (const who of ["owner", "bob"])
     assert.equal((await f.request(path, who, "POST", {})).status, 404);
   const allowed = await f.request(path, secret.token, "POST", {});
@@ -68,7 +62,7 @@ test("full configuration uses secret authority, current principal guards and sha
     ...args
   ) {
     await f.db
-      .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+      .prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?")
       .bind(secret.key.id)
       .run();
     return original.apply(this, args);

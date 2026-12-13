@@ -51,29 +51,19 @@ test("group impact pages cover every visible source and pin the same proposal an
     [...first.sources, ...second.sources].every((s) => s.lost_count === 1),
     true,
   );
-  const key = await f.createKey(
-    "owner",
-    ["groups:manage", "members:read", "sources:read"],
-    {
-      ...f.policy,
-      groups: { existing_ids: [group.id], allow_create: false },
-      sources: {
-        existing_ids: sources.map((source) => source.id),
-        allow_create: false,
-      },
-    },
-  );
-  const keyedPreview = (cursor = "", token?: string) =>
+  const key = await f.createKey("owner");
+  const keyedPreview = (cursor = "", token?: string, credential = key.token) =>
     f.request(
       `/groups/${group.id}/preview` + (cursor ? "?cursor=" + cursor : ""),
       "",
       "POST",
       { ...proposal, ...(token ? { preview_token: token } : {}) },
-      { "If-Match": '"2"', Authorization: "Bearer " + key.token },
+      { "If-Match": '"2"', Authorization: "Bearer " + credential },
     );
   const keyFirst = groupChangePreviewSchema.parse(
     await (await keyedPreview()).json(),
   );
+  assert.notEqual(keyFirst.preview_token, first.preview_token);
   const keySecond = groupChangePreviewSchema.parse(
     await (
       await keyedPreview(keyFirst.next_cursor!, keyFirst.preview_token)
@@ -85,6 +75,33 @@ test("group impact pages cover every visible source and pin the same proposal an
   );
   assert.equal(
     (await keyedPreview(first.next_cursor!, first.preview_token)).status,
+    409,
+  );
+  assert.equal(
+    (await preview(first.next_cursor!, keyFirst.preview_token)).status,
+    409,
+  );
+  const secondKey = await f.createKey("owner");
+  assert.equal(
+    (
+      await keyedPreview(
+        keyFirst.next_cursor!,
+        keyFirst.preview_token,
+        secondKey.token,
+      )
+    ).status,
+    409,
+  );
+  assert.equal(
+    (
+      await f.request(
+        `/groups/${group.id}`,
+        "",
+        "PATCH",
+        { ...proposal, preview_token: keyFirst.preview_token },
+        { "If-Match": '"2"', Authorization: "Bearer " + secondKey.token },
+      )
+    ).status,
     409,
   );
   // Even an effect on the last page invalidates first-page confirmation and continuation.

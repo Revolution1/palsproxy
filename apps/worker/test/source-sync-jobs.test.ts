@@ -12,6 +12,7 @@ import { migrationStatements } from "./fixtures/migration-statements.ts";
 
 const input = {
   kind: "subscription_url",
+  refresh_interval_seconds: null,
   name: "Saved source",
   url: "https://upstream.example.invalid/sub?token=synthetic",
 };
@@ -61,6 +62,9 @@ test("two runners claim one task; a completed task is never fetched again", asyn
   const job = source.remote!.sync!.id;
   const first = runSyncAfterInterval(f.env, job, adapter);
   await ready;
+  const joined = await f.request("/sources/" + source.id + "/refresh", "alice", "POST", {}, {"If-Match": '"1"'});
+  assert.equal(joined.status, 202);
+  assert.equal(calls, 1);
   assert.equal(await runSyncAfterInterval(f.env, job, adapter), false);
   release();
   assert.equal(await first, true);
@@ -171,13 +175,10 @@ test("suspension and source edits cancel pending work before any upstream reques
   }
 });
 
-test("creating Key's stored job has no bearer; revoked scope and resource scope are checked after fetching", async (t) => {
-  const f = await circleFixture(t);
-  for (const change of ["scope", "resource", "revoke"]) {
-    const key = await f.createKey("alice", ["sources:write"], {
-      ...f.policy,
-      sources: { existing_ids: [], allow_create: true },
-    });
+test("creating Key's stored job has no bearer; expiry, owner suspension and revocation are checked after fetching", async (t) => {
+  for (const change of ["expiry", "suspension", "revoke"]) {
+    const f = await circleFixture(t);
+    const key = await f.createKey("alice");
     const source = await create(f, key.token);
     const job = source.remote!.sync!.id;
     const raw = await f.db
@@ -191,18 +192,10 @@ test("creating Key's stored job has no bearer; revoked scope and resource scope 
           f.env,
           job,
           fetcher(f, async () => {
-            if (change === "scope")
-              await f.db
-                .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
-                .bind(key.key.id)
-                .run();
-            if (change === "resource")
-              await f.db
-                .prepare(
-                  "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.sources.existing_ids',json('[]')) WHERE id=?",
-                )
-                .bind(key.key.id)
-                .run();
+            if (change === "expiry")
+              await f.db.prepare("UPDATE api_keys SET expires_at=0 WHERE id=?").bind(key.key.id).run();
+            if (change === "suspension")
+              await f.db.prepare("UPDATE members SET status='suspended' WHERE id=?").bind(f.ids.alice).run();
             if (change === "revoke")
               await f.db
                 .prepare("UPDATE api_keys SET revoked_at=? WHERE id=?")
@@ -213,6 +206,8 @@ test("creating Key's stored job has no bearer; revoked scope and resource scope 
         ),
       { code: "revision_conflict" },
     );
+    if (change === "suspension")
+      await f.db.prepare("UPDATE members SET status='active' WHERE id=?").bind(f.ids.alice).run();
     const saved = await current(f, source.id);
     assert.equal(saved.nodes.length, 0);
     assert.equal(saved.revision, 1);
@@ -220,12 +215,9 @@ test("creating Key's stored job has no bearer; revoked scope and resource scope 
   }
 });
 
-test("creating with a limited Key syncs its atomically granted source", async (t) => {
+test("creating with a member Key syncs its owned source", async (t) => {
   const f = await circleFixture(t);
-  const key = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [], allow_create: true },
-  });
+  const key = await f.createKey("alice");
   const source = await create(f, key.token);
   assert.equal(
     await runSyncAfterInterval(f.env, source.remote!.sync!.id, fetcher(f)),
@@ -327,6 +319,7 @@ test("nullable first-sync migration preserves populated upstream records and enc
   await f.db.batch(
     migrationStatements(delegation).map((statement) => f.db.prepare(statement)),
   );
+  await f.db.prepare("ALTER TABLE source_remote ADD COLUMN subscription_usage TEXT").run();
   assert.deepEqual(
     await f.db
       .prepare("SELECT * FROM source_remote WHERE source_id=?")
@@ -479,10 +472,7 @@ test("a persistent owner delegation refreshes after logout without storing a ses
 test("a delegated Key is rechecked during the real fetch even when the task contains no HTTP principal", async (t) => {
   const f = await circleFixture(t),
     source = await create(f);
-  const key = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const keyRow = await f.db
     .prepare("SELECT token_hash FROM api_keys WHERE id=?")
     .bind(key.key.id)
@@ -507,7 +497,7 @@ test("a delegated Key is rechecked during the real fetch even when the task cont
       fetcher(f, async () => {
         calls++;
         await f.db
-          .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+          .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
           .bind(key.key.id)
           .run();
         return uri;
@@ -559,15 +549,12 @@ test("persistent refresh writes only its current source index and never migrates
   assert.equal(await f.db.prepare("SELECT COUNT(*) FROM source_limit_index WHERE source_id=?").bind(unrelated.id).first("COUNT(*)"),0);
 });
 
-test("a delegated Key cannot merge an ungranted source account through periodic import", async (t) => {
+test("a delegated member Key merges owned duplicate accounts during periodic import", async (t) => {
   const f = await circleFixture(t),
     first = await create(f),
     second = await create(f);
   await runSyncAfterInterval(f.env, first.remote!.sync!.id, fetcher(f));
-  const key = await f.createKey("alice", ["sources:write", "sources:policy"], {
-    ...f.policy,
-    sources: { existing_ids: [second.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const keyRow = await f.db
     .prepare("SELECT token_hash FROM api_keys WHERE id=?")
     .bind(key.key.id)
@@ -584,11 +571,8 @@ test("a delegated Key cannot merge an ungranted source account through periodic 
     )
     .bind(second.remote!.sync!.id)
     .run();
-  await assert.rejects(
-    runSyncAfterInterval(f.env, second.remote!.sync!.id, fetcher(f)),
-    { code: "forbidden" },
-  );
-  assert.equal((await current(f, second.id)).snapshot_id, second.snapshot_id);
+  await runSyncAfterInterval(f.env, second.remote!.sync!.id, fetcher(f));
+  assert.notEqual((await current(f, second.id)).snapshot_id, second.snapshot_id);
   const groups = (
     await f.db
       .prepare(
@@ -597,5 +581,5 @@ test("a delegated Key cannot merge an ungranted source account through periodic 
       .bind(first.id, second.id)
       .all()
   ).results;
-  assert.equal(groups.length, 2);
+  assert.equal(groups.length, 1);
 });

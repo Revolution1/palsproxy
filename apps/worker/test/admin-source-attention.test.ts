@@ -9,6 +9,7 @@ test("overview source attention and governance filters share current state and a
     const response = await f.request("/sources", "alice", "POST", {
       name: "Attention source " + index,
       kind: "subscription_url",
+      refresh_interval_seconds: null,
       url: "https://private.invalid/sub?token=PRIVATE_" + index,
     });
     assert.equal(response.status, 201);
@@ -91,7 +92,7 @@ test("overview source attention and governance filters share current state and a
     403,
   );
   assert.equal((await f.request("/admin/overview", "alice")).status, 403);
-  const key = await f.createKey("owner", ["site:manage"]);
+  const key = await f.createKey("owner");
   assert.deepEqual(
     (await (await f.request("/admin/overview", key.token)).json())
       .source_attention,
@@ -102,10 +103,10 @@ test("overview source attention and governance filters share current state and a
     200,
   );
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+    .prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?")
     .bind(key.key.id)
     .run();
-  assert.equal((await f.request("/admin/overview", key.token)).status, 403);
+  assert.equal((await f.request("/admin/overview", key.token)).status, 401);
   await f.db
     .prepare(
       "UPDATE source_remote SET last_error=NULL,last_success_at=unixepoch() WHERE source_id=?",

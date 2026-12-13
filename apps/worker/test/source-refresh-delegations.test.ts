@@ -11,6 +11,7 @@ test("refresh delegation storage defaults existing sources to manual and invalid
     await f.request("/sources", "alice", "POST", {
       name: "Scheduled fixture",
       kind: "subscription_url",
+      refresh_interval_seconds: null,
       url: "https://example.invalid/sub",
     })
   ).json();
@@ -57,19 +58,17 @@ test("refresh delegation storage defaults existing sources to manual and invalid
   );
 });
 
-test("key scope removal blocks only its delegated sources and restoring scope cannot revive the prior generation", async (t) => {
+test("key revocation blocks its delegated schedule without reviving the prior generation", async (t) => {
   const f = await circleFixture(t);
   const source = await (
     await f.request("/sources", "alice", "POST", {
       name: "Key scheduled fixture",
       kind: "subscription_url",
+      refresh_interval_seconds: null,
       url: "https://example.invalid/key-sub",
     })
   ).json();
-  const key = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   await f.db
     .prepare(
       "INSERT INTO source_refresh_schedules(source_id,owner_id,owner_epoch,interval_seconds,status,delegate_key_id,delegate_key_hash,next_run_at,updated_at) VALUES(?,?,0,3600,'active',?,?,9999999999,0)",
@@ -77,11 +76,7 @@ test("key scope removal blocks only its delegated sources and restoring scope ca
     .bind(source.id, f.ids.alice, key.key.id, await digest(key.token))
     .run();
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
-    .bind(key.key.id)
-    .run();
-  await f.db
-    .prepare("UPDATE api_keys SET scopes='[\"sources:write\"]' WHERE id=?")
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
     .bind(key.key.id)
     .run();
   const row = await f.db
@@ -106,16 +101,14 @@ test("scheduled authorization checks observe natural key expiry and retain valid
         await f.request("/sources", "alice", "POST", {
           name,
           kind: "subscription_url",
+          refresh_interval_seconds: null,
           url: "https://example.invalid/" + name,
         })
       ).json()
     ).id as string;
   const keyed = await make("keyed"),
     paused = await make("paused");
-  const key = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [keyed], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const expiry = await f.db
     .prepare("SELECT expires_at FROM api_keys WHERE id=?")
     .bind(key.key.id)
@@ -187,6 +180,7 @@ test("the scheduled entry honors the configured invalidation batch", async (t) =
     const response = await f.request("/sources", "alice", "POST", {
       name: `Entry fixture ${i}`,
       kind: "subscription_url",
+      refresh_interval_seconds: null,
       url: `https://example.invalid/entry/${i}`,
     });
     assert.equal(response.status, 201);
@@ -227,6 +221,7 @@ test("refresh execution authority is source-bound and its transaction guard reje
     await f.request("/sources", "alice", "POST", {
       name: "Execution authority",
       kind: "subscription_url",
+      refresh_interval_seconds: null,
       url: "https://example.invalid/authority",
     })
   ).json();
@@ -282,13 +277,11 @@ test("key-backed refresh authority rechecks natural expiry without waiting for c
     await f.request("/sources", "alice", "POST", {
       name: "Execution key",
       kind: "subscription_url",
+      refresh_interval_seconds: null,
       url: "https://example.invalid/authority-key",
     })
   ).json();
-  const key = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [source.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const expiry = (await f.db
     .prepare("SELECT expires_at FROM api_keys WHERE id=?")
     .bind(key.key.id)

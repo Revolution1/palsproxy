@@ -6,10 +6,18 @@ import { migrationStatements } from "./fixtures/migration-statements.ts";
 import { SubscriptionGenerationService } from "../src/services/subscription-generation.ts";
 import {
   subscriptionConfigurationSchema,
+  subscriptionFilename,
   subscriptionFullConfigurationSchema,
 } from "@palsproxy/contracts";
 
-test("Surge formal lifecycle preserves populated migration, preview privacy, downloads, key scopes and revocation", async (t) => {
+test("subscription import titles and downloaded filenames use the same extensionless label", () => {
+  assert.equal(subscriptionFilename("游戏.YAML"), "游戏");
+  assert.equal(subscriptionFilename("游戏.YAML", "json"), "游戏.json");
+  assert.equal(subscriptionFilename("游戏", "yaml"), "游戏.yaml");
+  assert.equal(subscriptionFilename("office.eu"), "office.eu");
+});
+
+test("Surge formal lifecycle preserves populated migration, preview privacy, downloads, current key access and revocation", async (t) => {
   const f = await circleFixture(t, { runtime: true });
   const sourceResponse = await f.request("/sources", "alice", "POST", {
     name: "Surge source",
@@ -28,7 +36,7 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
   assert.equal(sourceResponse.status, 201, await sourceResponse.clone().text());
   const source = await sourceResponse.json();
   const input = {
-    name: "Surge subscription",
+    name: "我的订阅 · 游戏",
     target: "surge",
     inputs: [
       { source_id: source.id, required: true, selector: { mode: "all" } },
@@ -53,13 +61,15 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
     await previewResponse.json(),
   );
   assert.equal(preview.format, "conf");
+  assert.deepEqual(preview.routing, { nodes: 1, groups: 1, specific_rules: 36 });
   assert(!JSON.stringify(preview).includes("surge-private-secret"));
   assert(!JSON.stringify(preview).includes("surge-target.invalid"));
   const link = await (await f.request(path + "/link", "alice")).json();
   const download = await f.dispatch(link.url, { method: "GET", headers: {} });
   assert.equal(download.status, 200, await download.clone().text());
   assert.match(download.headers.get("content-type")!, /text\/plain/);
-  assert.match(download.headers.get("content-disposition")!, /palsproxy.conf/);
+  assert.equal(download.headers.get("content-disposition"),
+    "attachment; filename=PalsProxy; filename*=UTF-8''" + encodeURIComponent("我的订阅 · 游戏"));
   assert.match(download.headers.get("cache-control")!, /no-store/);
   const downloaded = await download.text();
   assert.match(downloaded, /password=surge-private-secret/);
@@ -113,15 +123,11 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
     (await f.db.prepare("PRAGMA foreign_key_check").all()).results,
     [],
   );
-  const policy = {
-      ...f.policy,
-      subscriptions: { existing_ids: [sub.id], allow_create: false },
-    },
-    reader = await f.createKey("alice", ["subscriptions:read"], policy),
-    secret = await f.createKey("alice", ["subscriptions:links"], policy);
+  const outsider = await f.createKey("bob"),
+    secret = await f.createKey("alice");
   assert.equal(
-    (await f.request(path + "/configuration", reader.token, "POST", {})).status,
-    403,
+    (await f.request(path + "/configuration", outsider.token, "POST", {})).status,
+    404,
   );
   assert.equal(
     (await f.request(path + "/configuration", "bob", "POST", {})).status,
@@ -138,6 +144,31 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
     subscriptionFullConfigurationSchema.parse(await full.json()).format,
     "conf",
   );
+  const jsonPreview = await f.request(path + "/configuration-preview", "alice", "POST", { target: "sing-box" });
+  assert.equal(jsonPreview.status, 200);
+  assert.equal(subscriptionConfigurationSchema.parse(await jsonPreview.json()).format, "json");
+  const yamlExport = await f.request(path + "/configuration", secret.token, "POST", { target: "clash-meta" });
+  assert.equal(yamlExport.status, 200);
+  assert.equal(subscriptionFullConfigurationSchema.parse(await yamlExport.json()).format, "yaml");
+  for (const target of ["clash-meta", "sing-box", "surge"]) {
+    const response = await f.dispatch(`${link.url}?target=${target}`, { method: "GET", headers: {} });
+    assert.equal(response.status, 200, await response.clone().text());
+    assert.equal(response.headers.get("content-disposition"),
+      `attachment; filename=PalsProxy; filename*=UTF-8''${encodeURIComponent(input.name)}`);
+    const content = await response.text();
+    if (target === "sing-box") assert.ok(JSON.parse(content).outbounds);
+    if (target === "surge") assert.ok(content.startsWith(`#!MANAGED-CONFIG ${link.url}?target=surge `));
+  }
+  assert.equal((await f.dispatch(`${link.url}?target=unknown`, { method: "GET", headers: {} })).status, 400);
+  assert.equal(
+    (await f.request(`/api-keys/${secret.key.id}/revoke`, "alice", "POST", {})).status,
+    200,
+  );
+  assert.equal(
+    (await f.request(path + "/configuration", secret.token, "POST", {})).status,
+    401,
+  );
+  assert.equal((await f.dispatch(link.url, { method: "GET", headers: {} })).status, 200);
   const current = await (await f.request(path, "alice")).json();
   const paused = await f.request(
     path + "/status",

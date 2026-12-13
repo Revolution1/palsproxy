@@ -19,7 +19,7 @@ export type SubscriptionRow = {
   record?: string | null;
   name: string;
   inputs: string;
-  target: SubscriptionInput["target"];
+  target: NonNullable<SubscriptionInput["target"]>;
   status: "active" | "paused";
   revision: number;
   token_hash: string;
@@ -39,7 +39,18 @@ export type SubscriptionRow = {
   base_node_count?: number | null;
   base_generated_at?: string | null;
 };
-/** Internal storage. Routes must authorize resource scopes before invoking mutations. */
+export type SubscriptionUpdate = {
+  id: string;
+  revision: number;
+  input: SubscriptionInput & Pick<SubscriptionRow, "target">;
+  checks?: SubscriptionChecks;
+  summary?: { nodeCount: number; generatedAt: string };
+  history: SubscriptionHistoryRow[];
+};
+export type RecipeApplication = { recipe_id: string; kind: "template" | "script"; version: number };
+export type RecipeApplicationTarget = Pick<SubscriptionRow, "id" | "name" | "status" | "revision">;
+
+/** Verify the current credential, ownership and checked dependencies at the commit boundary. */
 export class SubscriptionRepository extends CircleRepository {
   validationGuards(
     p: Principal,
@@ -47,9 +58,9 @@ export class SubscriptionRepository extends CircleRepository {
   ): DatabaseStatement[] {
     if (!checks) return [];
     return [
-      ...sourceReadGuards(this, p, checks.sources),
+      ...sourceReadGuards(this, p, checks.sources, "member_catalog"),
       ...checks.managed.flatMap((guard) =>
-        new ManagedSourceRepository(this.db).currentGuard(p, guard),
+        new ManagedSourceRepository(this.db).currentGuard(p, guard, undefined, "member_catalog"),
       ),
       ...checks.recipes.flatMap((binding) =>
         new RecipeRepository(this.db).readGuards(
@@ -59,18 +70,7 @@ export class SubscriptionRepository extends CircleRepository {
         ),
       ),
       ...(checks.readSubscription
-        ? [
-            ...this.keyGuard(
-              p,
-              "subscriptions:read",
-              checks.readSubscription.id,
-            ),
-            ...this.subscriptionGuard(
-              p.id,
-              checks.readSubscription.id,
-              checks.readSubscription.revision,
-            ),
-          ]
+        ? this.subscriptionGuard(p.id, checks.readSubscription.id, checks.readSubscription.revision)
         : []),
     ];
   }
@@ -78,7 +78,6 @@ export class SubscriptionRepository extends CircleRepository {
     try {
       await this.db.batch([
         ...this.principalGuard(p),
-        ...this.keyGuard(p, "subscriptions:links", id),
         ...this.subscriptionGuard(p.id, id, revision),
       ]);
     } catch (error) {
@@ -92,48 +91,15 @@ export class SubscriptionRepository extends CircleRepository {
     }
   }
 
-  keyGuard(
-    p: Principal,
-    scope: "subscriptions:read" | "subscriptions:write" | "subscriptions:links",
-    id: string | null,
-    create = false,
-  ) {
-    if (p.kind !== "key") return [];
-    const guard = crypto.randomUUID();
-    const access = create
-      ? "json_extract(k.resource_policy,'$.subscriptions.allow_create')=1 AND json_type(k.resource_policy,'$.subscriptions.existing_ids')='array' AND json_array_length(k.resource_policy,'$.subscriptions.existing_ids')<100"
-      : id === null
-        ? "1"
-        : "EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.subscriptions.existing_ids') WHERE value=?)";
-    return [
-      this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok)
-         SELECT ?,CASE WHEN EXISTS(
-           SELECT 1 FROM api_keys k WHERE k.member_id=? AND k.token_hash=?
-           AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value=?)
-           AND ${access}
-         ) THEN 1 ELSE 0 END`,
-        guard,
-        p.id,
-        p.hash,
-        scope,
-        ...(create || id === null ? [] : [id]),
-      ),
-      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
-    ];
-  }
   async readOwned(p: Principal, cursor: string, id?: string) {
     try {
       const result = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.keyGuard(p, "subscriptions:read", id ?? null),
         this.statement(
           `SELECT s.*,(SELECT COUNT(*)+1 FROM subscription_links l WHERE l.subscription_id=s.id) AS link_count FROM subscriptions s WHERE s.owner_id=? AND s.id${id ? "=" : ">"}?
-           ${p.kind === "key" ? "AND EXISTS(SELECT 1 FROM api_keys k,json_each(k.resource_policy,'$.subscriptions.existing_ids') granted WHERE k.member_id=s.owner_id AND k.token_hash=? AND granted.value=s.id)" : ""}
            ORDER BY s.id LIMIT 51`,
           p.id,
           id ?? cursor,
-          ...(p.kind === "key" ? [p.hash] : []),
         ),
       ]);
       return result.at(-1)!.results as SubscriptionRow[];
@@ -161,12 +127,6 @@ export class SubscriptionRepository extends CircleRepository {
   ) {
     const clauses = ["s.owner_id=?"],
       args: (string | number | null)[] = [p.id];
-    if (p.kind === "key") {
-      clauses.push(
-        "EXISTS(SELECT 1 FROM api_keys k,json_each(k.resource_policy,'$.subscriptions.existing_ids') granted WHERE k.member_id=s.owner_id AND k.token_hash=? AND granted.value=s.id)",
-      );
-      args.push(p.hash);
-    }
     if (filters.q) {
       clauses.push("instr(lower(s.name),lower(?))>0");
       args.push(filters.q);
@@ -183,7 +143,6 @@ export class SubscriptionRepository extends CircleRepository {
     try {
       const result = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.keyGuard(p, "subscriptions:read", null),
         this.statement(
           `SELECT s.*,(SELECT COUNT(*)+1 FROM subscription_links l WHERE l.subscription_id=s.id) AS link_count FROM subscriptions s WHERE ${where} AND s.id>? ORDER BY s.id LIMIT 51`,
           ...args,
@@ -267,7 +226,6 @@ export class SubscriptionRepository extends CircleRepository {
   ) {
     // Ownership comes from the authenticated principal, never a request's owner_id.
     await this.write(p, "subscription.created", row.id, [
-      ...this.keyGuard(p, "subscriptions:write", row.id, true),
       ...new UsageBudgetRepository(this.db).resourceGuard(
         p.id,
         "subscriptions",
@@ -294,29 +252,24 @@ export class SubscriptionRepository extends CircleRepository {
         row.script_params ?? null,
       ),
       ...this.historyStatements(history),
-      ...(p.kind === "key"
-        ? [
-            this.statement(
-              "UPDATE api_keys SET resource_policy=json_insert(json_set(resource_policy,'$.subscriptions',json(COALESCE(json_extract(resource_policy,'$.subscriptions'),'{\"existing_ids\":[],\"allow_create\":false}'))),'$.subscriptions.existing_ids[#]',?) WHERE id=? AND COALESCE(json_array_length(resource_policy,'$.subscriptions.existing_ids'),0)<100",
-              row.id,
-              p.key_id!,
-            ),
-            ...this.guard(),
-          ]
-        : []),
     ]);
   }
   async update(
     p: Principal,
     id: string,
     revision: number,
-    input: SubscriptionInput,
-    checks: SubscriptionChecks | undefined = undefined,
-    summary?: { nodeCount: number; generatedAt: string },
+    input: SubscriptionUpdate["input"],
+    checks?: SubscriptionChecks,
+    summary?: SubscriptionUpdate["summary"],
     history: SubscriptionHistoryRow[] = [],
   ) {
-    await this.write(p, "subscription.updated", id, [
-      ...this.keyGuard(p, "subscriptions:write", id),
+    await this.write(p, "subscription.updated", id, this.updateStatements(p, {
+      id, revision, input, checks, summary, history,
+    }));
+  }
+  private updateStatements(p: Principal, change: SubscriptionUpdate) {
+    const { id, revision, input, checks, summary, history } = change;
+    return [
       ...this.validationGuards(p, checks),
       ...this.subscriptionGuard(p.id, id, revision),
       this.statement(
@@ -341,11 +294,53 @@ export class SubscriptionRepository extends CircleRepository {
         p.id,
       ),
       ...this.historyStatements(history),
+    ];
+  }
+  private applicationFilter(owner: string, application: RecipeApplication) {
+    const prefix = application.kind === "script" ? "script" : "template";
+    return {
+      sql: `owner_id=? AND ${prefix}_recipe_id=? AND ${prefix}_version<>?`,
+      args: [owner, application.recipe_id, application.version],
+    };
+  }
+  async applicationTargets(p: Principal, application: RecipeApplication) {
+    const filter = this.applicationFilter(p.id, application);
+    try {
+      const results = await this.db.batch<RecipeApplicationTarget>([
+        ...this.principalGuard(p),
+        this.statement(
+          `SELECT id,name,status,revision FROM subscriptions WHERE ${filter.sql} ORDER BY id`,
+          ...filter.args,
+        ),
+      ]);
+      return results.at(-1)!.results;
+    } catch (error) {
+      if (String(error).includes("CHECK constraint failed"))
+        throw new AppError("forbidden", 403, "无法更新全部受影响的订阅。");
+      throw error;
+    }
+  }
+  async applyRecipe(p: Principal, application: RecipeApplication, changes: SubscriptionUpdate[]) {
+    const filter = this.applicationFilter(p.id, application);
+    const guard = crypto.randomUUID();
+    await this.write(p, "recipe.applied", application.recipe_id, [
+      this.statement(
+        `INSERT INTO auth_transaction_guards(id,ok)
+         SELECT ?,CASE WHEN ?=(SELECT json_group_array(json_array(id,revision))
+           FROM (SELECT id,revision FROM subscriptions WHERE ${filter.sql} ORDER BY id)) THEN 1 ELSE 0 END`,
+        guard,
+        JSON.stringify(changes.map(({ id, revision }) => [id, revision])),
+        ...filter.args,
+      ),
+      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
+      ...changes.flatMap((change) => [
+        ...this.updateStatements(p, change),
+        this.auditPrincipal(p, "subscription.updated", change.id),
+      ]),
     ]);
   }
   async remove(p: Principal, id: string, revision: number) {
     await this.write(p, "subscription.deleted", id, [
-      ...this.keyGuard(p, "subscriptions:write", id),
       ...this.subscriptionGuard(p.id, id, revision),
       this.statement(
         "DELETE FROM subscriptions WHERE id=? AND owner_id=?",
@@ -353,30 +348,6 @@ export class SubscriptionRepository extends CircleRepository {
         p.id,
       ),
       ...this.guard(),
-      this.statement(
-        "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.existing_ids',json(COALESCE((SELECT json_group_array(value) FROM json_each(resource_policy,'$.subscriptions.existing_ids') WHERE value<>?), '[]'))) WHERE member_id=? AND EXISTS(SELECT 1 FROM json_each(resource_policy,'$.subscriptions.existing_ids') WHERE value=?)",
-        id,
-        p.id,
-        id,
-      ),
-    ]);
-  }
-  async setRecord(
-    p: Principal,
-    id: string,
-    revision: number,
-    record: string | null,
-  ) {
-    await this.write(p, "subscription.record_updated", id, [
-      ...this.keyGuard(p, "subscriptions:write", id),
-      ...this.subscriptionGuard(p.id, id, revision),
-      this.statement(
-        "UPDATE subscriptions SET record=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=?",
-        record,
-        new Date().toISOString(),
-        id,
-        p.id,
-      ),
     ]);
   }
   async setStatus(
@@ -386,7 +357,6 @@ export class SubscriptionRepository extends CircleRepository {
     status: "active" | "paused",
   ) {
     await this.write(p, "subscription.status_changed", id, [
-      ...this.keyGuard(p, "subscriptions:write", id),
       ...this.subscriptionGuard(p.id, id, revision),
       this.statement(
         "UPDATE subscriptions SET status=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=?",
@@ -405,7 +375,6 @@ export class SubscriptionRepository extends CircleRepository {
     sealed: string,
   ) {
     await this.write(p, "subscription.link_rotated", id, [
-      ...this.keyGuard(p, "subscriptions:links", id),
       ...this.subscriptionGuard(p.id, id, revision),
       this.statement(
         "UPDATE subscriptions SET token_hash=?,sealed_token=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=?",

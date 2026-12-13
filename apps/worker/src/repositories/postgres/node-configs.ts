@@ -81,16 +81,11 @@ export class PgNodeConfigs {
       throw new AppError("database_operation_failed", 503, "节点响应无效。");
     return result.data.data;
   }
-  list: NodeConfigRepository["list"] = async (
-    p,
-    machine_id,
-    scope = "machines:read",
-    filter = {},
-  ) =>
+  list: NodeConfigRepository["list"] = async (p, machine_id, filter = {}) =>
     this.access(
       "node_list",
       p,
-      { machine_id, scope, filter },
+      { machine_id, filter },
       z.object({
         machine: z.object({
           id: z.string(),
@@ -143,12 +138,12 @@ export class PgNodeConfigs {
     p,
     machine_id,
     node_id,
-    scope = "machines:read",
+    conflictOnMissing = false,
   ) =>
     this.access(
       "node_archive_impact",
       p,
-      { machine_id, node_id, scope },
+      { machine_id, node_id, conflict_on_missing: conflictOnMissing },
       nodeArchiveImpactSchema,
     );
   archive: NodeConfigRepository["archive"] = async (

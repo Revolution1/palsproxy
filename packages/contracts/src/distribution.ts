@@ -56,10 +56,3 @@ export const distributionResponseNames: Record<string, string> = {
   setSourceDistribution: "Ok",
   mergeSourceDistribution: "Ok",
 };
-export const distributionOperationScopes = {
-  getSourceUsage: "sharing:usage:read",
-  getSourceUsageSummaries: "sharing:usage:read",
-  getSourceDistribution: "sources:read",
-  setSourceDistribution: "sources:policy",
-  mergeSourceDistribution: "sources:policy",
-} as const;

@@ -20,8 +20,8 @@ export class ManagedSourceReader {
     this.p = p;
     this.repo = managedSourceStore(env);
   }
-  async prepare(sourceId: string) {
-    const snapshot = await this.repo.managedSnapshot(this.p, sourceId);
+  async prepare(sourceId: string, accessMode?: "member_catalog") {
+    const snapshot = await this.repo.managedSnapshot(this.p, sourceId, accessMode);
     const nodes: RenderNode[] = [],
       versions: ManagedGuard["nodes"] = [];
     for (const row of snapshot.nodes) {

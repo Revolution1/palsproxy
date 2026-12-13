@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parse} from 'yaml';
+import {renderSingBox} from '../src/sing-box.ts';
+import {renderSurge} from '../src/surge.ts';
 import {manualNodeEditSchema,manualNodeSettingsSchema} from '@palsproxy/contracts';
 import {parseSubscription} from '../src/import.ts';
 import {renderMihomo,renderRedactedMihomo} from '../src/render.ts';
@@ -18,9 +20,17 @@ test('AnyTLS URI and Clash round trip with verified TLS and credential redaction
  const {password,...settings}=node;
  assert(manualNodeSettingsSchema.safeParse(settings).success);
  assert.equal(manualNodeEditSchema.parse(settings).password,undefined);
- assert.throws(()=>parseSubscription(input.replace('insecure=0','insecure=1')));
+ assert.throws(()=>parseSubscription(input.replace('insecure=0','insecure=invalid')));
  assert.throws(()=>parseSubscription(input.replace('?sni=','?sni=other.invalid&sni=')));
- assert.throws(()=>parseSubscription('proxies:\n- {name: bad, type: anytls, server: example.invalid, port: 443, password: test, skip-cert-verify: true}'));
+ const raw = Buffer.from(input.replace('insecure=0','insecure=1')).toString('base64');
+ const remote = parseSubscription(raw).nodes[0];
+ const items = [{...item,node:remote}];
+ const rendered = renderMihomo(items);
+ assert.equal(parse(rendered).proxies[0]['skip-cert-verify'], true);
+ assert.deepEqual({...parseSubscription(rendered).nodes[0],name:remote.name},remote);
+ assert.equal(parse(renderRedactedMihomo(items)).proxies[0]['skip-cert-verify'],true);
+ assert.equal(JSON.parse(renderSingBox(items)).outbounds.find((n: {type: string})=>n.type==='anytls').tls.insecure,true);
+ assert.match(renderSurge(items),/anytls,.*skip-cert-verify=true/);
 });
 
 test('AnyTLS managed padding bounds library frame allocations',async()=>{

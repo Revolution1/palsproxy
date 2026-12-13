@@ -108,11 +108,7 @@ export const dnsMutationOperations = [
     authentication: "session_or_key",
   },
 ] as const;
-export const dnsMutationScopes = {
-  previewNodeDNSMutation: "machines:write",
-  getNodeDNSMutationPreview: "machines:read",
-  confirmNodeDNSMutation: "machines:write",
-} as const;
+
 export const dnsMutationRequests = {
   previewNodeDNSMutation: dnsMutationPreviewInputSchema,
   confirmNodeDNSMutation: dnsMutationConfirmSchema,
