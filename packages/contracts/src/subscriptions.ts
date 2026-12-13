@@ -1,3 +1,4 @@
+import { nodeRegionSchema } from "./node-metadata.ts";
 import { z } from "zod";
 import { recipeParameterValuesSchema } from "./recipe-parameters.ts";
 import { sourceRecordSchema } from "./sources.ts";
@@ -40,10 +41,23 @@ export const subscriptionTemplateSchema = z
     version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   })
   .strict();
+export const officialRouting = {
+  slug: "smart-routing", version: 1,
+  services: ["openai","claude","gemini","netflix","disney","youtube","sensitive","gaming"],
+  regions: ["US","JP","SG","GB","CA","AU","DE","FR","KR","TW","NL","IN","BR","HK","MO","CN","TH","VN","TR","RU"],
+} as const;
+export const smartRoutingSchema = z.object({
+  openai: nodeRegionSchema.optional(), claude: nodeRegionSchema.optional(),
+  gemini: nodeRegionSchema.optional(), sensitive: nodeRegionSchema.optional(),
+  netflix: nodeRegionSchema.optional(), disney: nodeRegionSchema.optional(),
+  youtube: nodeRegionSchema.optional(), gaming: nodeRegionSchema.optional(),
+}).strict();
+export type SmartRouting = z.infer<typeof smartRoutingSchema>;
 export const subscriptionInputSchema = z
   .object({
     name: z.string().trim().min(1).max(80),
     inputs: outputInputsSchema,
+    routing: smartRoutingSchema.optional(),
     target: subscriptionTargetSchema.optional(),
     template: subscriptionTemplateSchema.nullable().optional(),
     script: subscriptionTemplateSchema.nullable().optional(),

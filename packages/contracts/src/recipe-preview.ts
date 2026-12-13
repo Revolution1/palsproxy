@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   subscriptionTargetSchema,
   incompatibleOptionSchema,
-  outputInputsSchema,
+  outputInputsSchema, smartRoutingSchema,
   subscriptionTemplateSchema,
 } from "./subscriptions.ts";
 import { recipeContextSchema, recipePlanSchema, recipeNodeRefSchema } from "./recipe.ts";
@@ -67,7 +67,7 @@ export const recipePreviewSchema = z
   })
   .strict();
 export const builtinPreviewInputSchema = z
-  .object({ inputs: outputInputsSchema, target: subscriptionTargetSchema.default("clash-meta") })
+  .object({ inputs: outputInputsSchema, routing: smartRoutingSchema.optional(), target: subscriptionTargetSchema.default("clash-meta") })
   .strict();
 export const configurationPreviewSchema = recipePreviewSchema.omit({
   recipe_id: true,

@@ -52,6 +52,7 @@ test("one subscription offers fixed format addresses and previews at desktop and
       const format = panel.getByRole("combobox");
       await format.click();
       await page.getByRole("option", { name: "Surge", exact: true }).click();
+      await panel.getByRole("button",{name:language==="en"?"More actions":"更多操作"}).click();
       const show = panel.getByRole("button", { name: language === "en" ? /show link/i : /显示链接/ });
       await show.click();
       const first = new URL(await panel.locator("input[readonly]").inputValue());
@@ -69,6 +70,7 @@ test("one subscription offers fixed format addresses and previews at desktop and
       await qr.locator("svg").first().waitFor();
       await page.keyboard.press("Escape");
       await qr.waitFor({ state: "hidden" });
+      await page.getByRole("button",{name:language==="en"?"History and troubleshooting":"更新记录与故障排查"}).click();
       await page.getByRole("button", { name: language === "en" ? /view generated configuration/i : /查看生成配置/ }).click();
       const preview = page.getByRole("dialog");
       await preview.getByRole("combobox").click();
@@ -79,7 +81,7 @@ test("one subscription offers fixed format addresses and previews at desktop and
       if (process.env.PALSPROXY_SCREENSHOT_DIR)
         await page.screenshot({ path: join(process.env.PALSPROXY_SCREENSHOT_DIR, `formats-${language}.png`), animations: "disabled" });
       if (language === "en") {
-        await page.getByRole("button", { name: "Edit subscription", exact: true }).first().click();
+        await page.getByRole("button", { name: "Rename", exact: true }).first().click();
         const name = page.getByRole("textbox", { name: "Subscription name", exact: true });
         await name.fill("Draft after a failed session refresh");
         const failed = page.waitForResponse((response: { url(): string; status(): number }) =>
@@ -181,7 +183,8 @@ test("desktop copy and QR show format exclusions and separate upstream account r
         if (req.url().endsWith("/configuration-preview")) previewReads++;
       });
       await page.goto(origin + "/#/subscriptions/" + mixed);
-      const overview = page.locator(".subscription-overview");
+      await page.getByRole("button",{name:en?"Manage sources":"管理来源",exact:true}).click();
+      const overview = page.locator('[data-slot="source-usage"]');
       const panel = page.locator(".subscription-link-panel");
       const sourceRows = overview.locator("li");
       for (const [source, amount] of [["first", "3 GiB / 10 GiB"], ["second", "5 GiB / 20 GiB"], ["unknown", en ? "Upstream did not report this value" : "上游未提供"]]) {
@@ -198,7 +201,7 @@ test("desktop copy and QR show format exclusions and separate upstream account r
         await panel.getByRole("combobox").click();
         await page.getByRole("option", { name: target, exact: true }).click();
       };
-      const copy = panel.getByRole("button", { name: en ? "Copy subscription link" : "复制订阅链接", exact: true });
+      const copy = panel.getByRole("button", { name: en ? /^Copy .* link$/ : /^复制 .* 链接$/ });
       const copied = panel.getByRole("button", { name: en ? "Copied" : "已复制", exact: true });
       await choose("Surge");
       assert.equal(previewReads, 0, "idle format selectors must not run previews");
@@ -215,7 +218,7 @@ test("desktop copy and QR show format exclusions and separate upstream account r
       if (process.env.PALSPROXY_SCREENSHOT_DIR)
         await page.screenshot({ path: join(process.env.PALSPROXY_SCREENSHOT_DIR, "qr-compatibility-" + lang + ".png"), mask: [dialog.locator('svg[width="240"]')], maskColor: "#64748b" });
       await page.keyboard.press("Escape");
-      for (const name of ["sing-box", "Mihomo (Clash Meta)"]) {
+      for (const name of ["sing-box", "Clash Verge Rev · Mihomo (Clash Meta)"]) {
         await choose(name);
         const good = page.waitForResponse((r: { url(): string }) => r.url().endsWith("/configuration-preview"));
         await copy.click();

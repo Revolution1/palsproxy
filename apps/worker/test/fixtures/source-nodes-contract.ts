@@ -177,6 +177,12 @@ export async function sourceNodesContract(
     added,
   );
   assert.equal((await nodes.readAll(source.id)).nodes.length, 2);
+  await new SubscriptionService(env, alice).create({
+    ...input, name:"Follow except one",
+    inputs:[{source_id:source.id,required:true,selector:{mode:"all",excluded_node_ids:[original.id]}}],
+  },"node-exclude-original");
+  assert.equal((await nodes.nodeImpact(source.id,original.id)).all_subscriptions,1);
+  assert.equal((await nodes.nodeImpact(source.id,added.node_id)).all_subscriptions,2);
   const settings = await nodes.getNode(source.id, original.id);
   assert(!JSON.stringify(settings).includes("synthetic-subscription"));
   const impact = await nodes.nodeImpact(source.id, original.id);

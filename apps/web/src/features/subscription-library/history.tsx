@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { siteDateTimeFormat } from "../../i18n";
 import { SubscriptionGenerations } from "./history-generations";
 import { SubscriptionSourceUpdates } from "./history-source-updates";
@@ -28,6 +29,32 @@ export function SubscriptionHistory({ id }: { id: string }) {
     subscriptionHistorySchema,
     cursor,
   );
+  const client = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      const next = new URLSearchParams(search);
+      for (const key of [
+        "generation",
+        "generationCursor",
+        "historyCursor",
+        "failureCursor",
+        "sourceUpdateCursor",
+      ])
+        next.delete(key);
+      if (next.toString() !== search.toString()) setSearch(next);
+      await Promise.all(
+        ["history", "generations", "failures", "source-updates"].map((name) =>
+          client.invalidateQueries({
+            queryKey: ["circle", actor, `/subscriptions/${id}/${name}`, ""],
+          }),
+        ),
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const [previewId, setPreviewId] = useState<string | null>(null);
   const previewTrigger = useRef<HTMLButtonElement | null>(null);
   const historyRegion = useRef<HTMLElement | null>(null);
@@ -49,7 +76,6 @@ export function SubscriptionHistory({ id }: { id: string }) {
   });
   return (
     <div className="space-y-5">
-      <SubscriptionGenerations id={id} />
       <section
         ref={historyRegion}
         tabIndex={-1}
@@ -64,8 +90,8 @@ export function SubscriptionHistory({ id }: { id: string }) {
           <Button
             type="button"
             variant="outline"
-            disabled={query.isFetching}
-            onClick={() => (cursor ? changePage("") : void query.refetch())}
+            disabled={query.isFetching || refreshing}
+            onClick={refresh}
           >
             {t("subscriptionHistory.refresh")}
           </Button>
@@ -206,6 +232,7 @@ export function SubscriptionHistory({ id }: { id: string }) {
           }}
         />
       </section>
+      <SubscriptionGenerations id={id} />
       <SubscriptionFailures id={id} />
       <SubscriptionSourceUpdates id={id} />
     </div>

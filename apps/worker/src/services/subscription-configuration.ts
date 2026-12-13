@@ -96,7 +96,7 @@ export class SubscriptionConfigurationService {
             saved.script?.params,
           )
         : undefined;
-      const recipe = compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target);
+      const recipe = compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, saved.routing);
       yaml = renderRedactedSubscription(
         target,
         nodes,

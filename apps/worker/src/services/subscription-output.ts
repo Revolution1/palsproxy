@@ -1,3 +1,4 @@
+import type { SmartRouting } from "@palsproxy/contracts";
 import { managedSourceStore } from "../repositories/managed-source-store.ts";
 import type { DeliveryAuthorization } from "../repositories/delivery-authorization.ts";
 
@@ -6,7 +7,7 @@ import type { RecipeCompiler } from "./recipe-compiler.ts";
 import { compileTemplate } from "@palsproxy/subscriptions/template";
 import {
   type SourcePurposeDeclaration,
-  builtinRecipe,
+  builtinRecipe, regionHint,
   filteredBuiltinRecipe,
   recipeNodeRef,
   prepareRecipe,
@@ -129,6 +130,7 @@ export class SubscriptionOutput {
               id: n.node_id,
               ...n.node,
               metadata: facts.get(n.node_id)?.metadata,
+              observed_region: n.region ?? undefined,
             }),
           );
           if (
@@ -143,15 +145,19 @@ export class SubscriptionOutput {
             continue;
           }
           nodes.push(
-            ...selected.map((node) => ({
-              ...node,
-              ...(source.purposes?.length ? { source_purposes: source.purposes } : {}),
-              tags: facts.get(node.node_id)?.metadata?.tags,
-              blocked_hostnames: facts.get(node.node_id)?.metadata?.blocked_hostnames,
-              ...(input.source_alias
-                ? { source_alias: input.source_alias }
-                : {}),
-            })),
+            ...selected.map((node) => {
+              const metadata = facts.get(node.node_id)?.metadata;
+              return {
+                ...node,
+                ...(source.purposes?.length ? { source_purposes: source.purposes } : {}),
+                ...(metadata?.region ? { region: metadata.region, region_source: "declared" as const } : {}),
+                tags: metadata?.tags,
+                blocked_hostnames: metadata?.blocked_hostnames,
+                ...(input.source_alias
+                  ? { source_alias: input.source_alias }
+                  : {}),
+              };
+            }),
           );
           managed.push({
             ...prepared.guard,
@@ -217,6 +223,7 @@ export class SubscriptionOutput {
           id: n.id,
           ...n.node,
           metadata: facts.get(n.id)?.metadata,
+          upstream_groups: facts.get(n.id)?.upstream_groups,
         }),
       );
       if (
@@ -239,6 +246,7 @@ export class SubscriptionOutput {
             ...(source.purposes?.length ? { source_purposes: source.purposes } : {}),
             upstream_groups: info?.upstream_groups,
             upstream_routes: info?.upstream_routes,
+            region: info?.metadata?.region ?? undefined,
             tags: info?.metadata?.tags,
             blocked_hostnames: info?.metadata?.blocked_hostnames,
             node_id: n.id,
@@ -255,6 +263,8 @@ export class SubscriptionOutput {
       parsed.data.map((input) => [input.source_id, input.output_aliases]),
     );
     const namedNodes = nodes.map((item) => {
+      const hint = regionHint(item);
+      item = { ...item, ...hint, region: hint.region ?? null };
       const name = aliases.get(item.source_id)?.[item.node_id];
       return name === undefined
         ? item
@@ -284,6 +294,7 @@ export class SubscriptionOutput {
     compiler?: RecipeCompiler,
     authorization?: DeliveryAuthorization,
     target: SubscriptionTarget = "clash-meta",
+    routing?: SmartRouting,
   ) {
     if (this.p.kind === "subscription_generation")
       throw new AppError("forbidden", 403, "自动检查不能分发节点。");
@@ -385,7 +396,7 @@ export class SubscriptionOutput {
     const text = renderSubscription(
       target,
       filtered,
-      compiled?.plan ?? filteredBuiltinRecipe(filtered, originalNodes, purposeSources, target),
+      compiled?.plan ?? filteredBuiltinRecipe(filtered, originalNodes, purposeSources, target, routing),
       compiled?.settings,
     );
     const metadataIds = new Set(originalNodes

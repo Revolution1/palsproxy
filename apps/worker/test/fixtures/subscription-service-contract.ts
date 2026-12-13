@@ -134,6 +134,7 @@ export async function subscriptionServiceContract(
   await share("circle");
   const input = subscriptionInputSchema.parse({
     name: "Daily",
+    routing: { netflix: "JP" },
     target: "clash-meta",
     inputs: [
       { source_id: source.id, required: true, selector: { mode: "all" } },
@@ -151,6 +152,7 @@ export async function subscriptionServiceContract(
   );
   assert.equal((await svc.list("", { q: "daily" })).total, 1);
   assert.equal((await svc.get(created.id)).base_node_count, 1);
+  assert.deepEqual((await svc.get(created.id)).routing, { netflix: "JP" });
   if (env.PG) {
     const refused = await env.PG.transaction((tx) => tx.first<{ result: { error: string } }>(
       "SELECT subscription_v1('subscription_record',$1::jsonb) AS result",
@@ -168,7 +170,8 @@ export async function subscriptionServiceContract(
   assert(history);
   assert.equal((await readSubscriptionHistory(env, history)).name, "Daily");
   assert(!history.spec_ciphertext.includes("Daily"));
-  await svc.update(created.id, 1, { ...input, name: "Updated" });
+  await svc.update(created.id, 1, { ...input, name: "Updated", routing: { openai: "US" } });
+  assert.deepEqual((await svc.get(created.id)).routing, { openai: "US" });
   assert.equal((await svc.get(created.id)).revision, 2);
   assert.equal((await svc.link(created.id)).token, link.token);
   await assert.rejects(svc.update(created.id, 1, input), {

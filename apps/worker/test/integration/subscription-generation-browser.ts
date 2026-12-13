@@ -69,18 +69,18 @@ test("automatic generation distinguishes pending, passed, failed and unavailable
     }
     await page.goto(origin + `/#/subscriptions/${sub.id}?tab=history`);
     const region = page.getByRole("region", {
-      name: en ? "Automatic generation checks" : "自动生成检查",
+      name: en ? "Configuration checks" : "配置检查",
       exact: true,
     });
     await region
       .getByText(
-        en ? "Current configuration awaits a check" : "等待检查当前配置",
+        en ? "No check for this configuration yet" : "尚未检查当前配置",
         { exact: true },
       )
       .waitFor();
     await run(false);
     const refresh = () =>
-      region
+      page
         .getByRole("button", {
           name: en ? "Refresh latest" : "刷新最新记录",
           exact: true,

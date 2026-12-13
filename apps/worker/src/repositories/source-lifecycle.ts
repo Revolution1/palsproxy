@@ -5,7 +5,7 @@ import type { SourceLifecycleAction } from "@palsproxy/contracts";
 
 // Never return this dependency fingerprint to a caller: it contains private IDs.
 const selection = (node = "NULL") =>
-  `json_extract(j.value,'$.source_id')=s.id AND (${node} IS NULL OR json_extract(j.value,'$.selector.mode') IN ('all','rules') OR EXISTS(SELECT 1 FROM json_each(j.value,'$.selector.node_ids') WHERE value=${node}))`;
+  `json_extract(j.value,'$.source_id')=s.id AND (${node} IS NULL OR (json_extract(j.value,'$.selector.mode') IN ('all','rules') AND NOT EXISTS(SELECT 1 FROM json_each(j.value,'$.selector.excluded_node_ids') WHERE value=${node})) OR EXISTS(SELECT 1 FROM json_each(j.value,'$.selector.node_ids') WHERE value=${node}))`;
 const dependencies = (node = "NULL") =>
   `(SELECT json_group_array(json_object('id',id,'owner_id',owner_id,'member_name',member_name,'revision',revision,'status',status,'fixed',fixed)) FROM (SELECT sub.id,sub.owner_id,sub.revision,sub.status,COALESCE(member.display_name,sub.owner_id) AS member_name,EXISTS(SELECT 1 FROM json_each(inputs) j WHERE ${selection(node)} AND json_extract(j.value,'$.selector.mode')='fixed') AS fixed FROM subscriptions sub LEFT JOIN members member ON member.id=sub.owner_id WHERE EXISTS(SELECT 1 FROM json_each(inputs) j WHERE ${selection(node)}) ORDER BY sub.id))`;
 const jobs = `(SELECT json_group_array(json_object('id',id,'state',state)) FROM (SELECT id,state FROM source_sync_jobs WHERE source_id=s.id AND state IN ('queued','running') ORDER BY id))`;

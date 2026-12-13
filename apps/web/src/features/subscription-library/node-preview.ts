@@ -1,8 +1,5 @@
-import { matchesNodeSelector } from "@palsproxy/subscriptions/selection";
-import type {
-  OutputInputs,
-  Source,
-} from "@palsproxy/contracts";
+import { sourceRegion, matchesNodeSelector } from "@palsproxy/subscriptions/selection";
+import type { OutputInputs, Source } from "@palsproxy/contracts";
 
 export type PreviewNode = {
   id: string;
@@ -11,8 +8,10 @@ export type PreviewNode = {
   name: string;
   originalName: string;
   protocol: string | null;
+  region_source?: ReturnType<typeof sourceRegion>["region_source"];
   metadata?: Source["nodes"][number]["metadata"];
   reason:
+    | "excluded"
     | "included"
     | "notSelected"
     | "ruleExcluded"
@@ -36,26 +35,35 @@ export function previewSourceNodes(
   );
   const present = new Set(source.nodes.map((node) => node.id));
   const missing = [...selected].filter((id) => !present.has(id));
-  const rows: PreviewNode[] = source.nodes.map((node) => ({
-    id: node.id,
-    sourceId: source.id,
-    sourceName: source.name,
-    name: input.output_aliases?.[node.id]?.trim() || node.name,
-    originalName: node.name,
-    protocol: node.protocol,
-    ...(node.metadata ? { metadata: node.metadata } : {}),
-    reason:
-      source.status !== "active" || source.distribution_paused
-        ? "sourceUnavailable"
-        : input.selector.mode === "fixed" && !selected.has(node.id)
-          ? "notSelected"
-          : input.selector.mode === "rules" &&
-              !matchesNodeSelector(input.selector, node)
-            ? "ruleExcluded"
-            : missing.length
-              ? "selectionUnavailable"
-              : "included",
-  }));
+  const rows: PreviewNode[] = source.nodes.map((node) => {
+    const { region, region_source } = sourceRegion(node);
+    return {
+      ...(region_source ? { region_source } : {}),
+      id: node.id,
+      sourceId: source.id,
+      sourceName: source.name,
+      name: input.output_aliases?.[node.id]?.trim() || node.name,
+      originalName: node.name,
+      protocol: node.protocol,
+      ...(region || node.metadata
+        ? { metadata: { tags: [], ...node.metadata, region: region ?? null } }
+        : {}),
+      reason:
+        source.status !== "active" || source.distribution_paused
+          ? "sourceUnavailable"
+          : input.selector.mode !== "fixed" &&
+              input.selector.excluded_node_ids?.includes(node.id)
+            ? "excluded"
+            : input.selector.mode === "fixed" && !selected.has(node.id)
+              ? "notSelected"
+              : input.selector.mode === "rules" &&
+                  !matchesNodeSelector(input.selector, node)
+                ? "ruleExcluded"
+                : missing.length
+                  ? "selectionUnavailable"
+                  : "included",
+    };
+  });
   for (const id of missing)
     rows.push({
       id,
@@ -118,3 +126,25 @@ export function subscriptionNodeChanges(
 }
 
 export { subscriptionChanges } from "@palsproxy/subscriptions/changes";
+
+/** Removing a dynamic candidate must not freeze future updates. */
+export function toggleCandidate(
+  input: OutputInputs[number],
+  id: string,
+): OutputInputs[number] {
+  const selector = input.selector;
+  const toggle = (ids: string[]) =>
+    ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id];
+  if (selector.mode === "fixed") {
+    return {
+      ...input,
+      selector: { ...selector, node_ids: toggle(selector.node_ids) },
+    };
+  }
+  const { excluded_node_ids = [], ...rest } = selector;
+  const excluded = toggle(excluded_node_ids);
+  return {
+    ...input,
+    selector: excluded.length ? { ...rest, excluded_node_ids: excluded } : rest,
+  };
+}

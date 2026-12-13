@@ -8,7 +8,7 @@ import {hashPassword} from "../../src/auth/password.ts";
 
 test("formal login checks return resources and separates access loss from temporary failure",async t=>{
   const origin="http://127.0.0.1:18899";
-  const f=await circleFixture(t,{runtime:true,origin});
+  const f=await circleFixture(t,{runtime:true,origin,github:{GITHUB_CLIENT_ID:"synthetic-client",GITHUB_CLIENT_SECRET:"synthetic-secret"}});
   const password="synthetic-login-return-password-1";
   for(const member of ["owner","alice"]){
     await f.db.prepare("INSERT INTO password_credentials(member_id,password_hash,changed_at) VALUES(?,?,?)").bind(f.ids[member],await hashPassword(password),Math.floor(Date.now()/1000)).run();
@@ -33,14 +33,20 @@ test("formal login checks return resources and separates access loss from tempor
     const destination="/profiles/"+subscription.id+"?tab=code";
     const returnURL=(target:string)=>origin+"/#/login?returnTo="+encodeURIComponent(target);
     let writes=0;
-    page.on("request",(request:any)=>{if(request.url().includes("/api/v1/")&&!['GET','HEAD'].includes(request.method()))writes++;});
+    page.on("request",(request:any)=>{if(!request.url().endsWith("/subscriptions/preview")&&request.url().includes("/api/v1/")&&!['GET','HEAD'].includes(request.method()))writes++;});
     try {
       await page.goto(returnURL(destination));
+      await page.locator("#login-email").waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,`login-${language}.png`),fullPage:true,animations:"disabled"});
+      await page.getByRole("button",{name:en?"Show password":"显示密码"}).click();
+      assert.equal(await page.locator("#login-password").getAttribute("type"),"text");
+      await page.getByRole("button",{name:en?"Hide password":"隐藏密码"}).click();
       await page.locator("#login-email").fill("alice@example.invalid");
       await page.locator("#login-password").fill(password);
       await activateWithKeyboard(page.getByRole("button",{name:en?"Sign in with email and password":"使用邮箱密码登录",exact:true}));
       await page.waitForURL("**/#/subscriptions/"+subscription.id+"?tab=code");
-      await page.getByRole("tab",{name:en?"Advanced settings":"高级设置",selected:true,exact:true}).waitFor();
+      await page.getByRole("button",{name:en?"Advanced settings":"高级设置",expanded:true,exact:true}).waitFor();
       const baseline=writes;
       for(const target of ["/sources/"+privateSource.id,"/sources/"+crypto.randomUUID(),"/subscriptions/"+crypto.randomUUID(),"/machines/"+crypto.randomUUID(),"https://example.invalid", "/admin"]){
         await page.goto(returnURL(target));

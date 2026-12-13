@@ -52,7 +52,7 @@ export const recipePlanSchema = z
               .min(1)
               .max(80)
               .regex(/^[^,\u0000-\u001f\u007f]*$/),
-            type: z.literal("select"),
+            type: z.enum(["select", "url-test", "fallback"]),
             members: z.array(policy).min(1).max(1000),
           })
           .strict(),
@@ -88,5 +88,5 @@ export const recipeContextSchema = z.object({
   sdkVersion: z.literal("1"),
   target: z.literal("clash-meta"),
   params: recipeParameterValuesSchema.optional(),
-  nodes: z.array(z.object({ref: recipeNodeRefSchema, name: z.string(), source_purposes: sourcePurposesSchema.optional(), upstream_groups: upstreamGroupsSchema.optional(), upstream_routes: upstreamRoutesSchema.optional(), tags: nodeTagsSchema.optional(), blocked_hostnames: blockedHostnamesSchema.optional(), source_alias: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/).optional(), protocol: safeNodeSchema.shape.protocol}).strict()),
+  nodes: z.array(z.object({ref: recipeNodeRefSchema, name: z.string(), region: z.string().regex(/^[A-Z]{2}$/).optional(), region_source: z.enum(["declared","agent","inferred","upstream"]).optional(), source_purposes: sourcePurposesSchema.optional(), upstream_groups: upstreamGroupsSchema.optional(), upstream_routes: upstreamRoutesSchema.optional(), tags: nodeTagsSchema.optional(), blocked_hostnames: blockedHostnamesSchema.optional(), source_alias: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/).optional(), protocol: safeNodeSchema.shape.protocol}).strict()),
 }).strict();

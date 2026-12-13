@@ -53,7 +53,7 @@ export class ManagedSourceReader {
           this.p.id,
         );
         if (!node) throw new Error("missing grant");
-        nodes.push(node);
+        nodes.push(row.observed_region ? { ...node, region: row.observed_region, region_source: "agent" } : node);
         versions.push({
           node_id: row.node_id,
           machine_id: row.machine_id,

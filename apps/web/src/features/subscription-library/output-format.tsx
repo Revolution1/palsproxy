@@ -5,7 +5,7 @@ import { Label } from "../../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 
 const labels: Record<SubscriptionTarget, string> = {
-  "clash-meta": "Mihomo (Clash Meta)",
+  "clash-meta": "Clash Verge Rev · Mihomo (Clash Meta)",
   "sing-box": "sing-box",
   surge: "Surge",
 };

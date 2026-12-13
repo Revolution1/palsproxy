@@ -19,6 +19,7 @@ export type SubscriptionRow = {
   record?: string | null;
   name: string;
   inputs: string;
+  routing?: string | null;
   target: NonNullable<SubscriptionInput["target"]>;
   status: "active" | "paused";
   revision: number;
@@ -232,11 +233,12 @@ export class SubscriptionRepository extends CircleRepository {
       ),
       ...this.validationGuards(p, checks),
       this.statement(
-        "INSERT INTO subscriptions(id,owner_id,name,inputs,target,status,revision,token_hash,sealed_token,created_at,updated_at,template_recipe_id,template_version,base_node_count,base_generated_at,script_recipe_id,script_version,template_params,script_params) VALUES(?,?,?,?,?,'active',1,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO subscriptions(id,owner_id,name,inputs,routing,target,status,revision,token_hash,sealed_token,created_at,updated_at,template_recipe_id,template_version,base_node_count,base_generated_at,script_recipe_id,script_version,template_params,script_params) VALUES(?,?,?,?,?,?,'active',1,?,?,?,?,?,?,?,?,?,?,?,?)",
         row.id,
         p.id,
         row.name,
         row.inputs,
+        row.routing ?? null,
         row.target,
         row.token_hash,
         row.sealed_token,
@@ -273,9 +275,10 @@ export class SubscriptionRepository extends CircleRepository {
       ...this.validationGuards(p, checks),
       ...this.subscriptionGuard(p.id, id, revision),
       this.statement(
-        "UPDATE subscriptions SET name=?,inputs=?,target=?,template_recipe_id=?,template_version=?,script_recipe_id=?,script_version=?,template_params=?,script_params=?,base_node_count=?,base_generated_at=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=?",
+        "UPDATE subscriptions SET name=?,inputs=?,routing=?,target=?,template_recipe_id=?,template_version=?,script_recipe_id=?,script_version=?,template_params=?,script_params=?,base_node_count=?,base_generated_at=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=?",
         input.name,
         JSON.stringify(input.inputs),
+        input.routing ? JSON.stringify(input.routing) : null,
         input.target,
         input.template?.recipe_id ?? null,
         input.template?.version ?? null,

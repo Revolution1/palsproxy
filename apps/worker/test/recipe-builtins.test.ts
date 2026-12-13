@@ -7,12 +7,12 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
   const catalog = await f.request("/builtin-recipes", "alice");
   assert.equal(catalog.status, 200);
   const entries = (await catalog.json()).items;
-  assert.equal(entries.length, 3);
+  assert.equal(entries.length, 4);
   assert(entries.every((item: any) => !("bundle" in item)));
   assert.equal(
     (await (await f.request("/builtin-recipes?kind=script", "alice")).json())
       .items.length,
-    1,
+    2,
   );
   assert.equal(
     (await f.request("/builtin-recipes?kind=unknown", "alice")).status,
@@ -89,6 +89,13 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
   const inputs = [
     { source_id: source.id, required: true, selector: { mode: "all" } },
   ];
+  const smart = await f.request(`/recipes/${copies["smart-routing"].id}/versions/1/preview`, "alice", "POST", {
+    inputs, params: {netflix:"JP"},
+  });
+  assert.equal(smart.status, 200, await smart.clone().text());
+  const result = await smart.json();
+  assert.deepEqual(result.groups.find((g: {id:string})=>g.id==="service-netflix").members,
+    [{kind:"node",ref:result.nodes.find((n: {region:string})=>n.region==="JP").ref}]);
   const standalone = await f.request(`/recipes/${copies['select-all'].id}/versions/1/preview`, 'alice', 'POST', {inputs});
   assert.equal(standalone.status,200,await standalone.clone().text());
   assert.equal((await standalone.json()).nodes.length,2);
@@ -153,4 +160,12 @@ test("built-in copies use current membership and reject a revoked key", async (t
   );
   await f.request("/api-keys/" + key.key.id + "/revoke", "alice", "POST", {});
   assert.equal((await f.request(path, key.token, "POST", input)).status, 401);
+});
+
+test("official catalog publishes the same planner as default subscriptions", async () => {
+  const { officialScriptSource } = await import("../../../tools/official-routing.mts");
+  const { builtinRecipes } = await import("../src/catalog/recipes.ts");
+  const { officialRouting } = await import("@palsproxy/contracts");
+  const item = builtinRecipes.items.find(r => r.slug === officialRouting.slug && r.version === officialRouting.version);
+  assert.equal(item?.bundle.payload.source, await officialScriptSource(), "Run node tools/official-routing.mts");
 });

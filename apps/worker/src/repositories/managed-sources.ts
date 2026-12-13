@@ -126,7 +126,7 @@ export class ManagedSourceRepository extends SourceRepository {
         this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
         this.statement("SELECT id,revision FROM sources WHERE id=?", sourceId),
         this.statement(
-          `SELECT n.id AS node_id,n.name,n.machine_id,m.revision AS machine_revision,m.desired_revision,v.revision,v.config_ciphertext,
+          `SELECT n.id AS node_id,n.name,n.machine_id,m.revision AS machine_revision,m.desired_revision,json_extract(m.heartbeat,'$.observed_region') AS observed_region,v.revision,v.config_ciphertext,
      (SELECT json_group_array(member_id) FROM node_version_members WHERE node_id=n.id AND revision=v.revision) AS member_ids
      FROM source_managed_nodes b JOIN sources s ON s.id=b.source_id JOIN node_instances n ON n.id=b.node_id JOIN machine_runtime m ON m.id=n.machine_id
      JOIN node_config_versions v ON v.node_id=n.id AND v.sealed=1 AND v.revision=(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)
@@ -148,6 +148,7 @@ export class ManagedSourceRepository extends SourceRepository {
       machine_revision: number;
       desired_revision: number;
       revision: number;
+      observed_region?: string | null;
       config_ciphertext: string;
       member_ids: string;
     }>;

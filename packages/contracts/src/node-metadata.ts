@@ -1,3 +1,5 @@
+import { routeDestinationText, parseDestinationText } from "./destination-text.ts";
+export { routeDestinationText, parseDestinationText };
 import ipaddr from "ipaddr.js";
 import { z } from "zod";
 
@@ -34,17 +36,6 @@ const destinationFields = {
 export const routeDestinationSchema = z.union([
   z.strictObject(destinationFields.hostname), z.strictObject(destinationFields.suffix), z.strictObject(destinationFields.cidr),
 ]);
-type RouteDestination = z.infer<typeof routeDestinationSchema>;
-export function routeDestinationText(target: RouteDestination) {
-  if ("hostname" in target) return target.hostname;
-  if ("suffix" in target) return "." + target.suffix;
-  return target.cidr;
-}
-export function parseDestinationText(text: string): RouteDestination {
-  const value = text.trim();
-  if (value.startsWith(".")) return { suffix: value.slice(1) };
-  return value.includes("/") ? { cidr: value } : { hostname: value };
-}
 // The metadata list uses the same textual notation as source purpose destinations.
 export const blockedHostnamesSchema = z.array(z.string().max(254).transform(parseDestinationText)
   .pipe(routeDestinationSchema).transform(routeDestinationText).pipe(z.string().max(254)

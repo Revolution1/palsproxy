@@ -105,17 +105,18 @@ export function SourcePicker({
           </div>
         </div>
       </InlineSourceCreator>
-      <div className="grid min-w-0 items-center gap-3 lg:grid-cols-[auto_minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-1 items-center gap-3 lg:grid-cols-[auto_minmax(0,1fr)]">
         <Tabs
+          className="min-w-0"
           value={view}
           onValueChange={(value) => {
             setView(value);
             setCursor("");
           }}
         >
-          <TabsList className="max-w-full justify-start">
+          <TabsList className="max-w-full justify-start max-sm:h-auto max-sm:w-full">
             {["all", "mine", "friends"].map((value) => (
-              <TabsTrigger key={value} value={value}>
+              <TabsTrigger key={value} value={value} className="max-sm:h-auto max-sm:min-w-0 max-sm:self-stretch max-sm:px-1 max-sm:whitespace-normal max-sm:[&_svg]:hidden">
                 {value === "mine" ? (
                   <UserRound aria-hidden="true" />
                 ) : value === "friends" ? (

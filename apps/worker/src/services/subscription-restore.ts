@@ -41,6 +41,7 @@ export class SubscriptionRestoreService {
     const current = subscriptionInputSchema.parse({
       name: saved.name,
       inputs: saved.inputs,
+      routing: saved.routing,
       target: saved.target,
       template: saved.template ?? null,
       script: saved.script ?? null,

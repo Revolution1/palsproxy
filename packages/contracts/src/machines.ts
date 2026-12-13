@@ -61,6 +61,7 @@ export const machineResourcesSchema = z
 export const machineHeartbeatSchema = z
   .object({
     resources: machineResourcesSchema.optional(),
+    observed_region: z.string().regex(/^[A-Z]{2}$/).optional(),
     boot_id: z.uuid(),
     sequence: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
     sampled_at: z.iso.datetime(),

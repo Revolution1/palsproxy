@@ -15,7 +15,7 @@ test("owners label nodes then members select region and tag rules in both langua
       await f.request("/sources", "alice", "POST", {
         name: "Regional source " + language,
         kind: "manual",
-        nodes: ["Tokyo", "Unlabelled"].map((name) => ({
+        nodes: ["Tokyo", "Singapore 01", "Unlabelled"].map((name) => ({
           name,
           protocol: "ss",
           server: "example.invalid",
@@ -27,6 +27,7 @@ test("owners label nodes then members select region and tag rules in both langua
     ).json();
     const context = await spaContext(browser, f, origin, language);
     const page = await context.newPage();
+    if (en) await page.setViewportSize({ width: 390, height: 844 });
     page.setDefaultTimeout(15000);
     const screenshot = async (name: string) => {
       if (!process.env.PALSPROXY_SCREENSHOT_DIR) return;
@@ -40,6 +41,8 @@ test("owners label nodes then members select region and tag rules in both langua
       });
     };
     await page.goto(origin + `/#/sources/${source.id}?tab=nodes`);
+    await page.getByText(en ? "(from name)" : "（名称推断）", { exact: true }).first().waitFor();
+    await screenshot("automatic-region");
     await page
       .getByRole("button", {
         name: en ? "Edit labels for Tokyo" : "编辑Tokyo的标注",
@@ -84,7 +87,7 @@ test("owners label nodes then members select region and tag rules in both langua
     await page.goto(origin + `/#/subscriptions/${sub.id}?tab=inputs`);
     await page
       .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
+        name: en ? "Manage sources" : "管理来源",
         exact: true,
       })
       .first()
@@ -101,6 +104,7 @@ test("owners label nodes then members select region and tag rules in both langua
         exact: true,
       })
       .click();
+    await page.getByRole("checkbox", { name: "SG", exact: true }).waitFor();
     await page.getByRole("checkbox", { name: "JP", exact: true }).check();
     await page.getByRole("checkbox", { name: "fast", exact: true }).check();
     const inventory = page.getByRole("region", {
@@ -113,6 +117,7 @@ test("owners label nodes then members select region and tag rules in both langua
       })
       .first()
       .waitFor({ state: "attached" });
+    await inventory.getByRole("button", { name: en ? "Filter nodes" : "筛选节点", exact: true }).click();
     await inventory
       .getByRole("combobox", {
         name: en ? "Region labels" : "地区标注",
@@ -133,17 +138,17 @@ test("owners label nodes then members select region and tag rules in both langua
     await screenshot("subscription-region-rules");
     await page
       .getByRole("button", {
-        name: en ? "Save changes" : "保存修改",
+        name: en ? "Save and update" : "保存并更新",
         exact: true,
       })
       .click();
     await page
       .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
+        name: en ? "Manage sources" : "管理来源",
         exact: true,
       })
       .first()
-      .waitFor();
+      .and(page.locator('[aria-expanded="false"]')).waitFor();
     const result = await (
       await f.request(`/subscriptions/${sub.id}`, "alice")
     ).json();

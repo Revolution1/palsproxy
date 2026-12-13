@@ -54,7 +54,7 @@ test("trusted renderer preserves SS/Trojan credentials, TLS verification and YAM
   assert.deepEqual(c.rules.filter((r: string) => r.startsWith("MATCH,")), ["MATCH,PalsProxy"]);
   assert.equal(c["allow-lan"], false);
   assert.deepEqual(
-    c["proxy-groups"][0].proxies,
+    c["proxy-groups"].find((g: {type:string}) => g.type === "url-test").proxies,
     c.proxies.map((n: any) => n.name),
   );
   const imported = parseSubscription(text);

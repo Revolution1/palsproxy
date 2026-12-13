@@ -61,7 +61,7 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
     await previewResponse.json(),
   );
   assert.equal(preview.format, "conf");
-  assert.deepEqual(preview.routing, { nodes: 1, groups: 1, specific_rules: 36 });
+  assert.deepEqual(preview.routing, { nodes: 1, groups: 5, specific_rules: 77 });
   assert(!JSON.stringify(preview).includes("surge-private-secret"));
   assert(!JSON.stringify(preview).includes("surge-target.invalid"));
   const link = await (await f.request(path + "/link", "alice")).json();
@@ -91,6 +91,8 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
     "subscription_generations",
     "subscription_generation_requests",
   ];
+  // Recreate the schema that preceded the target table rebuild.
+  await f.db.prepare("ALTER TABLE subscriptions DROP COLUMN routing").run();
   const before = await Promise.all(
     tables.map((table) => f.db.prepare(`SELECT * FROM ${table}`).all()),
   );
@@ -115,6 +117,10 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
       before[i]!.results,
       tables[i],
     );
+  const routingMigration = await readFile(new URL(
+    "../../../packages/database/migrations/0142_smart_routing.sql", import.meta.url,
+  ), "utf8");
+  await f.db.batch(migrationStatements(routingMigration).map(sql => f.db.prepare(sql)));
   assert.equal(
     await f.db.prepare("SELECT bytes FROM usage_content_totals").first("bytes"),
     content,

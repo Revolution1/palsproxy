@@ -372,3 +372,49 @@ test("account usage follows the authorized source snapshot and exposes no raw he
     });
   }
 });
+
+test("an imported group alone can select a node for saving and downloading", async (t) => {
+  let member = "FirstLine";
+  const f = await circleFixture(t, {
+    runtime: true, origin: "http://127.0.0.1:18839", ipMode: "local",
+    outboundService: async () => new Response(
+      yaml.replace("name: Node", "name: FirstLine") +
+      yaml.slice("proxies:\n".length).replace("name: Node", "name: NextLine").replace("443", "444") +
+      "\nproxy-groups:\n - name: Japan\n   type: select\n   proxies: [" + member + "]\n",
+    ),
+  });
+  let source = await create(f, "clash");
+  const deadline = Date.now() + 15000;
+  while (["queued", "running"].includes(source.remote!.sync!.state)) {
+    assert(Date.now() < deadline);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    source = await current(f, source.id);
+  }
+  assert.equal(source.remote!.sync!.state, "succeeded");
+  assert.deepEqual(source.nodes[0].upstream_groups, ["Japan"]);
+  const saved = await f.request("/subscriptions", "alice", "POST", {
+    name: "Regional import",
+    target: "clash-meta",
+    inputs: [{
+      source_id: source.id, required: true,
+      selector: { mode: "rules", regions: ["JP"], name_contains: "", protocols: [] },
+    }],
+  });
+  assert.equal(saved.status, 201, (await saved.clone().json()).error?.code);
+  const sub = await saved.json();
+  assert.equal(sub.base_node_count, 1);
+  const link = await (await f.request(`/subscriptions/${sub.id}/link`, "alice")).json();
+  const download = async () => {
+    const response = await f.dispatch(link.url, { method: "GET", headers: {} });
+    assert.equal(response.status, 200);
+    return response.text();
+  };
+  const first = await download();
+  assert(first.includes("FirstLine") && !first.includes("NextLine"));
+  member = "NextLine";
+  const refreshed = await requestAfterSourceInterval(f, "/sources/" + source.id + "/refresh",
+    "alice", "POST", {}, { "If-Match": JSON.stringify(String(source.revision)) });
+  assert.equal(refreshed.status, 200);
+  const next = await download();
+  assert(next.includes("NextLine") && !next.includes("FirstLine"));
+});

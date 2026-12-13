@@ -142,9 +142,9 @@ test("the built-in plan combines recognized upstream candidate groups without in
   const unknown = node("Unknown");
   const nodes = [one, two, unknown];
   const output = parse(renderSubscription("clash-meta", nodes));
-  assert.deepEqual(output.rules, parse(renderMihomo([unknown])).rules);
-  assert.deepEqual(output["proxy-groups"].map((group: { name: string; proxies: string[] }) => [group.name, group.proxies.length]), [
-    ["PalsProxy", 3], ["G-ai AI candidates", 2], ["G-streaming Streaming candidates", 1],
+  assert.ok(output.rules.includes("DOMAIN-SUFFIX,openai.com,REJECT"));
+  assert.deepEqual(output["proxy-groups"].slice(1,3).map((group: { name: string; proxies: string[] }) => [group.name, group.proxies.length]), [
+    ["G-ai AI candidates", 2], ["G-streaming Streaming candidates", 1],
   ]);
   const sing = JSON.parse(renderSubscription("sing-box", nodes));
   assert.equal(sing.outbounds.find((outbound: { tag: string }) => outbound.tag.includes("AI candidates")).outbounds.length, 2);
@@ -262,7 +262,7 @@ test("source purposes combine only declaring candidates and keep unmatched or co
     assert.deepEqual(restricted.rules[0].policy, { kind: "builtin", name: "REJECT" });
     assert.match(renderSubscription("surge", remaining, restricted), /DOMAIN,git\.corp\.example,REJECT/);
     assert.equal(JSON.parse(renderSubscription("sing-box", remaining, builtinRecipe(remaining, declarations, undefined, undefined, "sing-box"))).route.rules[0].action, "reject");
-    assert.deepEqual(parse(renderSubscription("clash-meta", remaining, restricted)).rules.filter((r: string) => !r.includes(",DIRECT")),
+    assert.deepEqual(parse(renderSubscription("clash-meta", remaining, restricted)).rules.filter((r: string) => r.includes("git.corp.example") || r.startsWith("MATCH,")),
       ["DOMAIN,git.corp.example,REJECT", "MATCH,PalsProxy"]);
   }
 });
@@ -327,4 +327,31 @@ test("GEOIP is explicit in custom plans and never an unconditional sing-box rout
   assert.ok(sing.route.rules.some((r: {domain_suffix?: string[]}) => r.domain_suffix?.includes("cn")));
   assert.ok(sing.route.rules.every((r: Record<string, unknown>) => r.domain_suffix || r.ip_cidr));
   assert.equal(sing.route.final, "G-default PalsProxy");
+});
+
+test("smart routing resolves exit hints, isolates services and fails closed after pruning", () => {
+  const us = node("美国 CN2 GIA");
+  const second = node("🇺🇸 Los Angeles");
+  const jp = node("日本东京 01");
+  const hk = { ...node("US 3"), region: "HK", upstream_routes: [{ hostname: "chat.openai.com", purpose: "ai" as const }] };
+  const ambiguous = node("HK → SG");
+  const input = [us, second, jp, hk, ambiguous];
+  assert.deepEqual(recipeContext(input).nodes.map(n => n.region), ["US","US","JP","HK",undefined]);
+  const prefs = { netflix: "JP", disney: "HK" };
+  const plan = builtinRecipe(input, input, [], [], "clash-meta", prefs);
+  const policyFor = (p: typeof plan, value:string) => p.rules.find(r => r.type !== "MATCH" && r.value === value)?.policy;
+  const refs = (id:string):string[] => plan.groups.find(g=>g.id===id)!.members.flatMap(m =>
+    m.kind==="node" ? [m.ref] : m.kind==="group" ? refs(m.id) : []);
+  assert.deepEqual(new Set(refs("openai")), new Set([recipeNodeRef(us),recipeNodeRef(second)]));
+  assert.equal(plan.groups.find(g=>g.id==="stable-US")?.type,"fallback");
+  assert.deepEqual(refs("service-netflix"),[recipeNodeRef(jp)]);
+  assert.deepEqual(refs("service-disney"),[recipeNodeRef(hk)]);
+  assert.deepEqual(policyFor(plan,"chat.openai.com"),{kind:"builtin",name:"REJECT"});
+  const pruned = builtinRecipe([hk,ambiguous],input,[],[],"clash-meta",prefs);
+  for(const value of ["openai.com","anthropic.com","gemini.google.com","netflix.com"])
+    assert.deepEqual(policyFor(pruned,value),{kind:"builtin",name:"REJECT"});
+  assert.equal(pruned.rules.at(-1)?.type,"MATCH");
+  const sing=builtinRecipe(input,input,[],[],"sing-box",prefs);
+  assert(!sing.groups.some(g=>g.type==="fallback"));
+  assert.ok(sing.groups.some(g=>g.type==="url-test"));
 });

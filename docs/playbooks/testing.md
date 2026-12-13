@@ -126,3 +126,12 @@ Supabase隔离Worker测试若在上传前返回Cloudflare 401/10000，先使用�
 配置输出共同契约`subscription-configuration-contract.ts`区分脱敏预览与完整导出：预览不能泄露节点主机/密码或计分发，links-only Key可以按权限导出但不能冒充配置读取；在链接读取后、最终交付前撤销该Key，必须拒绝输出且计数不变。D1最终预览竞态hook使用SubscriptionHistoryRepository.assertCurrent，对应共用授权事实入口；不再hook旧RecipePreviewRepository。证据见[双库记录](../records/2026-11-13-dual-database.md)。
 
 临时Cron验收需要给平台调度传播留出有界时间；以真实状态变化证明执行，不以已注册Cron证明任务运行。先关闭调度，再按exports删除声明退休本轮SQLite DO namespace，核对namespace和Worker都不存在。长测试清理遇401时可由官方Wrangler刷新既有OAuth并继续清理；保留测试失败与清理恢复的独立证据，不为恢复清理重跑业务。见[云端后台记录](../records/2026-11-13-dual-database.md)。
+
+### 官方分流与登录回调
+
+- 官方脚本使用 `packages/subscriptions/src/official-routing.ts`。首版发布前运行 `node tools/official-routing.mts` 生成目录源码，使用 `recipe-builtins.test.ts` 对比实际生成结果并试运行副本。发布后行为修改需创建新版本并保留旧源码。
+- 浏览器 fixture 拦截请求时，重定向后的请求可能绕开本地路由。模拟提供方可使用新导航返回本地回调，断言 Worker 的状态码与 Location 后再打开目标地址，另验会话、邀请消费和重放。见[验证记录](../records/2026-12-14-smart-routing.md#官方脚本与登录页)。
+
+### 订阅详情单页
+
+用普通成员合成来源在相同视口核对首屏来源名、客户端和复制按钮。切换格式后核对链接 target，排除节点后核对原链接输出，并另加一个匹配节点确认仍能自动跟随。检查页面读写时分别记录 subscriptions/preview 和 configuration-preview 两个只读 POST，不能把这两项当作保存或放行其他写请求。见[本地验证](../records/2026-12-14-subscription-detail.md)。

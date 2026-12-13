@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { subscriptionFailuresSchema } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { Pager, QueryView } from "../circle/common";
-import { Button } from "../../components/ui/button";
+
 
 /** Failed attempts have no configuration snapshot and can never be restored. */
 export function SubscriptionFailures({ id }: { id: string }) {
@@ -27,6 +27,7 @@ export function SubscriptionFailures({ id }: { id: string }) {
     dateStyle: "medium",
     timeStyle: "short",
   });
+  if (!cursor && !query.isError && query.data?.items.length===0) return null;
   return (
     <section
       className="panel space-y-5"
@@ -37,14 +38,7 @@ export function SubscriptionFailures({ id }: { id: string }) {
           <h2>{t("subscriptionFailures.title")}</h2>
           <p className="hint max-w-2xl">{t("subscriptionFailures.hint")}</p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={query.isFetching}
-          onClick={() => (cursor ? changePage("") : void query.refetch())}
-        >
-          {t("subscriptionHistory.refresh")}
-        </Button>
+
       </div>
       <QueryView query={query}>
         {query.data && !query.isError && (

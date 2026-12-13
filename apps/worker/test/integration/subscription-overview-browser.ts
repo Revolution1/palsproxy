@@ -92,35 +92,14 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
         { exact: true },
       )
       .waitFor();
-    assert.equal(
-      await page
-        .getByRole("tab", { name: en ? "Overview" : "概览", exact: true })
-        .getAttribute("aria-selected"),
-      "true",
-    );
     await page.waitForLoadState("networkidle");
-    const baseNodes = page.getByText(
-      en ? "Base configuration nodes" : "基础配置节点",
-      { exact: true },
-    );
-    await baseNodes.waitFor();
-    assert.equal(
-      await baseNodes.locator("..").locator("strong").innerText(),
-      "1",
-    );
+    assert.equal(await page.getByRole("tablist").count(),0);
+    await page.getByText(en?"1 of 1 nodes selected":"已选 1 / 1 个节点",{exact:true}).waitFor();
     assert.equal(reads, 0, "opening overview does not read the secret link");
     assert.equal(
       listReads,
       0,
       "creation and detail do not fetch the subscription list",
-    );
-    const savedTime = (await readSubscription()).updated_at;
-    assert.equal(
-      await page.locator("time").innerText(),
-      new Intl.DateTimeFormat(language, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(new Date(savedTime)),
     );
     const panel = page.getByRole("region", {
       name: en ? "Private subscription link" : "私密订阅链接",
@@ -135,23 +114,14 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       exact: true,
     });
     assert.equal(await input.count(), 0);
-    const tabsRect = await page.getByRole("tablist").boundingBox();
-    const panelRect = await panel.boundingBox();
-    const cardsRect = await page.locator(".overview-grid").boundingBox();
-    assert.ok(tabsRect && panelRect && cardsRect);
-    for (const tab of await page.getByRole("tab").all()) {
-      const rect = await tab.boundingBox();
-      assert.ok(
-        rect &&
-          rect.height <= 48 &&
-          rect.y + rect.height <= tabsRect.y + tabsRect.height,
-      );
-    }
-    assert.ok(
-      panelRect.y >= tabsRect.y + tabsRect.height,
-      "overview content never overlaps wrapped tabs",
-    );
-    assert.ok(cardsRect.y >= panelRect.y + panelRect.height);
+    const copy = panel.getByRole("button",{name:/Mihomo/});
+    const sourceName = panel.getByText(/Overview source/);
+    const copyBox = await copy.boundingBox();
+    assert.ok(copyBox && copyBox.y+copyBox.height < page.viewportSize().height);
+    assert.ok((await sourceName.boundingBox()).y < copyBox.y);
+    assert.equal(await show.count(),0);
+    const more=panel.getByRole("button",{name:en?"More actions":"更多操作",exact:true});
+    const expand=async()=>{if(await more.getAttribute("aria-expanded")!=="true")await more.click()};
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
         path: resolve(
@@ -161,6 +131,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
         fullPage: true,
       });
     const original = await readLink();
+    await expand();
     await show.click();
     await input.waitFor();
     assert.equal(await input.inputValue(), original);
@@ -188,7 +159,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     assert.equal(await input.count(), 0);
     await panel
       .getByRole("button", {
-        name: en ? "Copy subscription link" : "复制订阅链接",
+        name: en ? "Copy Mihomo link" : "复制 Mihomo 链接",
         exact: true,
       })
       .click();
@@ -240,6 +211,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     assert.notEqual(rotated, original);
     assert.equal((await download(original)).status, 404);
     assert.equal((await download(rotated)).status, 200);
+    await expand();
     await panel
       .getByRole("button", {
         name: en ? "Pause subscription" : "暂停订阅",
@@ -263,6 +235,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       })
       .click();
     await confirmation.getByRole("button", { name: en ? "Resume subscription" : "恢复订阅", exact: true }).click();
+    await expand();
     await panel
       .getByRole("button", {
         name: en ? "Pause subscription" : "暂停订阅",
@@ -286,6 +259,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       ).status,
       200,
     );
+    await expand();
     await show.click();
     await page.waitForLoadState("networkidle");
     assert.equal(
@@ -293,6 +267,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       0,
       "stale page cannot disclose a link from a different revision",
     );
+    await expand();
     await show.click();
     await input.waitFor();
     assert.equal(await input.inputValue(), await readLink());

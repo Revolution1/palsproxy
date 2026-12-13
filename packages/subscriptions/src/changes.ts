@@ -12,6 +12,8 @@ function sameBinding(a: OutputInputs[number], b: OutputInputs[number]) {
     a.required === b.required &&
     a.source_alias === b.source_alias &&
     a.selector.mode === b.selector.mode &&
+    (a.selector.mode === "fixed" || b.selector.mode === "fixed" ||
+      sameValues(a.selector.excluded_node_ids ?? [], b.selector.excluded_node_ids ?? [])) &&
     (a.selector.mode !== "fixed" ||
       b.selector.mode !== "fixed" ||
       sameValues(a.selector.node_ids, b.selector.node_ids)) &&
@@ -68,6 +70,7 @@ export function subscriptionChanges(
     name: saved.name.trim() !== draft.name.trim(),
     target: saved.target !== draft.target,
     parameters:
+      !sameParameters(saved.routing, draft.routing) ||
       !sameParameters(saved.template?.params, draft.template?.params) ||
       !sameParameters(saved.script?.params, draft.script?.params),
     template:

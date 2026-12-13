@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { subscriptionSourceUpdatesSchema } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { Pager, QueryView } from "../circle/common";
-import { Button } from "../../components/ui/button";
+
 import { Badge } from "../../components/ui/badge";
 import { formatErrorCode } from "../../i18n";
 
@@ -29,6 +29,7 @@ export function SubscriptionSourceUpdates({ id }: { id: string }) {
     timeStyle: "short",
   });
   const number = new Intl.NumberFormat(i18n.language);
+  if (!cursor && !query.isError && query.data?.items.length===0) return null;
   return (
     <section
       className="panel space-y-5"
@@ -41,14 +42,7 @@ export function SubscriptionSourceUpdates({ id }: { id: string }) {
             {t("subscriptionSourceUpdates.hint")}
           </p>
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={query.isFetching}
-          onClick={() => (cursor ? changePage("") : void query.refetch())}
-        >
-          {t("subscriptionHistory.refresh")}
-        </Button>
+
       </div>
       <QueryView query={query}>
         {query.data && !query.isError && (

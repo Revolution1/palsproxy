@@ -1,9 +1,29 @@
-import { builtinRecipeSchema, z } from "@palsproxy/contracts";
+import { smartRoutingV1 } from "./smart-routing-v1.ts";
+import { officialRouting, builtinRecipeSchema, z } from "@palsproxy/contracts";
 /** Published versions are immutable. Add a version; never edit existing code in place. */
 export const builtinRecipes = z
   .object({ items: z.array(builtinRecipeSchema) })
   .parse({
     items: [
+      {
+        slug: officialRouting.slug,
+        version: officialRouting.version,
+        name: { "zh-CN": "智能分流", en: "Smart routing" },
+        description: {
+          "zh-CN": "官方默认脚本，按节点地区和服务选择出口。可直接配置地区。个人副本使用 Mihomo 脚本接口，需开启隔离执行。",
+          en: "Official default script. Select regions by service or copy it for Mihomo. Personal copies require isolated script execution.",
+        },
+        bundle: {
+          sdk_version: "1", target: "clash-meta",
+          payload: { kind: "script", language: "javascript", source: smartRoutingV1,
+            parameterDefinitions: Object.fromEntries(
+              officialRouting.services.map(key =>
+                [key, { label: key, type: "string", minLength: 2, maxLength: 2,
+                  enum: [...officialRouting.regions] }]),
+            ),
+          },
+        },
+      },
 {"slug":"script-layout","version":1,"name":{"zh-CN":"脚本结果客户端模板","en":"Client template for script output"},"description":{"zh-CN":"必须搭配处理脚本使用；保留脚本生成的节点、分组和规则，并设置客户端端口与日志级别。","en":"Requires a processing script. Keep its nodes, groups and rules while configuring the client port and log level."},"bundle":{"sdk_version":"1","target":"clash-meta","payload":{"kind":"template","format":"json","source":"{\n  \"schema_version\": 2,\n  \"base\": {\n    \"mixed-port\": 7890,\n    \"allow-lan\": false,\n    \"log-level\": \"info\"\n  },\n  \"bindings\": {\n    \"nodes\": \"script.nodes\",\n    \"groups\": \"script.groups\",\n    \"rules\": \"script.rules\"\n  }\n}"}}},
       {
         slug: "select-all",

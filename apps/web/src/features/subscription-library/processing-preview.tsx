@@ -76,7 +76,7 @@ export function ProcessingTrial({
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ inputs: input.inputs, target }),
+            body: JSON.stringify({ inputs: input.inputs, target, routing: input.routing }),
           },
         );
       return api(

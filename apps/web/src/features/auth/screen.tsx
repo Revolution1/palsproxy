@@ -34,16 +34,21 @@ export function AuthScreen() {
         window.location.pathname + window.location.search,
       );
   }, [fragment]);
-  const denied = session.error instanceof ApiError &&
+  const denied =
+    session.error instanceof ApiError &&
     (session.error.status === 401 || session.error.status === 403);
-  const sessionCurrent = session.data?.session &&
+  const sessionCurrent =
+    session.data?.session &&
     session.data.session.expires_at > Date.now() / 1000;
 
   if (sessionCurrent && session.data?.session && !denied) {
     return (
       <>
         {(session.isError || methods.isError) && (
-          <div role="status" className="border-b bg-muted px-4 py-2 text-sm text-muted-foreground">
+          <div
+            role="status"
+            className="border-b bg-muted px-4 py-2 text-sm text-muted-foreground"
+          >
             {t(errorKey(session.error ?? methods.error))}
           </div>
         )}
@@ -72,29 +77,76 @@ export function AuthScreen() {
       </section>
     );
   return (
-    <main className="instance-page">
-      <header className="instance-header">
-        <div className="brand"><Brand /></div>
-        <LanguageSwitch />
-      </header>
-      {fragment.invitation || fragment.error === "invalid_invitation_link" ? (
-        <InvitationEntry
-          key={entryVersion + ":" + (fragment.invitation ?? fragment.error)}
-          methods={methods.data}
-          invitation={fragment.invitation}
-          initialError={fragment.error}
-          onLeave={() => {
-            setFragment(readAuthFragment("#/login"));
-            window.history.replaceState(
-              null,
-              "",
-              window.location.pathname + window.location.search + "#/login",
-            );
-          }}
-        />
-      ) : (
-        <Login methods={methods.data} initialError={fragment.error} />
-      )}
+    <main className="grid min-h-dvh bg-background lg:grid-cols-2">
+      <aside className="relative m-4 mr-0 hidden overflow-hidden rounded-2xl bg-primary p-[4vw] text-primary-foreground lg:flex lg:flex-col">
+        <div className="brand [&_img]:rounded-lg [&_img]:bg-background [&_img]:p-1">
+          <Brand />
+        </div>
+        <div className="relative z-10 mt-[12vh] max-w-lg">
+          <h2 className="text-balance text-[clamp(2rem,3.5vw,4.2rem)]! leading-tight! tracking-tight">
+            {t("auth.headline")}
+          </h2>
+          <p className="mt-5 max-w-md text-lg leading-relaxed text-primary-foreground/70">
+            {t("auth.intro")}
+          </p>
+        </div>
+        <svg
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-[53%] w-full"
+          viewBox="0 0 660 480"
+          preserveAspectRatio="none"
+          fill="none"
+          stroke="currentColor"
+        >
+          {Array.from({ length: 42 }, (_, i) => (
+            <path
+              key={i}
+              opacity={0.18 + i / 110}
+              strokeWidth=".75"
+              d={`M-10 ${170 + i * 6} C160 ${490 + i * 2} 410 ${-120 + i * 12} 680 ${175 + i * 9}`}
+            />
+          ))}
+          {[
+            [100, 302],
+            [328, 220],
+            [548, 161],
+          ].map(([x, y]) => (
+            <g key={x} transform={`translate(${x} ${y})`}>
+              <circle r="13" opacity=".3" />
+              <circle r="5" fill="currentColor" />
+            </g>
+          ))}
+        </svg>
+      </aside>
+      <div className="flex min-w-0 flex-col px-6 py-6 sm:p-10">
+        <header className="flex items-center justify-between lg:justify-end">
+          <div className="brand lg:hidden!">
+            <Brand />
+          </div>
+          <LanguageSwitch />
+        </header>
+        <div className="mx-auto my-auto grid w-full min-w-0 max-w-[390px] gap-6 py-12 [--control-height:44px] [&_[role=alert]]:text-destructive">
+          {fragment.invitation ||
+          fragment.error === "invalid_invitation_link" ? (
+            <InvitationEntry
+              key={entryVersion + ":" + (fragment.invitation ?? fragment.error)}
+              methods={methods.data}
+              invitation={fragment.invitation}
+              initialError={fragment.error}
+              onLeave={() => {
+                setFragment(readAuthFragment("#/login"));
+                window.history.replaceState(
+                  null,
+                  "",
+                  window.location.pathname + window.location.search + "#/login",
+                );
+              }}
+            />
+          ) : (
+            <Login methods={methods.data} initialError={fragment.error} />
+          )}
+        </div>
+      </div>
     </main>
   );
 }

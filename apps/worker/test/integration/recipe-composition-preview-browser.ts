@@ -259,7 +259,7 @@ test("draft template preview binds a fixed script and independent parameters wit
     );
     await page
       .getByRole("button", {
-        name: en ? "No processing script" : "未使用处理脚本",
+        name: en ? "No personal script" : "不使用个人脚本",
         exact: true,
       })
       .click();

@@ -54,25 +54,8 @@ test("inventory view survives reload, tabs and editing while real navigation pro
       .getByText("Node 13", { exact: true })
       .first()
       .waitFor({ state: "attached" });
-    await page
-      .getByRole("tab", { name: en ? "Overview" : "概览", exact: true })
-      .click();
-    await page
-      .getByRole("tab", {
-        name: en ? "Sources & nodes" : "来源与节点",
-        exact: true,
-      })
-      .click();
-    await inventory
-      .getByText("Node 13", { exact: true })
-      .first()
-      .waitFor({ state: "attached" });
-    await page
-      .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
-        exact: true,
-      })
-      .click();
+    await page.getByRole("button",{name:en?"More actions":"更多操作",exact:true}).click();
+    await page.getByRole("button",{name:en?"Rename":"重命名",exact:true}).click();
     const name = page.getByRole("textbox", {
       name: en ? "Subscription name" : "订阅名称",
       exact: true,
@@ -107,9 +90,7 @@ test("inventory view survives reload, tabs and editing while real navigation pro
         .revision,
       1,
     );
-    await page
-      .getByRole("tab", { name: en ? "Overview" : "概览", exact: true })
-      .click();
+    await page.locator('main a[href="#/subscriptions"]').first().click();
     await page.getByRole("alertdialog").waitFor();
     await page
       .getByRole("button", {

@@ -14,6 +14,8 @@ export const renderInputSchema = z
     z
       .object({
         source_id: z.uuid(),
+        region: z.string().regex(/^[A-Z]{2}$/).nullish(),
+        region_source: z.enum(["declared","agent","inferred","upstream"]).optional(),
         source_alias: sourceAliasSchema.optional(),
         source_purposes: sourcePurposesSchema.optional(),
         upstream_groups: upstreamGroupsSchema.optional(),
@@ -145,6 +147,7 @@ export function renderMihomo(
     config["proxy-groups"] = prepared.plan.groups.map((group) => ({
       name: groupNames.get(group.id)!,
       type: group.type,
+      ...(group.type === "select" ? {} : { url: "https://www.gstatic.com/generate_204", interval: 600, lazy: true }),
       proxies: group.members.map(policyName),
     }));
     config.rules = prepared.plan.rules.map((rule) =>

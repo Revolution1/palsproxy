@@ -52,7 +52,7 @@ test("full configuration requires explicit confirmation and rechecks each downlo
       start = await count();
     const context = await spaContext(browser, f, origin, lang);
     const page = await context.newPage();
-    await page.goto(origin + `/#/subscriptions/${sub.id}`);
+    await page.goto(origin + `/#/subscriptions/${sub.id}?tab=history`);
     await page
       .getByRole("button", {
         name: en ? "View generated configuration" : "查看生成配置",
@@ -62,7 +62,7 @@ test("full configuration requires explicit confirmation and rechecks each downlo
     const sheet = page.getByRole("dialog");
     await sheet.locator("pre code").waitFor();
 
-    const ruleCount = singBox ? 35 : 36;
+    const ruleCount = singBox ? 76 : 77;
     await sheet.getByText(en ? `Destination-specific rules: ${ruleCount}` : `${ruleCount} 条目的地分流规则`, {exact:true}).waitFor();
     if (process.env.PALSPROXY_SCREENSHOT_DIR) {
       await page.screenshot({
