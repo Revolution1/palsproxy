@@ -1,5 +1,11 @@
 # PalsProxy
 
+[自托管与版本升级](docs/self-hosting.md) · Cloudflare Workers + D1
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)
+
+按钮指向上游默认分支，需仓库公开且包含部署入口。当前仅完成本地预检。
+
 开发先读[项目目标与约束](docs/project-constraints.md)：控制面完全部署于Cloudflare，优先验证Free额度；节点Agent留在节点服务器，专用测试机仅测试。当前存在的外置签发/抓取实现是待消除的架构差距，不是新增部署前提。
 
 朋友之间共享代理资源，也可以只管理自己的私人订阅。

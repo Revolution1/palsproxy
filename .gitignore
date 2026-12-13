@@ -23,6 +23,8 @@ apps/worker/wrangler.deploy.jsonc
 
 # Local Worker dry-run output (not source)
 /apps/worker/work/
+/.instance-*.jsonc
+!/.dev.vars.example
 
 # Private deployment notes, screenshots and machine-specific checks
 /apps/worker/test/integration/supabase-node-cloud.ts

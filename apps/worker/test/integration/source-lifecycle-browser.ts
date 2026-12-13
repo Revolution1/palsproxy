@@ -272,6 +272,7 @@ for (const lang of ["zh-CN", "en"])
     const en = lang === "en",
       origin = "http://127.0.0.1:18855";
     const out = process.env.PALSPROXY_SCREENSHOT_DIR;
+    const expiresAt = Math.floor(Date.now() / 1000) + 30 * 86_400;
     const f = await circleFixture(t, {
       runtime: true,
       origin,
@@ -283,7 +284,7 @@ for (const lang of ["zh-CN", "en"])
           {
             headers: {
               "subscription-userinfo":
-                "upload=1073741824; download=2147483648; total=10737418240; expire=1893456000",
+                `upload=1073741824; download=2147483648; total=10737418240; expire=${expiresAt}`,
             },
           },
         ),

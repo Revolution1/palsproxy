@@ -17,6 +17,7 @@ export async function issued(t: Parameters<typeof ready>[0], actual = false, opt
   await repo.prepare(x.p, x.input.request_id);
   await repo.claim(x.p, x.input.request_id);
   const { proof: _, ...order } = valid;
+  const start = Date.now() - 3_600_000;
   const certificate = {
     request_id: proof.request_id,
     machine_id: proof.machine_id,
@@ -28,8 +29,8 @@ export async function issued(t: Parameters<typeof ready>[0], actual = false, opt
     certificate_url: new URL(order.order_url).origin+"/acme/cert/1",
     chain_pem: "-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n",
     fingerprint_sha256: "b".repeat(64),
-    not_before: "2026-11-05T00:00:00Z",
-    not_after: "2026-12-05T00:00:00Z",
+    not_before: new Date(start).toISOString(),
+    not_after: new Date(start + 30 * 86_400_000).toISOString(),
   };
   await repo.recordIssued(x.input.request_id, {
     ...order,

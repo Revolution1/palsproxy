@@ -224,8 +224,7 @@ test("renewal resumes its original failed child, confirms replacement loading an
     csr_sha256: claim.csr_sha256,
     order_url: url,
     fingerprint_sha256: "c".repeat(64),
-    not_before: "2026-11-05T00:00:00Z",
-    not_after: "2026-12-06T00:00:00Z",
+    not_after: new Date(Date.parse(x.certificate.not_after) + 86_400_000).toISOString(),
   };
   const { proof: ignored, ...order } = receipt;
   await issuance.recordIssued(id, {

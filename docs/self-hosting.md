@@ -1,0 +1,37 @@
+# 在 Cloudflare 自托管 PalsProxy
+
+一个朋友圈使用一个独立 Worker、一个 D1 库和一组独立密钥。此入口使用 Free 配置、GitHub 登录和关闭的用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请走下方 Fork 流程，保留原数据库和密钥。
+
+## 首次安装
+
+1. 先确定地址，如 `https://my-circle.<你的子域>.workers.dev`。也可使用同账号 Cloudflare 托管的空闲自定义域名，部署脚本会绑定它并关闭 workers.dev。不要填写末尾斜杠。
+2. 在 GitHub 创建 OAuth App，Homepage URL 填站点地址，Authorization callback URL 填站点地址后接 `/api/v1/auth/github/callback`。
+3. 分别执行两次 `openssl rand -hex 32`，把两个不同的结果存入密码管理器。第一份作为 DATA_ENCRYPTION_KEY，与数据库一起长期备份。第二份作为 SETUP_SECRET，仅用于初始化及首次绑定。另备 OAuth App 的 GITHUB_CLIENT_ID 和 GITHUB_CLIENT_SECRET。
+4. 从仓库首页点击 [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)，选择自己的 Git 账号和 Cloudflare 账号。填写 Worker 名、为 DB 创建独立 D1、把 APP_ORIGIN 换成实际站点地址，填写以上四个 Worker Secrets。保留其余默认值。核对下表后部署。
+5. 打开站点，用 SETUP_SECRET 初始化，按页面提示用预定的 GitHub 账号和已验证主邮箱完成所有者绑定。确认可重新登录后移除 SETUP_SECRET。密钥不要写入 Git 或构建日志。
+
+## Fork 与已有实例
+
+希望跟随上游更新时优先 Fork。新实例先在 Cloudflare 创建 D1 和 Worker 并设置上述四个运行时 Secrets。已有实例使用原资源。进入 Worker → Settings → Builds → GitHub，连接自己的仓库。只启用生产分支，关闭其他分支构建。检查部署令牌有目标 Worker 发布、D1 迁移和所需域名权限。
+
+| Workers Builds 设置 | 值 |
+|---|---|
+| 根目录 | 仓库根目录 |
+| Node / pnpm | NODE_VERSION=24，PNPM_VERSION=11.25.0 |
+| 构建命令 | `pnpm build` |
+| 部署命令 | `pnpm run deploy`，首次核对可追加 `--dry-run` |
+| 生产分支 | 默认 main，另选分支时同步设置构建变量 INSTANCE_BRANCH |
+
+Fork 另外设置三个构建变量，无需修改仓库。INSTANCE_NAME 为 Worker 名，INSTANCE_ORIGIN 为实际 HTTPS 地址，INSTANCE_D1_ID 为 D1 UUID。三项一起设置。按钮创建的副本由 Cloudflare 填充根配置，无需这三项。运行时 Secrets 不放入构建变量。
+
+已启用个人脚本的实例需设置构建变量 `INSTANCE_SCRIPT_EXECUTION_ENABLED=true`，新安装默认关闭。部署前比对根 wrangler.jsonc 的 vars、Cron 和绑定。它们会随代码发布，控制台手改的同名普通变量可能被覆盖。使用其他额度或登录方式的实例需先核对差异。域名变更还要同步 OAuth 回调并核对旧域名解绑。
+
+## 升级与恢复
+
+生产分支每次推送会先打包预检，再按 DB 绑定执行 D1 增量迁移，最后发布。迁移失败会阻止新 Worker 上线，已完成的迁移不会自动撤销。升级前记录 Worker 版本、D1 Time Travel 恢复点并确认有原加密密钥。升级后检查登录、订阅、Cron 和绑定。若新代码异常且数据库仍兼容，可回滚 Worker。涉及数据恢复请先停止写入并按[部署手册](playbooks/deployment.md)核对恢复范围。
+
+- 跟随开发版的 Fork 可在核对差异后 Sync fork。同步生产分支会直接触发发布。
+- 只跟稳定版时，在自己的 Fork 创建独立生产分支，例如 production。等上游发布 GitHub Release 后，将该分支快进到选定标签对应的提交再推送。不要将自动同步的 main 设为生产分支。
+- 按钮复制的仓库没有天然的 Fork 同步关系。后续可将自己的 Worker 改连 Fork，按原实例的三项构建变量复用资源。先停旧触发器，避免两处同时发布。
+
+参考 [Cloudflare 部署按钮](https://developers.cloudflare.com/workers/platform/deploy-buttons/) 和 [Workers Builds 配置](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)。
