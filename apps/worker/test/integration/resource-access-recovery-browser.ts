@@ -43,7 +43,8 @@ test("resource denial hides cached titles, subscription secrets and active sourc
     page.on("request", (request: any) => {
       if (
         request.url().includes("/api/v1/") &&
-        !["GET", "HEAD"].includes(request.method())
+        !["GET", "HEAD"].includes(request.method()) &&
+        !(request.method()==="POST" && /^\/api\/v1\/subscriptions\/(preview|[a-f0-9-]+\/configuration-preview)$/.test(new URL(request.url()).pathname))
       )
         writes.push(request.url());
     });
@@ -92,6 +93,7 @@ test("resource denial hides cached titles, subscription secrets and active sourc
           .getByRole("heading", { name: resource.value.name, exact: true })
           .waitFor();
         if (resource.kind === "subscriptions") {
+          await page.getByRole("button",{name:en?"More actions":"更多操作"}).click();
           await page
             .getByRole("button", {
               name: en ? "Show link" : "显示链接",
@@ -142,7 +144,7 @@ test("resource denial hides cached titles, subscription secrets and active sourc
         assert.equal(
           await page
             .getByRole("button", {
-              name: en ? "Copy subscription link" : "复制订阅链接",
+              name: en ? "Copy Mihomo link" : "复制 Mihomo 链接",
               exact: true,
             })
             .count(),

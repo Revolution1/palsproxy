@@ -5,7 +5,7 @@ import type { Bindings } from "../types.ts";
 import { AppError } from "./errors.ts";
 import type { Principal } from "./principal.ts";
 import { RecipeService } from "./recipes.ts";
-import { subscriptionBinding } from "./subscription-binding.ts";
+import { subscriptionBinding, readRouting } from "./subscription-binding.ts";
 import { SubscriptionService } from "./subscriptions.ts";
 
 export class RecipeApplicationService {
@@ -55,6 +55,7 @@ export class RecipeApplicationService {
         const validated = await this.subscriptions.validate({
           name: existing.name,
           inputs: JSON.parse(existing.inputs),
+          routing: readRouting(existing),
           target: existing.target,
           template: current.application.kind === "template" ? binding : template,
           script: current.application.kind === "script" ? binding : script,

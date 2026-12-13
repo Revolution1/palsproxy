@@ -1,4 +1,5 @@
 import { sourceProtocolLabels } from "../../lib/protocols";
+import { sourceRegion } from "@palsproxy/subscriptions/selection";
 import { NodeLabels } from "../../components/node-labels";
 import { UpstreamNodeDetails } from "./upstream-node-details";
 import { NodeMetadataEditor } from "./node-metadata";
@@ -138,7 +139,7 @@ export function SourceNodes({
             <TableRow key={node.id}>
               <TableCell>
                 <strong>{node.name}</strong>
-                <NodeLabels metadata={node.metadata} />
+                <NodeLabels metadata={node.metadata} hint={sourceRegion(node)} />
                 <UpstreamNodeDetails node={node} />
               </TableCell>
               <TableCell>

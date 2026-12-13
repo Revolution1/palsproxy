@@ -2,7 +2,7 @@ import { clientCompatibilityError } from "./subscription-errors.ts";
 import { usageBudgetStore } from "../repositories/usage-budgets.ts";
 import type { DeliveryAuthorization } from "../repositories/delivery-authorization.ts";
 
-import { subscriptionBinding } from "./subscription-binding.ts";
+import { subscriptionBinding, readRouting } from "./subscription-binding.ts";
 import { compileStoredRecipe } from "./recipe-compiler.ts";
 import { readSubscriptionTemplate } from "./subscription-template.ts";
 import { RecipeError } from "@palsproxy/subscriptions/recipe";
@@ -50,6 +50,7 @@ export class SubscriptionDownload {
       name: row.name,
       target: row.target,
       inputs: inputs.data,
+      routing: readRouting(row),
       templateParams: subscriptionBinding(row, "template")?.params,
       scriptParams: subscriptionBinding(row, "script")?.params,
       template: await readSubscriptionTemplate(this.env, p, row),
@@ -67,6 +68,7 @@ export class SubscriptionDownload {
       name,
       target,
       inputs,
+      routing,
       template,
       script,
       templateParams,
@@ -99,6 +101,7 @@ export class SubscriptionDownload {
           : undefined,
         authorization,
         requestedTarget ?? target,
+        routing,
       );
       return { ...output, name };
     } catch (error) {

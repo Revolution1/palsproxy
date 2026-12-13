@@ -1,3 +1,4 @@
+import { sourceRegion } from "@palsproxy/subscriptions/selection";
 import { sourceProtocolNames } from "@palsproxy/contracts";
 import { sourceProtocolLabels } from "../../lib/protocols";
 import { useId } from "react";
@@ -27,9 +28,7 @@ export function SelectionRules({
     {
       field: "regions" as const,
       title: "nodeMetadata.regions",
-      choices: nodes.flatMap((node) =>
-        node.metadata?.region ? [node.metadata.region] : [],
-      ),
+      choices: nodes.flatMap((node) => sourceRegion(node).region ?? []),
     },
     {
       field: "tags" as const,

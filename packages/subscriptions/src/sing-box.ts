@@ -209,7 +209,8 @@ export function renderSingBox(
     outbound(node.node, nodeTags.get(recipeNodeRef(node))!),
   );
   const groups = plan.groups.map((group) => ({
-    type: "selector",
+    type: group.type === "url-test" ? "urltest" : "selector",
+    ...(group.type === "url-test" ? { url: "https://www.gstatic.com/generate_204", interval: "10m" } : {}),
     tag: groupTags.get(group.id)!,
     outbounds: group.members.map(policyTag),
   }));

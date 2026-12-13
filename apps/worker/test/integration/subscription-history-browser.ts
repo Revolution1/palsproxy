@@ -71,8 +71,8 @@ test("history tab shows real saved records, survives refresh and explains migrat
       page = await context.newPage();
     await page.goto(origin + `/#/subscriptions/${sub.id}`);
     await page
-      .getByRole("tab", {
-        name: en ? "Update history" : "更新记录",
+      .getByRole("button", {
+        name: en ? "History and troubleshooting" : "更新记录与故障排查",
         exact: true,
       })
       .click();
@@ -170,7 +170,7 @@ test("history tab shows real saved records, survives refresh and explains migrat
         }),
       }),
     );
-    await region
+    await page
       .getByRole("button", { name: en ? "Refresh latest" : "刷新最新记录" })
       .click();
     await region.getByRole("alert").waitFor();
@@ -227,7 +227,7 @@ test("history tab shows real saved records, survives refresh and explains migrat
           }),
         }),
       );
-      await failures
+      await page
         .getByRole("button", {
           name: en ? "Refresh latest" : "刷新最新记录",
           exact: true,

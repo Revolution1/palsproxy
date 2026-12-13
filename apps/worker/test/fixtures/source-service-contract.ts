@@ -756,7 +756,11 @@ rules:
   const hk = config.proxies.find((proxy: { name: string }) =>
     proxy.name.startsWith("N- HK "),
   );
-  assert.ok(hk && config["proxy-groups"][0].proxies.includes(hk.name));
+  const hkGroup = config["proxy-groups"].find(
+    (group: { name: string }) => group.name === "G-region-HK HK",
+  );
+  assert.ok(hk && hkGroup?.proxies.includes(hk.name));
+  assert.ok(config["proxy-groups"][0].proxies.includes(hkGroup.name));
   assert.deepEqual(aiGroup.proxies, [
     config.proxies.find((proxy: { name: string }) =>
       proxy.name.startsWith("N- Special "),

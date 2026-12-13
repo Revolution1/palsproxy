@@ -81,10 +81,7 @@ test("node inventory filters all candidates; draft review and discard preserve s
       .getByText(en ? "Matching nodes · 1" : "1 个匹配节点", { exact: true })
       .waitFor();
     assert.equal(
-      await inventory
-        .getByRole("button", { name: en ? "Previous" : "上一页", exact: true })
-        .isDisabled(),
-      true,
+      await inventory.getByRole("button", { name: en ? "Previous" : "上一页", exact: true }).count(),0,
     );
     await inventory
       .getByRole("button", {
@@ -105,10 +102,7 @@ test("node inventory filters all candidates; draft review and discard preserve s
       .getByText(en ? "Matching nodes · 2" : "2 个匹配节点", { exact: true })
       .waitFor();
     assert.equal(
-      await inventory
-        .getByRole("button", { name: en ? "Next" : "下一页", exact: true })
-        .isDisabled(),
-      true,
+      await inventory.getByRole("button", { name: en ? "Next" : "下一页", exact: true }).count(),0,
     );
     await page.evaluate(() => window.scrollTo(0, 0));
     const output = process.env.PALSPROXY_SCREENSHOT_DIR;
@@ -120,17 +114,20 @@ test("node inventory filters all candidates; draft review and discard preserve s
       });
     await page
       .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
+        name: en ? "Manage sources" : "管理来源",
         exact: true,
       })
       .click();
+    await page.getByRole("button",{name:en?"More actions":"更多操作",exact:true}).click();
+    await page.getByRole("button",{name:en?"Rename":"重命名",exact:true}).click();
     const name = page.getByRole("textbox", {
       name: en ? "Subscription name" : "订阅名称",
       exact: true,
     });
     await name.fill("Trip");
-    await page.getByRole("checkbox", { name: /Node 02/ }).uncheck();
-    await page.getByRole("checkbox", { name: /Node 12/ }).check();
+    await inventory.getByRole("checkbox",{name:/Node 12/}).click();
+    await inventory.getByRole("button",{name:en?"Clear filters":"清除筛选",exact:true}).click();
+    await inventory.getByRole("checkbox",{name:/Node 02/}).uncheck();
     await page
       .getByRole("button", {
         name: en ? "Output aliases" : "输出别名",
@@ -223,7 +220,7 @@ test("node inventory filters all candidates; draft review and discard preserve s
       .click();
     await page
       .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
+        name: en ? "Manage sources" : "管理来源",
         exact: true,
       })
       .waitFor();
@@ -258,7 +255,7 @@ test("node inventory filters all candidates; draft review and discard preserve s
       .click();
     await page
       .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
+        name: en ? "Manage sources" : "管理来源",
         exact: true,
       })
       .waitFor();
@@ -297,10 +294,11 @@ test("node inventory filters all candidates; draft review and discard preserve s
     );
     await page
       .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
+        name: en ? "Manage sources" : "管理来源",
         exact: true,
       })
       .click();
+    await page.getByRole("checkbox",{name:/Extra source/}).check();
     await delta
       .getByText(
         en

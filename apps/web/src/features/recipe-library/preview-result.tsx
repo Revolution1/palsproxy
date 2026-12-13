@@ -20,7 +20,7 @@ export function PreviewResult({
 }) {
   const { t, i18n } = useTranslation(),
     number = new Intl.NumberFormat(i18n.language);
-  const nodes = new Map(data.nodes.map((n) => [n.ref, n.name])),
+  const nodes = new Map(data.nodes.map((n) => [n.ref, n.region ? n.name + " · " + n.region + (n.region_source ? " " + t("routing." + n.region_source) : "") : n.name])),
     groups = new Map(data.groups.map((g) => [g.id, g.name]));
   const label = (policy: Preview["rules"][number]["policy"]) =>
     policy.kind === "node"
@@ -41,6 +41,8 @@ export function PreviewResult({
       <p className="text-sm text-muted-foreground">
         {t("recipes.previewSnapshot")}
       </p>
+      {data.rules.some(r => r.type !== "MATCH" && r.policy.kind === "builtin" && r.policy.name === "REJECT") &&
+        <p className="text-sm text-muted-foreground">{t("routing.rejected")}</p>}
       <PreviewDiagnostics data={data} sourceIds={sourceIds} />
       {data.groups.map((group) => (
         <div key={group.id} className="text-sm">

@@ -46,7 +46,7 @@ test("members configure automatic rules, preview exclusions and preserve their s
     await page.goto(origin + "/#" + path + "?tab=inputs");
     await page
       .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
+        name: en ? "Manage sources" : "管理来源",
         exact: true,
       })
       .click();
@@ -109,7 +109,7 @@ test("members configure automatic rules, preview exclusions and preserve their s
     }
     await page
       .getByRole("button", {
-        name: en ? "Save changes" : "保存修改",
+        name: en ? "Save and update" : "保存并更新",
         exact: true,
       })
       .click();
@@ -130,7 +130,7 @@ test("members configure automatic rules, preview exclusions and preserve their s
     await page.reload();
     await page
       .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
+        name: en ? "Manage sources" : "管理来源",
         exact: true,
       })
       .click();
@@ -145,11 +145,11 @@ test("members configure automatic rules, preview exclusions and preserve their s
       await page.getByRole("option", { name: label, exact: true }).click();
     };
     const save = page.getByRole("button", {
-      name: en ? "Save changes" : "保存修改",
+      name: en ? "Save and update" : "保存并更新",
       exact: true,
     });
     const edit = page.getByRole("button", {
-      name: en ? "Edit subscription" : "编辑订阅",
+      name: en ? "Manage sources" : "管理来源",
       exact: true,
     });
     await chooseMode(en ? "Use selected nodes" : "固定选中的节点");
@@ -157,8 +157,8 @@ test("members configure automatic rules, preview exclusions and preserve their s
     await save.click();
     await page.getByRole("alert").first().waitFor();
     assert.equal((await (await f.request(path, "alice")).json()).revision, 2);
-    await page
-      .getByRole("checkbox", { name: /London 01/, exact: false })
+    await inventory
+      .getByRole("checkbox", { name: /London 01/ })
       .check();
     if (process.env.PALSPROXY_SCREENSHOT_DIR) {
       await page
@@ -176,7 +176,7 @@ test("members configure automatic rules, preview exclusions and preserve their s
       });
     }
     await save.click();
-    await edit.waitFor();
+    await save.waitFor({state:"hidden"});
     const fixed = await (await f.request(path, "alice")).json();
     assert.deepEqual(fixed.inputs[0].selector, {
       mode: "fixed",
@@ -194,7 +194,7 @@ test("members configure automatic rules, preview exclusions and preserve their s
     await edit.click();
     await chooseMode(en ? "Follow all nodes" : "跟随全部节点");
     await save.click();
-    await edit.waitFor();
+    await save.waitFor({state:"hidden"});
     const all = await (await f.request(path, "alice")).json();
     assert.deepEqual(all.inputs[0].selector, { mode: "all" });
     assert.equal(all.base_node_count, 3);
@@ -223,7 +223,7 @@ test("members configure automatic rules, preview exclusions and preserve their s
     );
     await name.fill("London");
     await save.click();
-    await edit.waitFor();
+    await save.waitFor({state:"hidden"});
     const rulesAgain = await (await f.request(path, "alice")).json();
     assert.deepEqual(rulesAgain.inputs[0].selector, {
       mode: "rules",

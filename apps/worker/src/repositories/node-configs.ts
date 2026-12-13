@@ -34,7 +34,7 @@ export class NodeConfigRepository extends CircleRepository {
       SELECT g.member_id FROM node_version_members g WHERE g.node_id=n.id AND g.revision=(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)
       UNION SELECT sub.owner_id FROM subscriptions sub,json_each(sub.inputs) input
       JOIN source_managed_nodes binding ON binding.source_id=json_extract(input.value,'$.source_id') AND binding.node_id=n.id
-      WHERE json_extract(input.value,'$.selector.mode') IN ('all','rules')
+      WHERE (json_extract(input.value,'$.selector.mode') IN ('all','rules') AND NOT EXISTS(SELECT 1 FROM json_each(input.value,'$.selector.excluded_node_ids') WHERE value=n.id))
         OR n.id IN (SELECT value FROM json_each(input.value,'$.selector.node_ids'))
     )`;
     const rows=await this.db.batch([...this.principalGuard(p),this.statement(`SELECT n.id AS node_id,m.revision AS machine_revision,(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1) AS node_revision,n.archived_at,m.enrollment_state,(EXISTS(SELECT 1 FROM dns_operations WHERE node_id=n.id AND state NOT IN ('confirmed','cancelled')) OR EXISTS(SELECT 1 FROM site_node_dns WHERE node_id=n.id AND state IN ('pending','submitting','unconfirmed'))) AS dns_operation_pending,COALESCE((SELECT json_array_length(records) FROM node_domain_bindings WHERE node_id=n.id),0) AS retained_dns_records,

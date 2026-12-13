@@ -4,7 +4,7 @@ import {
 } from "../repositories/subscription-generation-store.ts";
 import { compatibleSubscriptionNodes, SubscriptionOutput } from "./subscription-output.ts";
 import { readSubscriptionTemplate } from "./subscription-template.ts";
-import { subscriptionBinding } from "./subscription-binding.ts";
+import { subscriptionBinding, readRouting } from "./subscription-binding.ts";
 import { compileStoredRecipe } from "./recipe-compiler.ts";
 import {
   compareOutputNodes,
@@ -70,7 +70,7 @@ export class SubscriptionGenerationService {
       const text = renderSubscription(
         row.target,
         nodes,
-        compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, row.target),
+        compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, row.target, readRouting(row)),
         compiled?.settings,
       );
       const output = outputNodeSnapshot(

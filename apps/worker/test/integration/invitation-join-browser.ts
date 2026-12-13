@@ -96,9 +96,10 @@ test("invitation join handles expired links and transient preview errors, consum
         callbackURL = callback.href;
         authorizeCount++;
         await route.fulfill({
-          status: 302,
-          headers: { Location: callback.href },
-          body: "",
+          // A redirected request bypasses Playwright route handlers. Start a
+          // fresh navigation so the callback goes to the local Worker.
+          contentType: "text/html",
+          body: `<script>location.replace(${JSON.stringify(callback.href)})</script>`,
         });
       },
     );
@@ -174,6 +175,10 @@ test("invitation join handles expired links and transient preview errors, consum
     await activateWithKeyboard(page.getByRole("button", { name: /GitHub/ }));
     const callback = await callbackResponse;
     assert.equal(callback.status(), 303);
+    // Re-enter the SPA fixture at the actual Worker redirect location.
+    const destination = await callback.headerValue("location");
+    assert.equal(destination, origin + "/");
+    await page.goto(destination);
     await page
       .getByRole("heading", {
         name: en ? "My subscriptions" : "我的订阅",

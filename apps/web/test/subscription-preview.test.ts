@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  toggleCandidate,
   previewSourceNodes,
   subscriptionChanges,
   subscriptionNodeChanges,
@@ -267,4 +268,34 @@ test("processing summary detects independent parameter changes and ignores map o
   draft.script = structuredClone(saved.script);
   draft.template!.params = {};
   assert.equal(subscriptionChanges(saved, draft).parameters, true);
+});
+
+test("dynamic exclusions preserve future matches, follow the original name and can be removed", () => {
+  const updated = {
+    ...source,
+    nodes: [
+      ...source.nodes,
+      { id: missing, name: "Tokyo 02", protocol: "ss" as const },
+    ],
+  };
+  for (const selector of [
+    binding.selector,
+    { mode: "rules" as const, name_contains: "", protocols: ["ss" as const] },
+  ]) {
+    const input = { ...binding, selector };
+    const excluded = toggleCandidate(input, a);
+    const rows = previewSourceNodes(excluded, updated);
+    assert.equal(rows[0].reason, "excluded");
+    assert.equal(rows[2].reason, "included");
+    assert.equal(rows[2].metadata?.region, "JP");
+    assert.deepEqual(toggleCandidate(excluded, a), input);
+    assert.deepEqual(
+      subscriptionNodeChanges(
+        [input],
+        [excluded],
+        new Map([[sourceId, updated]]),
+      ).changes.map((c) => c.kind),
+      ["removed"],
+    );
+  }
 });

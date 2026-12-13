@@ -1,9 +1,17 @@
-import {sourceProtocolSchema} from "./protocols.ts";
+import { sourceProtocolSchema } from "./protocols.ts";
 import { z } from "zod";
 import { nodeRegionSchema, nodeTagsSchema } from "./node-metadata.ts";
 
+const excluded = z
+  .array(z.uuid())
+  .max(1000)
+  .refine((ids) => new Set(ids).size === ids.length)
+  .optional()
+  .describe(
+    "Exclude these node IDs after dynamic selection. New matching nodes remain eligible.",
+  );
 export const nodeSelectorSchema = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("all") }).strict(),
+  z.object({ mode: z.literal("all"), excluded_node_ids: excluded }).strict(),
   z
     .object({
       mode: z.literal("fixed"),
@@ -17,6 +25,7 @@ export const nodeSelectorSchema = z.discriminatedUnion("mode", [
   z
     .object({
       mode: z.literal("rules"),
+      excluded_node_ids: excluded,
       regions: z
         .array(nodeRegionSchema)
         .max(30)

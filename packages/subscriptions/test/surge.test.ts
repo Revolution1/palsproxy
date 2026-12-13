@@ -82,7 +82,7 @@ test("Surge projects the Xboard protocol set, quoted values, verified TLS and st
     format: "conf",
     conf: output,
   });
-  const plan = builtinRecipe(nodes);
+  const plan = builtinRecipe(nodes.slice(0, 1));
   plan.nodes = plan.nodes.slice(0, 1);
   plan.groups[0]!.members = [
     { kind: "node", ref: recipeNodeRef(nodes[0]!) },

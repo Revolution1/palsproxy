@@ -80,13 +80,7 @@ export function SubscriptionGenerations({
             )}
           </p>
         </div>
-        <Button
-          variant="outline"
-          disabled={query.isFetching}
-          onClick={() => (cursor ? page("") : void query.refetch())}
-        >
-          {t("subscriptionHistory.refresh")}
-        </Button>
+
       </div>
       <Feedback error={command.error} pending={command.isPending} />
       {command.isSuccess && (

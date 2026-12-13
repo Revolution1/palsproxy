@@ -48,7 +48,7 @@ test("edit aliases in both languages, preserve source names and subscription URL
     await page.goto(origin + "/#/subscriptions/" + sub.id + "?tab=inputs");
     await page
       .getByRole("button", {
-        name: en ? "Edit subscription" : "编辑订阅",
+        name: en ? "Manage sources" : "管理来源",
         exact: true,
       })
       .click();
@@ -73,7 +73,7 @@ test("edit aliases in both languages, preserve source names and subscription URL
     );
     await page
       .getByRole("button", {
-        name: en ? "Save changes" : "保存修改",
+        name: en ? "Save and update" : "保存并更新",
         exact: true,
       })
       .click();

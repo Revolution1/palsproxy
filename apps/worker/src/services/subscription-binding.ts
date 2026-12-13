@@ -1,4 +1,4 @@
-import { subscriptionTemplateSchema } from "@palsproxy/contracts";
+import { subscriptionTemplateSchema, smartRoutingSchema } from "@palsproxy/contracts";
 import type { SubscriptionRow } from "../repositories/subscriptions.ts";
 /** Keep omitted parameters distinct from an explicit empty override map. */
 export function subscriptionBinding(row: SubscriptionRow, kind: "template" | "script") {
@@ -9,4 +9,8 @@ export function subscriptionBinding(row: SubscriptionRow, kind: "template" | "sc
     recipe_id, version: row[`${kind}_version`],
     ...(params == null ? {} : { params: JSON.parse(params) }),
   });
+}
+
+export function readRouting(row: SubscriptionRow) {
+  return row.routing ? smartRoutingSchema.parse(JSON.parse(row.routing)) : undefined;
 }

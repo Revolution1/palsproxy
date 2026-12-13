@@ -168,7 +168,7 @@ test("sing-box explicit protocol mappings retain transport, TLS and account sema
   assert.equal(c.inbounds[0].listen, "127.0.0.1");
   assert.equal(c.route.final, c.outbounds[0].tag);
   assert.deepEqual(
-    c.outbounds[0].outbounds,
+    c.outbounds.find((g: {type:string}) => g.type === "urltest").outbounds,
     proxies.map((node: any) => node.tag),
   );
   for (const node of proxies) assert.notEqual(node.tls?.insecure, true);

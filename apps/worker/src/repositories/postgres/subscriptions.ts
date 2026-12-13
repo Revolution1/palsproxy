@@ -11,6 +11,7 @@ export const rowSchema = z.object({
   owner_id: z.string(),
   name: z.string(),
   inputs: z.string(),
+  routing: z.string().nullable().optional(),
   target: subscriptionTargetSchema,
   status: z.enum(["active", "paused"]),
   revision: integer,

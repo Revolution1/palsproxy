@@ -74,6 +74,7 @@ export class PgManagedSources {
               machine_revision: z.number().int(),
               desired_revision: z.number().int(),
               revision: z.number().int(),
+              observed_region: z.string().nullable().optional(),
               config_ciphertext: z.string(),
               member_ids: z.string(),
             }),

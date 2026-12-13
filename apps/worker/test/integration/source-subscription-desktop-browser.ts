@@ -308,9 +308,10 @@ test("desktop members create and edit subscriptions without changing their link"
       ).json();
       assert.equal(typeof oldLink.url, "string");
 
+      await page.getByRole("button",{name:en?"More actions":"更多操作"}).click();
       await page
         .getByRole("button", {
-          name: en ? "Edit subscription" : "编辑订阅",
+          name: en ? "Rename" : "重命名",
           exact: true,
         })
         .first()
@@ -333,7 +334,7 @@ test("desktop members create and edit subscriptions without changing their link"
       await summary.waitFor();
       assert.equal(await candidates.count(), 0);
       const save = page.getByRole("button", {
-        name: en ? "Save changes" : "保存修改",
+        name: en ? "Save and update" : "保存并更新",
         exact: true,
       });
       assert.equal(await page.evaluate(() => scrollY), scrollBeforeEdit);

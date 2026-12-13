@@ -71,7 +71,7 @@ export class RecipePreviewService {
     const { target } = parsed.data;
     const prepared = await this.prepare(parsed.data.inputs, target);
     const routeIssues: RouteIssue[] = [];
-    const builtin = builtinRecipe(prepared.nodes, prepared.originalNodes, routeIssues, prepared.purposeSources, target);
+    const builtin = builtinRecipe(prepared.nodes, prepared.originalNodes, routeIssues, prepared.purposeSources, target, parsed.data.routing);
     this.validateRender(target, prepared.nodes, builtin);
     const { plan } = prepareRoutedRecipe(prepared.nodes, builtin);
     const response = configurationPreviewSchema.parse({

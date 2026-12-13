@@ -34,13 +34,14 @@ import { AppError } from "./errors.ts";
 import { outputNodeSnapshot } from "./subscription-output-history.ts";
 import { readHistoricalOutput } from "./subscription-history-snapshot.ts";
 import { sealSubscriptionHistory } from "./subscription-history-snapshot.ts";
-import { subscriptionBinding } from "./subscription-binding.ts";
+import { subscriptionBinding, readRouting } from "./subscription-binding.ts";
 
 const view = (row: SubscriptionRow) => ({
   id: row.id,
   name: row.name,
   record: row.record ? JSON.parse(row.record) : null,
   inputs: JSON.parse(row.inputs),
+  routing: readRouting(row),
   source_count: JSON.parse(row.inputs).length,
   base_node_count: row.base_node_count ?? null,
   base_generated_at: row.base_generated_at ?? null,
@@ -148,7 +149,7 @@ export class SubscriptionService {
               result.data.script?.params,
             )
           : undefined;
-        renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target), compiled?.settings);
+        renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, result.data.routing), compiled?.settings);
         validated = {
           target,
           nodes: compiled ? prepareRecipe(nodes, compiled.plan).nodes : nodes,
@@ -224,6 +225,7 @@ export class SubscriptionService {
       owner_id: this.p.id,
       ...validated.input,
       inputs: JSON.stringify(validated.input.inputs),
+      routing: validated.input.routing ? JSON.stringify(validated.input.routing) : null,
       template_recipe_id: validated.input.template?.recipe_id ?? null,
       template_version: validated.input.template?.version ?? null,
       script_recipe_id: validated.input.script?.recipe_id ?? null,
@@ -290,6 +292,7 @@ export class SubscriptionService {
           {
             name,
             inputs: original.inputs,
+            routing: original.routing,
             target: original.target,
             script: original.script,
             template: original.template,
@@ -309,6 +312,7 @@ export class SubscriptionService {
     try {
       const validated = await this.validate({
         ...input,
+        routing: input.routing ?? readRouting(existing),
         script:
           input.script === undefined
             ? subscriptionBinding(existing, "script")
@@ -375,6 +379,7 @@ export class SubscriptionService {
           {
             name: existing.name,
             inputs: JSON.parse(existing.inputs),
+            routing: readRouting(existing),
             target: existing.target,
             template: subscriptionBinding(existing, "template"),
             script: subscriptionBinding(existing, "script"),

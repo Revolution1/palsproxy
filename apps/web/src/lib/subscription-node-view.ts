@@ -31,7 +31,7 @@ export function readNodeView(params: URLSearchParams) {
 }
 
 type Location = { pathname: string; search: string };
-/** Only inventory controls on the same subscription preserve every mounted form. */
+/** Inventory and disclosure controls on the same subscription preserve every mounted form. */
 export function preservesSubscriptionDraft(current: Location, next: Location) {
   if (
     current.pathname !== next.pathname ||
@@ -41,7 +41,16 @@ export function preservesSubscriptionDraft(current: Location, next: Location) {
     return false;
   const before = new URLSearchParams(current.search),
     after = new URLSearchParams(next.search);
-  for (const key of nodeViewKeys) {
+  for (const key of [
+    ...nodeViewKeys,
+    "advancedOpen",
+    "historyOpen",
+    "historyCursor",
+    "generationCursor",
+    "generation",
+    "failureCursor",
+    "sourceUpdateCursor",
+  ]) {
     before.delete(key);
     after.delete(key);
   }

@@ -81,7 +81,7 @@ test("capture subscription list, default detail and creation against the approve
             .fill("新的订阅");
         if (task === "inputs" && index) {
           await page
-            .getByRole("button", { name: "编辑订阅", exact: true })
+            .getByRole("button", { name: "管理来源", exact: true })
             .click();
           await page
             .getByRole("button", { name: "调整节点选择", exact: true })

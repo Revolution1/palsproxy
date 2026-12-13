@@ -48,13 +48,15 @@ export function CopyRecipe({
   path,
   revision,
   hint,
+  onCopied,
 }: {
   data: { name: string; version: number };
   path: string;
   revision?: number;
   hint?: string;
+  onCopied?: (href:string) => void;
   close: () => void;
-  refresh: () => Promise<unknown>;
+  refresh?: () => Promise<unknown>;
 }) {
   const { t } = useTranslation(),
     navigate = useNavigate();
@@ -71,7 +73,7 @@ export function CopyRecipe({
         if (!open && !command.isPending) state.discard(close);
       }}
     >
-      <DialogContent>
+      <DialogContent onSubmit={event => event.stopPropagation()}>
         <DialogTitle>{t("assetSharing.copy")}</DialogTitle>
         <DialogDescription>
           {hint ?? t("assetSharing.copyHint")}
@@ -87,12 +89,12 @@ export function CopyRecipe({
                 revision,
               });
               state.accept(input, () =>
-                navigate(recipeVersionHref(result.id, result.version)),
+                (onCopied ?? navigate)(recipeVersionHref(result.id, result.version)),
               );
             } catch (error) {
               state.report(error);
               if (isUnconfirmedMutation(error)) setUncertain(true);
-              else void refresh();
+              else void refresh?.();
             }
           })}
         >

@@ -5,7 +5,7 @@ import { matchesNodeSelector } from "@palsproxy/subscriptions/selection";
 import { circleFixture } from "./fixtures/circle.ts";
 import { openapi } from "../src/openapi.ts";
 
-test("labels normalize region codes, bound unique tags and match only explicit metadata", () => {
+test("labels normalize region codes, bound unique tags and require explicit custom tags", () => {
   const operation = (openapi.paths as any)["/api/v1/sources/{id}/nodes/{nodeId}/metadata"].put;
   assert.equal(operation.operationId, "updateSourceNodeMetadata");
   for (const header of ["If-Match", "Idempotency-Key"])
@@ -39,6 +39,19 @@ test("labels normalize region codes, bound unique tags and match only explicit m
     }),
     false,
   );
+});
+
+test("region selectors follow upstream changes and respect overrides", () => {
+  const rules = { mode: "rules" as const, protocols: [], name_contains: "", regions: ["JP"] };
+  const node = { id: "n", name: "Tokyo 02", protocol: "ss" };
+  const imported = { ...node, upstream_groups: ["Singapore", "Netflix"] };
+  assert(matchesNodeSelector(rules, node));
+  assert(!matchesNodeSelector(rules, imported));
+  assert(matchesNodeSelector(rules, { ...imported, upstream_groups: ["日本"] }));
+  assert(!matchesNodeSelector(rules, { ...node, upstream_groups: ["日本", "美国"] }));
+  assert(matchesNodeSelector(rules, { ...imported, metadata: { region: "JP", tags: [] } }));
+  assert(!matchesNodeSelector(rules, { ...imported, metadata: { region: null, tags: [] } }));
+  assert(!matchesNodeSelector(rules, { ...node, observed_region: "US" }));
 });
 
 test("owner labels persist by stable identity, drive downloads, and reject stale or foreign writes", async (t) => {

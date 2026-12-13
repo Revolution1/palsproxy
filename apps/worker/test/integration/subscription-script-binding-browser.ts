@@ -69,7 +69,7 @@ test("members choose a script, save a subscription and see its processing mode i
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({ path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `script-binding-overview-${lang}.png`), fullPage: true, animations: "disabled" });
     const oldLink = await (await f.request(`/subscriptions/${id}/link`, "alice")).json();
-    await page.getByRole("tab", { name: en ? "Advanced settings" : "高级设置", exact: true }).click();
+    await page.getByRole("button", { name: en ? "Advanced settings" : "高级设置", exact: true }).click();
     await page.reload();
     await page.getByRole("button", { name: en ? "Next version" : "下一版本", exact: true }).click();
     const trial = page.waitForResponse((response: any) => response.url().endsWith(`/recipes/${script.id}/versions/2/preview`));
@@ -122,7 +122,7 @@ test("members choose a script, save a subscription and see its processing mode i
     for(const field of ["revision", "target", "format", "redacted", "distribution_checked", "yaml", "omitted"]) assert.deepEqual(keyPreview[field], uiPreview[field]);
 
     assert.equal((await (await f.request(`/subscriptions/${id}/link`, "alice")).json()).url, oldLink.url);
-    await page.getByRole("button", { name: en ? "No processing script" : "未使用处理脚本", exact: true }).click();
+    await page.getByRole("button", { name: en ? "No personal script" : "不使用个人脚本", exact: true }).click();
     const builtinTrial = page.waitForResponse((response: any) => response.url().endsWith("/subscriptions/preview"));
     await page.getByRole("button", { name: en ? "Run recipe test" : "运行编排测试", exact: true }).click();
     assert.equal((await builtinTrial).status(), 200);

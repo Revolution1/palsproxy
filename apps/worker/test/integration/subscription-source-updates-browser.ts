@@ -86,7 +86,7 @@ test("source update history shows real scheduled outcomes, safe counts and revok
         }),
       });
     await page.route("**/source-updates", fail);
-    await region
+    await page
       .getByRole("button", {
         name: en ? "Refresh latest" : "刷新最新记录",
         exact: true,
@@ -125,20 +125,13 @@ test("source update history shows real scheduled outcomes, safe counts and revok
         source.id,
       )
       .run();
-    await region
+    await page
       .getByRole("button", {
         name: en ? "Refresh latest" : "刷新最新记录",
         exact: true,
       })
       .click();
-    await region
-      .getByText(
-        en
-          ? "No visible sync records. Manual nodes do not have upstream sync tasks."
-          : "暂无可见同步记录。手动节点没有上游同步任务。",
-        { exact: true },
-      )
-      .waitFor();
+    await region.waitFor({state:"detached"});
     assert.equal(
       await region
         .getByRole("link", { name: source.name, exact: true })

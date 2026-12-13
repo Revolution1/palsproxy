@@ -8,6 +8,12 @@ import { authStore, type AuthStore } from "../repositories/identity.ts";
 import { digest } from "./setup.ts";
 import { AppError } from "./errors.ts";
 
+// Only trust the Worker request metadata. This describes the Agent connection, not a measured proxy exit.
+export function observedRegion(request: Request) {
+  const country = (request as {cf?: {country?: unknown}}).cf?.country;
+  return typeof country === "string" && /^[A-Z]{2}$/.test(country) && country !== "XX" ? country : undefined;
+}
+
 export class MachineHeartbeatService {
   readonly repo: HeartbeatStore;
   readonly auth: AuthStore;
@@ -15,7 +21,7 @@ export class MachineHeartbeatService {
     this.repo = heartbeatStore(env);
     this.auth = authStore(env);
   }
-  async receive(authorization: string | undefined, input: unknown) {
+  async receive(authorization: string | undefined, input: unknown, observed_region?: string) {
     // Member keys and subscription links are intentionally different credential types.
     if (!authorization || !/^Bearer pm_[a-f0-9]{64}$/.test(authorization))
       throw new AppError("authentication_required", 401, "需要有效机器凭证。");
@@ -32,6 +38,6 @@ export class MachineHeartbeatService {
     const report = machineHeartbeatSchema.safeParse(input);
     if (!report.success)
       throw new AppError("invalid_input", 400, "心跳内容无效。");
-    return this.repo.receive(hash, report.data);
+    return this.repo.receive(hash, { ...report.data, observed_region });
   }
 }

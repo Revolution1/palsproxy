@@ -4,7 +4,10 @@ import { useTranslation } from "react-i18next";
 import { Copy, Eye, QrCode } from "lucide-react";
 import { LinkCompatibility } from "./format-compatibility";
 import { OutputFormat } from "./output-format";
-import { subscriptionLinkSchema, type SubscriptionTarget } from "@palsproxy/contracts";
+import {
+  subscriptionLinkSchema,
+  type SubscriptionTarget,
+} from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import {
@@ -25,6 +28,7 @@ export function SubscriptionLinkControls({
   initialTarget = "clash-meta",
   disabled = false,
   expanded = false,
+  more,
 }: {
   id: string;
   revision?: number;
@@ -32,6 +36,7 @@ export function SubscriptionLinkControls({
   initialTarget?: SubscriptionTarget;
   disabled?: boolean;
   expanded?: boolean;
+  more?: (show: React.ReactNode) => React.ReactNode;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -87,20 +92,30 @@ export function SubscriptionLinkControls({
     },
   });
   const unavailable = disabled || mutation.isPending;
+  const showLink = (
+    <Button
+      type="button"
+      variant="outline"
+      disabled={unavailable}
+      onClick={() => mutation.mutate("text")}
+    >
+      <Eye size={15} />
+      {t("subscriptionOverview.showLink")}
+    </Button>
+  );
   return (
     <div className="grid min-w-0 gap-3">
-      {expanded && !disclosure && (
-        <p className="text-sm text-muted-foreground">
-          {t("subscriptionOverview.hiddenLink")}
-        </p>
-      )}
-      <OutputFormat value={target} disabled={unavailable} onChange={(next) => {
-        setTarget(next);
-        setDisclosure(null);
-        setCopied(false);
-        setFallback(false);
-        mutation.reset();
-      }} />
+      <OutputFormat
+        value={target}
+        disabled={unavailable}
+        onChange={(next) => {
+          setTarget(next);
+          setDisclosure(null);
+          setCopied(false);
+          setFallback(false);
+          mutation.reset();
+        }}
+      />
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
@@ -108,19 +123,22 @@ export function SubscriptionLinkControls({
           onClick={() => mutation.mutate("copy")}
         >
           <Copy size={15} />
-          {t(copied ? "subscriptions.copied" : "subscriptions.copyLink")}
+          {copied
+            ? t("subscriptions.copied")
+            : more
+              ? t("detail.copy", {
+                  format:
+                    target === "clash-meta"
+                      ? "Mihomo"
+                      : target === "surge"
+                        ? "Surge"
+                        : target,
+                })
+              : t("subscriptions.copyLink")}
         </Button>
         {expanded && (
           <>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={unavailable}
-              onClick={() => mutation.mutate("text")}
-            >
-              <Eye size={15} />
-              {t("subscriptionOverview.showLink")}
-            </Button>
+            {!more && showLink}
             <Button
               type="button"
               variant="outline"
@@ -133,11 +151,15 @@ export function SubscriptionLinkControls({
           </>
         )}
       </div>
+      {more && !copied && (
+        <p className="text-sm text-muted-foreground">{t("detail.linkHint")}</p>
+      )}
       {copied && (
-        <p role="status" className="sr-only">
-          {t("subscriptions.copied")}
+        <p role="status" className={expanded ? "text-sm" : "sr-only"}>
+          {t(expanded ? "detail.next" : "subscriptions.copied")}
         </p>
       )}
+      {more && more(showLink)}
       {!disabled && (copied || disclosure?.mode === "text") && (
         <LinkCompatibility id={id} target={target} />
       )}
@@ -174,7 +196,9 @@ export function SubscriptionLinkControls({
           <DialogDescription>
             {t("subscriptionOverview.qrHint")}
           </DialogDescription>
-          {!disabled && disclosure?.mode === "qr" && <LinkCompatibility id={id} target={target} />}
+          {!disabled && disclosure?.mode === "qr" && (
+            <LinkCompatibility id={id} target={target} />
+          )}
           {disclosure?.mode === "qr" && (
             <Suspense fallback={<p role="status">{t("common.loading")}</p>}>
               <LinkQR

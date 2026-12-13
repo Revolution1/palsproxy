@@ -720,6 +720,28 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     label: "Request reference",
     hint: "Include this reference when reporting the problem.",
   },
+  detail: {
+    more:"More actions",rename:"Rename",manage:"Manage sources",filter:"Filter nodes",include:"Select node {{name}}",count:"{{selected}} of {{total}} nodes selected",
+    exclude:"Unchecking affects only this subscription. Automatic selection still includes new matches.",sources:"{{names}} · {{count}} candidate nodes",
+    routing:"Service routing",hint:"Candidates use the saved subscription format. Regions may be inferred. Check availability in your client.",
+    matches:"{{count}} candidates · {{names}}",blocked:"No matches for {{services}}. Default requests will be blocked.",all:"More services",less:"Show fewer services",
+    history:"History and troubleshooting",custom:"Personal settings are active. View or change them in Advanced settings.",saved:"Saved. Refresh the existing subscription in your client.",
+    copy:"Copy {{format}} link",linkHint:"Copy a new link when switching formats. For node or routing changes, refresh your existing subscription.",
+    next:"Copied. Add a subscription in your client, paste the link and refresh to check your nodes.",
+  },
+  routing: {
+    openCopy: "Open your new script in a new tab",
+    title: "Smart routing", official: "Official", script: "Script", default: "Default",
+    source: "View source", configure: "Configure parameters", copy: "Copy and customize",
+    details: "The official script routes by region. Personal copies use the Mihomo interface and require isolated execution. Copying does not change this subscription.",
+    regions: "Exit regions by service",
+    summary: "Routes services by region. Local and Chinese traffic goes direct. AI prefers the US.",
+    hint: "Manual regions take priority over Agent connections, upstream groups and original node names. Exit location and access are not guaranteed. A selected region is strict. If no eligible node remains, the service is blocked. Automatic region-sensitive groups exclude unknown locations.",
+    declared: "(declared)", agent: "(Agent connection)", upstream: "(upstream group)",
+    inferred: "(from name)", rejected: "Some destinations are blocked. Review the REJECT rules, selected regions and source restrictions.",
+    stable: "Auto · US first, same region", fast: "Auto · low latency",
+    openai: "OpenAI", claude: "Claude", gemini: "Gemini", netflix: "Netflix", disney: "Disney+", youtube: "YouTube", sensitive: "Region sensitive (TikTok)", gaming: "Gaming",
+  },
   subscriptionBindings: {
     advanced: "Advanced settings",
     openAsset: "Open asset",
@@ -733,13 +755,13 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Authorized candidate nodes pass through the script, template rendering and output validation. Changes apply only when saved; downloads still recheck access and distribution limits.",
     script: "Processing script",
     chooseScript: "Choose script",
-    noScript: "No processing script",
+    noScript: "No personal script",
     scriptPickerHint: "Choose a saved script version. You can set its parameters and inspect its code. Selecting or testing a version does not apply it to a subscription.",
     hint: "When combining a script with a template, use a draft-binding template. Saving applies both pinned versions.",
     onlyScript: "Custom script",
     combined: "Template and script",
     asset: "Custom configuration",
-    builtin: "Built-in processing",
+    builtin: "Smart routing (default)",
   },
   subscriptionActions: {
     more: "Actions for {{name}}",
@@ -1250,7 +1272,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     view: "View",
     viewNamed: "View {{name}}",
     builtinHint:
-      "Ordinary subscriptions use built-in processing; uploading a template or script is optional.",
+      "Subscriptions use the official smart routing script by default. No upload or copy is needed.",
     tabs: {
       overview: "About & parameters",
       code: "Read-only code",
@@ -1297,7 +1319,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     uploadHint:
       "Use your API key with createRecipe or appendRecipeVersion. Edit locally, upload a version, then test it here.",
     unavailable:
-      "Templates and scripts support preview and subscription binding. Scripts require the site execution switch.",
+      "Templates and scripts support preview and subscription binding. Personal scripts require isolated execution.",
     readOnly:
       "Read-only asset versions. Use the Test tab to try a saved version.",
     previous: "Previous version",
@@ -1844,10 +1866,10 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     allRegions: "All region labels",
     edit: "Edit labels",
     editNamed: "Edit labels for {{name}}",
-    hint: "Labels are maintained by the source owner. They do not verify the exit location.",
+    hint: "Manual regions override automatic detection for selection and routing. Neither verifies the exit location.",
     region: "Region code",
     regionHint:
-      "Two-letter region code, for example JP. Leave blank for unknown.",
+      "Two-letter region code, for example JP. Leave blank for automatic detection.",
     tags: "Tags",
     tagsHint: "One tag per line, up to 10 unique tags of 32 characters each. Templates and scripts can use these tags to choose lines for a purpose.",
     impact:
@@ -1856,9 +1878,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     regions: "Region labels",
     tagRules: "Node tags",
     ruleHint:
-      "Within each list, any selected value matches. All condition groups must match. Unlabelled nodes do not match a selected label.",
+      "Within each list, any selected value matches. All condition groups must match. Manual regions override automatic detection. Tags only match labels added by the source owner.",
     noLabels:
-      "This source has no labels yet. The source owner can add them in its node list.",
+      "No options available. The source owner can add labels in the node list.",
   },
   subscriptionRules: {
     title: "Follow selection rules",
@@ -1905,10 +1927,10 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     clearRecord: "Clear record",
     templateTitle: "Configuration template",
     chooseTemplate: "Choose template",
-    defaultTemplate: "Use built-in merge",
+    defaultTemplate: "No personal template",
     pinnedTemplate: "Selected recipe {{id}} · version {{version}}",
     templateHint:
-      "Built-in merge is the default. Select an API-uploaded JSON template or JavaScript and save to pin its version. Select a newer version here to upgrade. Scripts require the site execution switch.",
+      "Smart routing runs when no personal script or template is selected. Select an API-uploaded JSON template or JavaScript and save to pin its version. Select a newer version here to upgrade. Personal scripts require isolated execution.",
     noTemplates:
       "No recipes on this page. Browse other pages or upload one through the API.",
     title: "My subscriptions",
@@ -2630,6 +2652,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     others_other: "{{value}} other sessions",
   },
   auth: {
+    headline: "Share nodes with friends.",
+    intro: "Bring your circle’s resources together and build a subscription that fits you.",
+    or: "or use email", show: "Show password", hide: "Hide password",
     returnTitle: "Open your destination",
     returnHint: "You are signed in. We are checking access to your destination before continuing.",
     title: "Sign in to your circle",
@@ -2643,7 +2668,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     ownerPassword: "Set owner password and sign in",
     ownerSecret: "Initial owner binding secret",
     loginHint:
-      "New members need an invitation. Signing in does not enable public registration.",
+      "New here? Open the invitation link from a friend to join.",
     invitationUnavailable:
       "GitHub sign-in is not available on this site, so new member invitations cannot be accepted yet. Contact the site administrator.",
     invitationPresent: "Invitation received. Continue with GitHub to join.",

@@ -182,7 +182,7 @@ export function renderSurge(
     "[Proxy Group]",
     ...plan.groups.map(
       (g) =>
-        `${groupNames.get(g.id)} = select, ${g.members.map(policy).join(", ")}`,
+        `${groupNames.get(g.id)} = ${g.type}, ${g.members.map(policy).join(", ")}${g.type === "select" ? "" : ", url=https://www.gstatic.com/generate_204, interval=600"}`,
     ),
     "",
     "[Rule]",

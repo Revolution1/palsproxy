@@ -17,53 +17,28 @@ test("legacy subscription code and trial links preserve navigation without write
     const context=await spaContext(browser,f,origin,language);
     const page=await context.newPage();
     let writes=0;
-    page.on("request",(request:any)=>{if(request.url().includes("/api/v1/")&&!['GET','HEAD'].includes(request.method()))writes++;});
+    page.on("request",(request:any)=>{if(!request.url().endsWith("/subscriptions/preview")&&request.url().includes("/api/v1/")&&!['GET','HEAD'].includes(request.method()))writes++;});
     try {
       for(const prefix of ["profiles","subscriptions"]){
         for(const legacy of ["code","test"]){
           await page.goto(`${origin}/#/${prefix}/${subscription.id}?tab=${legacy}`);
-          const advanced=page.getByRole("tab").filter({hasText:language==="en"?"Advanced settings":"高级设置"});
+          const advanced=page.locator('#subscription-advanced button[aria-expanded]').first();
           await advanced.waitFor();
-          await advanced.and(page.locator('[aria-selected="true"]')).waitFor();
-          assert.equal(await advanced.getAttribute("aria-selected"),"true");
+          assert.equal(await advanced.getAttribute("aria-expanded"),"true");
           await page.reload();
           await advanced.waitFor();
-          await advanced.and(page.locator('[aria-selected="true"]')).waitFor();
-          assert.equal(await advanced.getAttribute("aria-selected"),"true");
-          await page.getByRole("tab").first().click();
-          await advanced.and(page.locator('[aria-selected="false"]')).waitFor();
-          assert.equal(await advanced.getAttribute("aria-selected"),"false");
-          await page.goBack();
-          await advanced.waitFor();
-          await advanced.and(page.locator('[aria-selected="true"]')).waitFor();
-          assert.equal(await advanced.getAttribute("aria-selected"),"true");
-          await page.goForward();
-          await advanced.waitFor();
-          await advanced.and(page.locator('[aria-selected="false"]')).waitFor();
-          assert.equal(await advanced.getAttribute("aria-selected"),"false");
+          assert.equal(await advanced.getAttribute("aria-expanded"),"true");
+          await advanced.press("Enter");
+          assert.equal(await advanced.getAttribute("aria-expanded"),"false");
+          await advanced.press("Space");
+          assert.equal(await advanced.getAttribute("aria-expanded"),"true");
         }
-      }
-      for(const prefix of ["profiles","subscriptions"]){
-        for(const [legacy,label] of [["nodes",language==="en"?"Sources & nodes":"来源与节点"],["endpoints",language==="en"?"Overview":"概览"]]){
+        for(const [legacy,selector] of [["nodes","#subscription-inputs"],["endpoints",".subscription-link-panel"],["history","#subscription-history[data-state=open]"]]){
           await page.goto(origin+"/#/"+prefix+"/"+subscription.id+"?tab="+legacy);
-          await page.getByRole("tab",{name:label,exact:true,selected:true}).waitFor();
+          await page.locator(selector).waitFor();
           assert(page.url().includes("/#/subscriptions/"+subscription.id));
         }
       }
-      await page.goto(`${origin}/#/profiles/${subscription.id}?tab=test`);
-      await page.getByRole("tab",{name:language==="en"?"Advanced settings":"高级设置",exact:true}).waitFor();
-      const advanced=page.getByRole("tab",{name:language==="en"?"Advanced settings":"高级设置",exact:true});
-      await advanced.focus();
-      await advanced.press("Home");
-      assert.equal(await advanced.getAttribute("aria-selected"),"true");
-      const overview=page.getByRole("tab").first();
-      await overview.and(page.locator(":focus")).waitFor();
-      assert.equal(await advanced.getAttribute("aria-selected"),"true");
-      assert.equal(await overview.evaluate((element:HTMLElement)=>element===document.activeElement),true);
-      await overview.press("Enter");
-      await overview.and(page.locator('[aria-selected="true"]')).waitFor();
-      await page.goBack();
-      await advanced.and(page.locator('[aria-selected="true"]')).waitFor();
       assert.equal(writes,0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
       if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,`subscription-legacy-${language}.png`),fullPage:true,animations:"disabled"});

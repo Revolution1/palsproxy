@@ -4,3 +4,5 @@ test("Supabase RPC managed node sharing and subscription lifecycle",{timeout:360
   try { await managedSubscriptionContract(t,"supabase_rpc"); }
   catch(error){ const detail=error as {rpcCode?:string;sqlstate?:string}; if(detail.rpcCode??detail.sqlstate)t.diagnostic(`Database SQLSTATE: ${detail.rpcCode??detail.sqlstate}`); throw error; }
 });
+
+test("postgres managed node sharing and subscription lifecycle", {timeout:120000}, t => managedSubscriptionContract(t, "postgres"));

@@ -10,10 +10,12 @@ import { OutputAliases } from "./output-aliases";
 import { SelectionRules } from "./selection-rules";
 export function SelectedSource({
   input,
+  inlineInventory,
   onChange,
   remove,
   disabled,
 }: {
+  inlineInventory?: boolean;
   input: OutputInputs[number];
   onChange: (input: OutputInputs[number]) => void;
   remove: () => void;
@@ -21,6 +23,10 @@ export function SelectedSource({
 }) {
   const { t } = useTranslation(),
     query = useCircleQuery("/sources/" + input.source_id, sourceSchema);
+  const exclusions =
+    input.selector.mode !== "fixed" && input.selector.excluded_node_ids?.length
+      ? { excluded_node_ids: input.selector.excluded_node_ids }
+      : {};
   return (
     <section className="rounded-lg border p-3 space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -59,9 +65,14 @@ export function SelectedSource({
               ...input,
               selector:
                 e.target.value === "all"
-                  ? { mode: "all" }
+                  ? { mode: "all", ...exclusions }
                   : e.target.value === "rules"
-                    ? { mode: "rules", name_contains: "", protocols: [] }
+                    ? {
+                        mode: "rules",
+                        name_contains: "",
+                        protocols: [],
+                        ...exclusions,
+                      }
                     : { mode: "fixed", node_ids: [] },
             })
           }
@@ -83,38 +94,39 @@ export function SelectedSource({
             <p className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
               {t("subscriptions.fixedHint")}
             </p>
-            {query.data?.nodes.map((node) => (
-              <Label
-                key={node.id}
-                className="checkbox-label min-h-[44px] min-w-0 gap-2 items-center sm:min-h-8"
-              >
-                <CheckField
-                  disabled={disabled}
-                  checked={
-                    input.selector.mode === "fixed" &&
-                    input.selector.node_ids.includes(node.id)
-                  }
-                  onChange={(e) => {
-                    if (input.selector.mode === "fixed")
-                      onChange({
-                        ...input,
-                        selector: {
-                          mode: "fixed",
-                          node_ids: e.target.checked
-                            ? [...input.selector.node_ids, node.id]
-                            : input.selector.node_ids.filter(
-                                (id) => id !== node.id,
-                              ),
-                        },
-                      });
-                  }}
-                />
-                <span className="min-w-0 break-words">{node.name}</span>
-                <span className="text-xs text-muted-foreground">
-                  {node.protocol}
-                </span>
-              </Label>
-            ))}
+            {!inlineInventory &&
+              query.data?.nodes.map((node) => (
+                <Label
+                  key={node.id}
+                  className="checkbox-label min-h-[44px] min-w-0 gap-2 items-center sm:min-h-8"
+                >
+                  <CheckField
+                    disabled={disabled}
+                    checked={
+                      input.selector.mode === "fixed" &&
+                      input.selector.node_ids.includes(node.id)
+                    }
+                    onChange={(e) => {
+                      if (input.selector.mode === "fixed")
+                        onChange({
+                          ...input,
+                          selector: {
+                            mode: "fixed",
+                            node_ids: e.target.checked
+                              ? [...input.selector.node_ids, node.id]
+                              : input.selector.node_ids.filter(
+                                  (id) => id !== node.id,
+                                ),
+                          },
+                        });
+                    }}
+                  />
+                  <span className="min-w-0 break-words">{node.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {node.protocol}
+                  </span>
+                </Label>
+              ))}
             {input.selector.node_ids.some(
               (id) => !query.data?.nodes.some((n) => n.id === id),
             ) && <p role="alert">{t("subscriptions.missingNodes")}</p>}

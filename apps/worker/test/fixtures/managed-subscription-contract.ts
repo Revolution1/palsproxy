@@ -40,10 +40,11 @@ import { SubscriptionDownload } from "../../src/services/subscription-download.t
 import { SubscriptionGenerationService } from "../../src/services/subscription-generation.ts";
 export async function managedSubscriptionContract(
   t: TestContext,
-  provider: "d1" | "supabase_rpc",
+  provider: "d1" | "postgres" | "supabase_rpc",
 ) {
   const f = await identityDatabase(t, provider),
     { env } = f;
+  if (provider === "postgres") env.POSTGRES_FEATURE_SET = "identity-preview";
   env.DATA_ENCRYPTION_KEY = "d".repeat(64);
   await initialize(
     instanceStore(env),
@@ -219,6 +220,7 @@ export async function managedSubscriptionContract(
           applied_revision: revision,
           core_state: "running",
           agent_version: "contract",
+          observed_region: "US",
         },
         sampled_at,
       ),
@@ -268,6 +270,9 @@ export async function managedSubscriptionContract(
   const builtin = await keyPreview.builtin({ inputs: input.inputs });
   assert.deepEqual(builtin, await new RecipePreviewService(env, alice).builtin({ inputs: input.inputs }));
   assert.equal(builtin.nodes.length, 1);
+  assert.equal(builtin.nodes[0].region, "US");
+  assert.equal(builtin.nodes[0].region_source, "agent");
+  assert(builtin.groups.some(g => g.id === "openai"));
   for (const secret of [aliceSecret, ownerSecret]) assert.equal(JSON.stringify(builtin).includes(secret), false);
   const subscription = await subscriptions.create(
     input,
