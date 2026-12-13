@@ -1,6 +1,24 @@
 # 在 Cloudflare 自托管 PalsProxy
 
-一个朋友圈使用一个独立 Worker、一个 D1 库和一组独立密钥。此入口使用 Free 配置、GitHub 登录和关闭的用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请走下方 Fork 流程，保留原数据库和密钥。
+一个朋友圈使用一个独立 Worker、一个 D1 库和一组独立密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
+
+## 本地按版本发布
+
+默认推荐[部署 Skill](../skills/palsproxy-deploy/SKILL.md)。把仓库地址和 Skill 路径交给能运行本地命令的 Agent，或直接在仓库中指定该文件。需要长期使用时可将整个 `skills/palsproxy-deploy` 目录复制到客户端的 Skills 目录。安装 Skill 本身不会部署站点。
+
+1. 选定可信版本，安装 Node 24 和 pnpm 11.25.0。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
+2. 按[首次安装说明](../skills/palsproxy-deploy/references/install.md)创建 D1，在仓库外保存实例配置和首次密钥。以下 DIR 为该目录的绝对路径。
+3. 新装预检用 `pnpm run deploy --instance "$DIR/instance.json" --install-secrets "$DIR/install.json"`。核对账号、域名、D1 和密钥备份后，追加 `--apply` 才会远程迁移及发布。上传首次密钥可能覆盖同名值，只用于全新实例。
+4. 升级时在目标版本重新安装依赖、构建，使用 `pnpm run deploy --instance "$DIR/instance.json"` 预检，确认后追加 `--apply`。不传密钥文件。切换发布方式时先停掉旧触发器。
+5. 用 `node skills/palsproxy-deploy/scripts/verify.mjs "$ORIGIN" "$MODE"` 检查站点和登录配置。首次按页面提示完成初始化和所有者绑定，再实际登录。部署者电脑无需常驻。
+
+| INSTANCE_AUTH | 首次密钥文件所需字段 |
+| --- | --- |
+| github（默认） | DATA_ENCRYPTION_KEY、SETUP_SECRET、GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET |
+| password | DATA_ENCRYPTION_KEY、SETUP_SECRET |
+| both | 同 github，同时开启密码登录 |
+
+密码登录无需 GitHub OAuth App，需实测当前套餐 CPU 预算。登录方式变化需同步递增 INSTANCE_AUTH_REVISION，先确保所有者不会失去登录方式。Fork 模式同样支持这两个构建变量。以下按钮流程以默认 GitHub 方式为例。
 
 ## 首次安装
 

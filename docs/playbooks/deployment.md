@@ -1,5 +1,7 @@
 # Cloudflare 部署 Playbook
 
+用户自托管与本地按版本发布优先走[部署 Skill](../../skills/palsproxy-deploy/SKILL.md)，无需模拟 CI 环境变量。已有站点先核对[接管参数](../../skills/palsproxy-deploy/references/maintenance.md)。
+
 2026-11-13首版目标已收窄为D1或Supabase HTTPS RPC，节点健康采用Agent上报；无需外置抓取/探测/签发服务。产品默认路径已按[发布计划B1](../backend-release-plan.md)清理，云端部署与验收状态见当前记录；旧测试证据不作为部署选项。
 
 2026-11-12 数据库部署参数与写入保护见[配置与边界](../database-deployment.md)：私有SQLite预算DO、三池准入、Cron同步与可选PostgreSQL边界；D1为默认完整后端，PG/RPC阶段覆盖以[数据库部署](../database-deployment.md)及最新状态为准。

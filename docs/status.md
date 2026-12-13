@@ -1,5 +1,7 @@
 # 项目状态
 
+[部署 Skill](../skills/palsproxy-deploy/SKILL.md) 已提供本地安装和升级入口。[本地验证范围](records/2026-12-14-workers-builds.md)不含新账号云端验收。
+
 [Workers Builds 自托管入口](playbooks/deployment.md#workers-builds-持续部署)已通过本地预检，尚未启用云端持续部署。
 
 ## 2026-12-14 分流方案与个人脚本（生产）

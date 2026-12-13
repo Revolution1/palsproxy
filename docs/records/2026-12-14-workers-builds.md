@@ -18,3 +18,11 @@
 同类排查将三份浏览器场景中的模拟订阅改为相对运行时间到期。Playwright 缓存缺少指定版本，使用 PALSPROXY_CHROME_BIN 指向本机 Chrome，中文和英文来源维护、桌面订阅编辑、格式复制及二维码共 4 项通过。
 
 合入前同步 main e9bc378。0142 仅为 subscriptions 增加可空 routing 列，已在 0141 本地库应用成功。pnpm build 与生产实例参数 dry-run 通过，确认 SCRIPT_EXECUTION_ENABLED 为 true。
+
+## Agent 辅助发布
+
+在 8fa851d 工作区补充本地入口。Skill 校验、pnpm build、pnpm check、认证与业务 Skill 下载测试 10 项通过。检查网站下载清单，未包含部署 Skill。使用独立目录和合成配置实际运行密码登录模式 Wrangler dry-run，确认 GitHub 关闭、密码开启，密钥生成器拒绝覆盖。
+
+使用替身 Wrangler 检查本地预检、首发携带秘密、升级省略秘密、错误登录配置、非生产分支拒绝、双登录及迁移失败中止。用本地 D1 和 Worker 返回的 system/status、auth/methods 结果及模拟 HTML 验证未初始化状态，另用模拟响应验证登录方式不匹配会失败。独立演练已有密码站点从自动发布转为本地发布，补齐开关映射及停旧触发器步骤。
+
+未执行远程写入。真实密钥上传、OAuth 授权、部署后 HTTPS 访问、升级回滚和 Free 预算仍需在获准的隔离实例验证。
