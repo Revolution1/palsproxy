@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   backgroundCrons,
   backgroundLane,
@@ -14,7 +14,10 @@ test("deployment variants use the same four distinct background lanes", () => {
   for (const name of [
     "wrangler.jsonc",
     "wrangler.local.jsonc",
-    "wrangler.deploy.jsonc",
+    "../../wrangler.jsonc",
+    ...(existsSync(new URL("../wrangler.deploy.jsonc", import.meta.url))
+      ? ["wrangler.deploy.jsonc"]
+      : []),
     "wrangler.deploy.example.jsonc",
   ]) {
     const text = readFileSync(new URL("../" + name, import.meta.url), "utf8");
@@ -22,7 +25,7 @@ test("deployment variants use the same four distinct background lanes", () => {
       text,
       /"BackgroundTaskRunner"\s*:\s*\{\s*"type"\s*:\s*"durable-object",\s*"storage"\s*:\s*"sqlite"/,
     );
-    if (name === "wrangler.jsonc" || name === "wrangler.deploy.example.jsonc") {
+    if (name.endsWith("wrangler.jsonc") || name === "wrangler.deploy.example.jsonc") {
       assert.match(text, /"name"\s*:\s*"DATABASE_BUDGET"/);
       assert.match(
         text,

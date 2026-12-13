@@ -1,5 +1,7 @@
 # 项目状态
 
+[Workers Builds 自托管入口](playbooks/deployment.md#workers-builds-持续部署)已通过本地预检，尚未启用云端持续部署。
+
 ## 2026-12-14 分流方案与个人脚本（生产）
 
 创建与编辑订阅时单选官方、个人模板或个人脚本。生产站点已开启个人脚本隔离执行。见[验证与回退](records/2026-12-14-routing-plans.md)。

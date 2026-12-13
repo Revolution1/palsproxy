@@ -23,3 +23,5 @@ apps/worker/wrangler.deploy.jsonc
 
 # Local Worker dry-run output (not source)
 /apps/worker/work/
+/.instance-*.jsonc
+!/.dev.vars.example

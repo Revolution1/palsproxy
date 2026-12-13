@@ -318,7 +318,7 @@ test("loading confirmation matches live applied identity and rejects mismatched 
     x.node.node_id,
     x.input.request_id,
   );
-  const now = Date.parse("2026-11-05T01:00:00Z"),
+  const now = Date.now(),
     sampled = new Date(now).toISOString();
   const members = await x.f.db
     .prepare(
@@ -387,7 +387,7 @@ test("loading confirmation matches live applied identity and rejects mismatched 
     },
     { ...observation, fingerprint_sha256: "e".repeat(64) },
     { ...observation, reload_state: "retained_previous" },
-    { ...observation, not_after: "2027-12-05T00:00:00Z" },
+    { ...observation, not_after: new Date(Date.parse(observation.not_after) + 1000).toISOString() },
   ]) {
     sequence++;
     await seedHeartbeat(x.f.db,x.machine,{ ...heartbeat, sequence },sampled);

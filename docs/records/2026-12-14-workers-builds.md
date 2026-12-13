@@ -1,0 +1,20 @@
+# Workers Builds 本地预检
+
+基线 c10359c，工作区 Revolution1/cicd，Node 24.21.0、pnpm 11.25.0、Wrangler 4.161.0。冻结安装、pnpm build、pnpm check 通过。
+
+- 在隔离的本地 D1 从空库应用 0001 至 0141，第二次返回 No migrations to apply。
+- 仅提取原实例名称、站点地址、D1 UUID 作为 Fork 构建变量。根目录 pnpm run deploy --dry-run 成功，gzip 1063.08 KiB。
+- 使用模拟的按钮填写结果和替身 Wrangler 核对预检、迁移、发布顺序。模拟迁移失败后没有发布，非生产分支被阻止，三种路径均无临时配置残留。
+- 全量回归暴露调度测试强制读取未入库的私人部署文件。改为存在时才检查，并覆盖根配置，定向 3 项通过。证书环境迁移用例在未修改的基线独立复现，loaded-certificate.ts 的 reportLoaded 被 prepareAgentPresence 拒绝为无效在线快照。
+
+未连接或发布到 Cloudflare，未远程迁移。按钮实际创建资源、Workers Builds 权限、首次 OAuth 所有者绑定、线上升级及恢复仍需独立实例验收。
+
+全量 pnpm test 共 980 项，969 通过、3 跳过、8 失败。上文调度测试已修复并单独复测。其余 7 项均为证书相关的在线快照无效，未修改该业务模块。
+
+## 证书失败后续排查
+
+原基线的模拟证书在 2026-12-05 UTC 到期，替换证书在次日到期。快照按实时时钟采样，契约要求采样时间落在证书有效期内。隔离基线仅将日期平移 10 天，7 项全部通过。现已将测试证书起点调整为运行前一小时，保留 30 天有效期和替换证书多一天的关系，加载冲突测试也从实际到期时间推导不匹配值。生产校验保持不变。复测相关 20 项通过，pnpm check 通过。没有重跑整套回归。
+
+同类排查将三份浏览器场景中的模拟订阅改为相对运行时间到期。Playwright 缓存缺少指定版本，使用 PALSPROXY_CHROME_BIN 指向本机 Chrome，中文和英文来源维护、桌面订阅编辑、格式复制及二维码共 4 项通过。
+
+合入前同步 main e9bc378。0142 仅为 subscriptions 增加可空 routing 列，已在 0141 本地库应用成功。pnpm build 与生产实例参数 dry-run 通过，确认 SCRIPT_EXECUTION_ENABLED 为 true。

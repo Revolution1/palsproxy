@@ -76,6 +76,7 @@ test("shared control sizes and detail tab spacing on resource pages", async (t) 
 
 test("desktop members create and edit subscriptions without changing their link", async (t) => {
   const origin = "http://127.0.0.1:18637";
+  const expiresAt = Math.floor(Date.now() / 1000) + 30 * 86_400;
   const f = await circleFixture(t, {
     runtime: true,
     origin,
@@ -87,7 +88,7 @@ test("desktop members create and edit subscriptions without changing their link"
         {
           headers: {
             "Subscription-Userinfo":
-              "upload=1073741824; download=9663676416; total=107374182400; expire=1893456000",
+              `upload=1073741824; download=9663676416; total=107374182400; expire=${expiresAt}`,
           },
         },
       ),

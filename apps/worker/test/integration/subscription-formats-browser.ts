@@ -114,14 +114,15 @@ test("one subscription offers fixed format addresses and previews at desktop and
 
 test("desktop copy and QR show format exclusions and separate upstream account readings", async (t) => {
   const origin = "http://127.0.0.1:18912";
+  const expiresAt = Math.floor(Date.now() / 1000) + 30 * 86_400;
   const f = await circleFixture(t, {
     runtime: true,
     origin,
     outboundService: async (request: Request) => {
       const host = new URL(request.url).hostname;
       const usage: Record<string, string> = {
-        "first.example.invalid": "upload=1073741824; download=2147483648; total=10737418240; expire=1893456000",
-        "second.example.invalid": "upload=1073741824; download=4294967296; total=21474836480; expire=1924992000",
+        "first.example.invalid": `upload=1073741824; download=2147483648; total=10737418240; expire=${expiresAt}`,
+        "second.example.invalid": `upload=1073741824; download=4294967296; total=21474836480; expire=${expiresAt + 365 * 86_400}`,
       };
       return new Response("trojan://fixture-password@" + host + ":443#Daily", {
         headers: usage[host] ? { "Subscription-Userinfo": usage[host] } : {},

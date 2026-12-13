@@ -6,12 +6,35 @@
   "engines": {
     "node": ">=24"
   },
+  "cloudflare": {
+    "bindings": {
+      "DB": {
+        "description": "Create a separate D1 database for this circle."
+      },
+      "APP_ORIGIN": {
+        "description": "Replace the example with your exact HTTPS site origin, without a trailing slash. Use https://<worker>.<subdomain>.workers.dev or an unused custom domain in this account."
+      },
+      "DATA_ENCRYPTION_KEY": {
+        "description": "Generate with `openssl rand -hex 32`. Back it up with D1 and keep it unchanged across upgrades."
+      },
+      "SETUP_SECRET": {
+        "description": "Run `openssl rand -hex 32` again. Keep this separate secret until the first owner has signed in."
+      },
+      "GITHUB_CLIENT_ID": {
+        "description": "Create a [GitHub OAuth App](https://github.com/settings/applications/new) with callback URL `APP_ORIGIN/api/v1/auth/github/callback`."
+      },
+      "GITHUB_CLIENT_SECRET": {
+        "description": "Client secret from the same GitHub OAuth App."
+      }
+    }
+  },
   "scripts": {
     "dev:web": "pnpm --filter @palsproxy/web dev",
     "dev:api": "pnpm --filter @palsproxy/web build && pnpm --filter @palsproxy/worker dev",
     "check": "tsc --noEmit",
     "test": "node --test --test-concurrency=4 packages/subscriptions/test/*.test.ts apps/worker/test/*.test.ts apps/web/test/*.test.ts",
     "build": "pnpm --filter @palsproxy/web build",
+    "deploy": "node tools/deploy.mjs",
     "check:worker": "pnpm build && pnpm --filter @palsproxy/worker check:bundle",
     "db:migrate:local": "pnpm --filter @palsproxy/worker db:migrate:local",
     "dev:live": "pnpm --filter @palsproxy/web dev:live",
