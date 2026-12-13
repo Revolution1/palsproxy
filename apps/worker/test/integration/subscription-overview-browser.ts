@@ -72,12 +72,18 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     await page.waitForURL(/#\/subscriptions\/[a-f0-9-]+$/);
     const id = page.url().split("/subscriptions/")[1];
     const path = "/subscriptions/" + id;
-    const readLink = async () =>
-      (await (await f.request(path + "/link", "alice")).json()).url as string;
+    const readLink = async () => {
+      const { url } = await (await f.request(path + "/link", "alice")).json();
+      const link = new URL(url);
+      link.searchParams.set("target", "clash-meta");
+      return link.toString();
+    };
     const readSubscription = async () =>
       await (await f.request(path, "alice")).json();
-    const download = (url: string) =>
-      f.request(new URL(url).pathname.replace("/api/v1", ""), "unknown");
+    const download = (value: string) => {
+      const url = new URL(value);
+      return f.request(url.pathname.replace("/api/v1", "") + url.search, "unknown");
+    };
     await page
       .getByText(
         en
@@ -131,11 +137,8 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     assert.equal(await input.count(), 0);
     const tabsRect = await page.getByRole("tablist").boundingBox();
     const panelRect = await panel.boundingBox();
-    const recordRect = await page
-      .locator(".resource-record-panel")
-      .boundingBox();
     const cardsRect = await page.locator(".overview-grid").boundingBox();
-    assert.ok(tabsRect && panelRect && recordRect && cardsRect);
+    assert.ok(tabsRect && panelRect && cardsRect);
     for (const tab of await page.getByRole("tab").all()) {
       const rect = await tab.boundingBox();
       assert.ok(
@@ -148,12 +151,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       panelRect.y >= tabsRect.y + tabsRect.height,
       "overview content never overlaps wrapped tabs",
     );
-    assert.ok(
-      Math.abs(recordRect.y - panelRect.y - panelRect.height - 24) <= 1,
-    );
-    assert.ok(
-      Math.abs(cardsRect.y - recordRect.y - recordRect.height - 24) <= 1,
-    );
+    assert.ok(cardsRect.y >= panelRect.y + panelRect.height);
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
         path: resolve(
@@ -229,7 +227,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     );
     await reset.click();
     const confirm = confirmation.getByRole("button", {
-      name: en ? "Confirm action" : "确认操作",
+      name: en ? "Reset link" : "重置链接",
       exact: true,
     });
     await confirm.click();
@@ -248,7 +246,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
         exact: true,
       })
       .click();
-    await confirm.click();
+    await confirmation.getByRole("button", { name: en ? "Pause subscription" : "暂停订阅", exact: true }).click();
     await panel
       .getByRole("button", {
         name: en ? "Resume subscription" : "恢复订阅",
@@ -264,7 +262,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
         exact: true,
       })
       .click();
-    await confirm.click();
+    await confirmation.getByRole("button", { name: en ? "Resume subscription" : "恢复订阅", exact: true }).click();
     await panel
       .getByRole("button", {
         name: en ? "Pause subscription" : "暂停订阅",
@@ -273,63 +271,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       .waitFor();
     assert.equal(await readLink(), rotated);
     assert.equal((await download(rotated)).status, 200);
-    await page
-      .getByRole("button", {
-        name: en ? "Add record" : "添加记录",
-        exact: true,
-      })
-      .click();
-    const cost = page.getByRole("spinbutton", {
-      name: en ? "Monthly cost" : "月度成本",
-      exact: true,
-    });
-    await cost.fill("39");
-    await page
-      .getByRole("button", {
-        name: en ? "Save record" : "保存记录",
-        exact: true,
-      })
-      .click();
-    const editRecord = page.getByRole("button", {
-      name: en ? "Edit record" : "编辑记录",
-      exact: true,
-    });
-    await editRecord.waitFor();
-    assert.equal((await readSubscription()).record.monthly_cost, 39);
-    assert.equal(await readLink(), rotated);
-    await editRecord.click();
-    await cost.fill("99");
-    await page
-      .getByRole("button", {
-        name: en ? "Cancel changes" : "取消修改",
-        exact: true,
-      })
-      .click();
-    assert.equal((await readSubscription()).record.monthly_cost, 39);
-    await editRecord.click();
-    await page
-      .getByRole("button", {
-        name: en ? "Clear record" : "清空记录",
-        exact: true,
-      })
-      .click();
-    assert.equal(
-      (await readSubscription()).record.monthly_cost,
-      39,
-      "clearing a record only changes the draft",
-    );
-    await page
-      .getByRole("button", {
-        name: en ? "Save record" : "保存记录",
-        exact: true,
-      })
-      .click();
-    await page
-      .getByRole("button", {
-        name: en ? "Add record" : "添加记录",
-        exact: true,
-      })
-      .waitFor();
+    assert.equal(await page.getByRole("button", { name: en ? "Add record" : "添加记录", exact: true }).count(), 0);
     assert.equal((await readSubscription()).record, null);
     const current = await readSubscription();
     assert.equal(

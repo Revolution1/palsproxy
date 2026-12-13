@@ -84,8 +84,8 @@ test("desired node members union all visible sources and reject stale sharing/gr
     .bind(group, f.ids.bob)
     .run();
   await f.db
-    .prepare("INSERT INTO source_group_grants VALUES(?,?,?)")
-    .bind(second, group, f.ids.bob)
+    .prepare("UPDATE sources SET sharing=json_set(sharing,'$.groups',json_array(json_object('id',?))) WHERE id=?")
+    .bind(group, second)
     .run();
   await sharing(machine, "private");
   assert.deepEqual(

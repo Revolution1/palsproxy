@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   dnsConnectionsSchema,
-  recipesResponseSchema,
   groupsResponseSchema,
   membersResponseSchema,
   sourcesResponseSchema,
@@ -21,7 +20,6 @@ export function ResourcePicker({
 }: {
   kind:
     | "dns-connections"
-    | "recipes"
     | "groups"
     | "members"
     | "sources"
@@ -35,7 +33,6 @@ export function ResourcePicker({
     [cursor, setCursor] = useState("");
   const query = useCircleQuery<
     | z.infer<typeof dnsConnectionsSchema>
-    | z.infer<typeof recipesResponseSchema>
     | z.infer<typeof groupsResponseSchema>
     | z.infer<typeof membersResponseSchema>
     | z.infer<typeof sourcesResponseSchema>
@@ -45,17 +42,15 @@ export function ResourcePicker({
     "/" + kind,
     kind === "dns-connections"
       ? dnsConnectionsSchema
-      : kind === "recipes"
-        ? recipesResponseSchema
-        : kind === "machines"
-          ? machinesResponseSchema
-          : kind === "subscriptions"
-            ? subscriptionsResponseSchema
-            : kind === "sources"
-              ? sourcesResponseSchema
-              : kind === "groups"
-                ? groupsResponseSchema
-                : membersResponseSchema,
+      : kind === "machines"
+        ? machinesResponseSchema
+        : kind === "subscriptions"
+          ? subscriptionsResponseSchema
+          : kind === "sources"
+            ? sourcesResponseSchema
+            : kind === "groups"
+              ? groupsResponseSchema
+              : membersResponseSchema,
     cursor,
   );
   return (
@@ -64,17 +59,15 @@ export function ResourcePicker({
         {t(
           kind === "dns-connections"
             ? "keyResources.dns_connections"
-            : kind === "recipes"
-              ? "recipes.allowed"
-              : kind === "machines"
-                ? "machines.allowed"
-                : kind === "subscriptions"
-                  ? "circle.allowedSubscriptions"
-                  : kind === "sources"
-                    ? "sources.title"
-                    : kind === "groups"
-                      ? "circle.allowedGroups"
-                      : "circle.allowedMembers",
+            : kind === "machines"
+              ? "machines.allowed"
+              : kind === "subscriptions"
+                ? "circle.allowedSubscriptions"
+                : kind === "sources"
+                  ? "sources.title"
+                  : kind === "groups"
+                    ? "circle.allowedGroups"
+                    : "circle.allowedMembers",
         )}
       </p>
       <QueryView query={query}>

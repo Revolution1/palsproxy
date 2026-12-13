@@ -98,20 +98,16 @@ test("source search and classifications filter all authorized rows before pagina
     ).items.length,
     0,
   );
-  const key = await f.createKey("alice", ["sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [target.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.deepEqual(
     (await (await f.request("/sources?view=mine", key.token)).json()).items.map(
       (source: any) => source.id,
     ),
-    [target.id],
+    first.items.map((source: any) => source.id),
   );
-  assert.equal(
-    (await (await f.request("/sources?view=friends", key.token)).json()).items
-      .length,
-    0,
+  assert.deepEqual(
+    (await (await f.request("/sources?view=friends", key.token)).json()).items.map((source: any) => source.id),
+    [shared.id],
   );
   assert.equal((await f.request("/sources?view=invalid", "alice")).status, 400);
   assert.equal(

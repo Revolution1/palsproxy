@@ -1,3 +1,4 @@
+import { affectedMemberSchema } from "./source-lifecycle.ts";
 import {tuicALPNSchema,tuicRelayModeSchema,tuicCongestionSchema} from "./tuic.ts";
 import {managedPortRangeFields,validManagedPortRanges,usesMemberPorts,managedMemberCapacity} from "./managed-ports.ts";
 import {multiplexOptionsSchema} from "./multiplex.ts";
@@ -117,7 +118,7 @@ export const nodeUpdatedSchema=nodeCreatedSchema.extend({revision:z.number().int
 export const nodeProvisionSchema=z.object({name:nodeCreationSchema.shape.name,settings:managedNodeSettingsSchema}).strict();
 export const nodeProvisionUpdateSchema=nodeProvisionSchema.extend({node_revision:nodeUpdateSchema.shape.node_revision}).strict();
 
-export const nodeArchiveImpactSchema=z.object({node_id:z.uuid(),node_revision:z.number().int().positive(),machine_revision:z.number().int().positive(),can_archive:z.boolean(),dns_operation_pending:z.boolean(),retained_dns_records:z.number().int().nonnegative()}).strict();
+export const nodeArchiveImpactSchema=z.object({node_id:z.uuid(),node_revision:z.number().int().positive(),machine_revision:z.number().int().positive(),can_archive:z.boolean(),dns_operation_pending:z.boolean(),retained_dns_records:z.number().int().nonnegative(),affected_members:z.array(affectedMemberSchema).max(50),affected_member_count:z.number().int().nonnegative()}).strict();
 
 export function usesManagedTLS(settings:z.infer<typeof managedNodeSettingsSchema>): boolean {
  return !((settings.protocol==="vless" || settings.protocol==="vmess") && settings.security==="none") && !((settings.protocol==="vless" || settings.protocol==="trojan") && settings.security==="reality") && settings.protocol!=="mieru" && settings.protocol!=="shadowsocks" && ((settings.protocol!=="http" && settings.protocol!=="socks") || settings.tls_enabled);

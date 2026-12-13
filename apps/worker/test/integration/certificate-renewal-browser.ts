@@ -1,4 +1,5 @@
 import {scheduled} from '../../src/scheduled.ts';
+import {backgroundCrons} from '../../src/domain/background-schedule.ts';
 import test from 'node:test';import assert from 'node:assert/strict';import {resolve} from 'node:path';
 import {loaded} from '../fixtures/loaded-certificate.ts';import {launchBrowser,spaContext} from '../fixtures/spa-browser.ts';
 for(const lang of ['zh-CN','en'])test(`renewal consent and disabling keep loaded certificate (${lang})`,async t=>{
@@ -13,7 +14,7 @@ for(const lang of ['zh-CN','en'])test(`renewal consent and disabling keep loaded
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await page.evaluate(()=>{(document.activeElement as HTMLElement)?.blur();window.scrollTo({top:0,behavior:'instant'});});await page.waitForFunction(()=>window.scrollY===0);
  if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,`certificate-renewal-${lang}.png`),fullPage:true,animations:'disabled'});
- await x.f.db.prepare('UPDATE certificate_renewal_policies SET next_run_at=0 WHERE node_id=?').bind(x.node.node_id).run();await scheduled({scheduledTime:300000,cron:"4-59/5 * * * *",noRetry(){}},x.env);await page.reload();
+ await x.f.db.prepare('UPDATE certificate_renewal_policies SET next_run_at=0 WHERE node_id=?').bind(x.node.node_id).run();await scheduled({scheduledTime:300000,cron:backgroundCrons.maintenance,noRetry(){}},x.env);await page.reload();
  await region.getByRole('button',{name:en?'Turn off automatic renewal':'关闭自动续期',exact:true}).click();
  const disabled=page.waitForResponse((r:any)=>r.url().endsWith('/certificate-renewal')&&r.request().method()==='PUT');await page.getByRole('dialog').getByRole('button',{name:en?'Confirm':'确认',exact:true}).click();assert.equal((await disabled).status(),200);
  await region.getByText(en?'Off':'未启用',{exact:true}).waitFor();
@@ -21,8 +22,10 @@ for(const lang of ['zh-CN','en'])test(`renewal consent and disabling keep loaded
  await page.getByRole('button',{name:en?'Stop certificate task':'停止证书任务',exact:true}).click();
  const stopped=page.waitForResponse((r:any)=>r.url().endsWith('/workflow/cancel')&&r.request().method()==='POST');
  await page.getByRole('dialog').getByRole('button',{name:en?'Confirm stop and cleanup':'确认停止并清理',exact:true}).click();assert.equal((await stopped).status(),200);
- await scheduled({scheduledTime:300000,cron:"4-59/5 * * * *",noRetry(){}},x.env);await page.reload();
- await region.getByRole('button',{name:en?'Enable automatic renewal':'启用自动续期',exact:true}).click();
+ const enable=region.getByRole('button',{name:en?'Enable automatic renewal':'启用自动续期',exact:true});
+ assert.equal(await enable.isDisabled(),true);
+ await scheduled({scheduledTime:300000,cron:backgroundCrons.certificates,noRetry(){}},x.env);await page.reload();
+ await enable.click();
  const restored=page.waitForResponse((r:any)=>r.url().endsWith('/certificate-renewal')&&r.request().method()==='PUT');await page.getByRole('dialog').getByRole('button',{name:en?'Confirm':'确认',exact:true}).click();assert.equal((await restored).status(),200);
  await region.getByText(en?'Enabled':'已启用',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);await context.close();

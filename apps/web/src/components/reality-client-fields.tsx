@@ -47,7 +47,9 @@ export function RealityClientFields({
               if (value.protocol !== "vless") return;
               const {
                 sni,
+                skip_cert_verify,
                 ech_config_list,
+                ech_dns,
                 alpn,
                 reality_public_key,
                 reality_short_id,
@@ -73,6 +75,7 @@ export function RealityClientFields({
             }
             const {
               ech_config_list,
+              ech_dns,
               ws_path,
               ws_host,
               grpc_service_name,
@@ -87,6 +90,7 @@ export function RealityClientFields({
               h2_hosts,
               ...tcp
             } = rest;
+            if ("skip_cert_verify" in tcp) delete tcp.skip_cert_verify;
             onChange({
               ...tcp,
               sni: tcp.sni || tcp.server,

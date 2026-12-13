@@ -62,6 +62,10 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
         });
     };
     await page.goto(origin + `/#${path}/versions/1`);
+    await activateWithKeyboard(page.getByRole("link", {
+      name: en ? "Revision details" : "修订详情",
+      exact: true,
+    }));
     await activateWithKeyboard(page
       .getByRole("button", {
         name: en ? "Review deletion" : "检查删除影响",
@@ -79,7 +83,7 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
     assert.equal(
       await dialog
         .getByRole("button", {
-          name: en ? "Confirm action" : "确认操作",
+          name: en ? "Delete entire asset" : "删除整个资产",
           exact: true,
         })
         .isDisabled(),
@@ -133,11 +137,11 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
         201,
       );
       await activateWithKeyboard(dialog
-        .getByRole("button", { name: "确认操作", exact: true }));
+        .getByRole("button", { name: "删除整个资产", exact: true }));
       await dialog.locator('[data-slot="field-error"]').waitFor();
       assert.equal(
         await dialog
-          .getByRole("button", { name: "确认操作", exact: true })
+          .getByRole("button", { name: "删除整个资产", exact: true })
           .isDisabled(),
         true,
       );
@@ -176,7 +180,7 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
       });
     await activateWithKeyboard(dialog
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Delete entire asset" : "删除整个资产",
         exact: true,
       }));
     if (en) {
@@ -188,7 +192,7 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
         .waitFor();
       await shot("uncertain");
       await activateWithKeyboard(dialog
-        .getByRole("button", { name: "Confirm action", exact: true }));
+        .getByRole("button", { name: "Check again", exact: true }));
       assert.equal(keys.length, 2);
       assert.equal(keys[0], keys[1]);
     }

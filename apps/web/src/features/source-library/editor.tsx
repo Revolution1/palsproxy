@@ -1,13 +1,15 @@
+import { useFieldArray } from "react-hook-form";
+import { Plus, Route, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  z, parseDestinationText, routeDestinationText, sourcePurposesSchema,
   sourceEditSchema,
   sourceUpstreamSchema,
-  okSchema,
   type Source,
   type SourceUpstreamHeaders,
 } from "@palsproxy/contracts";
-import { useCircleCommand } from "../circle/hooks";
+import { useReplaceSourceUpstream, useUpdateSource } from "./commands";
 import { Feedback } from "../circle/common";
 import { ResourcePage } from "../../components/resource-page";
 import { Modal } from "../../components/ui/common";
@@ -41,6 +43,22 @@ export function SourceEditor({
     <SourceCreateEditor close={close} />
   );
 }
+const draftPurpose = z.object({ name: z.string(), target: z.string(), tag: z.string().optional() });
+function sourcePurposeInput(rule: z.infer<typeof draftPurpose>) {
+  return { name: rule.name, tag: rule.tag, ...parseDestinationText(rule.target) };
+}
+const sourceEditForm = sourceEditSchema.pick({ name: true }).extend({
+  purposes: z.array(draftPurpose).superRefine((rules, ctx) => {
+    const result = sourcePurposesSchema.safeParse(rules.map(sourcePurposeInput));
+    if (!result.success) {
+      for (const issue of result.error.issues) {
+        const index = issue.path[0];
+        ctx.addIssue({ code: "custom", message: "invalid_purpose",
+          path: typeof index === "number" ? [index, issue.path[1] === "name" || issue.path[1] === "tag" ? issue.path[1] : "target"] : [] });
+      }
+    }
+  }),
+});
 function SourceMetadataEditor({
   source,
   close,
@@ -54,12 +72,13 @@ function SourceMetadataEditor({
 }) {
   const { t } = useTranslation();
   const state = useVersionedForm({
-    values: { name: source.name },
+    values: { name: source.name, purposes: (source.purposes ?? []).map((rule) => ({ name: rule.name, target: routeDestinationText(rule), tag: rule.tag })) },
     revision: source.revision,
-    schema: sourceEditSchema.pick({ name: true }),
+    schema: sourceEditForm,
     readReady,
   });
-  const mutation = useCircleCommand(okSchema);
+  const rules = useFieldArray({ control: state.form.control, name: "purposes" });
+  const mutation = useUpdateSource(source, state.revision);
   return (
     <ResourcePage
       backTo={"/sources/" + source.id}
@@ -75,15 +94,9 @@ function SourceMetadataEditor({
         onSubmit={state.form.handleSubmit(async (input) => {
           if (state.stale || !readReady) return;
           try {
-            await mutation.mutateAsync({
-              path: "/sources/" + source.id,
-              method: "PATCH",
-              revision: state.revision,
-              input: {
-                ...input,
-                sharing: source.sharing,
-                status: source.status,
-              },
+            await mutation.save({
+              ...input,
+              purposes: input.purposes.map(sourcePurposeInput),
             });
             state.accept(input, close);
           } catch (error) {
@@ -113,6 +126,32 @@ function SourceMetadataEditor({
           id="source-edit-name-error"
           invalid={state.form.formState.errors.name}
         />
+        <fieldset className="space-y-3" disabled={mutation.isPending}>
+          <legend className="flex items-center gap-2 text-sm font-medium"><Route aria-hidden="true" className="size-4 text-muted-foreground" />{t("sourceDetail.purposes")}</legend>
+          <p className="text-sm text-muted-foreground">{t("sourceDetail.purposesHint")}</p>
+          {rules.fields.map((field, index) => (
+            <div key={field.id} className="grid gap-3 rounded-lg border p-3">
+              {(["name", "target", "tag"] as const).map((key) => {
+                const id = field.id + "-" + key;
+                const invalid = state.form.formState.errors.purposes?.[index]?.[key];
+                return <div key={key} className="grid gap-1.5">
+                  <Label htmlFor={id}>{t("sourceDetail.purposeFields." + key)}</Label>
+                  <Input id={id} maxLength={key === "target" ? 254 : key === "name" ? 40 : 32}
+                    aria-invalid={!!invalid} aria-describedby={invalid ? id + "-error" : undefined}
+                    {...state.form.register(`purposes.${index}.${key}`, key === "tag" ? { setValueAs: (value: string) => value?.trim() || undefined } : {})} />
+                  <FieldError id={id + "-error"} invalid={invalid} />
+                </div>;
+              })}
+              <Button type="button" variant="ghost" size="sm" className="justify-self-start" onClick={() => rules.remove(index)}>
+                <Trash2 aria-hidden="true" />{t("sourceDetail.removePurpose")}
+              </Button>
+            </div>
+          ))}
+          {state.form.formState.errors.purposes && <p role="alert" className="text-sm text-destructive">{t("sourceDetail.purposeInvalid")}</p>}
+          {rules.fields.length < 16 && <Button type="button" variant="outline" size="sm" onClick={() => rules.append({ name: "", target: "", tag: undefined })}>
+            <Plus aria-hidden="true" />{t("sourceDetail.addPurpose")}
+          </Button>}
+        </fieldset>
         <Feedback error={mutation.error} pending={mutation.isPending} />
         <div className="flex flex-wrap gap-2">
           <Button
@@ -152,7 +191,7 @@ export function ChangeURL({
     conflictOnRevision: true,
     schema: sourceUpstreamSchema,
   });
-  const mutation = useCircleCommand(okSchema);
+  const mutation = useReplaceSourceUpstream(source.id, state.revision);
   return (
     <Modal
       open
@@ -168,12 +207,7 @@ export function ChangeURL({
         onSubmit={state.form.handleSubmit(async (input) => {
           if (state.stale) return;
           try {
-            await mutation.mutateAsync({
-              path: "/sources/" + source.id + "/upstream",
-              method: "PUT",
-              revision: state.revision,
-              input,
-            });
+            await mutation.save(input);
             state.accept({ url: "", upstream_headers: undefined }, close);
           } catch (error) {
             state.report(error);

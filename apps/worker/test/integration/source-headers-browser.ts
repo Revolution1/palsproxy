@@ -19,7 +19,7 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
       
       
       outboundService: async (req: Request) => {
-        calls.push({url:req.url, upstream_headers:Object.fromEntries(["Authorization","User-Agent","Accept"].flatMap(name => {const value=req.headers.get(name);return value && value !== "PalsProxy/0.1" && value !== "application/yaml, text/yaml, text/plain, application/json" ? [[name,value]] : [];}))});
+        calls.push({url:req.url, upstream_headers:Object.fromEntries(["Authorization","User-Agent","Accept"].flatMap(name => {const value=req.headers.get(name);return value && value !== "PalsProxy/0.1" && value !== "application/yaml, text/yaml, text/plain;q=0.8, application/json;q=0.5" ? [[name,value]] : [];}))});
         return new Response(
           uri,
         );

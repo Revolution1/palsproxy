@@ -1,6 +1,18 @@
 # 文档入口
 
-当前开发顺序统一以[后端发布计划](backend-release-plan.md)的当前结果与剩余边界为准：节点撤权/回收、公网Trojan443及候选材料已完成，独立Free实测缺口保留。下列日期条目是历史记录，不追加独立工作包或重复验收。预算进一步重构已后置。候选安装与验收边界见[候选交付说明](backend-release-candidate.md)。
+当前整改以[综合进度](frontend-review-summary.md#实施进度)为准。2026-11-27 起优先设计和验收桌面网页，1440 × 1000 为主视口，手机保留基础可用性检查。下列日期条目及逐页原始结论保留历史职责，不能覆盖当前状态。
+
+2026-11-16定稿入口：[产品规则](product-rules.md)按业务模块统一M01–M33；[Review综合清单](frontend-review-summary.md)统一问题证据、决策映射和I1–I4实施/验收顺序。原始评审保留历史证据职责，不另排整改。各批已实施、已验证和待办范围见[当前状态](status.md)。
+
+2026-11-15文档定稿与合并：以[产品规则](product-rules.md)为业务基准，[Review综合结论](frontend-review-summary.md)为问题入口，[统一标准](frontend-review-standard.md)与[深度清单](frontend-review-plan.md)用于逐条评审。清单补齐成员公告/邀请，共41个能力单元；已完成清单范围深度review并追加[三轮业务模型复审](records/2026-11-15-business-model-review.md)，未改产品代码，发现问题仍开放。
+
+当前前端首要入口：[产品易用性重审](frontend-product-usability-review.md)。先从使用线路与贡献线路定义U1–U7闭环，可推翻旧页面和导航；截图与工程化评审作为证据，不限定重做规模。
+
+前端工程化复审：[标准](frontend-engineering-review-standard.md)、[源码抽查与六项问题](records/2026-11-15-frontend-engineering-review.md)。与任务改版合批，复用适用技术基础，允许重写页面与流程。
+
+当前前端工作以[Review标准](frontend-review-standard.md)和[逐页复审清单](frontend-review-plan.md)为准；首轮实际截图与问题见[截图评审](records/2026-11-15-frontend-review.md)。后端基线已本地提交为`9310ea6`，未推送。本轮仅评审，尚未修改UI。
+
+后端开发顺序统一以[后端发布计划](backend-release-plan.md)的当前结果与剩余边界为准：节点撤权/回收、公网Trojan443及候选材料已完成，独立Free实测缺口保留。下列日期条目是历史记录，不追加独立工作包或重复验收。预算进一步重构已后置。候选安装与验收边界见[候选交付说明](backend-release-candidate.md)。
 
 2026-11-13 B1代码与本地集成已收敛：来源原生fetch、Agent上报健康、原生ACME，Worker数据库仅D1/Supabase RPC。旧中央探测和外置服务运行入口已退出。集中回归的7项旧夹具/断言失败已定向修复，类型、构建、打包及受影响双语页面通过；未部署，云端/Free声明仍待验证。下一步B2/B3补Supabase业务。见[本批证据](records/2026-11-13-native-default-paths.md)与[发布计划](backend-release-plan.md)。
 

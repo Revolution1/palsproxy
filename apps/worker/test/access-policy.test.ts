@@ -73,11 +73,8 @@ test("access policy updates enforce invitation, lifetime, owner and lockout boun
   assert.equal(session!.expires_at - session!.created_at, 86400);
   const tooLong = await f.request("/api-keys", "alice", "POST", {
     name: "Too long",
-    scopes: ["members:read"],
-    resource_policy: {
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [] },
-    },
+
+
     expires_in_days: 3,
   });
   assert.notEqual(tooLong.status, 201);
@@ -111,7 +108,7 @@ test('last member slot is atomic and disabled login sessions cannot revive',asyn
  assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);
  const counts=await f.db.prepare('SELECT COUNT(*) AS n FROM members').first<{n:number}>();assert.equal(counts!.n,member_count+1);
  const consumed=await f.db.prepare('SELECT COUNT(*) AS n FROM invitations WHERE consumed_at IS NOT NULL').first<{n:number}>();assert.equal(consumed!.n,1);
- const key=await f.createKey('owner',['site:manage']);
+ const key=await f.createKey('owner');
  const now=accessPolicySchema.parse(await(await f.request('/admin/access','owner')).json());
  const {revision:rev,member_count:count,environment:env,...current}=now;
  assert.equal((await f.request('/admin/access','owner','PATCH',{...current,github_allowed:false},{'If-Match':'"'+rev+'"'})).status,409);
@@ -125,7 +122,7 @@ test('member invitation keys remain scoped to their creator and policy revocatio
  const f=await circleFixture(t);await f.request('/auth/password','owner','POST',{password:'Test-Access-Password-123!'});
  const p=accessPolicySchema.parse(await(await f.request('/admin/access','owner')).json());const {revision,member_count,environment,...input}=p;
  await f.request('/admin/access','owner','PATCH',{...input,member_invitations:true},{'If-Match':'"'+revision+'"'});
- const key=await f.createKey('alice',['invitations:read','invitations:write']);
+ const key=await f.createKey('alice');
  const response=await f.request('/invitations',key.token,'POST',{});assert.equal(response.status,201);const own=await response.json();
  const other=await(await f.request('/invitations','bob','POST',{})).json();
  const rows=await(await f.request('/invitations',key.token)).json();assert.deepEqual(rows.items.map((r:{id:string})=>r.id),[own.id]);

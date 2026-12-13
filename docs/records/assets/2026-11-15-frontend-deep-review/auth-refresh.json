@@ -1,0 +1,8 @@
+{
+  "fault": "abort only background session refresh; valid server session unchanged",
+  "intercepted": 1,
+  "workspaceUnmounted": true,
+  "draftBefore": "未保存的编辑草稿",
+  "draftAfter": "我的日常订阅",
+  "draftPreserved": false
+}

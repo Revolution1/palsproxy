@@ -66,6 +66,11 @@ test("managed source shows server records and routes its owner to the single edi
       "/sources?view=mine",
     ]) {
       await page.goto(origin + "/#" + route);
+      if (route === "/sources?view=mine") {
+        const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Travel server", exact: true }) });
+        await card.getByRole("button", { name: en ? "View source" : "查看来源", exact: true }).click();
+        await page.waitForURL((url: URL) => url.hash.split("?")[0] === "#/sources/" + id);
+      }
       await page
         .getByText((en ? "25" : "20") + " CNY", { exact: false })
         .first()

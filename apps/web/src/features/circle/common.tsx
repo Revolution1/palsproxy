@@ -4,22 +4,26 @@ import type { ReactNode } from "react";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/common";
 import { ApiError } from "../../lib/api";
-import { errorKey } from "../../i18n";
+import { errorKey, formatErrorCode } from "../../i18n";
 export function Feedback({
   error,
   pending,
   success = false,
+  messageVisibleElsewhere = false,
 }: {
   error: unknown;
   pending?: boolean;
   success?: boolean;
+  messageVisibleElsewhere?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <>
       {error ? (
         <div role="alert" data-slot="field-error" className="space-y-1">
-          <p>{t(errorKey(error))}</p>
+          {!messageVisibleElsewhere && <p>{error instanceof ApiError && error.upstreamStatus !== undefined
+            ? formatErrorCode(`source_http_${error.upstreamStatus}`)
+            : t(errorKey(error))}</p>}
           {error instanceof ApiError && error.requestId && (
             <p className="text-xs text-muted-foreground">
               {t("requestReference.label")}{" "}
@@ -115,7 +119,7 @@ export function ExecutionIssue({ code }: { code: string }) {
   const { t } = useTranslation();
   return (
     <p className="text-sm">
-      {t(errorKey(code))}
+      {formatErrorCode(code)}
       <HelpTip label={t("operations.error")}>{code}</HelpTip>
     </p>
   );

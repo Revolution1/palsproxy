@@ -93,7 +93,7 @@ test("creation persists the requested format for first sync and does not change 
   assert.deepEqual(failed.nodes, []);
 });
 
-test("saving import settings changes only the next sync, cancels queued work and preserves the last snapshot and encrypted URL", async (t) => {
+test("saving changed import settings queues one refresh and keeps the last snapshot on failure", async (t) => {
   const f = await circleFixture(t),
     s = await create(f);
   await runSyncAfterInterval(f.env, s.remote!.sync!.id, adapter(f));
@@ -110,15 +110,8 @@ test("saving import settings changes only the next sync, cancels queued work and
   assert.equal(after.remote!.input_format, "clash");
   assert.equal(after.remote!.format, "uri");
   assert.equal(after.remote!.last_success_at, before.remote!.last_success_at);
-  const p: Principal = {
-    id: f.ids.alice,
-    role: "member",
-    kind: "session",
-    hash: await digest(f.cookies.alice.split("=")[1]),
-    created_at: 0,
-  };
-  const service = new SourceService(f.env, p, adapter(f));
-  await assert.rejects(() => refreshAfterInterval(service,s.id, after.revision), {
+  assert.equal(after.remote!.sync?.state, "queued");
+  await assert.rejects(() => runSyncAfterInterval(f.env,after.remote!.sync!.id,adapter(f)), {
     code: "source_format_mismatch",
   });
   after = await current(f, s.id);
@@ -135,7 +128,7 @@ test("saving import settings changes only the next sync, cancels queued work and
   );
   assert.equal((await save(f, s.id, after.revision, "auto")).status, 200);
   after = await current(f, s.id);
-  await refreshAfterInterval(service,s.id, after.revision);
+  await runSyncAfterInterval(f.env,after.remote!.sync!.id,adapter(f));
   after = await current(f, s.id);
   assert.equal(after.remote!.sync!.state, "succeeded");
   assert.equal(after.remote!.last_error, null);
@@ -189,7 +182,7 @@ test("settings changed during an in-flight replacement prevent any old snapshot 
   assert.equal(after.revision, before.revision + 1);
   assert.equal(after.snapshot_id, before.snapshot_id);
   assert.equal(after.remote!.input_format, "clash");
-  assert.equal(after.remote!.sync!.state, "cancelled");
+  assert.equal(after.remote!.sync!.state, "queued");
   assert.deepEqual(after.nodes, before.nodes);
   assert.equal(
     await f.db
@@ -200,9 +193,9 @@ test("settings changed during an in-flight replacement prevent any old snapshot 
   );
   const job = await f.db
     .prepare(
-      "SELECT authorization_sealed,replacement_sealed FROM source_sync_jobs WHERE id=?",
+      "SELECT authorization_sealed,replacement_sealed FROM source_sync_jobs WHERE source_id=? AND state='cancelled'",
     )
-    .bind(after.remote!.sync!.id)
+    .bind(s.id)
     .first<any>();
   assert.equal(job.authorization_sealed, null);
   assert.equal(job.replacement_sealed, null);
@@ -215,25 +208,16 @@ test("settings changed during an in-flight replacement prevent any old snapshot 
   );
 });
 
-test("import settings enforce ownership, write scope, resource IDs, kind, lifecycle and stale revisions", async (t) => {
+test("import settings enforce ownership, active credentials, kind, lifecycle and stale revisions", async (t) => {
   const f = await circleFixture(t),
     s = await create(f);
-  const read = await f.createKey("alice", ["sources:read"], {
-      ...f.policy,
-      sources: { existing_ids: [s.id], allow_create: false },
-    }),
-    write = await f.createKey("alice", ["sources:write"], {
-      ...f.policy,
-      sources: { existing_ids: [s.id], allow_create: false },
-    }),
-    outside = await f.createKey("alice", ["sources:write"], {
-      ...f.policy,
-      sources: { existing_ids: [], allow_create: false },
-    });
+  const read = await f.createKey("bob"),
+    write = await f.createKey("alice"),
+    outside = await f.createKey("owner");
   assert.equal((await save(f, s.id, 1, "uri", "bob")).status, 404);
   assert.equal((await save(f, s.id, 1, "uri", "owner")).status, 404);
-  assert.equal((await save(f, s.id, 1, "uri", read.token)).status, 403);
-  assert.equal((await save(f, s.id, 1, "uri", outside.token)).status, 403);
+  assert.equal((await save(f, s.id, 1, "uri", read.token)).status, 404);
+  assert.equal((await save(f, s.id, 1, "uri", outside.token)).status, 404);
   assert.equal((await save(f, s.id, 1, "uri", write.token)).status, 200);
   assert.equal((await save(f, s.id, 1, "auto", write.token)).status, 409);
   for (const body of [
@@ -255,12 +239,12 @@ test("import settings enforce ownership, write scope, resource IDs, kind, lifecy
     .prepare("UPDATE sources SET refresh_paused=1 WHERE id=?")
     .bind(s.id)
     .run();
-  assert.equal((await save(f, s.id, 2, "auto")).status, 200);
+  assert.equal((await save(f, s.id, 2, "auto")).status, 409);
   await f.db
     .prepare("UPDATE sources SET status='archived' WHERE id=?")
     .bind(s.id)
     .run();
-  assert.equal((await save(f, s.id, 3, "uri")).status, 409);
+  assert.equal((await save(f, s.id, 2, "uri")).status, 409);
   const manual = await (
     await requestAfterSourceInterval(f,"/sources", "alice", "POST", {
       name: "Manual",
@@ -281,20 +265,20 @@ test("import settings enforce ownership, write scope, resource IDs, kind, lifecy
   const schema = await (await requestAfterSourceInterval(f,"/openapi.json", "alice")).json();
   const operation = schema.paths["/api/v1/sources/{id}/import-settings"].put;
   assert.equal(operation.operationId, "updateSourceImportSettings");
-  assert.equal(operation["x-required-scope"], "sources:write");
+  assert.equal(operation["x-required-scope"], undefined);
   assert.ok(
     operation.parameters.some((p: any) => p.name === "If-Match" && p.required),
   );
 });
 
-test("revoking write scope after preparation rolls back settings, source revision, task cancellation and audit", async (t) => {
+test("revoking the Key after preparation rolls back settings, source revision, task cancellation and audit", async (t) => {
   const f = await circleFixture(t),
     s = await create(f),
     policy = {
       ...f.policy,
       sources: { existing_ids: [s.id], allow_create: false },
     },
-    key = await f.createKey("alice", ["sources:write"], policy);
+    key = await f.createKey("alice");
   const p: Principal = {
     id: f.ids.alice,
     role: "member",
@@ -302,19 +286,14 @@ test("revoking write scope after preparation rolls back settings, source revisio
     hash: await digest(key.token),
     key_id: key.key.id,
     created_at: 0,
-    scopes: ["sources:write"],
-    policy: {
-      ...policy,
-      subscriptions: { existing_ids: [], allow_create: false },
-      machines: { existing_ids: [], allow_create: false },
-      recipes: { existing_ids: [], allow_create: false },
-    },
+
+
   };
   const service = new SourceService(f.env, p),
     original = service.repo.importSettings.bind(service.repo);
   service.repo.importSettings = async (...args) => {
     await f.db
-      .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+      .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
       .bind(key.key.id)
       .run();
     return original(...args);
@@ -366,4 +345,30 @@ test("format migration preserves populated and pending source records, defaultin
     (await f.db.prepare("PRAGMA foreign_key_check").all()).results.length,
     0,
   );
+});
+
+
+test("account usage follows the authorized source snapshot and exposes no raw header or URL", async (t) => {
+  const f = await circleFixture(t);
+  const response = await requestAfterSourceInterval(f, "/sources", "alice", "POST", {
+    ...input,
+    sharing: { visibility: "circle", groups: [], excluded_member_ids: [] },
+  });
+  assert.equal(response.status, 201);
+  const source = sourceSchema.parse(await response.json());
+  const fetcher = new SourceFetcher(f.env, async () => new Response(yaml + "\nproxy-groups:\n - name: AI\n   proxies: [Node]\n", {
+    headers: { "Subscription-Userinfo": "upload=42; download=123; total=9000; expire=1800000000; other=private-canary" },
+  }));
+  await runSyncAfterInterval(f.env, source.remote!.sync!.id, fetcher);
+  for (const who of ["alice", "bob"]) {
+    const r = await requestAfterSourceInterval(f, `/sources/${source.id}`, who);
+    const text = await r.text();
+    assert(!text.includes("private-canary"));
+    assert(!text.includes(input.url));
+    const readSource = sourceSchema.parse(JSON.parse(text));
+    assert.deepEqual(readSource.nodes[0]?.upstream_groups, ["AI"]);
+    assert.deepEqual(readSource.remote?.usage, {
+      upload: 42, download: 123, total: 9000, expire: 1800000000,
+    });
+  }
 });

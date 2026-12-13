@@ -49,11 +49,7 @@ export async function manyGroupShares(
           sharing: {
             visibility: "groups",
             groups: [
-              {
-                id: group.id,
-                revision: 2,
-                member_ids: [f.ids.owner, f.ids.bob],
-              },
+              { id: group.id },
             ],
             excluded_member_ids: [],
           },

@@ -28,6 +28,8 @@ import {
 } from "@palsproxy/contracts";
 import type { AppEnv } from "./types.ts";
 import { systemRoutes } from "./routes/system.ts";
+import { SubscriptionPreviewFormatError } from "./services/subscription-errors.ts";
+import { UpstreamHttpError } from "./adapters/source-fetch.ts";
 import { AppError, usageConstraintError, governanceConstraintError } from "./services/errors.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { circleRoutes } from "./routes/circle.ts";
@@ -120,8 +122,12 @@ app.onError((originalError, c) => {
         message: known ? error.message : "请求未完成，请稍后重试。",
         retryable: known ? error.retryable : true,
         ...(known && error.fields?.length ? { fields: error.fields } : {}),
+        ...(error instanceof SubscriptionPreviewFormatError ? { incompatible: error.incompatible } : {}),
+        ...(error instanceof UpstreamHttpError ? { upstream_status: error.upstreamStatus } : {}),
         next_action:
-          known && error.status < 500
+          error instanceof UpstreamHttpError
+            ? (error.retryable ? "请稍后重试上游下载。" : "请向服务商核对订阅地址与服务器下载权限。")
+            : known && error.status < 500
             ? "检查请求或实例状态。"
             : "检查部署配置后重试。",
       },

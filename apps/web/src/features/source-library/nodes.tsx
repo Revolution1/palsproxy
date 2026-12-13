@@ -1,5 +1,6 @@
 import { sourceProtocolLabels } from "../../lib/protocols";
 import { NodeLabels } from "../../components/node-labels";
+import { UpstreamNodeDetails } from "./upstream-node-details";
 import { NodeMetadataEditor } from "./node-metadata";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -138,6 +139,7 @@ export function SourceNodes({
               <TableCell>
                 <strong>{node.name}</strong>
                 <NodeLabels metadata={node.metadata} />
+                <UpstreamNodeDetails node={node} />
               </TableCell>
               <TableCell>
                 {sourceProtocolLabels[node.protocol]}
@@ -579,7 +581,7 @@ function NodeImpactReview({
               if (data) void confirm(data).catch(() => {});
             }}
           >
-            {t(pending ? "common.working" : "interaction.confirm")}
+            {pending ? t("common.working") : t(deleting ? "sourceNodes.delete" : "sourceNodes.saveNode")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

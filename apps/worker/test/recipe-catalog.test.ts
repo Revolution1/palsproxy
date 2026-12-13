@@ -114,53 +114,9 @@ test("asset version and dependency catalog shares live authorization and counts 
   for (const who of ["bob", "owner"])
     for (const path of [versions, dependencies])
       assert.equal((await f.request(path, who)).status, 404);
-  const key = await f.createKey("alice", ["recipes:read"], {
-    ...f.policy,
-    recipes: { existing_ids: [asset.id], allow_create: false },
-    subscriptions: { existing_ids: [a.id], allow_create: false },
-  });
-  assert(
-    recipeVersionsSchema
-      .parse(await (await f.request(versions, key.token)).json())
-      .items.every((v) => v.subscription_count === null),
-  );
-  assert.equal((await f.request(dependencies, key.token)).status, 403);
-  await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind(JSON.stringify(["recipes:read", "subscriptions:read"]), key.key.id)
-    .run();
-  assert.deepEqual(
-    recipeVersionsSchema
-      .parse(await (await f.request(versions, key.token)).json())
-      .items.map((v) => v.subscription_count),
-    [0, 1],
-  );
-  assert.deepEqual(
-    recipeDependenciesSchema
-      .parse(await (await f.request(dependencies, key.token)).json())
-      .items.map((s) => s.id),
-    [a.id],
-  );
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
-  assert.equal(
-    recipeDependenciesSchema.parse(
-      await (await f.request(dependencies, key.token)).json(),
-    ).items.length,
-    0,
-  );
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.recipes.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
-  assert.equal((await f.request(versions, key.token)).status, 404);
-  assert.equal((await f.request(dependencies, key.token)).status, 404);
+  const key = await f.createKey("alice");
+  assert.deepEqual(await (await f.request(versions, key.token)).json(), catalog);
+  assert.deepEqual(await (await f.request(dependencies, key.token)).json(), all);
   for (const path of [
     versions + "?cursor=bad",
     dependencies + "?cursor=bad",

@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "@bufbuild/protobuf": "2.11.0",
+    "ipaddr.js": "^2.5.0",
     "zod": "^4.6.7"
   }
 }

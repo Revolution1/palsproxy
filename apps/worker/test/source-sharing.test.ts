@@ -1,4 +1,6 @@
 import test from "node:test";
+import { readFile } from "node:fs/promises";
+import { migrationStatements } from "./fixtures/migration-statements.ts";
 import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
 import {
@@ -185,7 +187,7 @@ test("membership or policy changes invalidate previews and source+policy changes
     .run();
   assert.equal((await save(f, fresh)).status, 409);
 });
-test("stale group approvals do not approve newcomers; removal narrows immediately and explicit exclusions override rejoin", async (t) => {
+test("an empty shared group follows its live roster, exclusions override rejoin, and private scope revokes access", async (t) => {
   const f = await circleFixture(t),
     s = await source(f);
   const created = await f.request("/groups", "owner", "POST", {
@@ -202,67 +204,42 @@ test("stale group approvals do not approve newcomers; removal narrows immediatel
     );
     assert.equal(r.status, 200, await r.clone().text());
   };
-  await members(1, [f.ids.bob]);
-  const initial = {
+  const sharing = {
     visibility: "groups" as const,
-    excluded_member_ids: [],
-    groups: [{ id: g.id, revision: 2, member_ids: [f.ids.bob] }],
+    excluded_member_ids: [] as string[],
+    groups: [{ id: g.id }],
   };
-  assert.equal(
-    (
-      await save(
-        f,
-        await preview(f, s.id, { sharing: initial, distribution: null }),
-      )
-    ).status,
-    200,
-  );
-  await members(2, [f.ids.bob, f.ids.admin]);
-  const noExpansion = await preview(f, s.id, {
-    sharing: initial,
-    distribution: null,
-  });
-  assert.equal(noExpansion.after_count, 1);
-  assert.equal(noExpansion.sharing_adjusted, true);
-  assert.equal((await save(f, noExpansion)).status, 200);
-  assert.equal((await f.request(`/sources/${s.id}`, "admin")).status, 404);
-  await members(3, [f.ids.admin]);
-  assert.equal((await f.request(`/sources/${s.id}`, "bob")).status, 404);
-  await members(4, [f.ids.bob, f.ids.admin]);
-  assert.equal((await f.request(`/sources/${s.id}`, "bob")).status, 200);
-  const rejoin = await preview(f, s.id, {
-    sharing: noExpansion.proposal.sharing,
-    distribution: null,
-  });
-  assert.equal(rejoin.after_count, 1);
-  assert.deepEqual(rejoin.proposal.sharing.groups[0].member_ids, [f.ids.bob]);
-  assert.equal((await save(f, rejoin)).status, 200);
-  const excluded = await preview(f, s.id, {
-    sharing: { ...rejoin.proposal.sharing, excluded_member_ids: [f.ids.bob] },
-    distribution: null,
-  });
-  assert.equal(excluded.removed_count, 1);
-  assert.equal((await save(f, excluded)).status, 200);
-  assert.equal((await f.request(`/sources/${s.id}`, "bob")).status, 404);
-  const approved = await preview(f, s.id, {
-    sharing: {
-      ...initial,
-      groups: [{ id: g.id, revision: 5, member_ids: [f.ids.bob, f.ids.admin] }],
-    },
-    distribution: null,
-  });
-  assert.equal(approved.added_count, 2);
-  assert.equal((await save(f, approved)).status, 200);
-  assert.equal((await f.request(`/sources/${s.id}`, "bob")).status, 200);
+  const write = async (value: SourceSharingProposal["sharing"], revision: number) => {
+    const response = await f.request(
+      `/sources/${s.id}/sharing`,
+      "alice",
+      "PUT",
+      { sharing: value, distribution: null },
+      { "If-Match": `"${revision}"` },
+    );
+    assert.equal(response.status, 200, await response.clone().text());
+  };
+  const visible = async (who: "bob" | "admin") =>
+    (await f.request(`/sources/${s.id}`, who)).status;
+  await write(sharing, 1);
+  assert.equal(await visible("bob"), 404);
+  await members(1, [f.ids.bob, f.ids.admin]);
+  assert.equal(await visible("bob"), 200);
+  assert.equal(await visible("admin"), 200);
+  await members(2, [f.ids.admin]);
+  assert.equal(await visible("bob"), 404);
+  await write({ ...sharing, excluded_member_ids: [f.ids.bob] }, 2);
+  await members(3, [f.ids.bob, f.ids.admin]);
+  assert.equal(await visible("bob"), 404);
+  assert.equal(await visible("admin"), 200);
+  await write(privateSharing, 3);
+  assert.equal(await visible("admin"), 404);
 });
-test("keys must cover every policy-bound source and recheck fresh scopes in the final transaction", async (t) => {
+test("member keys can change owned policy-bound sources and recheck credentials in the final transaction", async (t) => {
   const f = await circleFixture(t),
     s = await source(f),
     sibling = await source(f);
-  const k = await f.createKey("alice", ["sources:share", "sources:policy"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const k = await f.createKey("alice");
   const group = await (
     await f.request(`/sources/${s.id}/distribution`, "alice")
   ).json();
@@ -282,7 +259,7 @@ test("keys must cover every policy-bound source and recheck fresh scopes in the 
         input,
       )
     ).status,
-    403,
+    200,
   );
   const p = await preview(
     f,
@@ -296,21 +273,15 @@ test("keys must cover every policy-bound source and recheck fresh scopes in the 
     role: "member",
     hash: await digest(k.token),
     key_id: k.key.id,
-    scopes: ["sources:share", "sources:policy"],
+
     created_at: 0,
-    policy: {
-      ...f.policy,
-      sources: { existing_ids: [s.id], allow_create: false },
-      subscriptions: { existing_ids: [], allow_create: false },
-      machines: { existing_ids: [], allow_create: false },
-      recipes: { existing_ids: [], allow_create: false },
-    },
+
   };
   const service = new SourceSharingService(f.env, principal),
     original = service.repo.save.bind(service.repo);
   service.repo.save = async (...args) => {
     await f.db
-      .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+      .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
       .bind(k.key.id)
       .run();
     return original(...args);
@@ -324,7 +295,7 @@ test("keys must cover every policy-bound source and recheck fresh scopes in the 
   );
   assert.ok(sibling.id !== s.id);
 });
-test("sharing previews retain empty approved groups and never substitute an unapproved current member", async (t) => {
+test("sharing previews account for member status and the current group roster", async (t) => {
   const f = await circleFixture(t),
     s = await source(f);
   const g = await (
@@ -340,7 +311,7 @@ test("sharing previews retain empty approved groups and never substitute an unap
   const input = {
     sharing: {
       visibility: "groups" as const,
-      groups: [{ id: g.id, revision: 2, member_ids: [f.ids.bob] }],
+      groups: [{ id: g.id }],
       excluded_member_ids: [],
     },
     distribution: null,
@@ -353,8 +324,7 @@ test("sharing previews retain empty approved groups and never substitute an unap
     .run();
   const suspended = await preview(f, s.id, input);
   assert.equal(suspended.after_count, 0);
-  assert.equal(suspended.sharing_adjusted, true);
-  assert.deepEqual(suspended.proposal.sharing.groups[0].member_ids, []);
+  assert.deepEqual(suspended.proposal.sharing.groups, [{ id: g.id }]);
   await f.db
     .prepare("UPDATE members SET status='active' WHERE id=?")
     .bind(f.ids.bob)
@@ -367,18 +337,39 @@ test("sharing previews retain empty approved groups and never substitute an unap
     { "If-Match": '"2"' },
   );
   const p = await preview(f, s.id, input);
-  assert.equal(p.after_count, 0);
-  assert.deepEqual(p.proposal.sharing.groups[0].member_ids, []);
+  assert.equal(p.after_count, 1);
+  assert.deepEqual(p.proposal.sharing.groups, [{ id: g.id }]);
   assert.equal((await save(f, p)).status, 200);
-  assert.equal((await f.request(`/sources/${s.id}`, "admin")).status, 404);
+  assert.equal((await f.request(`/sources/${s.id}`, "admin")).status, 200);
 });
-test("policy writes and usage reads reject cached key principals after current scope or resource removal", async (t) => {
+test("0141 preserves source and group revisions, exclusions and the live audience when removing historical grants", async (t) => {
+  const f = await circleFixture(t, { migrationsThrough: "0140_member_key_permissions.sql" });
+  const s = await source(f);
+  const group = await (await f.request("/groups", "owner", "POST", { name: "Current members" })).json();
+  await f.request("/groups/" + group.id + "/members", "owner", "PUT", { member_ids: [f.ids.bob, f.ids.admin] }, { "If-Match": '"1"' });
+  const legacy = {
+    visibility: "groups",
+    groups: [{ id: group.id, revision: 1, member_ids: [f.ids.admin] }],
+    excluded_member_ids: [f.ids.admin],
+  };
+  await f.db.prepare("UPDATE sources SET sharing=?,visibility='groups',revision=7 WHERE id=?")
+    .bind(JSON.stringify(legacy), s.id).run();
+  await f.db.prepare("INSERT INTO source_group_grants VALUES(?,?,?)").bind(s.id, group.id, f.ids.admin).run();
+  const sql = await readFile(new URL("../../../packages/database/migrations/0141_dynamic_sharing_groups.sql", import.meta.url), "utf8");
+  await f.db.batch(migrationStatements(sql).map(statement => f.db.prepare(statement)));
+  const current = await (await f.request("/sources/" + s.id, "alice")).json();
+  assert.equal(current.revision, 7);
+  assert.deepEqual(current.sharing, { ...legacy, groups: [{ id: group.id }] });
+  assert.equal(await f.db.prepare("SELECT revision FROM member_groups WHERE id=?").bind(group.id).first("revision"), 2);
+  assert.equal((await f.request("/sources/" + s.id, "bob")).status, 200);
+  assert.equal((await f.request("/sources/" + s.id, "admin")).status, 404);
+  assert.equal(await f.db.prepare("SELECT name FROM sqlite_master WHERE name='source_group_grants'").first(), null);
+});
+test("policy writes and usage reads reject cached principals after key revocation", async (t) => {
   const f = await circleFixture(t),
     s = await source(f);
   const k = await f.createKey(
     "alice",
-    ["sources:read", "sources:policy", "sharing:usage:read"],
-    { ...f.policy, sources: { existing_ids: [s.id], allow_create: false } },
   );
   const p: Principal = {
     id: f.ids.alice,
@@ -387,21 +378,15 @@ test("policy writes and usage reads reject cached key principals after current s
     key_id: k.key.id,
     hash: await digest(k.token),
     created_at: 0,
-    scopes: ["sources:read", "sources:policy", "sharing:usage:read"],
-    policy: {
-      ...f.policy,
-      sources: { existing_ids: [s.id], allow_create: false },
-      subscriptions: { existing_ids: [], allow_create: false },
-      machines: { existing_ids: [], allow_create: false },
-      recipes: { existing_ids: [], allow_create: false },
-    },
+
+
   };
   const policy = new DistributionService(f.env, p),
     original = policy.repo.set.bind(policy.repo);
   policy.repo.set = async (...args) => {
     await f.db
       .prepare(
-        'UPDATE api_keys SET scopes=\'["sources:read","sharing:usage:read"]\' WHERE id=?',
+        "UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?",
       )
       .bind(k.key.id)
       .run();
@@ -421,7 +406,7 @@ test("policy writes and usage reads reject cached key principals after current s
   );
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.sources.existing_ids',json('[]')) WHERE id=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?",
     )
     .bind(k.key.id)
     .run();
@@ -429,13 +414,10 @@ test("policy writes and usage reads reject cached key principals after current s
     code: "not_found",
   });
 });
-test("discovered sharing operations let a minimally scoped key preview and commit the same atomic settings", async (t) => {
+test("discovered sharing operations let a member key preview and commit the same atomic settings", async (t) => {
   const f = await circleFixture(t),
     s = await source(f);
-  const key = await f.createKey("alice", ["sources:share", "sources:policy"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const caps = await (await f.request("/capabilities", "none")).json();
   for (const id of ["previewSourceSharing", "saveSourceSharing"])
     assert.ok(caps.operations.some((op: { id: string }) => op.id === id));
@@ -443,7 +425,7 @@ test("discovered sharing operations let a minimally scoped key preview and commi
     put: { parameters: { name: string }[]; "x-required-scope": string };
   };
   assert.ok(path.put.parameters.some((p) => p.name === "If-Match"));
-  assert.equal(path.put["x-required-scope"], "sources:share");
+  assert.equal(path.put["x-required-scope"], undefined);
   const policy = await (
     await f.request(`/sources/${s.id}/distribution`, "alice")
   ).json();
@@ -466,5 +448,5 @@ test("discovered sharing operations let a minimally scoped key preview and commi
       .enabled,
     true,
   );
-  assert.equal((await f.request(`/sources/${s.id}`, key.token)).status, 403);
+  assert.equal((await f.request(`/sources/${s.id}`, key.token)).status, 200);
 });

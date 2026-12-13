@@ -1,7 +1,6 @@
 import {PgCertificateTasks} from "../repositories/postgres/certificate-tasks.ts";
 import {siteDNSConfig} from '../domain/site-dns.ts';
 import {certificateTaskJoins,certificateTaskLive,certificateResourceAuthority} from '../repositories/certificate-task-access.ts';
-import {machineDNSAccess} from '../repositories/machine-dns-access.ts';
 import type {CertificateActor} from '../domain/certificate-workflow.ts';
 import type {Bindings} from '../types.ts';
 import {CircleRepository} from '../repositories/circle.ts';
@@ -27,7 +26,7 @@ export async function certificateDNSGrant(env:Bindings,p:CertificateActor,id:str
   const owner=p.kind==='certificate_workflow'?p.owner_id:p.id;
   const rows=await siteRepo.db.batch([
    ...(p.kind==='certificate_workflow'?workflowGuard(siteRepo,p,p.request_id):siteRepo.principalGuard(p)),
-   siteRepo.statement(`SELECT sd.name,sd.zone_id,sd.zone_name,sd.instance_id ${certificateTaskJoins} JOIN site_node_dns sd ON sd.node_id=c.node_id AND sd.binding_id=d.id WHERE d.id=? AND d.revision=? AND c.connection_revision=d.revision AND c.owner_id=? AND d.site_node_id=c.node_id AND ${p.kind==='certificate_workflow' && p.cleanup_only?certificateResourceAuthority:certificateTaskLive} ${p.kind==='certificate_workflow'?'AND c.id=?':machineDNSAccess(p,true)}`,id,revision,owner,...(p.kind==='certificate_workflow'?[p.request_id]:p.kind==='key'?[p.hash]:[]))
+   siteRepo.statement(`SELECT sd.name,sd.zone_id,sd.zone_name,sd.instance_id ${certificateTaskJoins} JOIN site_node_dns sd ON sd.node_id=c.node_id AND sd.binding_id=d.id WHERE d.id=? AND d.revision=? AND c.connection_revision=d.revision AND c.owner_id=? AND d.site_node_id=c.node_id AND ${p.kind==='certificate_workflow' && p.cleanup_only?certificateResourceAuthority:certificateTaskLive} ${p.kind==='certificate_workflow'?'AND c.id=?':''}`,id,revision,owner,...(p.kind==='certificate_workflow'?[p.request_id]:[]))
   ]);
   const row=rows.at(-1)!.results[0] as {name:string;zone_id:string;zone_name:string;instance_id:string}|undefined;
   if(!row || row.instance_id!==config.instance || row.zone_id!==config.zone_id || row.zone_name!==config.zone_name)throw new AppError('revision_conflict',409,'站点证书授权已变化。');

@@ -1,0 +1,7 @@
+{
+  "copyMatchesAuthorizedLink": true,
+  "clipboard": "isolated writeText spy; OS clipboard untouched",
+  "qrRendered": true,
+  "qrPayloadSource": "link-controls authorized URL -> LinkQR value=url; source inspected, camera decoding not tested",
+  "closedDisclosureHidden": true
+}

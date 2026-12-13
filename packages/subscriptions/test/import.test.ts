@@ -107,3 +107,97 @@ test("specified input formats do not fall back while auto-detection retains its 
     code: "source_invalid_content",
   });
 });
+
+test("Clash import keeps local group membership and resolves nesting conservatively", () => {
+  const result = parseSubscription(`
+proxies:
+  - name: Fixture
+    type: ss
+    server: example.invalid
+    port: 443
+    cipher: aes-128-gcm
+    password: synthetic
+proxy-groups:
+  - {name: Local, proxies: [Fixture]}
+  - {name: AI, proxies: [Local, DIRECT]}
+  - {name: Missing, proxies: [Fixture, Unknown]}
+  - {name: Provider, proxies: [Fixture], use: [Remote]}
+  - {name: Cycle1, proxies: [Cycle2]}
+  - {name: Cycle2, proxies: [Cycle1, Fixture]}
+rules:
+  - DOMAIN,AI.EXAMPLE,AI
+  - DOMAIN-SUFFIX,blocked.example,REJECT
+  - DOMAIN,sub.blocked.example,AI
+  - DOMAIN,blocked.example,AI
+  - DOMAIN,other.example,AI
+  - DOMAIN,rejected.example,REJECT
+  - DOMAIN,rejected.example,AI
+  - DOMAIN,ignored.example,Provider
+  - DOMAIN,not-a-host,AI
+  - RULE-SET,external,REJECT
+  - DOMAIN,uncertain.example,AI
+  - MATCH,Provider
+  - DOMAIN,unreachable.example,AI
+`, "clash");
+  assert.deepEqual(result.upstreamGroups?.get("Fixture"), ["Local", "AI"]);
+  assert.deepEqual(result.upstreamRoutes?.get("Fixture"), [{ hostname: "ai.example", purpose: "ai" }, { hostname: "other.example", purpose: "ai" }]);
+  assert.equal(result.nodes.length, 1);
+});
+
+test("upstream name and type exclusions apply to direct members before expanding nested groups", () => {
+  const names = ["香港 HK", "Japan JP", "Taiwan TW", "Local"];
+  const proxies = names.map((name, i) => i === 2
+    ? { name, type: "ss", server: "example.invalid", port: 8002, cipher: "aes-128-gcm", password: "synthetic" }
+    : { name, type: "http", server: "example.invalid", port: 8000 + i });
+  const groups = [
+    { name: "Region", type: "select", "include-all-proxies": true, filter: "香港|JP|TW", "exclude-filter": "HK", "exclude-type": "SHADOWSOCKS" },
+    { name: "AI", type: "select", proxies: ["Region"] },
+    { name: "游戏", type: "select", proxies: ["Local"], "include-all": true, filter: "TW", "exclude-type": "http" },
+    { name: "Media", type: "select", proxies: ["Region", "Local"], "exclude-type": "Selector" },
+    { name: "ChatGPT", type: "select", proxies: ["Local"], "exclude-filter": "Local", "empty-fallback": "Japan JP" },
+  ];
+  const rules = ["DOMAIN,ai.example,AI", "DOMAIN,game.example,游戏", "DOMAIN,media.example,Media", "MATCH,DIRECT"];
+  const read = (extra = {}) => parseSubscription(JSON.stringify({proxies, "proxy-groups": groups, rules, ...extra}), "clash");
+  const source = read();
+  assert.deepEqual(names.map(name => source.upstreamRoutes?.get(name)?.map(route => route.hostname) ?? []),
+    [[], ["ai.example"], ["game.example"], ["media.example"]]);
+  assert.ok(source.upstreamGroups?.get("Japan JP")?.includes("ChatGPT"));
+  assert.equal(read({ "proxy-providers": { remote: {type:"http"} } }).upstreamRoutes?.has("Taiwan TW"), false);
+});
+
+test("unresolved or ambiguous upstream memberships cannot introduce claims through parent groups", () => {
+  const proxy = { name: "Node", type: "http", server: "example.invalid", port: 80 };
+  const local = {name: "Pool", type: "select", proxies: ["Node"]};
+  for (const definitions of [
+    [{ ...local, "exclude-filter": "(?i)^hk" }],
+    [local, { ...local, use: ["remote"] }],
+    [{ ...local, use: ["remote"] }, local],
+    [{ ...local, type: "relay" }],
+  ]) {
+    const result = parseSubscription(JSON.stringify({ proxies: [proxy], "proxy-groups": [
+      ...definitions, { name: "AI", type: "select", proxies: ["Pool", "Node"] },
+    ], rules: ["DOMAIN,ai.example,AI"] }), "clash");
+    assert.equal(result.nodes.length, 1);
+    assert.equal(result.upstreamRoutes, undefined);
+    assert.equal(result.upstreamGroups, undefined);
+  }
+});
+
+test("domain suggestions use complete group memberships even after the node label limit", () => {
+  const names = ["JP", "US", "HK"];
+  const localGroups = Array.from({length: 16}, (_, i) => ({
+    name: "Local " + i, type: "select", proxies: ["JP"],
+  }));
+  const groups = [...localGroups,
+    { name: "AI", type: "select", proxies: ["JP", "US"] },
+    { name: "ChatGPT", type: "select", proxies: ["HK"] },
+  ];
+  const result = parseSubscription(JSON.stringify({
+    proxies: names.map((name, i) => ({ name, type: "http", server: "example.invalid", port: 8000 + i })),
+    "proxy-groups": groups,
+    rules: ["DOMAIN,ai.example,AI", "DOMAIN,hk.example,ChatGPT", "MATCH,DIRECT"],
+  }), "clash");
+  assert.deepEqual(result.upstreamGroups?.get("JP"), localGroups.map(group => group.name));
+  assert.deepEqual(names.map(name => result.upstreamRoutes?.get(name)?.map(route => route.hostname)),
+    [["ai.example"], ["ai.example"], ["hk.example"]]);
+});

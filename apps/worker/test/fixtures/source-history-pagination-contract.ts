@@ -90,12 +90,8 @@ export async function sourceHistoryPaginationContract(
   );
   const input = keyCreateSchema.parse({
     name: "History reader",
-    scopes: ["sources:read"],
-    resource_policy: {
-      sources: { existing_ids: [source.id], allow_create: false },
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [] },
-    },
+
+
     expires_in_days: 1,
   });
   const credentials = new CredentialService(env, p),
@@ -105,8 +101,8 @@ export async function sourceHistoryPaginationContract(
     kind: "key",
     key_id: credential.key.id,
     hash: await digest(credential.token),
-    scopes: input.scopes,
-    policy: input.resource_policy,
+
+
   });
   assert.equal((await reader.history(source.id)).items.length, 50);
   await credentials.revokeKey(credential.key.id);

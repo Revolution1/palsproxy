@@ -87,7 +87,7 @@ test("named links are managed independently through the real overview in both la
     const confirm = page.getByRole("alertdialog");
     await activateWithKeyboard(
       confirm.getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Disable link" : "停用链接",
         exact: true,
       }),
     );
@@ -180,7 +180,7 @@ test("named links are managed independently through the real overview in both la
     );
     await activateWithKeyboard(
       confirm.getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Enable link" : "启用链接",
         exact: true,
       }),
     );
@@ -200,7 +200,7 @@ test("named links are managed independently through the real overview in both la
     );
     await activateWithKeyboard(
       confirm.getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Reset link" : "重置链接",
         exact: true,
       }),
     );

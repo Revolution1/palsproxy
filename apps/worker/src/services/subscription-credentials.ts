@@ -34,6 +34,8 @@ export async function readSubscriptionToken(
   linkId: string,
   row: { token_hash: string; sealed_token: string },
 ) {
+  if (row.sealed_token === "")
+    throw new AppError("subscription_link_reset_required", 409, "此链接已撤销，请重置后使用。");
   const token = await unseal(
     env.DATA_ENCRYPTION_KEY,
     row.sealed_token,

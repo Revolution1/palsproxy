@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
@@ -45,7 +46,8 @@ export function MonitoringRangeControls({
         </SelectContent>
       </Select>
       <Button variant="outline" disabled={busy} onClick={range.refresh}>
-        {t("machines.refresh")}
+        <RefreshCw aria-hidden />
+        {t("machineTraffic.refreshChart")}
       </Button>
     </div>
   );

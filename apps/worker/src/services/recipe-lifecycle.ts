@@ -27,7 +27,7 @@ export class RecipeLifecycleService {
   }
   async preview(id: string, version?: number) {
     return recipeDeletionSchema.parse(
-      await this.repo.deletion(this.p, id, "recipes:read", version),
+      await this.repo.deletion(this.p, id, version),
     );
   }
   async removeVersion(
@@ -47,7 +47,6 @@ export class RecipeLifecycleService {
         const state = await this.repo.deletion(
           this.p,
           id,
-          "recipes:write",
           version,
         );
         if (
@@ -79,7 +78,7 @@ export class RecipeLifecycleService {
       key,
       { revision },
       async (prepare) => {
-        const state = await this.repo.deletion(this.p, id, "recipes:write");
+        const state = await this.repo.deletion(this.p, id);
         if (state.revision !== revision || !state.can_delete)
           throw new AppError(
             "revision_conflict",

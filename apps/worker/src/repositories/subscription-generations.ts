@@ -47,7 +47,6 @@ export class SubscriptionGenerationRepository extends SubscriptionRepository {
   async read(p: Principal, id: string, revision: number, cursor: string) {
     const result = await this.db.batch([
       ...this.principalGuard(p),
-      ...this.keyGuard(p, "subscriptions:read", id),
       ...this.subscriptionGuard(p.id, id, revision),
       this.statement(
         "SELECT status,checked_revision,checked_at,last_success_at,lease_until,lease_revision,requested_at,requested_revision FROM subscription_generation_state WHERE subscription_id=?",
@@ -88,7 +87,6 @@ export class SubscriptionGenerationRepository extends SubscriptionRepository {
       "subscription.generation_requested",
       id,
       [
-        ...this.keyGuard(p, "subscriptions:write", id),
         ...this.subscriptionGuard(p.id, id, revision),
         this.statement(
           "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM subscriptions WHERE id=? AND owner_id=? AND status='active') THEN 1 ELSE 0 END",
@@ -119,16 +117,17 @@ export class SubscriptionGenerationRepository extends SubscriptionRepository {
       "INSERT OR IGNORE INTO subscription_generation_state(subscription_id) SELECT s.id FROM subscriptions s JOIN members m ON m.id=s.owner_id WHERE s.status='active' AND m.status='active' AND NOT EXISTS(SELECT 1 FROM subscription_generation_state g WHERE g.subscription_id=s.id) ORDER BY s.id LIMIT 100",
     ).run();
   }
-  async claim(limit = 5, requestedId?: string): Promise<GenerationPrincipal[]> {
+  async claim(limit = 5, requestedId?: string, requestedOnly = false): Promise<GenerationPrincipal[]> {
     if (!Number.isInteger(limit) || limit < 1 || limit > 5)
       throw new AppError("invalid_input", 400, "任务数量无效。");
     const now = nowSeconds();
     const rows = await this.statement(
-      "SELECT s.id,s.owner_id,s.revision,m.role FROM subscription_generation_state g JOIN subscriptions s ON s.id=g.subscription_id JOIN members m ON m.id=s.owner_id WHERE g.due_at<=? AND g.lease_until<=? AND s.status='active' AND m.status='active' AND (? IS NULL OR (s.id=? AND g.requested_at IS NOT NULL AND g.requested_revision=s.revision)) ORDER BY g.due_at,s.id LIMIT ?",
+      "SELECT s.id,s.owner_id,s.revision,m.role FROM subscription_generation_state g JOIN subscriptions s ON s.id=g.subscription_id JOIN members m ON m.id=s.owner_id WHERE g.due_at<=? AND g.lease_until<=? AND s.status='active' AND m.status='active' AND (? IS NULL OR s.id=?) AND (?=0 OR (g.requested_at IS NOT NULL AND g.requested_revision=s.revision)) ORDER BY g.due_at,s.id LIMIT ?",
       now,
       now,
       requestedId ?? null,
       requestedId ?? null,
+      requestedOnly || requestedId !== undefined ? 1 : 0,
       limit,
     ).all<{
       id: string;
@@ -145,6 +144,7 @@ export class SubscriptionGenerationRepository extends SubscriptionRepository {
         this.statement(
           `UPDATE subscription_generation_state SET lease_token=?,lease_revision=?,lease_until=?
            WHERE subscription_id=? AND due_at<=? AND lease_until<=?
+           AND (?=0 OR (requested_at IS NOT NULL AND requested_revision=?))
            AND EXISTS(SELECT 1 FROM subscriptions s JOIN members m ON m.id=s.owner_id WHERE s.id=subscription_id AND s.revision=? AND s.status='active' AND m.status='active')
            AND (SELECT COUNT(*) FROM subscription_generation_state WHERE lease_until>?)<(SELECT concurrent_builds FROM usage_policy WHERE id=1)
            AND COALESCE((SELECT admitted FROM usage_daily WHERE day=CAST(unixepoch()/86400 AS INTEGER) AND metric='builds'),0)<(SELECT daily_builds FROM usage_policy WHERE id=1)
@@ -155,6 +155,8 @@ export class SubscriptionGenerationRepository extends SubscriptionRepository {
           row.id,
           now,
           now,
+          requestedOnly || requestedId !== undefined ? 1 : 0,
+          row.revision,
           row.revision,
           now,
         ),

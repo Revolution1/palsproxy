@@ -97,7 +97,7 @@ test("Worker routes, D1 and native fetch with synthetic upstream complete one im
       await (await requestAfterSourceInterval(f, "/sources/" + s.id, "alice")).json(),
     );
     assert.equal(current.snapshot_id, good.snapshot_id);
-    assert.equal(current.remote?.last_error, code);
+    assert.equal(current.remote?.last_error, path === "broken" ? "source_http_503" : code);
     assert.equal(current.revision, 3);
   }
 });

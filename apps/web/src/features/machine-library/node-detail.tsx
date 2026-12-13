@@ -5,12 +5,12 @@ import { NodeConnection } from "./node-connection";
 import {NodeHealth} from "./node-health";
 import { NodeStateBadge, NodeStateDialog } from "./node-state";
 import { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { machineSchema, nodeDetailSchema } from "@palsproxy/contracts";
 import { ResourcePage } from "../../components/resource-page";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { Archive, ArrowRight, Pause, Pencil, Play, RefreshCw, UsersRound } from "lucide-react";
 import {
   Tabs,
   TabsList,
@@ -24,9 +24,11 @@ import { NodeEditor, NodeArchive } from "./node-forms";
 import { MachineUsage } from "./usage";
 import { MachinePresence } from "./presence";
 import { TrafficWindow } from "./traffic";
-import { machineSetupState } from "./setup-model";
+import { machineControlAttention } from "./attention-model";
 import { useMachineClock } from "./clock";
-const tabs = ["overview", "usage", "connection", "events"];
+import { machineTabIcons } from "./navigation";
+
+const tabs = ["overview", "usage", "connection", "events"] as const;
 export default function NodeDetail() {
   const { id = "", nodeId = "" } = useParams(),
     { t, i18n } = useTranslation();
@@ -53,7 +55,7 @@ export default function NodeDetail() {
   const requested = search.get("tab"),
     tab = ["settings", "domains"].includes(requested ?? "")
       ? "connection"
-      : tabs.includes(requested ?? "")
+      : tabs.some((value) => value === requested)
         ? requested!
         : "overview";
   const [action, setAction] = useState<{
@@ -68,6 +70,8 @@ export default function NodeDetail() {
         ? "&node_status=archived" : "");
   const denied = queryAccessDenied(machine) || queryAccessDenied(nodes);
   const valid = machine.data && nodes.data && !denied;
+  const currentMachine = valid ? { ...machine.data, desired_revision: nodes.data!.desired_revision } : null;
+  const nextAction = currentMachine && machineControlAttention(currentMachine, now);
   useEffect(() => { setAction(null); }, [denied, id, nodeId]);
   const number = new Intl.NumberFormat(i18n.language);
   return (
@@ -101,6 +105,7 @@ export default function NodeDetail() {
                     void nodes.refetch();
                   }}
                 >
+                  <RefreshCw aria-hidden />
                   {t("machines.refresh")}
                 </Button>
                 {!node.archived_at && !nodes.isError && !machine.isError && (
@@ -115,6 +120,7 @@ export default function NodeDetail() {
                         setAction({ kind: "edit", snapshot: nodes.data!, node })
                       }
                     >
+                      <Pencil aria-hidden />
                       {t("nodes.edit")}
                     </Button>
                     <Button
@@ -128,6 +134,7 @@ export default function NodeDetail() {
                         })
                       }
                     >
+                      <Archive aria-hidden />
                       {t("nodes.archive")}
                     </Button>
                     <Button
@@ -145,6 +152,7 @@ export default function NodeDetail() {
                         })
                       }
                     >
+                      {node.paused ? <Play aria-hidden /> : <Pause aria-hidden className="text-warning" />}
                       {t(node.paused ? "nodeState.resume" : "nodeState.pause")}
                     </Button>
                   </>
@@ -160,58 +168,58 @@ export default function NodeDetail() {
                 className="min-w-0"
               >
                 <TabsList variant="line">
-                  {tabs.map((value) => (
-                    <TabsTrigger key={value} value={value}>
-                      {t(value === "connection" && !usesManagedTLS(node.settings) ? "nodes.connectionOnly" : "nodeDetail.tabs." + value)}
-                    </TabsTrigger>
-                  ))}
+                  {tabs.map((value) => {
+                    const Icon = machineTabIcons[value];
+                    return (
+                      <TabsTrigger key={value} value={value}>
+                        <Icon aria-hidden />
+                        {t(value === "connection" && !usesManagedTLS(node.settings) ? "nodes.connectionOnly" : "nodeDetail.tabs." + value)}
+                      </TabsTrigger>
+                    );
+                  })}
                 </TabsList>
                 <TabsContent
                   value="overview"
                   className="flex min-w-0 flex-col gap-6"
                 >
-                  {!node.archived_at && (
+                  {!node.archived_at && currentMachine && (
                     <section className="panel flex flex-col gap-4">
-                      <h2>{t("machineDetail.nodeSummary")}</h2>
-                      {!node.archived_at && (
-                        <NodeStateBadge
-                          node={node}
-                          machine={{
-                            ...machine.data,
-                            desired_revision: nodes.data!.desired_revision,
-                          }}
-                          now={now}
-                        />
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <h2>{t("machineDetail.nodeSummary")}</h2>
+                        <NodeStateBadge node={node} machine={currentMachine} now={now} />
+                      </div>
+                      {nextAction && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/20 bg-warning-soft px-4 py-3">
+                          <div className="grid gap-1">
+                            <strong className="text-sm font-medium">{t("nodeDetail.ownerAction")}</strong>
+                            <p className="text-sm">{t("machineAttention.reasons." + nextAction.reason)}</p>
+                          </div>
+                          <Button asChild variant="outline" size="sm">
+                            <Link to={nextAction.path}>
+                              {t("machineAttention.inspect", { name: currentMachine.name })}<ArrowRight aria-hidden />
+                            </Link>
+                          </Button>
+                        </div>
                       )}
-                      {!node.archived_at && (
-                        <>
-                          <p className="text-sm text-muted-foreground">
-                            {t("nodes.versions", {
-                              desired: number.format(
-                                nodes.data!.desired_revision,
-                              ),
-                              applied: machine.data.heartbeat
-                                ? number.format(
-                                    machine.data.heartbeat.applied_revision,
-                                  )
-                                : t("machines.never"),
-                            })}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {t("nodeDetail.appliedHint")}
-                          </p>
-                        </>
-                      )}
-                      {!node.archived_at && (
-                        <p>
-                          {t("nodes.membersCount", {
-                            count: number.format(node.member_ids.length),
-                          })}
-                        </p>
-                      )}
+                      <p className="text-sm tabular-nums">
+                        {t("nodes.versions", {
+                          desired: number.format(currentMachine.desired_revision),
+                          applied: currentMachine.heartbeat
+                            ? number.format(currentMachine.heartbeat.applied_revision) : t("machines.never"),
+                        })}
+                      </p>
+                      <p className="text-sm text-muted-foreground">{t("nodeDetail.appliedHint")}</p>
+                      <div className="flex flex-wrap items-center gap-3 border-t pt-3">
+                        <UsersRound aria-hidden className="size-4 text-info" />
+                        <span className="text-sm">{t("nodes.membersCount", {
+                          count: number.format(node.member_ids.length),
+                        })}</span>
+                        <Link className="inline-flex items-center gap-1 text-sm text-info underline-offset-4 hover:underline" to={"/sources/" + id}>
+                          {t("shell.viewSource")}<ArrowRight aria-hidden className="size-3.5" />
+                        </Link>
+                      </div>
                     </section>
                   )}
-                  
                   {!node.archived_at && <MemberPortStatus node={node}/>}
                   <section className="panel min-w-0">
                     <h2>{t("machineTraffic.title")}</h2>

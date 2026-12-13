@@ -91,7 +91,7 @@ export class InvitationService {
       (this.p.role === "member" && !a.member_invitations)
     )
       throw new AppError("forbidden", 403, "邀请恢复已关闭。");
-    requireFresh(this.p);
+    if (this.p.kind === "session") requireFresh(this.p);
     const row = await invitationStore(this.env, this.p).invitationReceipt(
       this.p,
       id,

@@ -1,7 +1,32 @@
 import { useContext, useEffect, useRef, useState } from "react";
+import {
+  Archive,
+  ChartNoAxesColumn,
+  History,
+  Layers,
+  LayoutDashboard,
+  Link2,
+  Network,
+  Pencil,
+  RefreshCw,
+  UserRound,
+  ChevronDown,
+  NotebookPen,
+  PauseCircle,
+  Power,
+  LockKeyhole,
+  ShieldAlert,
+  UsersRound,
+  Route,
+  Settings2,
+} from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { sourceSchema, okSchema } from "@palsproxy/contracts";
+import {
+  routeDestinationText,
+  sourceSchema,
+  okSchema,
+} from "@palsproxy/contracts";
 import {
   ActorContext,
   useCircleQuery,
@@ -11,6 +36,11 @@ import { QueryView, Feedback, queryAccessDenied } from "../circle/common";
 import { ResourcePage } from "../../components/resource-page";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../../components/ui/collapsible";
 import {
   Tabs,
   TabsList,
@@ -25,16 +55,31 @@ import { SourceLifecycleActions } from "./lifecycle";
 import { SourceImportSettings } from "./import-settings";
 import { SourceEditor, ChangeURL } from "./editor";
 import { SourceSharingSettings } from "./sharing";
+import { UpstreamUsage } from "./upstream-usage";
 import { SourceUsage } from "./usage";
 import { SourceHistory } from "./history";
 import { UseSource } from "./use-source";
 import { formatNumber } from "../../i18n";
+import { ApiError } from "../../lib/api";
+
+const sourceTabs = {
+  overview: LayoutDashboard,
+  nodes: Network,
+  sharing: UsersRound,
+  usage: ChartNoAxesColumn,
+  history: History,
+} as const;
 
 export function SourceDetail({ id, close }: { id: string; close: () => void }) {
   const { t, i18n } = useTranslation(),
     actor = useContext(ActorContext),
     [params, setParams] = useSearchParams();
-  const query = useCircleQuery("/sources/" + id, sourceSchema, "", syncPollInterval),
+  const query = useCircleQuery(
+      "/sources/" + id,
+      sourceSchema,
+      "",
+      syncPollInterval,
+    ),
     s = queryAccessDenied(query) ? undefined : query.data,
     owner = s?.owner_id === actor;
   const [editing, setEditing] = useState(false),
@@ -65,14 +110,19 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
     else if (selected.left < bounds.left)
       viewport.scrollLeft -= bounds.left - selected.left;
   }, [tab, s?.id, owner, editing, i18n.language]);
-  const allowed = [
+  const allowed: (keyof typeof sourceTabs)[] = [
     "overview",
     "nodes",
-    ...(owner ? ["sharing", "usage", "history"] : []),
+    ...(owner ? (["sharing", "usage", "history"] as const) : []),
   ];
   if (editing && s)
     return (
-      <SourceEditor source={s} readReady={!query.isError && !query.isFetching} readFeedback={<QueryView query={query}>{null}</QueryView>} close={() => setEditing(false)} />
+      <SourceEditor
+        source={s}
+        readReady={!query.isError && !query.isFetching}
+        readFeedback={<QueryView query={query}>{null}</QueryView>}
+        close={() => setEditing(false)}
+      />
     );
   return (
     <ResourcePage
@@ -80,35 +130,153 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
       onBack={close}
       title={s?.name ?? t("sources.title")}
       description={t("sourceDetail.hint")}
+      titleMeta={
+        s && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant={
+                s.sharing.visibility === "private" ? "outline" : "purpose"
+              }
+            >
+              {s.sharing.visibility === "private" ? (
+                <LockKeyhole aria-hidden="true" />
+              ) : (
+                <UsersRound aria-hidden="true" />
+              )}
+              {t("sources." + s.sharing.visibility)}
+            </Badge>
+            <Badge
+              variant={
+                s.status === "active" && !s.distribution_paused
+                  ? "info"
+                  : "outline"
+              }
+            >
+              {s.status === "active" ? (
+                <Power aria-hidden="true" />
+              ) : (
+                <Archive aria-hidden="true" />
+              )}
+              {t("sources." + s.status)}
+            </Badge>
+            {s.managed_ready === false && (
+              <Badge variant="warning">
+                {t("sourceLibrary.managedNotReady")}
+              </Badge>
+            )}
+            {s.distribution_paused && (
+              <Badge variant="warning">
+                <PauseCircle aria-hidden="true" />
+                {t("sourceLifecycle.distributionPaused")}
+              </Badge>
+            )}
+            {s.refresh_paused && (
+              <Badge variant="warning">
+                <PauseCircle aria-hidden="true" />
+                {t("sourceLifecycle.refreshPaused")}
+              </Badge>
+            )}
+          </div>
+        )
+      }
+      action={
+        s && (
+          <Button
+            disabled={
+              s.status !== "active" ||
+              s.distribution_paused ||
+              s.managed_ready === false ||
+              !s.nodes.length
+            }
+            onClick={() => setUsing(true)}
+          >
+            <Layers aria-hidden="true" />
+            {t("shell.useSource")}
+          </Button>
+        )
+      }
     >
       <QueryView query={query}>
         {s && (
           <>
-            <div className="flex flex-wrap gap-2 items-center mb-5">
-              <Button
-                disabled={
-                  s.status !== "active" ||
-                  s.distribution_paused ||
-                  !s.nodes.length
-                }
-                onClick={() => setUsing(true)}
+            {(s.status === "archived" ||
+              s.distribution_paused ||
+              s.refresh_paused) && (
+              <p
+                role="status"
+                className="mb-4 flex items-start gap-2 text-sm leading-relaxed"
               >
-                {t("shell.useSource")}
-              </Button>
-              <Badge>{t("sources." + s.sharing.visibility)}</Badge>
-              <Badge variant="outline">{t("sources." + s.status)}</Badge>
-              {s.distribution_paused && (
-                <Badge variant="outline">
-                  {t("sourceLifecycle.distributionPaused")}
+                {s.status === "archived" ? (
+                  <Archive
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                  />
+                ) : (
+                  <PauseCircle
+                    aria-hidden="true"
+                    className="mt-0.5 size-4 shrink-0 text-warning"
+                  />
+                )}
+                {t(
+                  s.status === "archived"
+                    ? "sourceDetail.statusArchived"
+                    : s.distribution_paused
+                      ? "sourceDetail.statusPaused"
+                      : "sourceDetail.statusRefreshPaused",
+                )}
+              </p>
+            )}
+            {s.managed_ready === false && (
+              <div
+                role="status"
+                className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
+              >
+                <p>
+                  {t(
+                    owner
+                      ? "sourceLibrary.managedOwnerHint"
+                      : "sourceLibrary.managedMemberHint",
+                  )}
+                </p>
+                {owner && s.managed_machine_id && (
+                  <Link
+                    className="font-medium text-foreground underline underline-offset-4"
+                    to={`/machines/${s.managed_machine_id}`}
+                  >
+                    {t("sourceLibrary.managedOpenServer")}
+                  </Link>
+                )}
+              </div>
+            )}
+            {owner && s.governance && s.governance.state !== "clear" && (
+              <aside
+                className="mb-5 rounded-lg border bg-muted/30 p-4 space-y-2"
+                role="status"
+              >
+                <Badge
+                  variant={
+                    s.governance.state === "quarantined"
+                      ? "destructive"
+                      : "warning"
+                  }
+                >
+                  <ShieldAlert aria-hidden="true" />
+                  {t("governance.states." + s.governance.state)}
                 </Badge>
-              )}
-              {s.refresh_paused && (
-                <Badge variant="outline">
-                  {t("sourceLifecycle.refreshPaused")}
-                </Badge>
-              )}
-            </div>
-            {owner && s.governance && s.governance.state !== "clear" && <aside className="mb-5 rounded-lg border bg-muted/30 p-4 space-y-2" role="status"><strong>{t("governance.states."+s.governance.state)}</strong><p className="whitespace-pre-wrap break-words">{s.governance.reason}</p><p>{t(s.governance.state === "quarantined" ? "governance.ownerQuarantined" : s.kind === "subscription_url" ? "governance.ownerURLReview" : "governance.ownerReview")}</p></aside>}
+                <p className="whitespace-pre-wrap break-words">
+                  {s.governance.reason}
+                </p>
+                <p>
+                  {t(
+                    s.governance.state === "quarantined"
+                      ? "governance.ownerQuarantined"
+                      : s.kind === "subscription_url"
+                        ? "governance.ownerURLReview"
+                        : "governance.ownerReview",
+                  )}
+                </p>
+              </aside>
+            )}
             <Tabs
               activationMode="manual"
               className="min-w-0 max-w-full"
@@ -123,136 +291,256 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
             >
               <div
                 ref={tabViewport}
-                className="min-w-0 max-w-full overflow-x-auto"
+                className="min-w-0 max-w-full overflow-x-auto border-b"
               >
-                <TabsList className="w-max">
-                  {allowed.map((name) => (
-                    <TabsTrigger key={name} value={name}>
-                      {t("sourceDetail." + name)}
-                    </TabsTrigger>
-                  ))}
+                <TabsList variant="line" className="w-max max-w-none flex-nowrap">
+                  {allowed.map((name) => {
+                    const Icon = sourceTabs[name];
+                    return (
+                      <TabsTrigger key={name} value={name}>
+                        <Icon aria-hidden="true" />
+                        {t("sourceDetail." + name)}
+                      </TabsTrigger>
+                    );
+                  })}
                 </TabsList>
               </div>
-              {!allowed.includes(tab) && (
+              {!allowed.some((value) => value === tab) && (
                 <p role="status" className="py-5">
                   {t("sourceDetail.unavailableTab")}
                 </p>
               )}
-              <TabsContent value="overview" className="grid gap-5 mt-5">
-                <dl className="grid gap-3 rounded-lg border border-border p-4 sm:grid-cols-3 sm:border-0 sm:p-0">
-                  {[
-                    [t("sourceDetail.count"), formatNumber(s.nodes.length)],
+              <TabsContent value="overview" className="grid gap-4">
+                <dl className="grid gap-4 rounded-lg border p-4 sm:grid-cols-3">
+                  {(
                     [
-                      t("sources.kind"),
-                      t(
-                        s.kind === "manual"
-                          ? "sources.manual"
-                          : s.kind === "managed"
-                            ? "sources.managed"
-                            : "sources.fromURL",
-                      ),
-                    ],
-                    [
-                      t("sourceDetail.owner"),
-                      owner
-                        ? t("sourceDetail.you")
-                        : (s.owner_name ?? s.owner_id),
-                    ],
-                  ].map(([label, value]) => (
-                    <div
-                      key={label}
-                      className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-baseline gap-2 sm:grid-cols-1 sm:rounded-lg sm:border sm:border-border sm:p-4"
-                    >
-                      <dt className="text-sm text-muted-foreground">{label}</dt>
-                      <dd className="m-0 text-right font-medium break-words sm:text-left">
+                      [
+                        Network,
+                        t("sourceDetail.count"),
+                        formatNumber(s.nodes.length),
+                      ],
+                      [
+                        Layers,
+                        t("sources.kind"),
+                        t(
+                          s.kind === "manual"
+                            ? "sources.manual"
+                            : s.kind === "managed"
+                              ? "sources.managed"
+                              : "sources.fromURL",
+                        ),
+                      ],
+                      [
+                        UserRound,
+                        t("sourceDetail.owner"),
+                        owner
+                          ? t("sourceDetail.you")
+                          : (s.owner_name ?? s.owner_id),
+                      ],
+                    ] as const
+                  ).map(([Icon, label, value]) => (
+                    <div key={label} className="grid min-w-0 gap-1">
+                      <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                        <Icon aria-hidden="true" className="size-4 text-info" />
+                        {label}
+                      </dt>
+                      <dd className="m-0! break-words font-semibold tabular-nums">
                         {value}
                       </dd>
                     </div>
                   ))}
                 </dl>
-                {s.remote ? (
-                  <SourceSyncStatus source={s} />
-                ) : (
-                  <p className="hint">
-                    {t(
-                      s.kind === "managed"
-                        ? "sources.managedHint"
-                        : "sourceDetail.manualSnapshot",
-                    )}
-                  </p>
+                {!!s.purposes?.length && (
+                  <section className="grid gap-2">
+                    <h3 className="flex items-center gap-2 font-medium">
+                      <Route
+                        aria-hidden="true"
+                        className="size-4 text-muted-foreground"
+                      />
+                      {t("sourceDetail.purposes")}
+                    </h3>
+                    <ul className="divide-y rounded-lg border px-3">
+                      {s.purposes.map((rule) => (
+                        <li
+                          key={routeDestinationText(rule)}
+                          className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 text-sm"
+                        >
+                          <strong className="break-all">{rule.name}</strong>
+                          <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-1.5">
+                            <span className="text-xs text-muted-foreground">
+                              {t(
+                                "sourceDetail.destinationKind." +
+                                  ("suffix" in rule
+                                    ? "suffix"
+                                    : "cidr" in rule
+                                      ? "cidr"
+                                      : "hostname"),
+                              )}
+                            </span>
+                            <code className="break-all">
+                              {routeDestinationText(rule)}
+                            </code>
+                          </span>
+                          <span className="text-muted-foreground">
+                            {rule.tag
+                              ? t("sourceDetail.purposeTag", { tag: rule.tag })
+                              : t("sourceDetail.allPurposeNodes")}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 )}
-                <Feedback error={refresh.error} pending={refresh.isPending} />
-                {owner && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={() => setEditing(true)}>
-                      {t("sources.edit")}
-                    </Button>
-                    {s.kind === "subscription_url" && (
-                      <>
-                        <Button
-                          variant="outline"
-                          disabled={
-                            s.status !== "active" ||
-                            s.refresh_paused ||
-                            importBusy ||
-                            refresh.isPending ||
-                            isSyncing(s)
-                          }
-                          onClick={() =>
-                            refresh.mutate(
-                              {
-                                path: "/sources/" + s.id + "/refresh",
-                                revision: s.revision,
-                              },
-                              { onSettled: () => void query.refetch() },
-                            )
-                          }
-                        >
-                          {t(
-                            s.remote?.last_error ||
-                              s.remote?.sync?.state === "cancelled"
-                              ? "sourceSync.retry"
-                              : "sources.refresh",
-                          )}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          disabled={
-                            s.status !== "active" ||
-                            s.refresh_paused ||
-                            importBusy ||
-                            refresh.isPending ||
-                            isSyncing(s)
-                          }
-                          onClick={() => setChangingURL(true)}
-                        >
-                          {t("sources.changeURL")}
-                        </Button>
-                      </>
+                <div className="grid items-start gap-4 rounded-lg border p-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+                  <div className="grid gap-2">
+                    {s.remote ? (
+                      <SourceSyncStatus
+                        source={s}
+                        refreshing={refresh.isPending}
+                      />
+                    ) : (
+                      <p className="hint">
+                        {t(
+                          s.kind === "managed"
+                            ? "sources.managedHint"
+                            : "sourceDetail.manualSnapshot",
+                        )}
+                      </p>
                     )}
+                    <Feedback
+                      error={refresh.error}
+                      messageVisibleElsewhere={refresh.error instanceof ApiError &&
+                        refresh.error.upstreamStatus !== undefined &&
+                        s.remote?.last_error === `source_http_${refresh.error.upstreamStatus}`}
+                    />
                   </div>
+                  {owner && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        onClick={() => setEditing(true)}
+                      >
+                        <Pencil aria-hidden="true" />
+                        {t("sources.edit")}
+                      </Button>
+                      {s.kind === "subscription_url" && (
+                        <>
+                          <Button
+                            variant="outline"
+                            disabled={
+                              s.status !== "active" ||
+                              s.refresh_paused ||
+                              importBusy ||
+                              refresh.isPending ||
+                              s.remote?.sync?.state === "running"
+                            }
+                            onClick={() =>
+                              refresh.mutate(
+                                {
+                                  path: "/sources/" + s.id + "/refresh",
+                                  revision: s.revision,
+                                },
+                                { onSettled: () => void query.refetch() },
+                              )
+                            }
+                          >
+                            <RefreshCw
+                              aria-hidden="true"
+                              className={
+                                refresh.isPending
+                                  ? "motion-safe:animate-spin"
+                                  : undefined
+                              }
+                            />
+                            {t(
+                              s.remote?.last_error ||
+                                s.remote?.sync?.state === "cancelled"
+                                ? "sourceSync.retry"
+                                : "sources.refresh",
+                            )}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            disabled={
+                              s.status !== "active" ||
+                              s.refresh_paused ||
+                              importBusy ||
+                              refresh.isPending ||
+                              isSyncing(s)
+                            }
+                            onClick={() => setChangingURL(true)}
+                          >
+                            <Link2 aria-hidden="true" />
+                            {t("sources.changeURL")}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {owner && (
+                  <SourceLifecycleActions source={s} onDeleted={close} />
                 )}
-                {s.kind === "subscription_url" && (
-                  <p className="hint">{t("sourceDetail.allowanceUnknown")}</p>
-                )}
+                <UpstreamUsage source={s} />
                 {owner && (
                   <>
                     {s.kind === "subscription_url" && (
-                      <SourceImportSettings
-                        source={s}
-                        busy={importBusy}
-                        onBusyChange={setImportBusy}
-                        reload={query.refetch}
-                      />
+                      <Collapsible>
+                        <CollapsibleTrigger asChild>
+                          <Button
+                            variant="outline"
+                            type="button"
+                            className="group"
+                          >
+                            <Settings2 aria-hidden="true" />
+                            {t("sourceImport.title")}
+                            <ChevronDown
+                              aria-hidden="true"
+                              className="group-data-[state=open]:rotate-180"
+                            />
+                          </Button>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent
+                          forceMount
+                          className="pt-4 data-[state=closed]:hidden"
+                        >
+                          <SourceImportSettings
+                            source={s}
+                            busy={importBusy}
+                            onBusyChange={setImportBusy}
+                            reload={query.refetch}
+                          />
+                        </CollapsibleContent>
+                      </Collapsible>
                     )}
-                    <SourceLifecycleActions source={s} onDeleted={close} />
                     {s.kind !== "managed" && (
-                      <ResourceRecordEditor
-                        initial={s.record}
-                        path={"/sources/" + s.id + "/record"}
-                        revision={s.revision}
-                        hint={t("sources.recordHint")}
-                      />
+                      <Collapsible>
+                        <CollapsibleTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            type="button"
+                            className="group text-muted-foreground"
+                          >
+                            <NotebookPen aria-hidden="true" />
+                            {t("sources.record")}
+                            <ChevronDown
+                              aria-hidden="true"
+                              className="group-data-[state=open]:rotate-180"
+                            />
+                          </Button>
+                        </CollapsibleTrigger>
+                        <CollapsibleContent
+                          forceMount
+                          className="pt-4 data-[state=closed]:hidden"
+                        >
+                          <ResourceRecordEditor
+                            initial={s.record}
+                            path={"/sources/" + s.id + "/record"}
+                            revision={s.revision}
+                            hint={t("sources.recordHint")}
+                          />
+                        </CollapsibleContent>
+                      </Collapsible>
                     )}
                   </>
                 )}
@@ -286,18 +574,21 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                   </section>
                 )}
               </TabsContent>
-              <TabsContent value="nodes" className="mt-5">
+              <TabsContent value="nodes">
                 <SourceNodes source={s} owner={owner} />
               </TabsContent>
               {owner && (
                 <>
-                  <TabsContent value="sharing" className="grid gap-4 mt-5">
-                    <SourceSharingSettings source={s} readReady={!query.isFetching && !query.isError} />
+                  <TabsContent value="sharing" className="grid gap-4">
+                    <SourceSharingSettings
+                      source={s}
+                      readReady={!query.isFetching && !query.isError}
+                    />
                   </TabsContent>
-                  <TabsContent value="usage" className="mt-5">
+                  <TabsContent value="usage">
                     <SourceUsage sourceId={s.id} embedded />
                   </TabsContent>
-                  <TabsContent value="history" className="mt-5">
+                  <TabsContent value="history">
                     <SourceHistory source={s} />
                   </TabsContent>
                 </>

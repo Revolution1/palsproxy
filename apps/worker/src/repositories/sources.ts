@@ -1,3 +1,4 @@
+import type { UpstreamUsage } from "@palsproxy/contracts";
 import type { DatabaseStatement } from "../database/port.ts";
 
 import { UsageBudgetRepository } from "./usage-budgets.ts";
@@ -21,8 +22,10 @@ import type {
 } from "@palsproxy/contracts";
 import { defaultDistributionPolicy } from "@palsproxy/contracts";
 export type Snapshot = { id: string; sealed_nodes: string; safe_nodes: string };
-type Row = Omit<Source, "nodes" | "sharing" | "record" | "remote"> & {
+type Row = Omit<Source, "nodes" | "sharing" | "record" | "remote" | "managed_ready"> & {
+  purpose_json: string;
   remote_json: string | null;
+  managed_ready: number | null;
   governance_json: string | null;
   safe_nodes: string;
   node_metadata: string;
@@ -38,7 +41,7 @@ export class SourceRepository extends SourceLifecycleRepository {
     if (!row) throw new AppError("not_found", 404, "成员不存在。");
     return row.display_name;
   }
-  // Every read re-evaluates owner status, group membership and contributor approval.
+  // Re-evaluate sharing and the caller’s membership on every read.
   access(p: SourceReadActor) {
     return sourceReadAccess(p);
   }
@@ -48,8 +51,9 @@ export class SourceRepository extends SourceLifecycleRepository {
     id?: string,
     ownerId?: string,
     filters: SourceListFilters = { view: "all" },
+    accessMode?: "member_catalog",
   ) {
-    const access = this.access(p);
+    const access = sourceReadAccess(p);
     const conditions: string[] = [];
     const args: string[] = [];
     if (filters.q) {
@@ -77,7 +81,17 @@ export class SourceRepository extends SourceLifecycleRepository {
     const results = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT (SELECT json_object('state',g.state,'reason',g.reason,'updated_at',g.updated_at) FROM source_governance g WHERE g.source_id=s.id AND s.owner_id=?) AS governance_json,(SELECT machine_id FROM machine_managed_sources WHERE source_id=s.id) AS managed_machine_id,m.display_name AS owner_name,s.id,s.owner_id,s.name,s.kind,s.sharing,CASE WHEN s.kind='managed' THEN (SELECT machine.record FROM machine_managed_sources link JOIN machines machine ON machine.id=link.machine_id AND machine.owner_id=s.owner_id WHERE link.source_id=s.id) ELSE s.record END AS record,s.status,s.refresh_paused,s.distribution_paused,s.revision,s.snapshot_id,s.created_at,CASE WHEN s.kind='managed' THEN (SELECT json_group_array(json_object('id',ni.id,'name',ni.name,'protocol',CASE ni.protocol WHEN 'shadowsocks' THEN 'ss' ELSE ni.protocol END)) FROM source_managed_nodes mb JOIN node_instances ni ON ni.id=mb.node_id WHERE mb.source_id=s.id AND ni.archived_at IS NULL AND ni.paused=0) ELSE n.safe_nodes END AS safe_nodes,CASE WHEN f.source_id IS NULL THEN NULL ELSE json_object('last_success_at',f.last_success_at,'checked_at',f.checked_at,'last_error',f.last_error,'format',f.format,'input_format',f.input_format,'header_names',json(f.header_names),'refresh',json((SELECT json_object('interval_seconds',CASE WHEN r.status='disabled' THEN NULL ELSE r.interval_seconds END,'status',r.status,'authorization',CASE WHEN r.delegate_key_id IS NULL THEN 'owner' ELSE 'key' END,'next_run_at',r.next_run_at,'last_attempt_at',r.last_attempt_at,'consecutive_failures',r.consecutive_failures,'blocked_reason',r.blocked_reason) FROM source_refresh_schedules r WHERE r.source_id=s.id AND s.owner_id=?)),'sync',json((SELECT json_object('id',j.id,'state',j.state,'created_at',j.created_at,'started_at',j.started_at,'finished_at',j.finished_at,'error_code',j.error_code,'eligible_at',CASE WHEN j.state='queued' OR (j.state='running' AND j.lease_until<=unixepoch()) THEN (SELECT CASE WHEN a.attempted_at+p.refresh_minutes*60>unixepoch() THEN a.attempted_at+p.refresh_minutes*60 ELSE NULL END FROM source_fetch_attempts a JOIN usage_policy p ON p.id=1 WHERE a.source_id=s.id) ELSE NULL END) FROM source_sync_jobs j WHERE j.source_id=s.id ORDER BY j.created_at DESC,j.rowid DESC LIMIT 1))) END AS remote_json,(SELECT json_group_object(node_id,json_object('region',region,'tags',json(tags))) FROM source_node_metadata metadata WHERE metadata.source_id=s.id) AS node_metadata FROM sources s LEFT JOIN source_remote f ON f.source_id=s.id JOIN members m ON m.id=s.owner_id LEFT JOIN source_snapshots n ON n.id=s.snapshot_id AND n.source_id=s.id WHERE (s.kind='managed' OR n.id IS NOT NULL) AND ${access.sql} AND ${id ? "s.id=?" : "s.id>?"} ${ownerId ? "AND s.owner_id=?" : ""} ${conditions.length ? "AND " + conditions.join(" AND ") : ""} ORDER BY s.id LIMIT 51`,
+        `SELECT (SELECT json_object('state',g.state,'reason',g.reason,'updated_at',g.updated_at) FROM source_governance g WHERE g.source_id=s.id AND s.owner_id=?) AS governance_json,(SELECT machine_id FROM machine_managed_sources WHERE source_id=s.id) AS managed_machine_id,
+          CASE WHEN s.kind='managed' THEN EXISTS(
+            SELECT 1 FROM source_managed_nodes b JOIN node_instances ni ON ni.id=b.node_id JOIN machine_runtime mr ON mr.id=ni.machine_id
+            JOIN node_config_versions cv ON cv.node_id=ni.id AND cv.sealed=1
+              AND cv.revision=(SELECT MAX(revision) FROM node_config_versions WHERE node_id=ni.id AND sealed=1)
+            JOIN node_version_members a ON a.node_id=ni.id AND a.revision=cv.revision AND a.member_id=?
+            WHERE b.source_id=s.id AND ni.archived_at IS NULL AND ni.paused=0 AND mr.owner_id=s.owner_id AND mr.enrollment_state='paired'
+              AND mr.last_received_at BETWEEN strftime('%Y-%m-%dT%H:%M:%fZ','now','-90 seconds') AND strftime('%Y-%m-%dT%H:%M:%fZ','now')
+              AND json_extract(mr.heartbeat,'$.core_state')='running' AND json_extract(mr.heartbeat,'$.applied_revision')=mr.desired_revision
+          ) END AS managed_ready,m.display_name AS owner_name,s.id,s.owner_id,s.name,s.purposes AS purpose_json,s.kind,s.sharing,CASE WHEN s.kind='managed' THEN (SELECT machine.record FROM machine_managed_sources link JOIN machines machine ON machine.id=link.machine_id AND machine.owner_id=s.owner_id WHERE link.source_id=s.id) ELSE s.record END AS record,s.status,s.refresh_paused,s.distribution_paused,s.revision,s.snapshot_id,s.created_at,CASE WHEN s.kind='managed' THEN (SELECT json_group_array(json_object('id',ni.id,'name',ni.name,'protocol',CASE ni.protocol WHEN 'shadowsocks' THEN 'ss' ELSE ni.protocol END)) FROM source_managed_nodes mb JOIN node_instances ni ON ni.id=mb.node_id WHERE mb.source_id=s.id AND ni.archived_at IS NULL AND ni.paused=0) ELSE n.safe_nodes END AS safe_nodes,CASE WHEN f.source_id IS NULL THEN NULL ELSE json_object('last_success_at',f.last_success_at,'usage',json(f.subscription_usage),'checked_at',f.checked_at,'last_error',f.last_error,'format',f.format,'input_format',f.input_format,'header_names',json(f.header_names),'refresh',json((SELECT json_object('interval_seconds',CASE WHEN r.status='disabled' THEN NULL ELSE r.interval_seconds END,'status',r.status,'authorization',CASE WHEN r.delegate_key_id IS NULL THEN 'owner' ELSE 'key' END,'next_run_at',r.next_run_at,'last_attempt_at',r.last_attempt_at,'consecutive_failures',r.consecutive_failures,'blocked_reason',r.blocked_reason) FROM source_refresh_schedules r WHERE r.source_id=s.id AND s.owner_id=?)),'sync',json((SELECT json_object('id',j.id,'state',CASE WHEN j.state='running' AND j.lease_until<=unixepoch() THEN 'queued' ELSE j.state END,'created_at',j.created_at,'started_at',j.started_at,'finished_at',j.finished_at,'error_code',j.error_code,'eligible_at',CASE WHEN j.state='queued' AND j.refresh_generation IS NOT NULL THEN (SELECT CASE WHEN a.attempted_at+p.refresh_minutes*60>unixepoch() THEN a.attempted_at+p.refresh_minutes*60 ELSE NULL END FROM source_fetch_attempts a JOIN usage_policy p ON p.id=1 WHERE a.source_id=s.id) ELSE NULL END) FROM source_sync_jobs j WHERE j.source_id=s.id ORDER BY j.created_at DESC,j.rowid DESC LIMIT 1))) END AS remote_json,(SELECT json_group_object(node_id,CASE WHEN json_array_length(blocked_hostnames)=0 THEN json_object('region',region,'tags',json(tags)) ELSE json_object('region',region,'tags',json(tags),'blocked_hostnames',json(blocked_hostnames)) END) FROM source_node_metadata metadata WHERE metadata.source_id=s.id) AS node_metadata FROM sources s LEFT JOIN source_remote f ON f.source_id=s.id JOIN members m ON m.id=s.owner_id LEFT JOIN source_snapshots n ON n.id=s.snapshot_id AND n.source_id=s.id WHERE (s.kind='managed' OR n.id IS NOT NULL) AND ${access.sql} AND ${id ? "s.id=?" : "s.id>?"} ${ownerId ? "AND s.owner_id=?" : ""} ${conditions.length ? "AND " + conditions.join(" AND ") : ""} ORDER BY s.id LIMIT 51`,
+        p.id,
         p.id,
         p.id,
         ...access.args,
@@ -85,15 +99,21 @@ export class SourceRepository extends SourceLifecycleRepository {
         ...(ownerId ? [ownerId] : []),
         ...args,
       ),
-    ]);
+    ]).catch((error) => {
+      if (String(error).includes("CHECK constraint failed"))
+        throw new AppError("forbidden", 403, "来源访问权限已改变。");
+      throw error;
+    });
     return (results.at(-1)!.results as Row[]).map(
       ({
+        purpose_json,
         safe_nodes,
         node_metadata,
         sharing,
         record,
         remote_json,
         governance_json,
+        managed_ready,
         ...row
       }) => {
         const metadata = JSON.parse(node_metadata || "{}");
@@ -101,6 +121,8 @@ export class SourceRepository extends SourceLifecycleRepository {
         if (remote?.refresh === null) delete remote.refresh;
         return {
           ...row,
+          purposes: JSON.parse(purpose_json),
+          ...(managed_ready == null ? {} : { managed_ready: Boolean(managed_ready) }),
           ...(governance_json
             ? { governance: JSON.parse(governance_json) }
             : {}),
@@ -126,7 +148,24 @@ export class SourceRepository extends SourceLifecycleRepository {
       sealed_headers: string | null;
     }>();
   }
-  snapshot(id: string, sourceId: string) {
+  async snapshot(id: string, sourceId: string, member?: Principal) {
+    if (member) {
+      const access = sourceReadAccess(member);
+      const result = await this.db.batch([
+        ...this.principalGuard(member),
+        this.statement(
+          `SELECT n.id,n.sealed_nodes,n.safe_nodes FROM sources s JOIN members m ON m.id=s.owner_id
+           JOIN source_snapshots n ON n.source_id=s.id AND n.id=s.snapshot_id
+           WHERE s.id=? AND n.id=? AND s.status='active' AND s.distribution_paused=0 AND ${access.sql}`,
+          sourceId, id, ...access.args,
+        ),
+      ]).catch((error) => {
+        if (String(error).includes("CHECK constraint failed"))
+          throw new AppError("forbidden", 403, "来源访问权限已改变。");
+        throw error;
+      });
+      return (result.at(-1)!.results[0] as Snapshot | undefined) ?? null;
+    }
     return this.statement(
       "SELECT id,sealed_nodes,safe_nodes FROM source_snapshots WHERE id=? AND source_id=?",
       id,
@@ -142,7 +181,6 @@ export class SourceRepository extends SourceLifecycleRepository {
     try {
       await this.db.batch([
         ...this.principalGuard(p),
-        ...this.readGuard(p, source.id, writing),
         this.statement(
           "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM sources WHERE id=? AND owner_id=? AND revision=? AND snapshot_id=? AND kind='manual' AND deleted_at IS NULL) THEN 1 ELSE 0 END",
           guard,
@@ -163,32 +201,20 @@ export class SourceRepository extends SourceLifecycleRepository {
       throw error;
     }
   }
-  sharingStatements(id: string, input: SourceInput["sharing"]) {
-    const statements = [
-      this.statement("DELETE FROM source_group_grants WHERE source_id=?", id),
+  activeSharingGroups(input: SourceInput["sharing"]) {
+    if (!input.groups.length) return [];
+    const guard = crypto.randomUUID();
+    return [
+      this.statement(
+        `INSERT INTO auth_transaction_guards(id,ok)
+         SELECT ?,COUNT(*)=? FROM member_groups
+         WHERE status='active' AND id IN (SELECT value FROM json_each(?))`,
+        guard,
+        input.groups.length,
+        JSON.stringify(input.groups.map((group) => group.id)),
+      ),
+      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
     ];
-    for (const group of input.groups) {
-      const guard = crypto.randomUUID();
-      statements.push(
-        this.statement(
-          `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM member_groups WHERE id=? AND revision=? AND status='active') AND (SELECT COUNT(*) FROM member_group_members gm JOIN members m ON m.id=gm.member_id WHERE gm.group_id=? AND m.status='active' AND gm.member_id IN (SELECT value FROM json_each(?)))=? THEN 1 ELSE 0 END`,
-          guard,
-          group.id,
-          group.revision,
-          group.id,
-          JSON.stringify(group.member_ids),
-          group.member_ids.length,
-        ),
-        this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
-        this.statement(
-          "INSERT INTO source_group_grants(source_id,group_id,member_id) SELECT ?,?,value FROM json_each(?)",
-          id,
-          group.id,
-          JSON.stringify(group.member_ids),
-        ),
-      );
-    }
-    return statements;
   }
   async create(
     p: Principal,
@@ -202,13 +228,6 @@ export class SourceRepository extends SourceLifecycleRepository {
   ) {
     const initialPolicy = policy ?? defaultDistributionPolicy;
     const statements = [
-      ...this.sourceWriteGuard(
-        p,
-        undefined,
-        source.sharing.visibility !== "private",
-        policy !== undefined,
-      ),
-      ...this.identityWriteGuard(p, identities),
       ...new UsageBudgetRepository(this.db).resourceGuard(p.id, "sources"),
       this.statement(
         "INSERT INTO sources(id,owner_id,name,kind,visibility,sharing,record,status,snapshot_id,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -245,7 +264,7 @@ export class SourceRepository extends SourceLifecycleRepository {
         source.id,
       ),
       ...this.identityStatements(p, source.id, snapshot.id, identities),
-      ...this.sharingStatements(source.id, source.sharing),
+      ...this.activeSharingGroups(source.sharing),
       ...(sealedUrl && source.remote
         ? [
             this.statement(
@@ -263,15 +282,7 @@ export class SourceRepository extends SourceLifecycleRepository {
         : []),
       ...(job ? [this.insertJob(job)] : []),
     ];
-    if (p.kind === "key")
-      statements.push(
-        this.statement(
-          "UPDATE api_keys SET resource_policy=json_insert(json_set(resource_policy,'$.sources',json(COALESCE(json_extract(resource_policy,'$.sources'),'{\"existing_ids\":[],\"allow_create\":false}'))),'$.sources.existing_ids[#]',?) WHERE id=? AND COALESCE(json_array_length(resource_policy,'$.sources.existing_ids'),0)<100",
-          source.id,
-          p.key_id!,
-        ),
-        ...this.guard(),
-      );
+
     const interval = source.remote?.refresh?.interval_seconds;
     if (interval != null && job)
       statements.push(
@@ -293,12 +304,12 @@ export class SourceRepository extends SourceLifecycleRepository {
     statusChanged = false,
   ) {
     return this.write(p, "source.updated", id, [
-      ...this.sourceWriteGuard(p, id, sharingChanged),
       this.statement(
-        "UPDATE sources SET name=?,visibility=?,sharing=?,record=CASE WHEN kind='managed' THEN record ELSE COALESCE(?,record) END,status=?,revision=revision+1 WHERE id=? AND owner_id=? AND revision=? AND deleted_at IS NULL",
+        "UPDATE sources SET name=?,visibility=?,sharing=?,purposes=COALESCE(?,purposes),record=CASE WHEN kind='managed' THEN record ELSE COALESCE(?,record) END,status=?,revision=revision+1 WHERE id=? AND owner_id=? AND revision=? AND deleted_at IS NULL",
         input.name,
         input.sharing.visibility,
         JSON.stringify(input.sharing),
+        input.purposes === undefined ? null : JSON.stringify(input.purposes),
         input.record === undefined ? null : JSON.stringify(input.record),
         input.status,
         id,
@@ -306,7 +317,7 @@ export class SourceRepository extends SourceLifecycleRepository {
         revision,
       ),
       ...this.guard(),
-      ...(sharingChanged ? this.sharingStatements(id, input.sharing) : []),
+      ...(sharingChanged ? this.activeSharingGroups(input.sharing) : []),
       ...(statusChanged
         ? new SourceRefreshScheduleRepository(this.db).reconcile(id)
         : []),
@@ -318,7 +329,6 @@ export class SourceRepository extends SourceLifecycleRepository {
   }
   record(p: Principal, id: string, revision: number, record: Source["record"]) {
     return this.write(p, "source.record_updated", id, [
-      ...this.sourceWriteGuard(p, id),
       this.statement(
         "UPDATE sources SET record=?,revision=revision+1 WHERE id=? AND owner_id=? AND revision=? AND deleted_at IS NULL AND kind<>'managed'",
         JSON.stringify(record),
@@ -341,15 +351,15 @@ export class SourceRepository extends SourceLifecycleRepository {
       snapshotId: string;
     },
     refreshInterval?: number | null,
+    job?: SourceSyncJob,
   ) {
     return this.write(p, "source.import_settings_updated", id, [
-      ...this.sourceWriteGuard(p, id),
-      ...(headers ? this.identityWriteGuard(p, headers.identities) : []),
       this.statement(
-        "UPDATE sources SET revision=revision+1 WHERE id=? AND owner_id=? AND revision=? AND kind='subscription_url' AND status='active' AND deleted_at IS NULL",
+        "UPDATE sources SET revision=revision+1 WHERE id=? AND owner_id=? AND revision=? AND kind='subscription_url' AND status='active' AND deleted_at IS NULL AND (?=0 OR refresh_paused=0)",
         id,
         p.id,
         revision,
+        job ? 1 : 0,
       ),
       ...this.guard(),
       ...(headers
@@ -384,6 +394,7 @@ export class SourceRepository extends SourceLifecycleRepository {
             refreshInterval,
           )),
       ...this.cancelJobs(id, "source_import_settings_changed"),
+      ...(job ? [this.insertJob(job)] : []),
     ]);
   }
   replace(
@@ -395,6 +406,7 @@ export class SourceRepository extends SourceLifecycleRepository {
     remote?: {
       sealedUrl?: string;
       format: string;
+      usage?: UpstreamUsage | null;
       sealedHeaders?: string;
       headerNames?: string[];
     },
@@ -431,7 +443,6 @@ export class SourceRepository extends SourceLifecycleRepository {
               { task_id: job?.id, resource_revision: revision + 1 },
             );
     return write([
-      ...this.sourceWriteGuard(p, id),
       ...(edit?.impact && p.kind !== "source_refresh"
         ? this.dependencyGuard(
             p,
@@ -442,7 +453,6 @@ export class SourceRepository extends SourceLifecycleRepository {
           )
         : []),
       ...(job ? [...this.jobGuard(job), this.captureJobSnapshot(job)] : []),
-      ...this.identityWriteGuard(p, identities),
       this.statement(
         "UPDATE sources SET snapshot_id=?,revision=revision+1 WHERE id=? AND owner_id=? AND revision=? AND status='active' AND deleted_at IS NULL AND (kind<>'subscription_url' OR refresh_paused=0)",
         snapshot.id,
@@ -454,11 +464,12 @@ export class SourceRepository extends SourceLifecycleRepository {
       ...(remote
         ? [
             this.statement(
-              "UPDATE source_remote SET sealed_url=COALESCE(?,sealed_url),last_success_at=?,checked_at=?,last_error=NULL,format=?,sealed_headers=COALESCE(?,sealed_headers),header_names=COALESCE(?,header_names) WHERE source_id=?",
+              "UPDATE source_remote SET sealed_url=COALESCE(?,sealed_url),last_success_at=?,checked_at=?,last_error=NULL,format=?,subscription_usage=?,sealed_headers=COALESCE(?,sealed_headers),header_names=COALESCE(?,header_names) WHERE source_id=?",
               remote.sealedUrl ?? null,
               nowSeconds(),
               nowSeconds(),
               remote.format,
+              remote.usage ? JSON.stringify(remote.usage) : null,
               remote.sealedHeaders ?? null,
               remote.headerNames ? JSON.stringify(remote.headerNames) : null,
               id,

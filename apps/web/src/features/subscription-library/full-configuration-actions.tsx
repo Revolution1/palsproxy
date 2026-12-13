@@ -1,8 +1,11 @@
+import { useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
+  subscriptionFilename,
   subscriptionFullConfigurationSchema,
   type z,
+  type SubscriptionTarget,
 } from "@palsproxy/contracts";
 import { api } from "../../lib/api";
 import { Button } from "../../components/ui/button";
@@ -14,32 +17,42 @@ export type FullConfiguration = z.infer<
 
 export function FullConfigurationActions({
   id,
+  name,
+  target,
   onReveal,
   revealed,
 }: {
   id: string;
+  name: string;
+  target: SubscriptionTarget;
   onReveal: (value: FullConfiguration | null) => void;
   revealed: boolean;
 }) {
   const { t } = useTranslation();
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   const mutation = useMutation({
     gcTime: 0,
     retry: false,
-    mutationFn: () =>
+    mutationFn: (signal: AbortSignal) =>
       api(
         `/api/v1/subscriptions/${id}/configuration`,
         subscriptionFullConfigurationSchema,
         {
           method: "POST",
+          signal,
           headers: { "Content-Type": "application/json" },
-          body: "{}",
+          body: JSON.stringify({ target }),
         },
       ),
   });
   const run = async (download: boolean) => {
     onReveal(null);
     mutation.reset();
-    const result = await mutation.mutateAsync();
+    const controller = new AbortController();
+    request.current = controller;
+    const result = await mutation.mutateAsync(controller.signal);
+    if (controller.signal.aborted) return;
     if (!download) {
       onReveal(result);
       return;
@@ -49,7 +62,7 @@ export function FullConfigurationActions({
     );
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `palsproxy.${result.format}`;
+    anchor.download = subscriptionFilename(name, result.format);
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     mutation.reset();

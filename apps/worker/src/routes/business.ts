@@ -1,7 +1,6 @@
 import { admitBusinessRequest } from "../repositories/invitations.ts";
 import { UsageBudgetRepository } from "../repositories/usage-budgets.ts";
 import type { Context } from "hono";
-import type { KeyScope } from "@palsproxy/contracts";
 import type { AppEnv } from "../types.ts";
 import { principal } from "../services/principal.ts";
 import { authStore } from "../repositories/identity.ts";
@@ -10,9 +9,9 @@ import { nowSeconds } from "../services/auth.ts";
 import { AppError } from "../services/errors.ts";
 export const businessPrincipal = async (
   c: Context<AppEnv>,
-  scope?: KeyScope,
+  access?: "authenticated",
 ) => {
-  const p = await principal(c, scope),
+  const p = await principal(c, access),
     repo = authStore(c.env),
     kind = c.req.method === "GET" ? "read" : "write";
   try {

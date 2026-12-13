@@ -1,7 +1,8 @@
+import { sourcePurposesSchema, upstreamGroupsSchema, upstreamRoutesSchema } from "./node-metadata.ts";
 import {shadowsocksPluginSchema,ssPluginPasswordSchema,validSSPluginPassword} from "./shadowsocks-plugin.ts";
 import {tuicALPNSchema,tuicRelayModeSchema,tuicCongestionSchema} from "./tuic.ts";
 import {multiplexOptionsSchema} from "./multiplex.ts";
-import {echConfigListSchema,validClientECH} from "./ech.ts";
+import {clientECHFields,validClientECH} from "./ech.ts";
 import {nodeHostSchema} from "./node-host.ts";
 import {grpcClientServiceNameSchema} from "./grpc-service.ts";
 import {vlessClientEncryptionSchema} from "./vless-encryption.ts";
@@ -69,7 +70,7 @@ export const manualNodeSchema = z.discriminatedUnion("protocol", [
     .object({
       ...base,
       protocol: z.literal("trojan"),
- multiplex:multiplexOptionsSchema.optional(),ech_config_list:echConfigListSchema.optional(),
+ multiplex:multiplexOptionsSchema.optional(),...clientECHFields,
       ...realityClientFields,security:z.enum(["tls","reality"]).optional(),
  ...sourceTransportFields,
       sni: host,
@@ -80,14 +81,14 @@ export const manualNodeSchema = z.discriminatedUnion("protocol", [
     })
     .strict(),
   z.object({
-    ...base,...sourceTransportFields,protocol:z.literal("vmess"),multiplex:multiplexOptionsSchema.optional(),ech_config_list:echConfigListSchema.optional(),password:z.uuid().toLowerCase(),
+    ...base,...sourceTransportFields,protocol:z.literal("vmess"),multiplex:multiplexOptionsSchema.optional(),...clientECHFields,password:z.uuid().toLowerCase(),
     security:z.enum(["auto","aes-128-gcm","chacha20-poly1305"]).default("auto"),
     tls:z.boolean().optional(),sni:host.optional(),alpn:z.array(z.enum(["h2","http/1.1"])).max(2).default([]),
   }).strict(),
- z.object({...base,...sourceTransportFields,...realityClientFields,protocol:z.literal("vless"),multiplex:multiplexOptionsSchema.optional(),ech_config_list:echConfigListSchema.optional(),encryption:vlessClientEncryptionSchema.optional(),password:z.uuid().toLowerCase(),flow:z.enum(["","xtls-rprx-vision"]).default(""),sni:host.optional(),alpn:z.array(z.enum(["h2","http/1.1"])).max(2).default([])}).strict(),
+ z.object({...base,...sourceTransportFields,...realityClientFields,protocol:z.literal("vless"),skip_cert_verify:z.literal(true).optional(),multiplex:multiplexOptionsSchema.optional(),...clientECHFields,encryption:vlessClientEncryptionSchema.optional(),password:z.uuid().toLowerCase(),flow:z.enum(["","xtls-rprx-vision"]).default(""),sni:host.optional(),alpn:z.array(z.enum(["h2","http/1.1"])).max(2).default([])}).strict(),
  z.object({...base,protocol:z.literal("http"),username:z.string().max(128).regex(/^[^:\r\n\u0000]*$/).default(""),password:z.string().max(512).default(""),tls:z.boolean(),sni:host.optional(),udp:z.literal(false).default(false)}).strict(),
  z.object({...base,protocol:z.literal("socks"),username:z.string().max(255).refine(v=>new TextEncoder().encode(v).length<=255).default(""),password:z.string().max(255).refine(v=>new TextEncoder().encode(v).length<=255).default(""),tls:z.boolean().default(false)}).strict(),
- z.object({...base,protocol:z.literal("anytls"),sni:host,alpn:z.array(z.string().min(1).max(255)).max(16).default([])}).strict(),
+ z.object({...base,protocol:z.literal("anytls"),skip_cert_verify:z.literal(true).optional(),sni:host,alpn:z.array(z.string().min(1).max(255)).max(16).default([])}).strict(),
  z.object({...base,protocol:z.literal("hysteria2"),...hysteriaPortFields,...obfuscationFields,sni:host,alpn:z.array(z.string().min(1).max(255)).max(16).default([])}).strict(),
  z.object({...base,protocol:z.literal("tuic"),uuid:z.uuid().toLowerCase(),sni:host,alpn:tuicALPNSchema.default(["h3"]),udp_relay_mode:tuicRelayModeSchema.optional(),congestion_control:tuicCongestionSchema.default("cubic")}).strict(),
  z.object({...base,protocol:z.literal("hysteria"),...hysteriaPortFields,...obfuscationFields,sni:host,alpn:z.array(z.string().min(1).max(255)).max(16).default(["hysteria"]),up_mbps:z.number().min(16384/125000).max(1000000).default(100),down_mbps:z.number().min(16384/125000).max(1000000).default(100)}).strict(),
@@ -97,16 +98,6 @@ export const manualNodeSchema = z.discriminatedUnion("protocol", [
 export const nodesInputSchema = z
   .object({ nodes: z.array(manualNodeSchema).min(1).max(100) })
   .strict();
-const approval = z
-  .object({
-    id: z.uuid(),
-    revision: z.number().int().positive(),
-    member_ids: z
-      .array(z.uuid())
-      .max(100)
-      .refine((a) => new Set(a).size === a.length),
-  })
-  .strict();
 export const sourceSharingSchema = z
   .object({
     visibility: z.enum(["private", "circle", "groups"]),
@@ -115,7 +106,7 @@ export const sourceSharingSchema = z
       .max(100)
       .refine((a) => new Set(a).size === a.length)
       .default([]),
-    groups: z.array(approval).max(20),
+    groups: z.array(z.object({ id: z.uuid() }).strict()).max(20),
   })
   .strict()
   .refine((s) =>
@@ -135,6 +126,7 @@ export const sourceRecordSchema = z
 export const sourceEditSchema = z
   .object({
     name,
+    purposes: sourcePurposesSchema.optional(),
     sharing: sourceSharingSchema,
     record: sourceRecordSchema.optional(),
     status: z.enum(["active", "archived"]),
@@ -199,8 +191,17 @@ export const sourceCreateSchema = z.discriminatedUnion("kind", [
     })
     .strict(),
 ]);
+export const upstreamUsageSchema = z.object({
+  upload: z.number().int().nonnegative().nullable(),
+  download: z.number().int().nonnegative().nullable(),
+  total: z.number().int().nonnegative().nullable(),
+  expire: z.number().int().positive().max(253402300799).nullable(),
+}).strict();
+export type UpstreamUsage = z.infer<typeof upstreamUsageSchema>;
+
 export const remoteInfoSchema = z
   .object({
+    usage: upstreamUsageSchema.nullable().optional(),
     last_success_at: z.number().int().nullable(),
     checked_at: z.number().int().nullable(),
     last_error: z.string().nullable(),
@@ -229,7 +230,7 @@ export const remoteInfoSchema = z
   })
   .strict();
 export const safeNodeSchema = z
-  .object({ id: z.uuid(), name, protocol: sourceProtocolSchema, metadata: nodeMetadataSchema.optional() })
+  .object({ id: z.uuid(), name, protocol: sourceProtocolSchema, upstream_groups: upstreamGroupsSchema.optional(), upstream_routes: upstreamRoutesSchema.optional(), metadata: nodeMetadataSchema.optional() })
   .strict();
 export const sourceSchema = sourceEditSchema.extend({
   governance: sourceGovernanceInfoSchema.optional(),
@@ -242,6 +243,7 @@ export const sourceSchema = sourceEditSchema.extend({
   refresh_paused: z.boolean(),
   distribution_paused: z.boolean(),
   managed_machine_id: z.uuid().nullable().optional(),
+  managed_ready: z.boolean().optional(),
   revision: z.number().int().positive(),
   snapshot_id: z.uuid(),
   nodes: z.array(safeNodeSchema),
@@ -360,16 +362,3 @@ export const sourceResponseNames: Record<string, string> = {
   updateSource: "Ok",
   replaceSourceNodes: "Ok",
 };
-export const sourceOperationScopes = {
-  updateSourceImportSettings: "sources:write",
-  getSourceImpact: "sources:read",
-  updateSourceLifecycle: "sources:write",
-  updateSourceRecord: "sources:write",
-  refreshSource: "sources:write",
-  updateSourceUpstream: "sources:write",
-  listSources: "sources:read",
-  getSource: "sources:read",
-  createSource: "sources:write",
-  updateSource: "sources:write",
-  replaceSourceNodes: "sources:write",
-} as const;

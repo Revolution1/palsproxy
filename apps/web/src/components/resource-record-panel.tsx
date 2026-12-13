@@ -1,3 +1,4 @@
+import { NotebookPen, ReceiptText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import type { Source } from "@palsproxy/contracts";
@@ -24,9 +25,10 @@ export function ResourceRecordPanel({
   const [editing, setEditing] = useState(false);
   if (compact && !editing)
     return (
-      <section className="resource-record-panel">
+      <section className="resource-record-panel m-0!">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3>
+          <h3 className="flex items-center gap-2">
+            <ReceiptText aria-hidden className="size-4 text-info" />
             {t("sources.record")}
             <HelpTip label={t("sources.record")}>{hint}</HelpTip>
           </h3>
@@ -36,6 +38,7 @@ export function ResourceRecordPanel({
             size="sm"
             onClick={() => setEditing(true)}
           >
+            <NotebookPen aria-hidden />
             {t(
               record
                 ? "subscriptionOverview.editRecord"

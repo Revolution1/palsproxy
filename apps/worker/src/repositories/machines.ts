@@ -5,7 +5,7 @@ import type { Principal } from "../services/principal.ts";
 import { machineRecordSchema, machineInputSchema, machineSchema, type MachineInput } from "@palsproxy/contracts";
 import { AppError } from "../services/errors.ts";
 
-// All member operations preserve ownership; keys additionally require explicit scopes and resource access.
+// Member sessions and keys share the same ownership checks.
 export class MachineRepository extends CircleRepository {
   async pendingEnrollmentMachine(hash:string,now:number){return this.statement("SELECT machine_id FROM machine_enrollments WHERE token_hash=? AND consumed_at IS NULL AND revoked_at IS NULL AND expires_at>?",hash,now).first<string>("machine_id")}
   async recoverEnrollment(tokenHash: string, credentialHash: string, now: number) {
@@ -18,7 +18,7 @@ export class MachineRepository extends CircleRepository {
     return this.statement("SELECT c.id AS credential_id,m.id AS machine_id,m.owner_id FROM machine_credentials c JOIN machine_runtime m ON m.id=c.machine_id JOIN members owner ON owner.id=m.owner_id WHERE c.token_hash=? AND c.revoked_at IS NULL AND m.enrollment_state='paired' AND owner.status='active'", tokenHash).first<{credential_id:string;machine_id:string;owner_id:string}>();
   }
   async revokeMachine(p: Principal, machineId: string, revision: number, now: number) {
-    if(p.kind === "key" && (!p.scopes?.includes("machines:enroll") || !p.policy?.machines?.existing_ids.includes(machineId))) throw new AppError("forbidden",403,"密钥没有此服务器的凭证管理权限。");
+
     if(!Number.isSafeInteger(revision) || revision<1) throw new AppError("invalid_input",400,"版本无效。");
     if (!Number.isSafeInteger(now) || now < 0) throw new AppError("invalid_input",400,"时间无效。");
     const guard = crypto.randomUUID();
@@ -51,18 +51,15 @@ export class MachineRepository extends CircleRepository {
     }
   }
   async create(p: Principal, id: string, input: MachineInput, createdAt=new Date().toISOString()) {
-    if(p.kind === "key" && (!p.scopes?.includes("machines:write") || p.policy?.machines?.allow_create !== true)) throw new AppError("forbidden",403,"密钥不能创建服务器。");
+
     const data = machineInputSchema.parse(input);
     await this.write(p, "machine.created", id, [this.statement(
       "INSERT INTO machines(id,owner_id,name,created_at) VALUES(?,?,?,?)",
       id, p.id, data.name, createdAt,
-    ),...(p.kind === "key" ? [
-      this.statement("UPDATE api_keys SET resource_policy=json_insert(resource_policy,'$.machines.existing_ids[#]',?) WHERE id=? AND json_extract(resource_policy,'$.machines.allow_create')=1 AND json_array_length(resource_policy,'$.machines.existing_ids')<100",id,p.key_id!),
-      ...this.guard(),
-    ] : [])]);
+    ),]);
   }
   async list(p: Principal, cursor = "", id?: string, filters:{q?:string;connection?:string}={}, now=Date.now()) {
-    if(p.kind === "key" && !p.scopes?.includes("machines:read")) throw new AppError("forbidden",403,"密钥没有服务器读取权限。");
+
     const result = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(`SELECT id,owner_id,name,revision,enrollment_state,desired_revision,last_received_at,heartbeat,created_at,record,
@@ -80,7 +77,7 @@ export class MachineRepository extends CircleRepository {
           LEFT JOIN json_each(presence.payload,'$.nodes') observation ON json_extract(observation.value,'$.node_id')=n.id
           WHERE n.machine_id=machines.id AND n.archived_at IS NULL) AS summary_nodes
         FROM machine_runtime AS machines WHERE owner_id=? AND id${id ? "=" : ">"}? AND instr(lower(name),lower(?))>0
-        AND (?='all' OR CASE WHEN enrollment_state<>'paired' THEN enrollment_state WHEN julianday(last_received_at) IS NULL OR julianday(last_received_at)>julianday(?) THEN 'unknown' WHEN julianday(last_received_at)<julianday(?) THEN 'stale' ELSE 'connected' END=?) ${p.kind === "key" ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:read') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=machines.id))" : ""} ORDER BY id LIMIT 51`, p.id, id ?? cursor,filters.q??"",filters.connection??"all",new Date(now).toISOString(),new Date(now-90000).toISOString(),filters.connection??"all",...(p.kind === "key" ? [p.hash] : [])),
+        AND (?='all' OR CASE WHEN enrollment_state<>'paired' THEN enrollment_state WHEN julianday(last_received_at) IS NULL OR julianday(last_received_at)>julianday(?) THEN 'unknown' WHEN julianday(last_received_at)<julianday(?) THEN 'stale' ELSE 'connected' END=?)  ORDER BY id LIMIT 51`, p.id, id ?? cursor,filters.q??"",filters.connection??"all",new Date(now).toISOString(),new Date(now-90000).toISOString(),filters.connection??"all",),
     ]);
     return (result.at(-1)!.results as Record<string, unknown>[]).map(({summary_nodes,summary_snapshot,...row}) => {
       const machine=machineSchema.parse({...row,node_counts:JSON.parse(row.node_counts as string),record:JSON.parse(row.record as string),heartbeat:row.heartbeat===null?null:JSON.parse(row.heartbeat as string)});
@@ -88,8 +85,7 @@ export class MachineRepository extends CircleRepository {
     });
   }
   async rename(p: Principal, id: string, revision: number, input: MachineInput) {
-    if(p.kind === "key" && (!p.scopes?.includes("machines:write") || !p.policy?.machines?.existing_ids.includes(id)))
-      throw new AppError("forbidden",403,"密钥没有修改此服务器的权限。");
+
     if(!Number.isSafeInteger(revision) || revision < 1) throw new AppError("invalid_input",400,"版本无效。");
     const data = machineInputSchema.parse(input);
     const guard = crypto.randomUUID();
@@ -100,7 +96,7 @@ export class MachineRepository extends CircleRepository {
     ]);
   }
   async setRecord(p:Principal,id:string,revision:number,input:unknown) {
-    if(p.kind === "key" && (!p.scopes?.includes("machines:write") || !p.policy?.machines?.existing_ids.includes(id))) throw new AppError("forbidden",403,"密钥没有此服务器的修改权限。");
+
     const parsed=machineRecordSchema.safeParse(input);
     if(!parsed.success || !Number.isSafeInteger(revision) || revision<1) throw new AppError("invalid_input",400,"记录或版本无效。");
     const guard=crypto.randomUUID();
@@ -111,7 +107,7 @@ export class MachineRepository extends CircleRepository {
     ]);
   }
   async issueEnrollment(p: Principal, machineId: string, revision: number, tokenHash: string, now: number, enrollmentId=crypto.randomUUID(), capacity:number|null=null) {
-    if(p.kind === "key" && (!p.scopes?.includes("machines:enroll") || !p.policy?.machines?.existing_ids.includes(machineId))) throw new AppError("forbidden",403,"密钥没有此服务器的配对权限。");
+
     if (!/^[a-f0-9]{64}$/.test(tokenHash) || !Number.isSafeInteger(now) || now < 0)
       throw new AppError("invalid_input", 400, "配对令牌参数无效。");
     const guard = crypto.randomUUID(), id = enrollmentId, expiresAt = now + 600;

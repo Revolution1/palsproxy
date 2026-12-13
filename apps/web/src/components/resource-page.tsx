@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 export function ResourcePage({
   title,
+  titleMeta,
   description,
   backTo,
   backLabel,
@@ -14,6 +15,7 @@ export function ResourcePage({
   className = "",
 }: {
   title: string;
+  titleMeta?: ReactNode;
   description: string;
   backTo: string;
   backLabel?: string;
@@ -26,12 +28,12 @@ export function ResourcePage({
   return (
     <section className={"resource-page " + className}>
       {onBack ? (
-        <Button variant="ghost" className="mb-5 -ml-3" onClick={onBack}>
+        <Button variant="ghost" className="mb-2 -ml-3" onClick={onBack}>
           <ArrowLeft size={16} />
           {backLabel ?? t("shell.back")}
         </Button>
       ) : (
-        <Button asChild variant="ghost" className="mb-5 -ml-3">
+        <Button asChild variant="ghost" className="mb-2 -ml-3">
           <Link to={backTo}>
             <ArrowLeft size={16} />
             {backLabel ?? t("shell.back")}
@@ -40,8 +42,11 @@ export function ResourcePage({
       )}
       <div className="page-heading">
         <div>
-          <h1>{title}</h1>
-          <p>{description}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1>{title}</h1>
+            {titleMeta}
+          </div>
+          {description && <p>{description}</p>}
         </div>
         {action}
       </div>

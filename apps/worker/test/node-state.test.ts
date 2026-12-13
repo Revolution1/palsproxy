@@ -110,7 +110,7 @@ test("pause removes distribution and Agent configuration without archiving, resu
   assert(op.parameters.some((p: any) => p.name === "If-Match"));
 });
 
-test("pause requires current machine ownership, key grants and revisions; migration preserves existing nodes", async (t) => {
+test("pause requires current machine ownership, valid keys and revisions; migration preserves existing nodes", async (t) => {
   const f = await circleFixture(t),
     id = await sharedManagedSource(f);
   let snapshot = await (
@@ -125,19 +125,16 @@ test("pause requires current machine ownership, key grants and revisions; migrat
       (await f.request(path, who, "PUT", body, headers)).status,
       409,
     );
-  const key = await f.createKey("alice", ["machines:write"], {
-    ...f.policy,
-    machines: { existing_ids: [id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.machines.existing_ids',json('[]')) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(await digest(key.token))
     .run();
   assert.equal(
     (await f.request(path, key.token, "PUT", body, headers)).status,
-    409,
+    401,
   );
   assert.equal(
     (

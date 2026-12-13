@@ -4,7 +4,7 @@ Use this reference for API-based verification, diagnosis and acceptance cleanup.
 
 | Task | API workflow |
 | --- | --- |
-| Verify access | Read auth/session where applicable and live capabilities; use a scoped user Key only for supported operations. Never print credentials or private configuration. |
+| Verify access | Read auth/session where applicable and live capabilities; use a current member Key only for supported operations. Never print credentials or private configuration. |
 | Diagnose a source/subscription | Read the authorized resource, version, sync/build status and stable error code. Recheck current access and distribution policy; a downloaded configuration is not evidence of connectivity. |
 | Diagnose a machine | Compare desired/applied revision, heartbeat freshness and health layers. Preserve counter strings and time-window semantics; stale/unavailable does not mean zero. |
 | Run a supported connection check | Read enabled and node revision; create with request_id, wait for the formal Agent/background lifecycle, and read result plus cleanup_pending. Retry the original request after ambiguous failure; do not forge machine ACKs or receipts. |

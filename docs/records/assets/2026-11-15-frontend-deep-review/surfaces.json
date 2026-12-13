@@ -1,0 +1,567 @@
+{
+  "scope": "Synthetic local D1; page observation only, no business completion claim",
+  "results": [
+    {
+      "route": "/subscriptions",
+      "who": "alice",
+      "id": "alice--subscriptions",
+      "headings": [
+        "我的订阅",
+        "还没有订阅。选择来源后，一次保存即可创建。"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "我的订阅说明",
+        "订阅状态",
+        "客户端"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1000,
+      "alerts": []
+    },
+    {
+      "route": "/subscriptions/new",
+      "who": "alice",
+      "id": "alice--subscriptions-new",
+      "headings": [
+        "创建订阅",
+        "选择来源",
+        "这份订阅",
+        "创建后你会得到"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "Mihomo (Clash Meta)",
+        "客户端格式说明",
+        "选择来源说明",
+        "添加来源",
+        "全部可用",
+        "我添加的",
+        "朋友分享",
+        "高级选项",
+        "取消",
+        "创建订阅"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1014,
+      "alerts": []
+    },
+    {
+      "route": "/sources",
+      "who": "alice",
+      "id": "alice--sources",
+      "headings": [
+        "来源库"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "来源库说明",
+        "添加来源",
+        "全部可用",
+        "我添加的",
+        "朋友分享",
+        "来源类型",
+        "状态"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1000,
+      "alerts": []
+    },
+    {
+      "route": "/circle",
+      "who": "alice",
+      "id": "alice--circle",
+      "headings": [
+        "朋友圈",
+        "owner",
+        "bob",
+        "admin",
+        "alice"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "圈内成员",
+        "成员分组",
+        "我的分享",
+        "按分组查看成员",
+        "查看资料与分享",
+        "查看资料与分享",
+        "查看资料与分享",
+        "查看资料与分享"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1000,
+      "alerts": []
+    },
+    {
+      "route": "/circle?tab=groups",
+      "who": "alice",
+      "id": "alice--circle-tab-groups",
+      "headings": [
+        "朋友圈",
+        "成员分组"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "圈内成员",
+        "成员分组",
+        "我的分享"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1000,
+      "alerts": []
+    },
+    {
+      "route": "/circle?tab=shares",
+      "who": "alice",
+      "id": "alice--circle-tab-shares",
+      "headings": [
+        "朋友圈",
+        "我的分享"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "圈内成员",
+        "成员分组",
+        "我的分享"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1000,
+      "alerts": []
+    },
+    {
+      "route": "/machines",
+      "who": "alice",
+      "id": "alice--machines",
+      "headings": [
+        "自建服务器",
+        "服务器概览",
+        "还没有自建服务器",
+        "查看服务器监控"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "自建服务器说明",
+        "刷新",
+        "添加服务器",
+        "服务器概览说明",
+        "刷新",
+        "全部连接状态",
+        "搜索",
+        "选择服务器"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1105,
+      "alerts": [
+        "尚未配置部署预算方案管理员需明确配置 Free 或 Paid 预算方案；系统不会自动读取 Cloudflare 套餐。未配置时不宣称安全容量。"
+      ]
+    },
+    {
+      "route": "/recipes",
+      "who": "alice",
+      "id": "alice--recipes",
+      "headings": [
+        "模板与脚本",
+        "我的上传"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "模板与脚本说明",
+        "内置示例",
+        "我的上传",
+        "朋友圈共享",
+        "全部类型",
+        "配置模板",
+        "处理脚本",
+        "订阅使用情况说明"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1000,
+      "alerts": []
+    },
+    {
+      "route": "/automation",
+      "who": "alice",
+      "id": "alice--automation",
+      "headings": [
+        "API 密钥",
+        "连接你的 coding agent",
+        "可以交给 agent 的任务"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "API 密钥说明",
+        "创建密钥",
+        "添加来源",
+        "创建订阅",
+        "测试资产",
+        "管理节点"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1009,
+      "alerts": []
+    },
+    {
+      "route": "/settings/account",
+      "who": "alice",
+      "id": "alice--settings-account",
+      "headings": [
+        "账户设置",
+        "alice",
+        "公开资料",
+        "登录会话",
+        "设置或修改密码"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "使用 GitHub 重新验证",
+        "退出登录",
+        "选择图片",
+        "移除头像",
+        "保存",
+        "取消修改",
+        "登录会话说明",
+        "退出其他会话",
+        "刷新会话",
+        "保存"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1617,
+      "alerts": []
+    },
+    {
+      "route": "/activity",
+      "who": "alice",
+      "id": "alice--activity",
+      "headings": [
+        "我的活动"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "我的活动说明",
+        "对象类型",
+        "时间范围",
+        "清除筛选",
+        "记录结果说明说明"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1000,
+      "alerts": []
+    },
+    {
+      "route": "/notices",
+      "who": "alice",
+      "id": "alice--notices",
+      "headings": [
+        "圈内公告"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言",
+        "刷新公告"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1000,
+      "alerts": []
+    },
+    {
+      "route": "/invitations",
+      "who": "alice",
+      "id": "alice--invitations",
+      "headings": [
+        "邀请记录"
+      ],
+      "buttons": [
+        "aalice成员",
+        "语言"
+      ],
+      "width": 1440,
+      "scrollWidth": 1440,
+      "height": 1000,
+      "alerts": []
+    },
+    {
+      "route": "/admin",
+      "who": "owner",
+      "id": "owner--admin",
+      "headings": [
+        "Administration overview",
+        "Active members",
+        "Suspended members",
+        "Available invitations",
+        "Sources",
+        "Subscriptions",
+        "Server records",
+        "Paired servers",
+        "Pending sync tasks",
+        "Failed syncs in 24 hours",
+        "Sources needing attention",
+        "Tasks needing attention",
+        "Servers needing attention",
+        "Manage"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "Refresh counts",
+        "Help for Active members",
+        "Help for Suspended members",
+        "Help for Available invitations",
+        "Help for Sources",
+        "Help for Subscriptions",
+        "Help for Server records",
+        "Help for Paired servers",
+        "Help for Pending sync tasks",
+        "Help for Failed syncs in 24 hours"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 2111,
+      "alerts": []
+    },
+    {
+      "route": "/admin/users",
+      "who": "owner",
+      "id": "owner--admin-users",
+      "headings": [
+        "Member administration"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "Filter members by group",
+        "Role",
+        "Status",
+        "Details",
+        "Details",
+        "Details",
+        "Details"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 955,
+      "alerts": []
+    },
+    {
+      "route": "/admin/invites",
+      "who": "owner",
+      "id": "owner--admin-invites",
+      "headings": [
+        "Invite a friend",
+        "Invitations"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "Create invitation"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 844,
+      "alerts": []
+    },
+    {
+      "route": "/admin/groups",
+      "who": "owner",
+      "id": "owner--admin-groups",
+      "headings": [
+        "Member groups"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "Create group"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 844,
+      "alerts": []
+    },
+    {
+      "route": "/admin/site",
+      "who": "owner",
+      "id": "owner--admin-site",
+      "headings": [
+        "Site settings",
+        "Basic information"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "简体中文",
+        "Save",
+        "Cancel"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 1275,
+      "alerts": []
+    },
+    {
+      "route": "/admin/access",
+      "who": "owner",
+      "id": "owner--admin-access",
+      "headings": [
+        "Registration and access"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "",
+        "",
+        "",
+        "",
+        "Save",
+        "Cancel"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 1219,
+      "alerts": []
+    },
+    {
+      "route": "/admin/limits",
+      "who": "owner",
+      "id": "owner--admin-limits",
+      "headings": [
+        "Usage and limits",
+        "Builds today",
+        "Fetches today",
+        "Scripts today",
+        "Business requests today",
+        "Resources and refresh",
+        "Execution and request budgets",
+        "Content storage",
+        "Database write protection",
+        "Automatic history retention"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "Refresh usage",
+        "Help for Sources per member",
+        "Help for Subscriptions per member",
+        "Help for Minimum refresh interval (minutes)",
+        "Help for Concurrent build limit",
+        "Help for Daily builds",
+        "Help for Daily fetches",
+        "Help for Daily script executions",
+        "Help for Daily business requests",
+        "Help for Content storage limit (MiB)",
+        "Save",
+        "Cancel",
+        "Refresh",
+        "Refresh",
+        "",
+        "Save",
+        "Cancel"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 3545,
+      "alerts": []
+    },
+    {
+      "route": "/admin/resources",
+      "who": "owner",
+      "id": "owner--admin-resources",
+      "headings": [
+        "Resource governance"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "Issue filter",
+        "Governance status",
+        "Search"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 844,
+      "alerts": []
+    },
+    {
+      "route": "/admin/operations",
+      "who": "owner",
+      "id": "owner--admin-operations",
+      "headings": [
+        "Operations and tasks",
+        "Components"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "Task type",
+        "Task state",
+        "Refresh"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 1037,
+      "alerts": []
+    },
+    {
+      "route": "/admin/notices",
+      "who": "owner",
+      "id": "owner--admin-notices",
+      "headings": [
+        "Announcements"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "New announcement"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 844,
+      "alerts": []
+    },
+    {
+      "route": "/admin/audit",
+      "who": "owner",
+      "id": "owner--admin-audit",
+      "headings": [
+        "Audit log"
+      ],
+      "buttons": [
+        "Open navigation",
+        "Language",
+        "Help for Audit log",
+        "Filter",
+        "About recorded results",
+        "Object type",
+        "Time range",
+        "Clear filters",
+        "Help for About recorded results"
+      ],
+      "width": 390,
+      "scrollWidth": 390,
+      "height": 844,
+      "alerts": []
+    }
+  ]
+}

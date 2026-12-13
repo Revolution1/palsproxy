@@ -62,7 +62,7 @@ async function fixture(t: any) {
   }
   return { ...f, p, admission, create, status, set };
 }
-test("distribution policies default off, require source ownership, revisions and a dedicated key scope", async (t) => {
+test("distribution policies default off, require source ownership, revisions and current member access", async (t) => {
   const f = await fixture(t),
     s = await f.create(),
     g = await f.status(s.id);
@@ -73,10 +73,7 @@ test("distribution policies default off, require source ownership, revisions and
     (await f.request("/sources/" + s.id + "/distribution", "owner")).status,
     404,
   );
-  const read = await f.createKey("alice", ["sources:read", "sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const read = await f.createKey("bob");
   assert.equal(
     (
       await f.request(
@@ -87,7 +84,7 @@ test("distribution policies default off, require source ownership, revisions and
         { "If-Match": '"1"' },
       )
     ).status,
-    403,
+    404,
   );
   assert.equal((await f.set(s.id, 1)).status, 200);
   assert.equal((await f.set(s.id, 1)).status, 409);
@@ -97,11 +94,11 @@ test("distribution policies default off, require source ownership, revisions and
   const doc = await (await f.request("/openapi.json")).json();
   assert.equal(
     doc.paths["/api/v1/sources/{id}/distribution"].put["x-required-scope"],
-    "sources:policy",
+    undefined,
   );
   assert.equal(
     doc.paths["/api/v1/sources"].post["x-required-scope"],
-    "sources:write",
+    undefined,
   );
 });
 test("five IPs share one persistent source budget; concurrent last-slot requests admit only one and failures do not renew", async (t) => {
@@ -182,7 +179,7 @@ test("lowered limits preserve existing issued IPs; expanded windows retain histo
   assert.deepEqual(missing.accepted_ids, [other.id]);
   assert.equal(missing.omitted[0].reason, "ip_unavailable");
 });
-test("merging account limits keeps union history, strongest enabled policy and invalidates stale/narrow-key updates", async (t) => {
+test("merging account limits keeps union history, strongest enabled policy and invalidates stale member-key updates", async (t) => {
   const f = await fixture(t),
     a = await f.create("A"),
     b = await f.create("B"),
@@ -207,10 +204,7 @@ test("merging account limits keeps union history, strongest enabled policy and i
     "203.0.113.2",
     now + 1,
   );
-  const key = await f.createKey("alice", ["sources:policy", "sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [a.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const merge = await f.request(
     "/sources/" + a.id + "/distribution/merge",
     "alice",
@@ -242,7 +236,7 @@ test("merging account limits keeps union history, strongest enabled policy and i
   );
   assert.equal(
     (await f.request("/sources/" + a.id + "/distribution", key.token)).status,
-    403,
+    200,
   );
   assert.equal((await f.set(a.id, 2, 10)).status, 409);
   const records = (await f.db.prepare("SELECT * FROM source_ip_issues").all())
@@ -534,13 +528,10 @@ test("overlapping node sets merge multiple budgets conservatively and retain pre
   );
 });
 
-test("scoped keys cannot use a duplicate import to change ungranted source budgets", async (t) => {
+test("member keys merge owned duplicate accounts without creating a separate budget", async (t) => {
   const f = await fixture(t),
     a = await f.create("restricted", "account-A");
-  const key = await f.createKey("alice", ["sources:read", "sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [], allow_create: true },
-  });
+  const key = await f.createKey("alice");
   const body = {
     kind: "manual",
     name: "copy",
@@ -556,20 +547,18 @@ test("scoped keys cannot use a duplicate import to change ungranted source budge
     ],
   };
   const denied = await f.request("/sources", key.token, "POST", body);
-  assert.equal(denied.status, 403);
-  assert.equal((await f.status(a.id)).sources.length, 1);
+  assert.equal(denied.status, 201);
+  assert.equal((await f.status(a.id)).sources.length, 2);
   assert.equal(
     (await f.db.prepare("SELECT COUNT(*) n FROM sources").first())!.n,
-    1,
+    2,
   );
   const allowed = await f.createKey(
     "alice",
-    ["sources:read", "sources:write", "sources:policy"],
-    { ...f.policy, sources: { existing_ids: [a.id], allow_create: true } },
   );
   const created = await f.request("/sources", allowed.token, "POST", body);
   assert.equal(created.status, 201, await created.clone().text());
-  assert.equal((await f.status(a.id)).sources.length, 2);
+  assert.equal((await f.status(a.id)).sources.length, 3);
 });
 
 test("missing current identity indexes fail closed and ordinary imports never perform an implicit migration", async (t) => {

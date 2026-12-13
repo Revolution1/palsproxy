@@ -15,7 +15,6 @@ export class NoticesRepository extends CircleRepository {
     const results = await this.db
       .batch([
         ...this.principalGuard(p),
-        ...this.credentialScopeGuard(p, managed ? "site:manage" : "notices:read"),
         this.statement(
           `WITH visible AS (SELECT ${managed ? "*" : "id,title,body,published_at"} FROM notices WHERE ${conditions}) SELECT * FROM visible WHERE (?='' OR (${managed ? "created_at" : "published_at"},id)<(SELECT ${managed ? "created_at" : "published_at"},id FROM visible WHERE id=?)) ORDER BY ${managed ? "created_at" : "published_at"} DESC,id DESC LIMIT 51`,
           ...(managed ? [] : [p.id]),
@@ -52,7 +51,6 @@ export class NoticesRepository extends CircleRepository {
   create(p: Principal, id: string, input: NoticeInput, now: number) {
     requireManager(p);
     return this.write(p, "notice.created", id, [
-      ...this.credentialScopeGuard(p, "site:manage"),
       ...this.audienceGuard(input),
       this.statement(
         "INSERT INTO notices(id,title,body,audience,group_ids,created_by,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)",
@@ -76,7 +74,6 @@ export class NoticesRepository extends CircleRepository {
   ) {
     requireManager(p);
     return this.write(p, "notice.updated", id, [
-      ...this.credentialScopeGuard(p, "site:manage"),
       ...this.audienceGuard(input),
       this.statement(
         "UPDATE notices SET title=?,body=?,audience=?,group_ids=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND status!='published'",
@@ -104,7 +101,6 @@ export class NoticesRepository extends CircleRepository {
       publish ? "notice.published" : "notice.withdrawn",
       id,
       [
-        ...this.credentialScopeGuard(p, "site:manage"),
         this.statement(
           publish
             ? "UPDATE notices SET status='published',published_at=?,withdrawn_at=NULL,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND status!='published' AND NOT EXISTS(SELECT 1 FROM json_each(notices.group_ids) selected LEFT JOIN member_groups g ON g.id=selected.value AND g.status='active' WHERE g.id IS NULL)"

@@ -1,6 +1,6 @@
 # 后端候选交付说明
 
-2026-11-15。供审阅当前工作区，后端候选收尾完成，不是正式发布或Free验收通过声明。唯一剩余工作仍以[发布计划](backend-release-plan.md)为准，不另开测试批次。
+下文记录 2026-11-15 后端候选的安装信息与当次验收。工作区后续整改及其本地验证见[当前状态](status.md)，环境验收范围见[发布计划](backend-release-plan.md)。
 
 ## 安装入口
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | Wrangler模板 | `apps/worker/wrangler.deploy.example.jsonc` | `apps/worker/wrangler.supabase.example.jsonc` |
 | Worker入口 | `src/entry.ts` | `src/entry-supabase.ts` |
-| 当前迁移末项 | `0135_certificate_member_revision.sql` | `0075_certificate_member_revision.sql` |
+| 11 月 15 日候选迁移末项 | `0135_certificate_member_revision.sql` | `0075_certificate_member_revision.sql` |
 | 迁移工具 | Wrangler D1 migrations | `apps/worker/tools/postgres-migrate.ts`，完整迁移后安装固定RPC |
 | 运行秘密 | 稳定加密密钥、初始化秘密、GitHub OAuth | 相同公共要求，另加Supabase Data API Secret |
 | 后台 | SQLite DO与模板四个Cron，D1预算保护 | SQLite DO与同样的四个Cron，关闭D1行数预算保护 |
@@ -27,7 +27,7 @@
 - 本节点批次集中JS检查与受影响双语页面已通过；最新证书修复补验D1/RPC的选择延续、加载状态、续期和普通配置变更失效，类型检查及Go全量通过。没有因候选整理重跑全套。
 - 修复版Linux amd64 Agent已构建，SHA256：`7f3891f54ea795dcc894587db8cf2d9324e4a33ea9b4e2c36b2b9a19f3b84c7a`；已上传原隔离测试机并核对同一摘要，真实成员撤权与所有者持续可用均已通过。
 - 原隔离Worker验收版本为`eee8f3f8-76d4-423c-a094-f39197409cb1`，schema已到0075；正式API验证未认证访问拒绝、原选择当前有效，同时未启动Agent时不虚报loaded。验收后Worker/DO/schema及临时秘密均已清理，未改变正式站点。
-- 工作区未提交、未打发布标签，不用现存Git HEAD冒充本次产物基线。[候选摘要](records/2026-11-15-backend-candidate-manifest.json)绑定当前公开源码树、锁文件、Linux Agent及静态资源摘要；实际分发仍须保持产物与告知范围一致。
+- 摘要生成时工作区未提交；随后已本地提交为`9310ea6`，未推送、未打发布标签。摘要中的生成时状态保留，不将后续评审文档混入原产物基线。[候选摘要](records/2026-11-15-backend-candidate-manifest.json)绑定当次公开源码树、锁文件、Linux Agent及静态资源摘要；实际分发仍须保持产物与告知范围一致。
 
 API/skill沿用实际能力清单。下载skill包核对仅含显式允许的9个文件，不含work、凭据、部署记录或仓库运维手册。依赖分发沿用[第三方告知](dependency-notices.md)：已有327版本/521原文核验，两个sharp开发/品牌工具原生包的告知缺口仍在，完整源码告知检查未通过；不能把未分发的开发工具研究扩大为运行包阻塞，也不能声称整个源码包告知齐全。
 
@@ -41,4 +41,4 @@ API/skill沿用实际能力清单。下载skill包核对仅含显式允许的9�
 
 - 独立Cloudflare Free套餐预算。Paid结果与估算不能称为Free实测；该缺口不阻塞候选材料准备。
 
-当前可审阅候选的实现、已测流程和安装材料已整理；不自动提交、推送或正式部署，公网Trojan缺口已关闭，仍不宣布Free或所有正式发布门槛通过。
+该批候选的实现、已测流程和安装材料已整理；不自动提交、推送或正式部署，公网Trojan缺口已关闭，仍不宣布Free或所有正式发布门槛通过。

@@ -96,11 +96,10 @@ export class DNSMutationPreviewsRepository extends NodeDNSPreviewsRepository {
         `SELECT v.*,d.status,d.revision AS current_connection_revision,(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1) AS current_node_revision,
       EXISTS(SELECT 1 FROM node_domain_bindings b WHERE b.node_id=n.id AND b.operation_id=v.binding_operation_id AND b.revision=v.binding_revision AND b.connection_id=d.id AND b.owner_id=m.owner_id AND b.zone_id=d.zone_id AND EXISTS(SELECT 1 FROM json_each(d.names) WHERE value=b.name)) AS current_binding,
       EXISTS(SELECT 1 FROM dns_operations o WHERE o.preview_id=v.id) AS consumed
-      FROM node_dns_mutation_previews v JOIN node_instances n ON n.id=v.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=v.connection_id WHERE m.id=? AND n.id=? AND n.archived_at IS NULL AND m.owner_id=? AND d.owner_id=m.owner_id ${this.access(p, false)}`,
+      FROM node_dns_mutation_previews v JOIN node_instances n ON n.id=v.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=v.connection_id WHERE m.id=? AND n.id=? AND n.archived_at IS NULL AND m.owner_id=? AND d.owner_id=m.owner_id`,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0] as

@@ -6,7 +6,7 @@ import { useCircleQuery } from "../circle/hooks";
 import { Pager, QueryView } from "../circle/common";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { errorKey } from "../../i18n";
+import { formatErrorCode } from "../../i18n";
 
 export function SubscriptionSourceUpdates({ id }: { id: string }) {
   const { t, i18n } = useTranslation();
@@ -109,7 +109,7 @@ export function SubscriptionSourceUpdates({ id }: { id: string }) {
                     </p>
                   ) : null}
                   {entry.error_code && (
-                    <p className="text-sm">{t(errorKey(entry.error_code))}</p>
+                    <p className="text-sm">{formatErrorCode(entry.error_code)}</p>
                   )}
                 </li>
               ))}

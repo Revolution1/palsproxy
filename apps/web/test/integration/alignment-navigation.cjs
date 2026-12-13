@@ -222,7 +222,7 @@ const path = require("node:path");
         r.url().endsWith(`/subscriptions/${subscription.id}/status`) &&
         r.request().method() === "PUT",
     );
-    await page.getByRole("button", { name: "确认操作", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "暂停订阅", exact: true }).click();
     assert.equal((await response).status(), 200);
     await page.getByRole("button", { name: "恢复订阅", exact: true }).waitFor();
 

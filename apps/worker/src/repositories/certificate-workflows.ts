@@ -1,5 +1,4 @@
 import { certificateWorkflowSchema } from "@palsproxy/contracts";
-import { machineDNSAccess } from "./machine-dns-access.ts";
 import { CertificateDeploymentsRepository } from "./certificate-deployments.ts";
 import { certificateStageFacts } from "../domain/certificate-workflow-stages.ts";
 import {
@@ -32,6 +31,7 @@ export class CertificateWorkflowsRepository extends CertificateTasksRepository {
     input: TaskPins,
     binding: CertificateWorkflowBinding,
     deploy: boolean,
+    renewAfterInstall = false,
   ) {
     if ((input.environment ?? "staging") !== certificateEnvironmentForURL(binding.account_url)) throw new AppError("invalid_input",400,"证书环境与签发账户不一致。");
     const pins = issuerArgs(binding),
@@ -39,12 +39,13 @@ export class CertificateWorkflowsRepository extends CertificateTasksRepository {
     await this.write(p, "node.certificate_requested", input.node_id, [
       ...this.createStatements(p, input, now),
       this.statement(
-        `INSERT INTO certificate_workflows(request_id,submitter_kind,issuer_origin,issuer_id,account_url,account_key_sha256,deploy,deadline,next_run_at,created_at,updated_at)
-    SELECT c.id,?,?,?,?,?,?,c.expires_at,?,?,? FROM certificate_tasks c WHERE c.id=? AND c.owner_id=?
-    ON CONFLICT(request_id) DO UPDATE SET request_id=excluded.request_id WHERE certificate_workflows.submitter_kind=excluded.submitter_kind AND certificate_workflows.issuer_origin=excluded.issuer_origin AND certificate_workflows.issuer_id=excluded.issuer_id AND certificate_workflows.account_url=excluded.account_url AND certificate_workflows.account_key_sha256=excluded.account_key_sha256 AND certificate_workflows.deploy=excluded.deploy AND certificate_workflows.state='active'`,
+        `INSERT INTO certificate_workflows(request_id,submitter_kind,issuer_origin,issuer_id,account_url,account_key_sha256,deploy,renewal_policy_revision,deadline,next_run_at,created_at,updated_at)
+    SELECT c.id,?,?,?,?,?,?,CASE WHEN ? THEN COALESCE((SELECT revision FROM certificate_renewal_policies WHERE node_id=c.node_id),0) END,c.expires_at,?,?,? FROM certificate_tasks c WHERE c.id=? AND c.owner_id=?
+    ON CONFLICT(request_id) DO UPDATE SET request_id=excluded.request_id WHERE certificate_workflows.submitter_kind=excluded.submitter_kind AND certificate_workflows.issuer_origin=excluded.issuer_origin AND certificate_workflows.issuer_id=excluded.issuer_id AND certificate_workflows.account_url=excluded.account_url AND certificate_workflows.account_key_sha256=excluded.account_key_sha256 AND certificate_workflows.deploy=excluded.deploy AND (certificate_workflows.renewal_policy_revision IS NULL)=(excluded.renewal_policy_revision IS NULL) AND certificate_workflows.state='active'`,
         p.kind,
         ...pins,
         Number(deploy),
+        Number(deploy && renewAfterInstall),
         now,
         now,
         now,
@@ -74,25 +75,23 @@ export class CertificateWorkflowsRepository extends CertificateTasksRepository {
     const rows = await this.db.batch<Record<string, unknown>>([
       ...this.principalGuard(p),
       this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM certificate_tasks c JOIN machine_runtime m ON m.id=c.machine_id JOIN dns_connections d ON d.id=c.connection_id WHERE c.id=? AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, write)}) THEN 1 ELSE 0 END`,
+        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM certificate_tasks c JOIN machine_runtime m ON m.id=c.machine_id JOIN dns_connections d ON d.id=c.connection_id WHERE c.id=? AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id) THEN 1 ELSE 0 END`,
         scopeGuard,
         id,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       this.statement(
         "DELETE FROM auth_transaction_guards WHERE id=?",
         scopeGuard,
       ),
       this.statement(
-        `SELECT w.request_id,w.state,w.stage,w.revision,w.deploy,w.deadline,w.next_run_at,w.attempts,w.last_error,w.created_at,w.updated_at FROM certificate_workflows w JOIN certificate_tasks c ON c.id=w.request_id JOIN machine_runtime m ON m.id=c.machine_id JOIN dns_connections d ON d.id=c.connection_id WHERE c.id=? AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, write)}`,
+        `SELECT w.request_id,w.state,w.stage,w.revision,w.deploy,w.deadline,w.next_run_at,w.attempts,w.last_error,w.created_at,w.updated_at FROM certificate_workflows w JOIN certificate_tasks c ON c.id=w.request_id JOIN machine_runtime m ON m.id=c.machine_id JOIN dns_connections d ON d.id=c.connection_id WHERE c.id=? AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id`,
         id,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0];
@@ -114,14 +113,13 @@ export class CertificateWorkflowsRepository extends CertificateTasksRepository {
     await this.write(p, "node.certificate_workflow_resumed", id, [
       this.statement(
         `UPDATE certificate_workflows AS w SET state='active',attempts=0,last_error=NULL,next_run_at=unixepoch(),lease_token=NULL,lease_until=NULL,revision=revision+1,updated_at=unixepoch()
-    WHERE w.request_id=? AND w.revision=? AND w.state='attention' AND w.deadline>unixepoch() AND ${issuerMatches} AND EXISTS(SELECT 1 ${certificateTaskJoins} WHERE c.id=w.request_id AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND c.state<>'cancelled' AND ${certificateTaskLive} ${machineDNSAccess(p, true)})`,
+    WHERE w.request_id=? AND w.revision=? AND w.state='attention' AND w.deadline>unixepoch() AND ${issuerMatches} AND EXISTS(SELECT 1 ${certificateTaskJoins} WHERE c.id=w.request_id AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND c.state<>'cancelled' AND ${certificateTaskLive})`,
         id,
         revision,
         ...issuerArgs(binding),
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);

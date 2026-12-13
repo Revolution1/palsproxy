@@ -1,4 +1,9 @@
-import { activateWithKeyboard, assertAuditSurface, launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
+import {
+  activateWithKeyboard,
+  assertAuditSurface,
+  launchBrowser,
+  spaContext,
+} from "../fixtures/spa-browser.ts";
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -44,7 +49,7 @@ for (const lang of ["zh-CN", "en"])
     const dialog = ap.getByRole("dialog");
     await activateWithKeyboard(
       dialog.getByRole("button", {
-        name: lang === "en" ? "Confirm action" : "确认操作",
+        name: lang === "en" ? "Quarantine source" : "隔离来源",
         exact: true,
       }),
     );
@@ -85,13 +90,22 @@ for (const lang of ["zh-CN", "en"])
       .fill("Please review source quality");
     await activateWithKeyboard(
       dialog.getByRole("button", {
-        name: lang === "en" ? "Confirm action" : "确认操作",
+        name: lang === "en" ? "Quarantine source" : "隔离来源",
         exact: true,
       }),
     );
     await dialog.waitFor({ state: "hidden" });
     await ap
       .getByText(lang === "en" ? "Quarantined" : "已隔离", { exact: true })
+      .filter({ visible: true })
+      .waitFor();
+    await ap
+      .getByText(
+        lang === "en"
+          ? "An administrator can release quarantine. The source owner then reviews the source and resumes distribution."
+          : "管理员可解除隔离，随后由来源所有者检查并恢复提供。",
+        { exact: true },
+      )
       .filter({ visible: true })
       .waitFor();
     await mp.goto(origin + "/#/sources/" + source.id);
@@ -128,7 +142,7 @@ for (const lang of ["zh-CN", "en"])
       .fill("Ready for owner review");
     await activateWithKeyboard(
       dialog.getByRole("button", {
-        name: lang === "en" ? "Confirm action" : "确认操作",
+        name: lang === "en" ? "Release quarantine" : "解除隔离",
         exact: true,
       }),
     );
@@ -139,6 +153,15 @@ for (const lang of ["zh-CN", "en"])
     assert.equal(current.governance.state, "review");
     assert.equal(current.distribution_paused, true);
     assert.equal(current.sharing.visibility, "private");
+    await ap
+      .getByText(
+        lang === "en"
+          ? "Waiting for the source owner to review and resume distribution."
+          : "等待来源所有者检查内容并恢复提供。",
+        { exact: true },
+      )
+      .filter({ visible: true })
+      .waitFor();
     await mp.reload();
     await mp.getByText("Ready for owner review", { exact: true }).waitFor();
     for (const p of [ap, mp])

@@ -3,10 +3,13 @@ import {
   type ManualNode,
   type RecipePlan,
 } from "@palsproxy/contracts";
-import { builtinRecipe, prepareRecipe, recipeNodeRef } from "./recipe.ts";
+import { prepareRoutedRecipe } from "./recipe-restrictions.ts";
+import { incompatibleNodeOption } from "./transport.ts";
+import { recipeNodeRef } from "./recipe.ts";
 import {
   redactRenderNodes,
   renderInputSchema,
+  renderNodeId,
   RenderError,
   type RenderNode,
 } from "./render.ts";
@@ -20,11 +23,11 @@ function value(text: string): string {
 function label(text: string) {
   return text.replace(/[,=\[\]#;"\\\u0000-\u001f\u007f\u0085\u2028\u2029]/g, " ").trim();
 }
-function tls(node: { sni?: string; alpn?: string[] }) {
+function tls(node: { sni?: string; alpn?: string[]; skip_cert_verify?: boolean }) {
   if (node.sni?.toLowerCase() === "off")
     throw new RenderError("surge_unsupported_value");
   return [
-    "skip-cert-verify=false",
+    `skip-cert-verify=${node.skip_cert_verify ?? false}`,
     ...(node.sni ? [`sni=${value(node.sni)}`] : []),
     ...(node.alpn?.length ? [`alpn=${value(node.alpn.join(","))}`] : []),
   ];
@@ -33,7 +36,7 @@ function tls(node: { sni?: string; alpn?: string[] }) {
 function proxy(node: ManualNode): string {
   if ("multiplex" in node && node.multiplex) throw new RenderError("surge_unsupported_transport");
   if (
-    ("ech_config_list" in node && node.ech_config_list) ||
+    incompatibleNodeOption("surge", node) ||
     ("security" in node && node.security === "reality")
   )
     throw new RenderError("surge_unsupported_transport");
@@ -128,22 +131,21 @@ export function renderSurge(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings: unknown = {},
+  onPlan?: (plan: RecipePlan) => void,
 ) {
   const parsed = renderInputSchema.safeParse(input);
   if (!parsed.success)
     throw new RenderError(
       input.length ? "invalid_render_input" : "subscription_empty",
     );
-  const { plan, nodes } = prepareRecipe(
-    parsed.data,
-    recipe ?? builtinRecipe(parsed.data),
-  );
+  const { plan, nodes } = prepareRoutedRecipe(parsed.data, recipe);
+  onPlan?.(plan);
   const options = recipeSettingsSchema.safeParse(settings);
   if (!options.success) throw new RenderError("invalid_recipe_settings");
   const nodeNames = new Map(
     nodes.map((n) => [
       recipeNodeRef(n),
-      `N-${recipeNodeRef(n)} ${label(n.node.name)}`,
+      `N- ${label(n.node.name)} ${renderNodeId(n)}`,
     ]),
   );
   const groupNames = new Map(
@@ -187,7 +189,7 @@ export function renderSurge(
     ...plan.rules.map((r) =>
       r.type === "MATCH"
         ? `FINAL,${policy(r.policy)}`
-        : `${r.type},${r.value},${policy(r.policy)}`,
+        : `${r.type},${r.value},${policy(r.policy)}${r.type === "IP-CIDR" || r.type === "IP-CIDR6" ? ",no-resolve" : ""}`,
     ),
     "",
   ].join("\n");
@@ -199,8 +201,9 @@ export function renderRedactedSurge(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings?: unknown,
+  onPlan?: (plan: RecipePlan) => void,
 ) {
   // Validate the original before redaction, which intentionally removes endpoint/credential details.
   renderSurge(input, recipe, settings);
-  return renderSurge(redactRenderNodes(input), recipe, settings);
+  return renderSurge(redactRenderNodes(input), recipe, settings, onPlan);
 }

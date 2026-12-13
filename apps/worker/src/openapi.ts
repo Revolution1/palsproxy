@@ -3,19 +3,19 @@ import {operationStateSchema} from "@palsproxy/contracts";
 import {sourceAttentionReasonSchema} from "@palsproxy/contracts";
 import {certificateRenewalInputSchema} from "@palsproxy/contracts";
 import {automaticCertificateInputSchema} from "@palsproxy/contracts";
-import {certificateOrderScopes,certificateOrderResponses} from "@palsproxy/contracts";
-import {agentCertificateReceivedSchema,certificateTaskScopes,certificateTaskResponses,certificateTaskCreateSchema,certificateSigningRequestSchema} from "@palsproxy/contracts";
-import {dnsMutationScopes,dnsMutationRequests,dnsMutationResponses} from "@palsproxy/contracts";
+import {certificateOrderResponses} from "@palsproxy/contracts";
+import {agentCertificateReceivedSchema,certificateTaskResponses,certificateTaskCreateSchema,certificateSigningRequestSchema} from "@palsproxy/contracts";
+import {dnsMutationResponses,dnsMutationRequests,} from "@palsproxy/contracts";
 import {dnsBindingDetachSchema} from "@palsproxy/contracts";
-import {dnsOperationScopes,dnsOperationRequests,dnsOperationResponses} from "@palsproxy/contracts";
+import {dnsOperationResponses,dnsOperationRequests,} from "@palsproxy/contracts";
 import {nodeDNSPreviewInputSchema} from "@palsproxy/contracts";
-import {dnsConnectionScopes,dnsConnectionResponses,dnsConnectionRequests} from "@palsproxy/contracts";
+import {dnsConnectionResponses,dnsConnectionRequests} from "@palsproxy/contracts";
 import {nodeDNSExpectationInputSchema} from "@palsproxy/contracts";
 import {recipeSharingInputSchema,recipeCopyInputSchema} from "@palsproxy/contracts";
 import {activityObjectSchema, recipePreviewInputSchema, builtinPreviewInputSchema} from "@palsproxy/contracts";
-import {sourceNodeRequests,sourceNodeResponseNames,sourceNodeScopes} from '@palsproxy/contracts';
-import {sourceSharingRequests,sourceSharingResponseNames,sourceSharingScopes} from '@palsproxy/contracts';
-import {recipeCreateSchema,recipeBundleSchema,recipeResponseNames,recipeOperationScopes} from "@palsproxy/contracts";
+import {sourceNodeRequests,sourceNodeResponseNames,} from '@palsproxy/contracts';
+import {sourceSharingRequests,sourceSharingResponseNames,} from '@palsproxy/contracts';
+import {recipeCreateSchema,recipeBundleSchema,recipeApplicationInputSchema,recipeResponseNames} from "@palsproxy/contracts";
 import { nodeDNSCheckInputSchema } from "@palsproxy/contracts";
 import { agentPresenceSchema } from "@palsproxy/contracts";
 import { nodeStateSchema, nodeProvisionUpdateSchema, nodeProvisionSchema, nodeArchiveSchema } from "@palsproxy/contracts";
@@ -27,17 +27,16 @@ import { machineEnrollmentIssueSchema, machineInputSchema, machineHeartbeatSchem
 import {
   subscriptionRequestSchemas,
   subscriptionResponseNames,
-  subscriptionOperationScopes,
 } from "@palsproxy/contracts";
 import {
   distributionRequestSchemas,
   distributionResponseNames,
-  distributionOperationScopes,
+
 } from "@palsproxy/contracts";
 import {
   sourceRequestSchemas,
   sourceResponseNames,
-  sourceOperationScopes,
+
 } from "@palsproxy/contracts";
 import {
   implementedOperations,
@@ -46,7 +45,7 @@ import {
   authRequestSchemas,
   circleRequestSchemas,
   circleResponseNames,
-  circleOperationScopes,
+
   z,
 } from "@palsproxy/contracts";
 const jsonResponse = (description: string, name: string) => ({
@@ -129,7 +128,7 @@ const requests: Record<string, unknown> = Object.fromEntries(
  previewRecipeVersion:recipePreviewInputSchema,
  previewBuiltinSubscription:builtinPreviewInputSchema,
  copyBuiltinRecipe:recipeCopyInputSchema,setRecipeSharing:recipeSharingInputSchema,copyRecipeShare:recipeCopyInputSchema,
- createRecipe:recipeCreateSchema,appendRecipeVersion:recipeBundleSchema,
+ applyRecipeVersion:recipeApplicationInputSchema,createRecipe:recipeCreateSchema,appendRecipeVersion:recipeBundleSchema,
     reportAgentPresence:agentPresenceSchema,
     ...dnsOperationRequests,
     ...dnsMutationRequests,
@@ -182,7 +181,7 @@ export const openapi = {
       ApiKey: {
         type: "http",
         scheme: "bearer",
-        description: "pp_ 密钥：scope、资源范围与成员当前角色的交集。",
+        description: "pp_ 成员密钥。所有业务操作使用所属成员当前权限，资源归属、分享范围和管理角色由服务端检查。",
       },
       SessionCookie: {
         type: "apiKey",
@@ -207,7 +206,7 @@ export const openapi = {
       if (op.id === "getMemberAvatar") parameters.push({ in: "path", name: "hash", required: true, schema: { type: "string", pattern: "^[a-f0-9]{64}$" } });
       if (op.id === "listMembers" || op.id === "listManagedMembers") parameters.push(
         { in: "query", name: "q", required: false, schema: { type: "string", maxLength: 80 }, description: "昵称字面包含搜索，分页前执行，ASCII 字母不区分大小写。" },
-        { in: "query", name: "group_id", required: false, schema: { type: "string", format: "uuid" }, description: "筛选分组内有效成员；普通成员限有效组，管理员可查归档组。API Key 需具备该分组资源范围。目录始终只返回公开资料。" },
+        { in: "query", name: "group_id", required: false, schema: { type: "string", format: "uuid" }, description: op.id === "listMembers" ? "按分组筛选公开成员。普通成员限有效分组，管理员可查归档组。" : "管理入口按当前管理角色筛选分组。" },
       );
       if (op.id === "listManagedMembers") parameters.push(
         {in:"query", name:"role", required:false, schema:{type:"string",enum:["owner","admin","member"]}},
@@ -250,7 +249,7 @@ export const openapi = {
         });
       if (op.path.includes("{slug}")) parameters.push({in:"path",name:"slug",required:true,schema:{type:"string",pattern:"^[a-z][a-z0-9-]{0,63}$"}});
       if (op.id === "listRecipeShares" || op.id === "listBuiltinRecipes") parameters.push({in:"query",name:"kind",required:false,schema:{type:"string",enum:["template","script"]}});
-      if (op.id === "listRecipeDependencies") parameters.push({in:"query",name:"version",required:false,schema:{type:"integer",minimum:1},description:"按固定版本筛选，另需 subscriptions:read 和明确订阅范围。"});
+      if (op.id === "listRecipeDependencies") parameters.push({in:"query",name:"version",required:false,schema:{type:"integer",minimum:1},description:"按固定版本筛选本人订阅。"});
       if (op.id === "listRecipes") parameters.push({in:"query",name:"kind",required:false,schema:{type:"string",enum:["template","script"]}});
       if (op.id === "listAdminAudit") {
  parameters.push({in:"query",name:"actor_id",required:false,schema:{type:"string",format:"uuid"}});
@@ -268,6 +267,12 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
       if (op.id === "getMachineTraffic") for (const name of ["node_id","from","to"]) parameters.push({in:"query",name,required:true,schema:{type:"string",format:name==="node_id"?"uuid":"date-time"},description:"from/to 为毫秒精度 UTC，范围大于零且不超过 24 小时。"});
       if (op.id === "downloadSubscription")
         parameters.push({
+          in: "query",
+          name: "target",
+          required: false,
+          schema: { type: "string", enum: ["clash-meta", "sing-box", "surge"] },
+          description: "固定此地址的输出格式。省略时使用订阅当前保存的格式。",
+        }, {
           in: "path",
           name: "token",
           required: true,
@@ -289,7 +294,6 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
           "deleteRecipeVersion", "deleteRecipe", "appendRecipeVersion", "setRecipeSharing", "copyRecipeShare",
           "updateSubscription", "restoreSubscription", "requestSubscriptionGeneration",
           "cloneSubscription", "deleteSubscription",
-          "updateSubscriptionRecord",
           "updateNode",
           "detachNodeDNSBinding", "archiveNode",
           "recoverNodeDNSOperation", "retryNodeDNSOperation", "cancelNodeDNSOperation", "setNodeState", "setNodeDNSExpectation", "rotateDNSConnection", "revokeDNSConnection",
@@ -417,101 +421,59 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
         ...paths[op.path],
         [op.method.toLowerCase()]: {
           operationId: op.id,
-          ...(op.id in certificateOrderResponses ? {description: "Staging CA order only; no DNS challenge execution, certificate issuance or deployment. No request body. Start claims once; recover only looks up the original issuer receipt; explicit retry reuses the original claim with current write authority. Submitted is an unresolved outcome, not issuance success. Issuer/account changes reject forwarding. Responses omit CSR and claim IDs and use no-store.", "x-required-scopes": ["getCertificateOrder", "recoverCertificateOrder"].includes(op.id) ? ["machines:read", "dns:read"] : ["machines:read", "machines:write", "dns:write"]} : {}),
-          ...(op.id in certificateTaskResponses?{description:"Certificate preparation in the operator-selected staging or production environment; no CA order, DNS challenge or listener deployment. Create uses body request_id for exact-intent replay. Reads omit CSR/key material. Cancellation requires the task revision in If-Match and supports retry of that original revision. Submitted orders remain held unless the original CA authorization has a verified terminal failure, TXT cleanup is confirmed, and issuance has not started. Task expiry alone never releases an unresolved external operation. Agent polling returns only current awaiting_csr intents for the authenticated machine; CSR submission rechecks task authorization and preserves the first CSR. All responses are no-store.",...(op.authentication==='session_or_key'?{'x-required-scopes':['getCertificateRenewal','getCertificateWorkflow','getCertificateProgress','getCertificateDeployment','getCertificateTask','getLatestCertificateTask'].includes(op.id)?['machines:read','dns:read']:['machines:read','machines:write','dns:write']}:{} )}:{}),
-          ...(['getCertificateRenewal','configureCertificateRenewal'].includes(op.id)?{description:'Staging-only persistent renewal authorization. Enable only for the current selected completed automatic deployment, with request_id and policy revision (0 when absent). Disable fences child progress without removing the loaded certificate. Scheduled children reuse the original node/DNS/issuer pins and current Key grants. Lifetime-relative renewal, never a fixed 90-day assumption. Conflicts require rereading; no blind retries.'}:{}),
-          ...(['startAutomaticCertificate','getCertificateWorkflow','resumeCertificateWorkflow','cancelCertificateWorkflow'].includes(op.id)?{description:'Staging-only automatic certificate workflow. Submit fixed request_id and exact node/DNS revisions; replay the same intent after an unknown response. Continues independently of browser session. Current Key and resource grants remain enforced. GET returns safe workflow metadata only. Resume requires current workflow If-Match and unchanged valid authorization/issuer; it recovers original external results, never blindly repeats writes. Cancel stops new work and reconciles original outcomes before releasing the task; deployed certificates cannot be cancelled here. Cleanup requires unchanged current DNS/Key grants and a bounded cleanup window. Resume never resets that window. Completion requires Agent receipt and fresh matching loading when deploy=true; no guarantee of public client trust.'}:{}),
-          ...(op.id==='getCertificateProgress'?{description:'Read-only safe certificate progress from one authorized database snapshot. Does not dispatch CA/DNS operations or imply automatic execution. Requires machines:read and dns:read with explicit resources. Phase and attention distinguish expired authorization, unresolved external outcomes and actual fresh loading; no CSR, issuer claims, certificates or provider secrets.'}:{}),
+          ...(op.id in certificateOrderResponses ? {description: "Staging CA order only; no DNS challenge execution, certificate issuance or deployment. No request body. Start claims once; recover only looks up the original issuer receipt; explicit retry reuses the original claim with current write authority. Submitted is an unresolved outcome, not issuance success. Issuer/account changes reject forwarding. Responses omit CSR and claim IDs and use no-store.", } : {}),
+          ...(op.id in certificateTaskResponses?{description:"Certificate preparation in the operator-selected staging or production environment; no CA order, DNS challenge or listener deployment. Create uses body request_id for exact-intent replay. Reads omit CSR/key material. Cancellation requires the task revision in If-Match and supports retry of that original revision. Submitted orders remain held unless the original CA authorization has a verified terminal failure, TXT cleanup is confirmed, and issuance has not started. Task expiry alone never releases an unresolved external operation. Agent polling returns only current awaiting_csr intents for the authenticated machine; CSR submission rechecks task authorization and preserves the first CSR. All responses are no-store.",...(op.authentication==='session_or_key'?{}:{} )}:{}),
+          ...(['getCertificateRenewal','configureCertificateRenewal'].includes(op.id)?{description:'Persistent renewal authorization. Enable only for the current selected completed automatic deployment, with request_id and policy revision (0 when absent). Disable fences child progress without removing the loaded certificate. Scheduled children reuse the original node/DNS/issuer pins and current Key validity and ownership. Lifetime-relative renewal, never a fixed 90-day assumption. Conflicts require rereading; no blind retries.'}:{}),
+          ...(['startAutomaticCertificate','getCertificateWorkflow','resumeCertificateWorkflow','cancelCertificateWorkflow'].includes(op.id)?{description:'Automatic certificate workflow. Set renew_after_install=true with deploy=true to authorize renewal after confirmed Agent loading. Omit for a one-time request. Submit fixed request_id and exact node/DNS revisions; replay the same intent after an unknown response. Continues independently of browser session. The original Key validity and current resource ownership remain enforced. GET returns safe workflow metadata only. Resume requires current workflow If-Match and unchanged valid authorization/issuer; it recovers original external results, never blindly repeats writes. Cancel stops new work and reconciles original outcomes before releasing the task; deployed certificates cannot be cancelled here. Cleanup requires unchanged current DNS/Key grants and a bounded cleanup window. Resume never resets that window. Completion requires Agent receipt and fresh matching loading when deploy=true; no guarantee of public client trust.'}:{}),
+          ...(op.id==='getCertificateProgress'?{description:'Read-only safe certificate progress from one authorized database snapshot. Does not dispatch CA/DNS operations or imply automatic execution. Checks current ownership of the server and DNS connection. Phase and attention distinguish expired authorization, unresolved external outcomes and actual fresh loading; no CSR, issuer claims, certificates or provider secrets.'}:{}),
           ...(["getCertificateDeployment","selectCertificateDeployment"].includes(op.id)?{description:"Certificate deployment intent only, not listener success. POST uses the current machine revision in If-Match and no body; requires the original task certificate received by its Agent. Replaying the same request returns its historical deployment without reselecting or advancing configuration. GET reports received_at, optional deployment and loading. selected/configuration_current do not prove loading; loading.state=loaded requires a fresh matching Agent presence report with original task/CSR/fingerprint, valid certificate and current running configuration. Stale observations never imply current loading or independent endpoint reachability. No certificate/key material."}:{}),
           ...(op.id==="ackAgentCertificateReceived"?{description:"Machine-only receipt after original-key and trust validation and local persistence. Exact request, CSR hash and fingerprint required. Replay preserves first receipt. Does not acknowledge listener deployment."}:{}),
-          ...(["previewNodeDNSBinding","getNodeDNSPreview"].includes(op.id) ? {description:"Initial domain binding preview only; no external DNS writes and no binding activation. POST needs machines:read/write and dns:write with explicit machine and DNS connection grants; GET needs machines:read and dns:read with both grants. Body binds node and connection revisions. Host comes from current node configuration; client cannot supply record ownership. Each POST refreshes the latest preview (not an idempotent execution command). Five-minute expiry, changed node/grant versions or revoked access invalidate reads. Reads include consumed=true once an operation has used the preview; do not offer it as a new confirmation. An existing prepared operation can still resume against its own preview. Use confirmNodeDNS for explicit initial creation; preview alone does not execute.","x-required-scopes":op.id==="previewNodeDNSBinding"?["machines:read","machines:write","dns:write"]:["machines:read","dns:read"]}:{}),
-          ...(["archiveNode","getNodeArchiveImpact"].includes(op.id)?{description:"Owner-private node archival. GET impact requires machines:read and explicit machine scope; it returns pending DNS presence and retained record count, not provider credentials or record contents. Archive requires machines:write and current machine If-Match/node revision. Pending DNS operations block archival, including after impact was read. Bound records require retain_dns_records=true and remain at the provider; the active binding is detached and immutable history retained. Archival never deletes DNS, never clears pending operation locks, and does not prove the remote process has stopped. Commit rechecks pending operations and retention acknowledgement."}:{}),
-          ...(op.id==="detachNodeDNSBinding"?{description:"Detach only the selected active binding of an active owned node; no provider I/O, record deletion or node configuration change. Requires machines:read/write and dns:write plus explicit machine and actual binding connection grants, even on receipt replay. Body operation_id pins binding identity and retain_dns_records must be true; If-Match is the binding revision, not the node or machine revision. Idempotency-Key commits the immutable manual history and encrypted receipt with active binding removal in one transaction. Pending DNS operations block detachment. Local credential revocation does not prevent detachment. Same-key retries cannot detach a later binding. Read binding state after an unknown result; original intent remains immutable.","x-required-scopes":["machines:read","machines:write","dns:write"]}:{}),
-          ...(op.id==="getNodeDNSBinding"?{description:"Owner-private active binding and latest detached snapshot. Requires machines:read plus dns:read, explicit machine scope and explicit scope for each returned binding connection, including replacement credentials. No provider I/O; snapshots do not prove current DNS, propagation or node health. Reads remain available after node archive or local credential revocation. Provider IDs, versions and credentials are omitted.","x-required-scopes":["machines:read","dns:read"]}:{}),
-          ...(op.id in dnsMutationScopes ? {description:"Preview or explicitly confirm an update/deletion of an existing owned binding. Preview input pins node, connection and binding revisions plus binding operation identity. GET rechecks current versions, permissions and five-minute expiry; consumed indicates a stored operation already used the preview. Preview contains safe address changes only, not provider IDs or fingerprints. Confirmation requires Idempotency-Key and action matching the preview; delete additionally requires acknowledge_dns_deletion:true. It can disrupt DNS-dependent clients, does not stop the server or immediately clear public DNS caches. Same-key replay preserves operation identity; after unknown outcome use shared DNS operation status/retry/recover. Confirmed updates/deletions atomically preserve prior snapshots. Writes require machines:read/write and dns:write with explicit machine and binding connection grants; reads need machines:read and dns:read with both grants.","x-required-scopes":op.id==="getNodeDNSMutationPreview"?["machines:read","dns:read"]:["machines:read","machines:write","dns:write"]}:{}),
-          ...(op.id in dnsOperationScopes ? {description:"Owner-private initial DNS execution. Writes require machines:read/write and dns:write with explicit machine and DNS connection grants. Read requires machines:read and dns:read with both grants. Confirm accepts only preview_id, requires Idempotency-Key, atomically persists the operation and receipt, then executes once; replay keeps the operation ID and returns current status. After timeout/error GET latest status. Retry uses current operation revision in If-Match: prepared may submit once after fresh checks; submitting/unconfirmed/conflict only read and reconcile. Recover requires If-Match plus explicit connection_id and connection_revision. It only reads submitted unresolved operations, checks original and replacement grants at commit, requires the same zone/hostname, and uses the replacement connection for the resulting binding. It never changes original intent or resubmits. Cancel uses If-Match and Idempotency-Key and only releases prepared operations. Unknown results never automatically release the domain or repeat a write. confirmed means provider records matched the stored intent, not public DNS propagation or proxy health. The kind field distinguishes create/update/delete. Status, retry, cancellation and replacement-access recovery support all three stored operation kinds; confirmNodeDNS still prepares initial creation only. A confirmed deletion has confirmed_record_count=0 and historical evidence, not an active binding. No credentials, raw snapshots or fingerprints are returned.","x-required-scopes":op.id==="getNodeDNSOperation"?["machines:read","dns:read"]:["machines:read","machines:write","dns:write"]}:{}),
-          ...(op.id in dnsConnectionScopes ? {description:"Owner-private DNS connection metadata. Saving does not contact the provider or verify write permission. Tokens are write-only and encrypted; rotation requires the current connection revision. Revocation erases the stored token and stops new use, but does not revoke the provider token itself or remove DNS records. API keys need dns:read/write and explicit dns_connections resource_policy; create additionally requires allow_create and appends the new ID only to that key. Replay preserves the original receipt without restoring an old credential."}:{}),
-          ...(op.id === "setNodeDNSExpectation" ? {description:"Save only diagnostic expected addresses. If-Match is dns-expectation revision from GET, not machine or node revision; body node_revision binds the current node config. machines:write with explicit server grant. Idempotency-Key replays the prior receipt without restoring old settings. Empty family expects no records, both empty disable comparison. No DNS provider or proxy configuration changes."}:{}),
-          ...(op.id === "previewGroupChange" ? { description: "只读预览分组名称、状态和可选完整名单的变更，或使用 action=delete 预览删除；删除提案通过 DELETE 提交，其余通过 PATCH。If-Match 为当前组版本。Key 需 groups:manage、members:read 和明确组范围；sources:read 及来源范围控制可见来源汇总。仅汇总当前可见的分组分享，每页最多50条，total_sources 为授权内总数。next_cursor 非空时以 cursor 查询下一页，正文携带相同提案及首份 preview_token；状态变化返回409，必须从第一页重新预览，不能拼接不同时点的页面。计数表示授权变化，不能代表在线或实际分发；未展示来源仍可能受影响。返回 preview_token 随相同提案提交（删除用 DELETE，其余用 PATCH），在最终事务核验状态，变化返回409并重新预览。" } : {}),
-          ...(op.id === "deleteGroup" ? { description: "删除分组，保留成员与来源。groups:manage、members:read、明确组范围与 If-Match；先以 {action:delete} 预览，再携 preview_token 提交相同动作。最终事务删除名单和该组批准、清理所有来源的该组引用并提升来源版本。其他组批准保留；只有该组授权的成员失去访问。确认过期返回409；已不存在的组在当前授权核验后返回成功，可安全重试丢失响应。" } : {}),
+          ...(["previewNodeDNSBinding","getNodeDNSPreview"].includes(op.id) ? {description:"Initial domain binding preview only; no external DNS writes and no binding activation. Both reads and writes check ownership of the machine and DNS connection. Body binds node and connection revisions. Host comes from current node configuration; client cannot supply record ownership. Each POST refreshes the latest preview (not an idempotent execution command). Five-minute expiry, changed node/grant versions or revoked access invalidate reads. Reads include consumed=true once an operation has used the preview; do not offer it as a new confirmation. An existing prepared operation can still resume against its own preview. Use confirmNodeDNS for explicit initial creation; preview alone does not execute.",}:{}),
+          ...(["archiveNode","getNodeArchiveImpact"].includes(op.id)?{description:"Owner-private node archival. GET impact checks current machine ownership; it returns pending DNS presence and retained record count, not provider credentials or record contents. Archive checks ownership and requires the current machine If-Match/node revision. Pending DNS operations block archival, including after impact was read. Bound records require retain_dns_records=true and remain at the provider; the active binding is detached and immutable history retained. Archival never deletes DNS, never clears pending operation locks, and does not prove the remote process has stopped. Commit rechecks pending operations and retention acknowledgement."}:{}),
+          ...(op.id==="detachNodeDNSBinding"?{description:"Detach only the selected active binding of an active owned node; no provider I/O, record deletion or node configuration change. Checks current ownership of the machine and binding connection, including receipt replay. Body operation_id pins binding identity and retain_dns_records must be true; If-Match is the binding revision, not the node or machine revision. Idempotency-Key commits the immutable manual history and encrypted receipt with active binding removal in one transaction. Pending DNS operations block detachment. Local credential revocation does not prevent detachment. Same-key retries cannot detach a later binding. Read binding state after an unknown result; original intent remains immutable.",}:{}),
+          ...(op.id==="getNodeDNSBinding"?{description:"Owner-private active binding and latest detached snapshot. Checks ownership of the machine and each returned binding connection, including replacements. No provider I/O; snapshots do not prove current DNS, propagation or node health. Reads remain available after node archive or local credential revocation. Provider IDs, versions and credentials are omitted.",}:{}),
+          ...(op.id in dnsMutationResponses ? {description:"Preview or explicitly confirm an update/deletion of an existing owned binding. Preview input pins node, connection and binding revisions plus binding operation identity. GET rechecks current versions, permissions and five-minute expiry; consumed indicates a stored operation already used the preview. Preview contains safe address changes only, not provider IDs or fingerprints. Confirmation requires Idempotency-Key and action matching the preview; delete additionally requires acknowledge_dns_deletion:true. It can disrupt DNS-dependent clients, does not stop the server or immediately clear public DNS caches. Same-key replay preserves operation identity; after unknown outcome use shared DNS operation status/retry/recover. Confirmed updates/deletions atomically preserve prior snapshots. Reads and writes check ownership of the machine and binding connection.",}:{}),
+          ...(op.id in dnsOperationResponses ? {description:"Owner-private initial DNS execution. Reads and writes check current machine and DNS connection ownership. Confirm accepts only preview_id, requires Idempotency-Key, atomically persists the operation and receipt, then executes once; replay keeps the operation ID and returns current status. After timeout/error GET latest status. Retry uses current operation revision in If-Match: prepared may submit once after fresh checks; submitting/unconfirmed/conflict only read and reconcile. Recover requires If-Match plus explicit connection_id and connection_revision. It only reads submitted unresolved operations, checks original and replacement grants at commit, requires the same zone/hostname, and uses the replacement connection for the resulting binding. It never changes original intent or resubmits. Cancel uses If-Match and Idempotency-Key and only releases prepared operations. Unknown results never automatically release the domain or repeat a write. confirmed means provider records matched the stored intent, not public DNS propagation or proxy health. The kind field distinguishes create/update/delete. Status, retry, cancellation and replacement-access recovery support all three stored operation kinds; confirmNodeDNS still prepares initial creation only. A confirmed deletion has confirmed_record_count=0 and historical evidence, not an active binding. No credentials, raw snapshots or fingerprints are returned.",}:{}),
+          ...(op.id in dnsConnectionResponses ? {description:"Owner-private DNS connection metadata. Saving does not contact the provider or verify write permission. Tokens are write-only and encrypted; rotation requires the current connection revision. Revocation erases the stored token and stops new use, but does not revoke the provider token itself or remove DNS records. Members manage DNS connections they currently own. Replay preserves the original receipt without restoring an old credential."}:{}),
+          ...(op.id === "setNodeDNSExpectation" ? {description:"Save only diagnostic expected addresses. If-Match is dns-expectation revision from GET, not machine or node revision; body node_revision binds the current node config. The current member must own the server. Idempotency-Key replays the prior receipt without restoring old settings. Empty family expects no records, both empty disable comparison. No DNS provider or proxy configuration changes."}:{}),
+          ...(op.id === "previewGroupChange" ? { description: "只读预览分组名称、状态和可选完整名单的变更，或使用 action=delete 预览删除；删除提案通过 DELETE 提交，其余通过 PATCH。If-Match 为当前组版本。分组管理要求当前管理角色；来源汇总按当前可见范围裁剪。仅汇总当前可见的分组分享，每页最多50条，total_sources 为授权内总数。next_cursor 非空时以 cursor 查询下一页，正文携带相同提案及首份 preview_token；状态变化返回409，必须从第一页重新预览，不能拼接不同时点的页面。计数表示授权变化，不能代表在线或实际分发；未展示来源仍可能受影响。返回 preview_token 随相同提案提交（删除用 DELETE，其余用 PATCH），在最终事务核验状态，变化返回409并重新预览。" } : {}),
+          ...(op.id === "deleteGroup" ? { description: "删除分组，保留成员与来源。groups:manage、members:read、明确组范围与 If-Match；先以 {action:delete} 预览，再携 preview_token 提交相同动作。最终事务删除名单、清理所有来源的该组引用并提升来源版本。通过其他分组获得的授权保留；只有该组授权的成员失去访问。确认过期返回409；已不存在的组在当前授权核验后返回成功，可安全重试丢失响应。" } : {}),
           ...(op.id === "updateGroup" ? { description: "groups:manage 与明确分组范围，当前管理员身份及 If-Match。可选 member_ids 与名称在同一事务保存，名单替换且仅可含有效成员，最多100人；省略保持原名单，空数组清空。修改名单要求当前和目标均为 active，归档组先独立恢复。校验失败整次回滚。分组变更不新增来源批准，旧批准按当前组交集重新计算。" } : {}),
           ...(op.id === "revokeOtherSessions" ? {description: "退出本人除当前会话外的其他登录会话。需10分钟内认证的浏览器会话和幂等键，正文为空对象。同一当前会话和请求键重试返回原计数，保留首次执行后新建的会话。API Key 不可调用；不撤销 API Key 或订阅链接。"} : {}),
-          ...(op.id === "listActivity" ? {description: "本人活动按时间降序分页。target 为当前授权下的对象元数据，失权/移除时为 null；需要目标资源读取 scope 和实时范围。parent_id 指向节点的服务器或命名链接的订阅；version 为当前可读资产版本，不代表历史版本。结果按记录事件解释，recorded 不证明后台任务完成。同步终态的事件 id 等于任务 UUID，resource_id 为来源 ID。error_code 仅在当前有权读取来源时返回，否则为 null；历史事件不表示当前任务状态。"} : {}),
+          ...(op.id === "listActivity" ? {description: "本人活动按时间降序分页。target 为当前授权下的对象元数据，失权/移除时为 null；按当前成员对目标资源的实际访问权显示。parent_id 指向节点的服务器或命名链接的订阅；version 为当前可读资产版本，不代表历史版本。结果按记录事件解释，recorded 不证明后台任务完成。同步终态的事件 id 等于任务 UUID，resource_id 为来源 ID。error_code 仅在当前有权读取来源时返回，否则为 null；历史事件不表示当前任务状态。"} : {}),
           ...(op.id === "listMySessions" ? {description: "本人有效登录会话，按登录时间降序分页。只返回独立公开 ID、登录方式、登录/到期时间和当前会话标记；不是在线设备。需浏览器会话，API Key 不可读。"} : {}),
           ...(op.id === "updateSourceRecord" ? {description: "仅手动/URL 来源可写记录；自建来源只读服务器同一份记录，通过 updateMachineRecord 与机器权限维护。"} : {}),
-          ...(op.id === "updateSource" ? {description: "record 省略时保留。自建来源不能改变记录，名称等编辑应省略 record；显式改变记录返回 source_kind_mismatch。"} : {}),
-          ...(op.id === "getPublicMember" ? { description: "读取有效成员的公开资料，与成员目录共用过滤规则。需要登录或 members:read；不返回邮箱、状态、会话或私有配置。Key 的分组标签与分享数分别受 groups:read/sources:read 和资源范围约束。停用或不存在返回 404。" } : {}),
-          ...(op.id === "listGroups" ? {description: "member_ids 为有效组员；member_preview 最多三人的公开昵称与头像，按昵称/ID 排序。Key 读取预览还需 members:read，缺少时预览为空；完整名单用 listMembers 的 group_id 并保留游标。"} : {}),
-          ...(op.id === "updateSourceImportSettings" ? { description: "仅 URL 来源所有者，sources:write 与明确来源范围。If-Match 为来源 revision。保存设置不抓取、不改变当前节点/原 URL/最后检测格式；取消旧同步且最终禁止旧结果提交。upstream_headers 省略保留，{} 清空，否则替换全部；仅 User-Agent(256)/Accept(512)/Authorization(2048) 可打印 ASCII，值加密不回显，remote.header_names 仅含名称。HTTP 认证按 origin 参与严格名额关联，合并额外需 sources:policy 与全部受影响本地来源。refresh_interval_seconds 省略保留委托，null 关闭，3600/21600/43200/86400 显式授权周期；会话委托退出后继续，Key 委托绑定当前身份与范围，失效后须显式重新授权。所有者 remote.refresh 返回状态及预计时间，其他成员不返回委托信息。暂停刷新时可修改，归档/删除后拒绝。响应不确定先读当前来源，不盲目重放。" } : {}),
+          ...(op.id === "updateSource" ? {description: "purposes 包含名称、可选节点标签和一个目标：hostname（完整域名）、suffix（本域及子域）或 cidr（IPv4/IPv6 网络起始地址与前缀长度），省略保留，空数组清除。record 省略时保留。自建来源不能改变记录，名称等编辑应省略 record；显式改变记录返回 source_kind_mismatch。"} : {}),
+          ...(["listSources", "getSource"].includes(op.id) ? {description: "会话和有效 API Key 均以所属成员当前权限读取来源目录和详情。分享、排除及撤回在下次读取时生效，响应不包含上游地址或节点凭据。"} : {}),
+          ...(op.id === "getPublicMember" ? { description: "有效会话及 Key 均可读取成员公开资料、有效分组标签及当前可见分享数。停用或不存在返回 404。" } : {}),
+          ...(op.id === "listGroups" ? {description: "member_ids 为有效组员；member_preview 最多三人的公开昵称与头像，按昵称/ID 排序。完整名单用 listMembers 的 group_id 并保留游标。"} : {}),
+          ...(op.id === "updateSourceImportSettings" ? { description: "仅当前 URL 来源所有者可修改。If-Match 为来源 revision。保存设置不抓取、不改变当前节点/原 URL/最后检测格式；取消旧同步且最终禁止旧结果提交。upstream_headers 省略保留，{} 清空，否则替换全部；仅 User-Agent(256)/Accept(512)/Authorization(2048) 可打印 ASCII，值加密不回显，remote.header_names 仅含名称。HTTP 认证按 origin 参与严格名额关联，合并时重验全部受影响本地来源的当前归属。refresh_interval_seconds 省略保留委托，null 关闭，3600/21600/43200/86400 显式授权周期；会话委托退出后继续，Key 委托绑定原 Key 与来源当前归属，失效后须显式重新授权。所有者 remote.refresh 返回状态及预计时间，其他成员不返回委托信息。暂停刷新时可修改，归档/删除后拒绝。响应不确定先读当前来源，不盲目重放。" } : {}),
           ...(op.id === "updateSourceUpstream" ? { description: "只写新 URL。原 URL 不回显，空值无效；仅成功抓取/校验后原子更换。upstream_headers 省略保留，{} 清空，否则替换全部。若跨 origin 且已配置自定义头，省略会在抓取前返回 source_headers_origin_changed；明确清空或重新填写后才可继续，失败保留旧 URL/头/节点。同源重定向保留显式头，跨源重定向移除并不在返回原站时恢复。" } : {}),
-          ...(op.id === "createSource" ? { description: "创建默认私有来源。可选 distribution 为初始 IP 策略，提供时额外需要 sources:policy；省略沿用关闭默认值。策略与来源原子保存，重复账户合并取严格策略并保留 IP 历史，Key 仍需覆盖受影响的已有本地来源。URL 来源可选 refresh_interval_seconds 为 3600/21600/43200/86400，省略或 null 保持手动。周期委托与首次同步、Key 新来源授权原子保存，所有者 remote.refresh 返回实际计划。201 只表示已保存，remote.sync 为实际导入状态。响应丢失时以同一 Idempotency-Key 和完全相同正文重试；更改正文前先读取现有来源核对，避免重复创建。" } : {}),
-          ...(op.id === "getSourceUsageSummaries" ? { description: "只读批量统计，正文 sources 为1至50个唯一 id/revision。每项必须属于当前调用者，Key 需要 sharing:usage:read 与每个来源明确范围。整批校验，任一版本或授权变化返回409且不返回部分结果。复用单来源全量 summary（含自用）与账户共同策略/去重IP观测，不返回成员身份、订阅名称或IP。last_distributed_at 为全量记录最大时间，null 表示无记录。来源状态与账户版本在最终读取事务复核；读取不预留名额或增加分发记录。" } : {}),
-          ...(op.id === "getSourceUsage" ? { description: "仅来源所有者，需 sharing:usage:read 与该来源范围；站点管理角色不绕过所有权。summary 在成员分页前全量统计，含自用；authorization 是当前所有者/全圈/已批准分组/无授权途径，is_excluded 独立于暂停/归档。current_access/access_reason 解释当前权限与来源状态，不保证连接健康。budget 为账户关联去重窗口计数与共同生效策略，不含源/账户身份或 IP；自建来源为 null。索引未就绪时计数可能不完整，满额只约束新 IP，不能推断某成员的 IP 或受限结果。observed_at 为响应读取时间，budget.observed_at/window_start 为独立名额观测时间与下界。读取不预留 IP 或增加分发记录，历史不代表实际在线/流量。" } : {}),
-          ...(["previewSourceSharing", "saveSourceSharing"].includes(op.id) ? { description: "仅所有者；sources:share 与来源范围。distribution=null 不改 IP 策略；提供 distribution 还需 sources:policy 及全部共用本地额度的来源范围。预览不保存，最多列出各 50 位变更成员；人数不含所有者，不代表在线或分发名额。保存使用预览返回的规范化 proposal、preview_token 与来源 If-Match；策略内 revision 单独校验。成员/分组/源/账户关联/策略变化须重新预览，不能自动确认。" } : {}),
-          ...((
-            {
-              ...recipeOperationScopes,
- ...circleOperationScopes,
-              ...sourceOperationScopes,
-              ...sourceNodeScopes,
-              ...sourceSharingScopes,
-              getSourceHistory:'sources:read',
-              ...subscriptionOperationScopes,
-              ...distributionOperationScopes,
-              ...certificateTaskScopes,...certificateOrderScopes,...dnsMutationScopes, ...dnsOperationScopes, ...dnsConnectionScopes, previewNodeDNSBinding:"machines:write",getNodeDNSPreview:"machines:read", getMachinePresence:"machines:read", getMachineTraffic:"machines:read", getPresenceHistory:"machines:read", getResourceHistory:"machines:read", getMachineCertificates:"machines:read", checkNodeDNS:"machines:read", getNodeDNSExpectation:"machines:read", setNodeDNSExpectation:"machines:write", getNodeDNSObservation:"machines:read", getNodeHealth:"machines:read", getMachineFleet:"machines:read", getMachineUsageSummary:"machines:read", getMachineUsage:"machines:read", detachNodeDNSBinding:"machines:write", getNodeDNSBinding:"machines:read", getNodeArchiveImpact:"machines:read", getNode:"machines:read", listNodes:"machines:read", listMachines: "machines:read",getAgentCapacity:"machines:read", getMachine: "machines:read",
-              updateMachine: "machines:write",
-              updateMachineRecord: "machines:write",
-              createMachine: "machines:write", createNode:"machines:write", setNodeState:"machines:write", archiveNode:"machines:write", updateNode:"machines:write",
-              issueMachineEnrollment: "machines:enroll",
-              revokeMachine: "machines:enroll",
-            } as Record<string, string>
-          )[op.id]
-            ? {
-                "x-required-scope": (
-                  {
-                    ...recipeOperationScopes,
- ...circleOperationScopes,
-                    ...sourceOperationScopes,
-                    ...sourceNodeScopes,
-                    ...sourceSharingScopes,
-                    getSourceHistory:'sources:read',
-                    ...subscriptionOperationScopes,
-                    ...distributionOperationScopes,
-                    ...certificateTaskScopes,...certificateOrderScopes,...dnsMutationScopes, ...dnsOperationScopes, ...dnsConnectionScopes, previewNodeDNSBinding:"machines:write",getNodeDNSPreview:"machines:read", getMachinePresence:"machines:read", getMachineTraffic:"machines:read", getPresenceHistory:"machines:read", getResourceHistory:"machines:read", getMachineCertificates:"machines:read", checkNodeDNS:"machines:read", getNodeDNSExpectation:"machines:read", setNodeDNSExpectation:"machines:write", getNodeDNSObservation:"machines:read", getNodeHealth:"machines:read", getMachineFleet:"machines:read", getMachineUsageSummary:"machines:read", getMachineUsage:"machines:read", detachNodeDNSBinding:"machines:write", getNodeDNSBinding:"machines:read", getNodeArchiveImpact:"machines:read", getNode:"machines:read", listNodes:"machines:read", listMachines: "machines:read",getAgentCapacity:"machines:read", getMachine: "machines:read",
-                    updateMachine: "machines:write",
-                    updateMachineRecord: "machines:write",
-                    createMachine: "machines:write", createNode:"machines:write", setNodeState:"machines:write", archiveNode:"machines:write", updateNode:"machines:write",
-                    issueMachineEnrollment: "machines:enroll",
-                    revokeMachine: "machines:enroll",
-                  } as Record<string, string>
-                )[op.id],
-              }
-            : {}),
+          ...(op.id === "createSource" ? { description: "创建默认私有来源。可选 distribution 为初始 IP 策略，省略沿用关闭默认值。策略与来源原子保存，重复账户合并取严格策略并保留 IP 历史，受影响的已有本地来源均须属于当前成员。URL 来源可选 refresh_interval_seconds 为 3600/21600/43200/86400，默认 21600 秒，显式 null 使用手动刷新。周期委托与首次同步、来源归属原子保存，所有者 remote.refresh 返回实际计划。201 只表示已保存，remote.sync 为实际导入状态。响应丢失时以同一 Idempotency-Key 和完全相同正文重试；更改正文前先读取现有来源核对，避免重复创建。" } : {}),
+          ...(op.id === "getSourceUsageSummaries" ? { description: "只读批量统计，正文 sources 为1至50个唯一 id/revision。每项必须属于当前调用者，每项来源均须属于当前调用者。整批校验，任一版本或授权变化返回409且不返回部分结果。复用单来源全量 summary（含自用）与账户共同策略/去重IP观测，不返回成员身份、订阅名称或IP。last_distributed_at 为全量记录最大时间，null 表示无记录。来源状态与账户版本在最终读取事务复核；读取不预留名额或增加分发记录。" } : {}),
+          ...(op.id === "getSourceUsage" ? { description: "仅当前来源所有者可读取；站点管理角色不绕过所有权。summary 在成员分页前全量统计，含自用；authorization 是当前所有者/全圈/已批准分组/无授权途径，is_excluded 独立于暂停/归档。current_access/access_reason 解释当前权限与来源状态，不保证连接健康。budget 为账户关联去重窗口计数与共同生效策略，不含源/账户身份或 IP；自建来源为 null。索引未就绪时计数可能不完整，满额只约束新 IP，不能推断某成员的 IP 或受限结果。observed_at 为响应读取时间，budget.observed_at/window_start 为独立名额观测时间与下界。读取不预留 IP 或增加分发记录，历史不代表实际在线/流量。" } : {}),
+          ...(["previewSourceSharing", "saveSourceSharing"].includes(op.id) ? { description: "仅当前来源所有者可修改。distribution=null 不改 IP 策略；提供 distribution 时重验全部共用本地额度来源的归属。预览不保存，最多列出各 50 位变更成员；人数不含所有者，不代表在线或分发名额。分组分享的 groups 只提交每组的 id，访问随当前有效名单实时变化，显式排除优先。保存需要来源 If-Match；策略内 revision 单独校验。可提供相同提案的 preview_token 以核对预览状态。" } : {}),
+
+          ...(op.id === "createApiKey" ? {description:"Use a recent signed-in session. A name and expires_in_days are sufficient for personal scripts, templates and basic subscription management."} : {}),
+          ...(op.id === "previewSubscriptionConfiguration" ? {description:"Render a redacted preview of the caller’s own current subscription using currently available sources and the bound personal assets. On a format-blocked 409, error.incompatible lists excluded names and protocols after rechecking access. Select another format. This read does not consume distribution capacity."} : {}),
           ...(op.id === "appendRecipeVersion" ? {description:"Append an immutable version. If-Match uses the asset revision returned by private list/version reads, not the content version or latest_version. Version numbers are never reused after deletion."} : {}),
           ...(op.id === "deleteRecipeVersion" ? {description:"Delete only an unbound, unshared fixed version. If-Match uses asset revision; Idempotency-Key is required. The last version must be removed through whole-asset deletion. Other versions and subscription bindings remain unchanged."} : {}),
-          ...(op.id === "copyBuiltinRecipe" ? {description:"Create an independent private copy of an immutable built-in version. Requires recipes:write and recipes.allow_create; no existing resource grant or If-Match is needed. Does not create or modify subscriptions."} : {}),
-          ...(op.id === "copyRecipeShare" ? {"x-additional-scope-conditions":{"recipes:read":"Required for the currently published original asset with an explicit recipes.existing_ids grant. recipes:write requires allow_create; the new private copy is added to the key range. If-Match is the sharing revision, not the upload version."},description:"Copy a currently shared fixed version into a new private asset. Copies contain code and parameter definitions, not subscriptions or source credentials. Replays return an already-created copy under its current authorization even after sharing is withdrawn."} : {}),
+          ...(op.id === "copyBuiltinRecipe" ? {description:"Create a private copy of the selected built-in version for the current member. Existing subscriptions keep their bindings."} : {}),
+          ...(op.id === "copyRecipeShare" ? {description:"Copy the currently published version into a private asset owned by the caller. If-Match is the sharing revision. Replaying a completed copy checks current access to the copy, even after publication is withdrawn."} : {}),
           ...(op.id === "setRecipeSharing" ? {description:"Owner-only explicit publication of a fixed version. published_version=null withdraws future access; independent copies remain. If-Match is the sharing revision. Uploading does not change sharing."} : {}),
-          ...(["createSubscription", "cloneSubscription", "updateSubscription", "previewRecipeVersion"].includes(op.id)
-            ? {
-                "x-additional-scope-conditions": {
-                  ...(op.id === "cloneSubscription" ? { "subscriptions:read": "Required for the original subscription, with write allow_create and current original If-Match. A new default link is generated." } : {}),
-                  ...(["createSubscription","cloneSubscription","updateSubscription"].includes(op.id)?{"recipes:read":"Required with explicit recipe access when binding, upgrading or retaining a template or script. Scripts require the execution capability. Omitted template preserves an existing binding; null removes it."}:{}),
-                  "sources:read":
-                    "Required with explicit access to every selected source. Subscriptions remain private to their creator.",
-                },
-              }
-            : {}),
+          ...(op.id === "cloneSubscription" ? {
+            description: "Copy a subscription owned by the caller. Checks the original revision and current access to its sources before creating the copy.",
+          } : {}),
           ...(["createSource", "updateSource", "updateSourceImportSettings", "updateSourceUpstream"].includes(op.id)
             ? {
-                "x-additional-scope-conditions": {
-                  ...(["createSource", "updateSource"].includes(op.id) ? {"sources:share": "Required when setting or changing sharing through an API key. Source ownership is always required for writes."} : {}),
-                  ...(op.id !== "updateSource" ? {"sources:policy": "Required when creating with distribution, or when account identity association merges existing local budgets. The key must cover every affected existing local source. HTTP Authorization identities are origin-scoped; changing or clearing headers does not reset historical IP counts."} : {}),
-                },
+
               }
             : {}),
+          ...(["previewBuiltinSubscription", "previewRecipeVersion"].includes(op.id) ? {
+            description: "Read-only client trial. target selects Mihomo, sing-box or Surge and defaults to Mihomo. Reports incompatible protocols and validates the chosen renderer. The response omits connection credentials and does not consume a distribution slot.",
+          } : {}),
           ...(op.id === "previewRecipeVersion" ? {"x-script-execution": {capability:"script_sdk_versions",version:"1",busy_status:503,retry_after_seconds:1}} : {}),
-          ...(["createNodeProbe","cancelNodeProbe"].includes(op.id)?{"x-additional-scope-conditions":{"machines:read":"Required with machines:write and an explicit grant for this machine."}}:{}),
+          ...(["createNodeProbe","cancelNodeProbe"].includes(op.id)?{}:{}),
           security,
           parameters,
           ...(request
@@ -524,6 +486,9 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
             : {}),
           responses: {
             ...success,
+            ...(["refreshSource", "updateSourceUpstream"].includes(op.id) ? {
+              "202": jsonResponse("An existing runner has the source sync job. Read the source for progress.", "Ok"),
+            } : {}),
             ...(op.id === "initializeInstance"
               ? { "201": jsonResponse("初始化成功", "SetupResponse") }
               : {}),

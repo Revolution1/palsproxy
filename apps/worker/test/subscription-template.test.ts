@@ -161,7 +161,7 @@ test("subscriptions pin template versions, retain bindings on ordinary edits and
   assert.notEqual(denied.status, 201);
 });
 
-test("template selection does not reserve unused-source IP slots and keys must read the pinned recipe", async (t) => {
+test("template selection does not reserve unused-source IP slots and member keys can use their own pinned recipe", async (t) => {
   const f = await circleFixture(t, {
     runtime: true,
     origin: "http://127.0.0.1:8788",
@@ -235,26 +235,7 @@ test("template selection does not reserve unused-source IP slots and keys must r
       selector: { mode: "all" },
     })),
   };
-  const policy = {
-    ...f.policy,
-    sources: { existing_ids: sources.map((s) => s.id), allow_create: false },
-    subscriptions: { existing_ids: [], allow_create: true },
-    recipes: { existing_ids: [recipe.id], allow_create: false },
-  };
-  const denied = await f.createKey(
-    "alice",
-    ["subscriptions:write", "sources:read"],
-    policy,
-  );
-  assert.equal(
-    (await f.request("/subscriptions", denied.token, "POST", input)).status,
-    404,
-  );
-  const key = await f.createKey(
-    "alice",
-    ["subscriptions:write", "sources:read", "recipes:read"],
-    policy,
-  );
+  const key = await f.createKey("alice");
   const response = await f.request("/subscriptions", key.token, "POST", input);
   assert.equal(response.status, 201, await response.clone().text());
   const sub = await response.json();
@@ -296,9 +277,5 @@ test("template selection does not reserve unused-source IP slots and keys must r
   );
   const api = await (await f.request("/openapi.json")).json();
   assert(api.paths["/api/v1/subscriptions"].post.requestBody);
-  assert(
-    api.paths["/api/v1/subscriptions"].post["x-additional-scope-conditions"][
-      "recipes:read"
-    ],
-  );
+  assert.equal(api.paths["/api/v1/subscriptions"].post["x-additional-scope-conditions"]?.["recipes:read"], undefined);
 });

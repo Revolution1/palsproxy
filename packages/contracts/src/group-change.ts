@@ -19,7 +19,6 @@ export const groupChangePreviewSchema = z
             gained_count: z.number().int().nonnegative(),
             lost_count: z.number().int().nonnegative(),
             retained_count: z.number().int().nonnegative(),
-            pending_count: z.number().int().nonnegative(),
           })
           .strict(),
       )

@@ -48,7 +48,7 @@ node --test --test-timeout=90000 apps/worker/test/integration/usage-agent.ts
 
 ## 服务器累计用量查询
 
-GET /api/v1/machines/{id}/usage 要求当前服务器所有权；API Key 还需 machines:read 与该机器的明确资源范围。结果 no-store，按 node_id/member_id 排序，每页 50 项，cursor 使用响应 next_cursor。身份和 Key 当前权限在读取事务内复查，其他成员与站点 owner 不能代读。归档节点的历史统计保留，响应含 archived 标记。
+GET /api/v1/machines/{id}/usage 要求当前服务器所有权，可使用本人有效会话或 Key。结果 no-store，按 node_id/member_id 排序，每页 50 项，cursor 使用响应 next_cursor。身份和 Key 当前权限在读取事务内复查，其他成员与站点 owner 不能代读。归档节点的历史统计保留，响应含 archived 标记。
 
 每项包含节点/成员 ID 和显示名、已上报累计上传/下载字节字符串，以及最新采样时间；不含邮箱、IP、密码或原始报文。basis=reported_epoch_high_watermarks 表示跨运行周期高水位之和，重复上报不累计两遍；不是月度账单、精确时间区间流量或在线状态，缺失/未上报流量不计入。服务端在 SQLite 中分别汇总整数高低 32 位，再用 BigInt 合并，避免整条 int64 SUM 溢出和 JavaScript Number 丢精度。分页读取不是整个服务器在单一时刻的冻结快照。
 
@@ -62,7 +62,7 @@ nodes 必须包含该机器全部有效节点及各节点当前完整授权成�
 
 ## 在线快照查询
 
-GET /api/v1/machines/{id}/presence 使用服务器所有者会话或具有 machines:read 和该机器范围的 API Key。事务内复核当前身份与 Key 授权，其他用户（包括站点 owner）不能代读。响应 no-store，按节点/成员排序，每页最多 50 行，使用 next_cursor 续读。items 仅包含节点名称、成员公开显示名和核心观测 active_ips，不包含 IP 原文或凭证。
+GET /api/v1/machines/{id}/presence 使用服务器所有者会话或其有效 API Key。事务内复核当前身份与 Key 授权，其他用户（包括站点 owner）不能代读。响应 no-store，按节点/成员排序，每页最多 50 行，使用 next_cursor 续读。items 仅包含节点名称、成员公开显示名和核心观测 active_ips，不包含 IP 原文或凭证。
 
 state=current 才返回观测行；stale/unavailable 返回空 items 和空游标，但不表示零人在线。sampled_at 保留最近采样时间供解释。没有快照、机器撤销、核心停止、boot 或配置版本不匹配均不可用；采样或心跳超过 90 秒则过期。分页间可能发生新采样，客户端应刷新第一页而非将各页拼成固定时刻的统计。响应 valid_until 为采样和心跳的较早到期时间，非 current 时为空。前端每 30 秒刷新，并在 valid_until 到期时隐藏已显示计数。
 
@@ -74,7 +74,7 @@ trafficSeries 从已验证的原始累计批次按 node_id/epoch 分组，并按
 
 ## 节点流量区间查询
 
-GET /api/v1/machines/{id}/traffic?node_id=UUID&from=...&to=... 使用服务器所有者身份；API Key 需 machines:read 和当前机器范围。node_id 必填且必须属于该机器；归档节点允许查看历史。from/to 为毫秒精度 UTC（如 2026-11-02T00:00:00.000Z），区间为 [from,to)，大于零且最多 24 小时。响应 no-store，basis=sample_interval_deltas，points 返回精确十进制增量、duration_ns 和缺失原因，不暴露成员明细、IP 或凭证。
+GET /api/v1/machines/{id}/traffic?node_id=UUID&from=...&to=... 使用服务器所有者的会话或有效 Key。node_id 必填且必须属于该机器；归档节点允许查看历史。from/to 为毫秒精度 UTC（如 2026-11-02T00:00:00.000Z），区间为 [from,to)，大于零且最多 24 小时。响应 no-store，basis=sample_interval_deltas，points 返回精确十进制增量、duration_ns 和缺失原因，不暴露成员明细、IP 或凭证。
 
 查询读取窗口前390秒采样作为基线，再按采样时间过滤输出；窗口第一个区间可能从 from 之前开始，不将整个区间增量当作窗口内精确总量。原始批次超过 2000 或累计 payload 超过 8 MiB 时返回 409 traffic_range_too_large，需缩小范围，不返回截断曲线。SQL使用规范化到纳秒的UTC sample_order索引精确读取[from−390秒,to)，不再对索引时间套julianday。候选最多2001条，超限判断同样有界，最终按请求的毫秒边界过滤；完整授权/大小保护仍在同一事务中。相邻 epoch 保持独立；前端必须按 epoch 分线并对缺口断线。服务器详情已接入真实 Recharts 图表，支持当前节点选择、1/6/24 小时、手动刷新、显隐曲线、悬停、区间拖动和精确采样表。图表只近似显示 MB/s，表格保留精确区间字节；无采样显示空态，缺口不填零。归档节点历史仍需通过 API 查询。
 
@@ -86,7 +86,7 @@ GET /api/v1/machines/{id}/traffic?node_id=UUID&from=...&to=... 使用服务器�
 
 ## 在线历史查询
 
-GET /api/v1/machines/{id}/presence/history?from=...&to=... 要求当前服务器所有者或具有 machines:read 及该机器范围的 API Key。from/to 必须为毫秒精度 UTC，[from,to) 最长 24 小时。可选 node_id 必须属于该服务器，支持归档节点；省略表示整机去重人数。响应 no-store，不含成员身份或 IP。
+GET /api/v1/machines/{id}/presence/history?from=...&to=... 要求当前服务器所有者或其有效 API Key。from/to 必须为毫秒精度 UTC，[from,to) 最长 24 小时。可选 node_id 必须属于该服务器，支持归档节点；省略表示整机去重人数。响应 no-store，不含成员身份或 IP。
 
 retained_from 表示本次读取允许的最早时间：当前时间减 24 小时。即使停机机器的旧记录未物理清理，查询也不会返回该界限之前的样本。每个点包含 boot/sequence、已应用版本、采样时间和 online_members；某节点未出现在当时完整快照时计数为 null，不伪造零。超过 20000 个候选样本明确要求缩短范围，不截断结果。coverage=core_excludes_loopback；历史零观测不能证明所有设备离线，旧点不能当作当前在线。
 
@@ -110,7 +110,7 @@ Fleet 仅在整组配置应用成功后保存这些元数据，停止或配置�
 
 ## 已上报证书查询
 
-GET /api/v1/machines/{id}/certificates 使用服务器所有者身份；API Key 必须具有 machines:read 和当前服务器范围，事务内复核。返回当前未归档节点（最多 100）的最新版本及对应证书元数据，不返回成员明细、PEM、私钥或本地路径。旧快照节点版本与当前版本不匹配时证书为空。
+GET /api/v1/machines/{id}/certificates 使用服务器所有者的会话或有效 Key，事务内复核。返回当前未归档节点（最多 100）的最新版本及对应证书元数据，不返回成员明细、PEM、私钥或本地路径。旧快照节点版本与当前版本不匹配时证书为空。
 
 observation_state=current/stale/unavailable 表示上报的新鲜度和运行/配置匹配；validity=valid/expired/not_yet_valid/unknown 只表示已报告叶证书的日期状态。这两个维度必须同时呈现，不能因为旧记录尚未到期就显示当前正常。valid_until 指示本轮观测到期时间，certificate.not_after 是另一独立期限；前端需随时间重新判定。sampled_at 保留最近上报时间，未上报 certificate=null、validity=unknown，不能伪造有效状态。旧元数据只作为已报告信息，不是当前公网握手证明。服务器详情内已接入域名与已加载证书区域，分别显示上报新鲜度和日期状态，列出校验域名、叶证书指纹、有效期及信任库。每 30 秒可见时刷新，页面停留期间更新过期状态，返回前台也刷新本地时钟。与在线观测共用计时 hook；私钥与路径不展示。
 
@@ -124,7 +124,7 @@ DNSResolver 使用固定 https://cloudflare-dns.com/dns-query 端点，分别查
 
 ## 节点检查解析 API
 
-POST /api/v1/machines/{id}/nodes/{nodeId}/dns-check，JSON 请求体为 {}。使用服务器所有者会话或具有 machines:read 与当前机器范围的 API Key；只能查询所选节点已保存的 settings.server，不接受任意主机/解析器 URL。每成员 12 次/分钟，429 带 Retry-After: 60；请求最多 4 KiB，响应 no-store，不产生 DNS 写入。
+POST /api/v1/machines/{id}/nodes/{nodeId}/dns-check，JSON 请求体为 {}。使用服务器所有者会话或其有效 API Key；只能查询所选节点已保存的 settings.server，不接受任意主机/解析器 URL。每成员 12 次/分钟，429 带 Retry-After: 60；请求最多 4 KiB，响应 no-store，不产生 DNS 写入。
 
 服务先读取当前授权节点配置，完成查询后再次读取并复核权限和节点版本；检查期间节点更新或归档会拒绝返回旧结果。mode=literal 表示已配置 IP，literal_ip 为规范化地址、results=[]，没有发起 DoH；mode=dns 的 results 分别包含 A/AAAA 状态、地址记录 TTL 和解析器 DNSSEC 标志。checked_at 是查询完成时间，不表示全球解析传播完成。当前尚未与用户期望的入站 IP 比较，也不检查端口/TLS/实际代理连通性。前端入口已接入，浏览器已验证失败提示与英文移动端；独立 dns-live.ts 经显式本地代理验证真实 Worker API 的 A/AAAA 成功解析。成功解析与浏览器错误分支的证据分别记录于 status.md。
 
@@ -144,13 +144,13 @@ resources为可选字段；未采集时显示未知，不假造资源指标。�
 
 迁移 0035 将每次被接受的心跳资源写入 machine_resource_history，与当前心跳和序号推进在同一事务内完成。重复、过时及旧启动进程心跳沿用原准入规则。旧 Agent 的资源记录为 null。记录同时保留 Agent sampled_at 和面板 received_at。
 
-getResourceHistory 使用 GET /api/v1/machines/{id}/resources/history，需 machines:read 和该机器资源范围，所有者权限在同一读取事务中复核。from/to 为带毫秒精度的 UTC ISO 时间，采用面板接收时间过滤，区间左闭右开，最长 24 小时。返回 retained_from 与最多 20000 个样本，超过时要求缩小范围。定时任务每轮最多清理 10000 条超过 24 小时的历史，查询同样按保留窗口裁剪。
+getResourceHistory 使用 GET /api/v1/machines/{id}/resources/history，当前服务器所有者的身份和凭证在同一读取事务中复核。from/to 为带毫秒精度的 UTC ISO 时间，采用面板接收时间过滤，区间左闭右开，最长 24 小时。返回 retained_from 与最多 20000 个样本，超过时要求缩小范围。定时任务每轮最多清理 10000 条超过 24 小时的历史，查询同样按保留窗口裁剪。
 
 服务器详情的历史图表使用 Recharts，支持 1/6/24 小时、刷新、CPU/内存切换、Tooltip、键盘 Brush 和原始采样表。横轴为面板接收时间，两条曲线均为百分比，Agent 采样时间在表格中另列。重启、序号缺失或间隔超过 90 秒会插入断点，未知采样保留空值。当前状态卡片与历史图表分别表达最新状态和过去观测。
 
 ## 节点详情中的逐人观察
 
-`GET /api/v1/machines/{id}/usage` 和 `/presence` 支持可选 `node_id=UUID`。筛选在 SQL 排序和 LIMIT 之前完成，下一页必须保留同一个 node_id 与返回 cursor，不能用前端筛选整机第一页代替。服务器所有权、当前会话/API Key scope 与机器范围仍在同一读取事务复查。格式错误返回 400；未匹配该服务器的节点返回空 items，不泄露其他服务器数据。用量保留归档节点历史；在线状态继续要求匹配当前配置且采样未过期。
+`GET /api/v1/machines/{id}/usage` 和 `/presence` 支持可选 `node_id=UUID`。筛选在 SQL 排序和 LIMIT 之前完成，下一页必须保留同一个 node_id 与返回 cursor，不能用前端筛选整机第一页代替。服务器所有权、会话或 Key 的有效性仍在同一读取事务复查。格式错误返回 400；未匹配该服务器的节点返回空 items，不泄露其他服务器数据。用量保留归档节点历史；在线状态继续要求匹配当前配置且采样未过期。
 
 ## 节点暂停/恢复
 
@@ -214,13 +214,12 @@ URI通过extra查询参数携带JSON，VMess分享JSON的extra可为对象或JSO
 
 ### ECH（当前接通 TLS 的 Trojan、VMess、VLESS）
 
-复用节点创建/更新 API、machines:write、原机器/节点版本和幂等规则。在settings中增加ech:{public_name:"public.example.com"}，普通创建仍一次提交。连接地址、server_name和certificate_ref沿用原TLS流程；ECH不新增独立资源。私钥由Worker WebCrypto生成，随既有私密节点配置加密保存，仅经机器认证配置下发给Agent，普通节点响应不含私钥或公开配置全文。客户端ECHConfigList通过有权限的成员订阅投影获得。
+复用节点创建/更新 API、服务器所有权、原机器/节点版本和幂等规则。在settings中增加ech:{public_name:"public.example.com"}，普通创建仍一次提交。连接地址、server_name和certificate_ref沿用原TLS流程；ECH不新增独立资源。私钥由Worker WebCrypto生成，随既有私密节点配置加密保存，仅经机器认证配置下发给Agent，普通节点响应不含私钥或公开配置全文。客户端ECHConfigList通过有权限的成员订阅投影获得。
 
-同一外层域名的普通修改/成员调和保留整对密钥；更换外层域名或关闭后重新开启换钥，普通成员身份不变。完整settings更新不含ech表示关闭。无TLS及Reality不能与ECH混用。当前格式使用单份X25519 keyset、HKDF-SHA256和标准AEAD，不接受服务端文件路径、任意远程ECH DNS查询或上传私钥。其他协议的ECH设置暂不开放，不根据普通TLS能力推断支持。
+同一外层域名的普通修改/成员调和保留整对密钥；更换外层域名或关闭后重新开启换钥，普通成员身份不变。完整settings更新不含ech表示关闭。无TLS及Reality不能与ECH混用。当前格式使用单份X25519 keyset、HKDF-SHA256和标准AEAD，不接受服务端文件路径或上传私钥。其他协议的ECH设置暂不开放，不根据普通TLS能力推断支持。
 
-手动来源节点使用ech_config_list:Base64 ECHConfigList，网站提供公开配置字段；清空后检查变更并确认保存会移除ECH，取消保留原配置。Clash/Mihomo导入使用ech-opts:{enable:true,config:Base64}；Trojan/VLESS URI支持ech参数，VMess JSON支持ech字段。无效或不匹配的安全模式明确拒绝，不能忽略ECH后发布普通TLS。Mihomo与sing-box输出保留ECH，脱敏预览使用有效的占位公开配置，不包含真实密钥/外层名称。
+手动来源节点使用ech_config_list:Base64 ECHConfigList，网站提供公开配置字段；清空后检查变更并确认保存会移除ECH，取消保留原配置。Clash/Mihomo 导入支持静态配置和客户端 DNS 查询。对应的来源节点可提供 `ech_dns: {}` 让客户端通过节点的 TLS 服务器名称查询，或提供 `ech_dns: {query_server_name: "lookup.example.com"}` 保留独立查询域名。静态配置和 DNS 查询二选一。控制面只保存并投影这些参数，DNS 由客户端执行。Trojan/VLESS URI支持ech参数，VMess JSON支持ech字段。无效或不匹配的安全模式明确拒绝，不能忽略ECH后发布普通TLS。Mihomo与sing-box输出保留ECH，脱敏预览使用有效的占位公开配置，不包含真实密钥/外层名称。
 
-探测运维注册connection还需带ech_config_list（从本人授权订阅提取），与settings.ech一起匹配；只传公开客户端配置，不传ech_server_keys。TLS客户端必须使用该公开配置，缺失时明确失败。
 
 ### Surge 订阅输出
 

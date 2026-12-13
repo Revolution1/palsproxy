@@ -16,7 +16,7 @@ import type { SubscriptionPrincipal } from "./principal.ts";
 import { digest } from "./setup.ts";
 import { nowSeconds } from "./auth.ts";
 import { AppError } from "./errors.ts";
-import { outputInputsSchema } from "@palsproxy/contracts";
+import { type SubscriptionTarget, outputInputsSchema } from "@palsproxy/contracts";
 import { RenderError } from "@palsproxy/subscriptions/render";
 
 export class SubscriptionDownload {
@@ -47,6 +47,7 @@ export class SubscriptionDownload {
       throw new AppError("storage_unavailable", 503, "订阅配置不可用。");
     return {
       p,
+      name: row.name,
       target: row.target,
       inputs: inputs.data,
       templateParams: subscriptionBinding(row, "template")?.params,
@@ -59,9 +60,11 @@ export class SubscriptionDownload {
     token: string,
     ip: string | undefined,
     authorization?: DeliveryAuthorization,
+    requestedTarget?: SubscriptionTarget,
   ) {
     const {
       p,
+      name,
       target,
       inputs,
       template,
@@ -78,7 +81,7 @@ export class SubscriptionDownload {
     );
     await usageBudgetStore(this.env).admit("requests");
     try {
-      return await new SubscriptionOutput(this.env, p).generate(
+      const output = await new SubscriptionOutput(this.env, p).generate(
         inputs,
         ip,
         true,
@@ -95,8 +98,9 @@ export class SubscriptionDownload {
               )
           : undefined,
         authorization,
-        target,
+        requestedTarget ?? target,
       );
+      return { ...output, name };
     } catch (error) {
       const compatibility = clientCompatibilityError(error);
       if (compatibility) throw compatibility;

@@ -1,5 +1,4 @@
 import { activateWithKeyboard, launchBrowser, spaContext, assertAuditSurface } from "../fixtures/spa-browser.ts";
-import { keyPresets } from "../../../web/src/features/circle/key-presets.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
@@ -107,12 +106,12 @@ test("source creation preserves kind drafts, validates hidden advanced fields an
     await activateWithKeyboard(policy);
     await page
       .getByRole("checkbox", {
-        name: en ? "Enable distribution IP limit" : "启用分发 IP 限制",
+        name: en ? "Limit subscription download IPs" : "启用订阅下载 IP 限制",
         exact: true,
       })
       .check();
     const max = page.getByRole("spinbutton", {
-      name: en ? "Maximum distinct network IPs" : "最多不同出口 IP 数",
+      name: en ? "Maximum distinct download IPs" : "最多不同下载 IP 数",
       exact: true,
     });
     await max.fill("0");
@@ -189,10 +188,7 @@ test("source creation preserves kind drafts, validates hidden advanced fields an
       await f.request(`/sources/${savedId}`, "alice")
     ).json();
     assert.equal(current.record.monthly_cost, 0);
-    const key = await f.createKey("alice", [...keyPresets.sources], {
-      ...f.policy,
-      sources: { existing_ids: [savedId], allow_create: false },
-    } as Parameters<typeof f.createKey>[2]);
+    const key = await f.createKey("alice");
     assert.deepEqual(
       await (await f.request("/sources/" + savedId, key.token)).json(),
       current,

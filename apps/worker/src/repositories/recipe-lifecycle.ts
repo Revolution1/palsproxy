@@ -6,13 +6,11 @@ export class RecipeLifecycleRepository extends RecipeRepository {
   async deletion(
     p: Principal,
     id: string,
-    scope: "recipes:read" | "recipes:write" = "recipes:read",
     version?: number,
   ) {
     try {
       const results = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.keyGuard(p, scope, id),
         this.statement(
           `SELECT r.id,r.revision,(SELECT COUNT(*) FROM recipe_versions v WHERE v.recipe_id=r.id) AS version_count,
           EXISTS(SELECT 1 FROM subscriptions s WHERE (s.template_recipe_id=r.id AND (? IS NULL OR s.template_version=?)) OR (s.script_recipe_id=r.id AND (? IS NULL OR s.script_version=?))) AS has_subscriptions,
@@ -67,7 +65,6 @@ export class RecipeLifecycleRepository extends RecipeRepository {
     version: number,
   ) {
     await this.write(p, "recipe.version_deleted", id, [
-      ...this.keyGuard(p, "recipes:write", id),
       this.statement(
         `UPDATE recipes SET revision=revision+1,updated_at=? WHERE id=? AND owner_id=? AND revision=? AND revision<9007199254740991
         AND EXISTS(SELECT 1 FROM recipe_versions v WHERE v.recipe_id=recipes.id AND v.version=?)
@@ -103,7 +100,6 @@ export class RecipeLifecycleRepository extends RecipeRepository {
   async remove(p: Principal, id: string, revision: number) {
     const guard = crypto.randomUUID();
     await this.write(p, "recipe.deleted", id, [
-      ...this.keyGuard(p, "recipes:write", id),
       this.statement(
         `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM recipes r WHERE r.id=? AND r.owner_id=? AND r.revision=? AND NOT EXISTS(SELECT 1 FROM subscriptions s WHERE s.template_recipe_id=r.id OR s.script_recipe_id=r.id) AND NOT EXISTS(SELECT 1 FROM recipe_shares s WHERE s.recipe_id=r.id AND s.published_version IS NOT NULL)) THEN 1 ELSE 0 END`,
         guard,
@@ -124,11 +120,6 @@ export class RecipeLifecycleRepository extends RecipeRepository {
       ),
       this.statement("DELETE FROM recipes WHERE id=? AND owner_id=?", id, p.id),
       ...this.guard(),
-      this.statement(
-        "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.recipes.existing_ids',json(COALESCE((SELECT json_group_array(value) FROM json_each(resource_policy,'$.recipes.existing_ids') WHERE value<>?),'[]'))) WHERE EXISTS(SELECT 1 FROM json_each(resource_policy,'$.recipes.existing_ids') WHERE value=?)",
-        id,
-        id,
-      ),
     ]);
   }
   /** Used only for credential-bound DELETE receipts; upload/copy receipts still require a live asset. */
@@ -136,8 +127,7 @@ export class RecipeLifecycleRepository extends RecipeRepository {
     const result = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT r.*,CASE WHEN r.resource_kind='recipe' ${p.kind === "key" ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='recipes:write') AND (NOT EXISTS(SELECT 1 FROM recipes a WHERE a.id=r.resource_id) OR EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.recipes.existing_ids') WHERE value=r.resource_id)))" : ""} THEN 1 ELSE 0 END AS available FROM operation_receipts r WHERE r.id=?`,
-        ...(p.kind === "key" ? [p.hash] : []),
+        "SELECT r.*,r.resource_kind='recipe' AS available FROM operation_receipts r WHERE r.id=?",
         id,
       ),
     ]);

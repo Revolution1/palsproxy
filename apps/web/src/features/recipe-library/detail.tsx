@@ -1,3 +1,5 @@
+import { BookOpen, Code2, FlaskConical, History, Layers } from "lucide-react";
+import { ApplyRecipeToSubscriptions } from "./apply-all";
 import { siteDateTimeFormat } from "../../i18n";
 import { DeleteRecipe } from "./delete";
 import { RecipeSharing } from "./sharing";
@@ -27,9 +29,18 @@ import { RecipeParameterSummary } from "./parameter-summary";
 import { recipeListHref, recipeVersionHref } from "./links";
 const HighlightedCode = lazy(() => import("../subscriptions/highlighted-code"));
 
+const recipeTabs = [
+  { value: "overview", Icon: BookOpen },
+  { value: "code", Icon: Code2 },
+  { value: "test", Icon: FlaskConical },
+  { value: "versions", Icon: History },
+];
+
 export function RecipeDetail() {
   const { id = "", version = "" } = useParams();
   const [search, setSearch] = useSearchParams();
+  const revisionSearch = new URLSearchParams(search);
+  revisionSearch.set("tab", "versions");
   const { t, i18n } = useTranslation();
   const rawTab = search.get("tab") ?? "overview";
   const tab = ["overview", "code", "versions", "test"].includes(rawTab)
@@ -41,6 +52,7 @@ export function RecipeDetail() {
     recipeVersionContentSchema,
   );
   const data = queryAccessDenied(query) ? undefined : query.data;
+  const latestVersion = data?.latest_version ?? data?.version;
   const requiredAliases = data
     ? data.bundle.payload.kind === "template"
       ? [
@@ -64,13 +76,23 @@ export function RecipeDetail() {
       title={data?.name ?? t("recipes.title")}
       description={t("recipes.readOnly")}
       action={
-        data && (
+        data && (data.version === latestVersion ? (
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant={tab === "test" ? "outline" : "default"}>
+              <Link to={recipeVersionHref(id, data.version).concat("/apply")}>
+                <Layers aria-hidden="true" />
+                {t("assetApply.open")}
+              </Link>
+            </Button>
+            <ApplyRecipeToSubscriptions key={data.version} id={id} version={data.version} />
+          </div>
+        ) : (
           <Button asChild>
-            <Link to={recipeVersionHref(id, data.version).concat("/apply")}>
-              {t("assetApply.open")}
+            <Link to={recipeVersionHref(id, latestVersion ?? data.version)}>
+              {t("assetLibrary.currentDraft")}
             </Link>
           </Button>
-        )
+        ))
       }
       className="min-w-0"
     >
@@ -80,8 +102,9 @@ export function RecipeDetail() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="secondary">{t("recipes." + data.kind)}</Badge>
               <span className="text-sm text-muted-foreground">
-                {t("recipes.version", { version: data.version })} · Mihomo
-                (Clash Meta) · SDK {data.bundle.sdk_version}
+                {data.version === latestVersion
+                  ? t("assetLibrary.draft")
+                  : t("recipes.version", { version: data.version })}
               </span>
             </div>
             <Tabs
@@ -96,9 +119,10 @@ export function RecipeDetail() {
               }}
               className="min-w-0"
             >
-              <TabsList className="h-auto flex-wrap justify-start">
-                {["overview", "code", "versions", "test"].map((value) => (
+              <TabsList variant="line" className="h-auto flex-wrap justify-start">
+                {recipeTabs.filter(({ value }) => value !== "versions" || tab === "versions").map(({ value, Icon }) => (
                   <TabsTrigger key={value} value={value}>
+                    <Icon aria-hidden="true" />
                     {t("assetLibrary.tabs." + value)}
                   </TabsTrigger>
                 ))}
@@ -106,7 +130,7 @@ export function RecipeDetail() {
               <TabsContent value="overview" className="panel space-y-5">
                 <h2>{t("assetLibrary.tabs.overview")}</h2>
                 <p className="text-sm text-muted-foreground">
-                  {t("assetLibrary.fixedHint")}
+                  {t("assetLibrary.draftHint")}
                 </p>
                 <p className="text-sm">
                   {t("assetLibrary.uploaded", {
@@ -127,7 +151,14 @@ export function RecipeDetail() {
                 <RecipeParameterSummary
                   definitions={data.bundle.payload.parameterDefinitions}
                 />
-                <DeleteRecipe id={id} />
+                <div className="flex flex-wrap gap-2 border-t pt-3">
+                  <Button asChild variant="ghost">
+                    <Link to={recipeVersionHref(id, data.version, revisionSearch)}>
+                      <History aria-hidden="true" />
+                      {t("assetLibrary.revisionDetails")}
+                    </Link>
+                  </Button>
+                </div>
               </TabsContent>
               <TabsContent value="code" className="panel min-w-0 space-y-4">
                 <h2>{t("assetLibrary.tabs.code")}</h2>
@@ -179,6 +210,7 @@ export function RecipeDetail() {
                   )}
                 </div>
                 <RecipeVersions id={id} current={data.version} />
+                <DeleteRecipe id={id} />
               </TabsContent>
               <TabsContent
                 value="test"

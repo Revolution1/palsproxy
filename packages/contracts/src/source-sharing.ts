@@ -19,7 +19,7 @@ export const sourceSharingProposalSchema = z
   })
   .strict();
 export const sourceSharingSaveSchema = sourceSharingProposalSchema.extend({
-  preview_token: z.string().regex(/^[a-f0-9]{64}$/),
+  preview_token: z.string().regex(/^[a-f0-9]{64}$/).optional(),
 });
 const audienceMember = z
   .object({ id: z.uuid(), display_name: z.string() })
@@ -35,7 +35,6 @@ export const sourceSharingPreviewSchema = z
     removed_count: z.number().int().nonnegative(),
     added: z.array(audienceMember).max(50),
     removed: z.array(audienceMember).max(50),
-    sharing_adjusted: z.boolean(),
     distribution_available: z.boolean(),
     policy_status: distributionStatusSchema.nullable(),
     preview_token: z.string().regex(/^[a-f0-9]{64}$/),
@@ -68,7 +67,3 @@ export const sourceSharingResponseNames = {
   previewSourceSharing: "SourceSharingPreview",
   saveSourceSharing: "Ok",
 };
-export const sourceSharingScopes = {
-  previewSourceSharing: "sources:share",
-  saveSourceSharing: "sources:share",
-} as const;

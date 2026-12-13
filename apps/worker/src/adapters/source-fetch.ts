@@ -3,6 +3,8 @@ import {
   sourceUrlSchema,
   sourceUpstreamHeadersSchema,
   type SourceUpstreamHeaders,
+  type SourceImportFormat,
+  type UpstreamUsage,
 } from "@palsproxy/contracts";
 import ipaddr from "ipaddr.js";
 import { AppError } from "../services/errors.ts";
@@ -13,6 +15,17 @@ function failure(code: string) {
     code === "source_url_blocked" || code === "source_headers_invalid";
   return new AppError(code, invalid ? 400 : 503, "订阅抓取未完成。", !invalid);
 }
+export class UpstreamHttpError extends AppError {
+  readonly upstreamStatus: number;
+  constructor(status: number) {
+    const code = status === 429 ? "source_upstream_rate_limited"
+      : status === 401 || status === 403 ? "source_upstream_auth_error"
+      : "source_http_error";
+    super(code, 503, `上游订阅服务返回 HTTP ${status}。`, ![401, 403, 404, 410].includes(status));
+    this.upstreamStatus = status;
+  }
+}
+
 function target(value: string): URL {
   if (!sourceUrlSchema.safeParse(value).success)
     throw failure("source_url_blocked");
@@ -30,6 +43,27 @@ function target(value: string): URL {
     throw failure("source_url_blocked");
   return url;
 }
+function subscriptionUsage(value: string | null): UpstreamUsage | null {
+  if (!value || value.length > 2048) return null;
+  const fields = new Map<string, number | null>();
+  for (const part of value.split(";")) {
+    const [rawKey, rawValue, extra] = part.split("=");
+    const key = rawKey.trim().toLowerCase();
+    if (!["upload", "download", "total", "expire"].includes(key)) continue;
+    const digits = rawValue?.trim() ?? "";
+    const number = Number(digits);
+    fields.set(key, !fields.has(key) && !extra && /^\d+$/.test(digits) && Number.isSafeInteger(number) ? number : null);
+  }
+  const expire = fields.get("expire");
+  const usage: UpstreamUsage = {
+    upload: fields.get("upload") ?? null,
+    download: fields.get("download") ?? null,
+    total: fields.get("total") ?? null,
+    expire: expire && expire <= 253402300799 ? expire : null,
+  };
+  return Object.values(usage).some((field) => field !== null) ? usage : null;
+}
+
 export class SourceFetcher {
   readonly fetcher: typeof fetch;
   constructor(_env: Bindings, fetcher: typeof fetch = fetch) {
@@ -38,6 +72,8 @@ export class SourceFetcher {
   async fetch(
     url: string,
     upstreamHeaders?: SourceUpstreamHeaders,
+    onUsage?: (usage: UpstreamUsage | null) => void,
+    inputFormat: SourceImportFormat = "auto",
   ): Promise<string> {
     const parsed = sourceUpstreamHeadersSchema.safeParse(upstreamHeaders ?? {});
     if (!parsed.success) throw failure("source_headers_invalid");
@@ -53,7 +89,9 @@ export class SourceFetcher {
           signal: controller.signal,
           headers: {
             "User-Agent": "PalsProxy/0.1",
-            Accept: "application/yaml, text/yaml, text/plain, application/json",
+            Accept: inputFormat === "uri" || inputFormat === "base64-uri"
+              ? "text/plain, application/octet-stream;q=0.8"
+              : "application/yaml, text/yaml, text/plain;q=0.8, application/json;q=0.5",
             ...supplied,
           },
         });
@@ -75,7 +113,8 @@ export class SourceFetcher {
         }
         if (!response.ok) {
           await response.body?.cancel();
-          throw failure("source_http_error");
+          if (response.status === 0) throw failure("source_fetch_failed");
+          throw new UpstreamHttpError(response.status);
         }
         const reader = response.body?.getReader();
         if (!reader) throw failure("source_invalid_content");
@@ -100,6 +139,7 @@ export class SourceFetcher {
             throw failure("source_invalid_content");
           }
           if (!size) throw failure("source_invalid_content");
+          onUsage?.(subscriptionUsage(response.headers.get("Subscription-Userinfo")));
           return text;
         } finally {
           await reader.cancel().catch(() => {});

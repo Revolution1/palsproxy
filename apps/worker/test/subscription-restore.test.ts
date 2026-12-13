@@ -94,17 +94,9 @@ test("confirmed restore creates one new history revision and preserves links, pa
     monthly_traffic_gb: 150,
     notes: "Keep this record",
   };
-  assert.equal(
-    (
-      await f.request(path + "/record", "alice", "PUT", record, {
-        "If-Match": '"3"',
-      })
-    ).status,
-    200,
-  );
   await f.db
-    .prepare("UPDATE subscriptions SET default_link_status='paused' WHERE id=?")
-    .bind(sub.id)
+    .prepare("UPDATE subscriptions SET record=?,revision=revision+1,default_link_status='paused' WHERE id=?")
+    .bind(JSON.stringify(record), sub.id)
     .run();
   const before = await (await f.request(path, "alice")).json(),
     link = await (await f.request(path + "/link", "alice")).json();
@@ -224,36 +216,11 @@ test("confirmed restore creates one new history revision and preserves links, pa
     )
     .bind(a.id)
     .run();
-  const policy = {
-    ...f.policy,
-    subscriptions: { existing_ids: [sub.id], allow_create: false },
-    sources: { existing_ids: [a.id], allow_create: false },
-  };
-  const readonly = await f.createKey(
-    "alice",
-    ["subscriptions:read", "sources:read"],
-    policy,
-  );
+  const firstKey = await f.createKey("alice");
   const readPreview = await (
-    await f.request(root + "/restore-preview", readonly.token, "POST", {})
+    await f.request(root + "/restore-preview", firstKey.token, "POST", {})
   ).json();
-  assert.equal(
-    (
-      await f.request(
-        root + "/restore",
-        readonly.token,
-        "POST",
-        { preview_token: readPreview.preview_token },
-        { "If-Match": '"5"' },
-      )
-    ).status,
-    403,
-  );
-  const writer = await f.createKey(
-    "alice",
-    ["subscriptions:read", "subscriptions:write", "sources:read"],
-    policy,
-  );
+  const writer = await f.createKey("alice");
   const writePreview = await (
     await f.request(root + "/restore-preview", writer.token, "POST", {})
   ).json();
@@ -295,8 +262,8 @@ test("confirmed restore creates one new history revision and preserves links, pa
     writeBody,
   );
   await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind(JSON.stringify(["subscriptions:read", "sources:read"]), writer.key.id)
+    .prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?")
+    .bind(writer.key.id)
     .run();
   assert.equal(
     (
@@ -308,7 +275,7 @@ test("confirmed restore creates one new history revision and preserves links, pa
         writeHeaders,
       )
     ).status,
-    403,
+    401,
   );
   const spec = await (await f.request("/openapi.json", "alice")).json();
   const operation =

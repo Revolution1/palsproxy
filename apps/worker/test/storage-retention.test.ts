@@ -9,7 +9,7 @@ import { MachineTrafficRepository } from "../src/repositories/machine-traffic.ts
 import { digest } from "../src/services/setup.ts";
 import type { Principal } from "../src/services/principal.ts";
 
-test("storage retention management is versioned, scoped and discoverable", async (t) => {
+test("storage retention management is versioned, role-authorized and discoverable", async (t) => {
   const f = await circleFixture(t, { runtime: true });
   assert.equal(
     (await f.request("/admin/storage-retention", "alice")).status,
@@ -42,20 +42,20 @@ test("storage retention management is versioned, scoped and discoverable", async
   assert.equal(current.policy.revision, revision + 1);
   const spec = await (await f.request("/openapi.json")).json();
   const path = spec.paths["/api/v1/admin/storage-retention"];
-  assert.equal(path.patch["x-required-scope"], "site:manage");
+  assert.equal("x-required-scope" in path.patch, false);
   assert.ok(path.patch.parameters.some((p: any) => p.name === "If-Match"));
-  const key = await f.createKey("owner", ["site:manage"]);
+  const key = await f.createKey("owner");
   const p = {
     kind: "key",
     id: f.ids.owner,
     role: "owner",
+    key_id: key.key.id,
     hash: await digest(key.token),
-    scopes: ["site:manage"],
   } as Principal;
   const repo = new StorageRetentionRepository(f.db);
   await repo.read(p);
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
     .bind(key.key.id)
     .run();
   await assert.rejects(repo.read(p), { code: "forbidden" });
@@ -110,7 +110,9 @@ test("pressure compaction preserves heads, current totals and receipt hashes, an
   const tracked = new Proxy(db, {
     get(target, key) {
       if (key === "batch")
-        return async (statements: import("../src/database/port.ts").DatabaseStatement[]) => {
+        return async (
+          statements: import("../src/database/port.ts").DatabaseStatement[],
+        ) => {
           const rows = await target.batch(statements);
           written += rows.reduce((n, r) => n + r.meta.rows_written, 0);
           return rows;
@@ -223,7 +225,9 @@ test("disabled or newly extended policy cannot authorize compaction with stale w
   const intercepted = new Proxy(db, {
     get(target, key) {
       if (key === "batch")
-        return async (statements: import("../src/database/port.ts").DatabaseStatement[]) => {
+        return async (
+          statements: import("../src/database/port.ts").DatabaseStatement[],
+        ) => {
           if (!revoked) {
             revoked = true;
             await target
@@ -413,7 +417,9 @@ test("a failure after receipt insertion rolls back details and boundaries, while
   const interrupted = new Proxy(db, {
     get(target, key) {
       if (key === "batch")
-        return async (statements: import("../src/database/port.ts").DatabaseStatement[]) => {
+        return async (
+          statements: import("../src/database/port.ts").DatabaseStatement[],
+        ) => {
           const next = [...statements];
           next.splice(
             3,
@@ -458,7 +464,9 @@ test("a failure after receipt insertion rolls back details and boundaries, while
   const dropped = new Proxy(other, {
     get(target, key) {
       if (key === "batch")
-        return async (statements: import("../src/database/port.ts").DatabaseStatement[]) => {
+        return async (
+          statements: import("../src/database/port.ts").DatabaseStatement[],
+        ) => {
           await target.batch(statements);
           throw new Error("lost retention response");
         };
@@ -493,15 +501,26 @@ test("a failure after receipt insertion rolls back details and boundaries, while
   );
 });
 
-test('changing retention cadence preserves bounded persisted scheduling',async t=>{
-  const {databaseLimitsSchema}=await import('../src/database/config.ts');
-  const f=await circleFixture(t),repo=new StorageRetentionRepository(f.db);
-  const at=Date.parse('2026-11-12T00:01:00Z');
-  assert.equal((await repo.run(at)).status,'idle');
-  assert.equal((await repo.run(at+1000)).status,'busy');
-  const faster=databaseLimitsSchema.parse({retention_interval_seconds:60});
-  assert.equal((await repo.run(at+61000,500000000,faster)).status,'idle');
-  const slower=databaseLimitsSchema.parse({retention_interval_seconds:1800});
-  assert.equal((await repo.run(at+1800000,500000000,slower)).status,'idle');
-  assert.equal(await f.db.prepare('SELECT last_run_slot FROM storage_retention_state WHERE id=1').first('last_run_slot'),Date.parse('2026-11-12T00:30:00Z'));
+test("changing retention cadence preserves bounded persisted scheduling", async (t) => {
+  const { databaseLimitsSchema } = await import("../src/database/config.ts");
+  const f = await circleFixture(t),
+    repo = new StorageRetentionRepository(f.db);
+  const at = Date.parse("2026-11-12T00:01:00Z");
+  assert.equal((await repo.run(at)).status, "idle");
+  assert.equal((await repo.run(at + 1000)).status, "busy");
+  const faster = databaseLimitsSchema.parse({ retention_interval_seconds: 60 });
+  assert.equal((await repo.run(at + 61000, 500000000, faster)).status, "idle");
+  const slower = databaseLimitsSchema.parse({
+    retention_interval_seconds: 1800,
+  });
+  assert.equal(
+    (await repo.run(at + 1800000, 500000000, slower)).status,
+    "idle",
+  );
+  assert.equal(
+    await f.db
+      .prepare("SELECT last_run_slot FROM storage_retention_state WHERE id=1")
+      .first("last_run_slot"),
+    Date.parse("2026-11-12T00:30:00Z"),
+  );
 });

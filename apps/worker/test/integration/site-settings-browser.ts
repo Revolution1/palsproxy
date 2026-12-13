@@ -1,4 +1,9 @@
-import { activateWithKeyboard, assertAuditSurface, launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
+import {
+  activateWithKeyboard,
+  assertAuditSurface,
+  launchBrowser,
+  spaContext,
+} from "../fixtures/spa-browser.ts";
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -15,6 +20,37 @@ for (const lang of ["zh-CN", "en"])
     const page = await context.newPage();
     await page.goto(origin + "/#/admin/site");
     await page.locator("#site-description").fill("Friends only");
+    const preview = page.getByRole("button", {
+      name: lang === "en" ? "Preview before saving" : "保存前预览",
+      exact: true,
+    });
+    assert.equal(await preview.getAttribute("aria-expanded"), "false");
+    await activateWithKeyboard(preview);
+    const previewId = await preview.getAttribute("aria-controls");
+    await page
+      .locator('[id="' + previewId + '"]')
+      .getByText("Friends only", { exact: true })
+      .waitFor();
+    assert.equal(
+      (await (await f.request("/admin/site", "owner")).json()).description,
+      "",
+    );
+    await activateWithKeyboard(preview);
+    const actionBeforePreview = await page
+      .getByRole("button", {
+        name: lang === "en" ? "Save" : "保存",
+        exact: true,
+      })
+      .evaluate(
+        (button: HTMLElement, preview: HTMLElement | null) => {
+          return !!(
+            button.compareDocumentPosition(preview!) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          );
+        },
+        await preview.elementHandle(),
+      );
+    assert.equal(actionBeforePreview, true);
     await page.locator("#site-help_url").fill("https://example.invalid/help");
     await page.locator("#site-timezone").fill("UTC");
     await activateWithKeyboard(page.locator("#site-language"));

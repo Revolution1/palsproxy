@@ -1,0 +1,12 @@
+{
+  "groupNotice": {
+    "memberVisible": true,
+    "nonmemberHidden": true,
+    "removedMemberHidden": true
+  },
+  "fullConfiguration": {
+    "deniedStatus": 409,
+    "code": "subscription_required_source",
+    "secretNotShown": true
+  }
+}

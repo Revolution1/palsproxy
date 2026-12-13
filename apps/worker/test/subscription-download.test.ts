@@ -12,6 +12,10 @@ test("revoking a shared source immediately removes it from a recipient's subscri
   const edit = {
     name: f.source.name,
     record: f.source.record,
+    purposes: [
+      { name: "Company Infra", hostname: "git.corp.example" }, { name: "Company Infra", suffix: "infra.example" },
+      { name: "Company Infra", cidr: "10.8.0.0/16" }, { name: "Tools", hostname: "tools.example" },
+    ],
     status: "active",
     sharing: { visibility: "circle", groups: [], excluded_member_ids: [] },
   };
@@ -37,6 +41,27 @@ test("revoking a shared source immediately removes it from a recipient's subscri
   ).json();
   const download = new URL(link.url).pathname.replace("/api/v1", "");
   assert.equal((await f.request(download, "unknown")).status, 200);
+  // The second link references the same company source as optional and has another usable exit.
+  const remaining = await f.request("/sources/" + f.other.id, "alice", "PATCH", {
+    ...edit, name: f.other.name, record: f.other.record,
+    purposes: [{ name: "Tools", hostname: "tools.example" }],
+  }, { "If-Match": '"1"' });
+  assert.equal(remaining.status, 200);
+  const mixed = await f.request("/subscriptions", "bob", "POST", {
+    name: "Office and everyday", target: "clash-meta",
+    inputs: [f.source, f.other].map(({ id }) => ({
+      source_id: id, required: false, selector: { mode: "all" },
+    })),
+  });
+  assert.equal(mixed.status, 201);
+  const mixedLink = await (await f.request("/subscriptions/" + (await mixed.json()).id + "/link", "bob")).json();
+  const mixedPath = new URL(mixedLink.url).pathname.replace("/api/v1", "");
+  const before = await f.request(mixedPath, "unknown");
+  assert.equal(before.status, 200);
+  const previous = await before.text();
+  assert.match(previous, /DOMAIN,git\.corp\.example,/);
+  assert.match(previous, /DOMAIN-SUFFIX,infra\.example,/);
+  assert.match(previous, /IP-CIDR,10\.8\.0\.0\/16,/);
   assert.equal(
     (
       await f.request(
@@ -52,6 +77,13 @@ test("revoking a shared source immediately removes it from a recipient's subscri
   const revoked = await f.request(download, "unknown");
   assert.equal(revoked.status, 409);
   assert.ok(!(await revoked.text()).includes("synthetic-download"));
+  const updated = await f.request(mixedPath, "unknown");
+  assert.equal(updated.status, 200);
+  const config = await updated.text();
+  assert.doesNotMatch(config, /git\.corp\.example|infra\.example|10\.8\.0\.0\/16|synthetic-download/);
+  assert.match(config, /DOMAIN,tools\.example,G-/);
+  assert.match(config, /MATCH,PalsProxy/);
+  assert.match(config, /synthetic-unselected/);
 });
 
 async function fixture(t: any, local = false) {
@@ -265,25 +297,15 @@ test("download enforces account IP budget and unknown ingress fails closed for r
     code: "not_found",
   });
 });
-test("link retrieval needs a secret-specific key scope and explicit subscription resource", async (t) => {
+test("only active keys of the subscription owner can retrieve its default link", async (t) => {
   const f = await fixture(t);
-  const policy = {
-    ...f.policy,
-    subscriptions: { existing_ids: [f.subscription.id], allow_create: false },
-  };
-  const read = await f.createKey("alice", ["subscriptions:read"], policy);
-  assert.equal((await f.request(f.path + "/link", read.token)).status, 403);
-  const empty = await f.createKey("alice", ["subscriptions:links"]);
-  assert.equal((await f.request(f.path + "/link", empty.token)).status, 403);
-  const secret = await f.createKey("alice", ["subscriptions:links"], policy);
-  const reply = await f.request(f.path + "/link", secret.token);
+  const ownerKey = await f.createKey("alice");
+  const otherKey = await f.createKey("bob");
+  const path = f.path + "/link";
+  assert.equal((await f.request(path, otherKey.token)).status, 404);
+  const reply = await f.request(path, ownerKey.token);
   assert.equal(reply.status, 200);
   assert.equal((await reply.json()).url, f.link.url);
-  await f.request(
-    "/api-keys/" + secret.key.id + "/revoke",
-    "alice",
-    "POST",
-    {},
-  );
-  assert.equal((await f.request(f.path + "/link", secret.token)).status, 401);
+  await f.request("/api-keys/" + ownerKey.key.id + "/revoke", "alice", "POST", {});
+  assert.equal((await f.request(path, ownerKey.token)).status, 401);
 });

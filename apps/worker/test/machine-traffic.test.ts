@@ -83,18 +83,15 @@ test("traffic query preserves baseline and sample-time deltas with current owner
     (await f.request("/machines/" + machine + "/traffic", "alice")).status,
     400,
   );
-  const key = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [machine], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal((await f.request(path, key.token)).status, 200);
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.machines.existing_ids',json('[]')) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(await digest(key.token))
     .run();
-  assert.equal((await f.request(path, key.token)).status, 404);
+  assert.equal((await f.request(path, key.token)).status, 401);
   await f.db
     .prepare(
       "WITH RECURSIVE seq(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM seq WHERE x<10001) INSERT INTO node_usage_batches(machine_id,batch_id,node_id,epoch,payload_hash,payload,sampled_at,received_at) SELECT b.machine_id,'limit-'||seq.x,b.node_id,b.epoch,b.payload_hash,b.payload,b.sampled_at,b.received_at FROM seq CROSS JOIN (SELECT * FROM node_usage_batches WHERE machine_id=? LIMIT 1) b",

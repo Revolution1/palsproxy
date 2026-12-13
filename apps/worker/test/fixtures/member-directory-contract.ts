@@ -105,7 +105,7 @@ export async function memberDirectoryContract(
     snapshot = crypto.randomUUID(),
     sharing = JSON.stringify({
       visibility: "groups",
-      groups: [{ id: group.id, member_ids: [alice.id] }],
+      groups: [{ id: group.id }],
       excluded_member_ids: [],
     });
   await query(
@@ -118,11 +118,6 @@ export async function memberDirectoryContract(
     "INSERT INTO source_snapshots(id,source_id,sealed_nodes,safe_nodes,created_at) VALUES($1,$2,'synthetic-sealed','[]',$3)",
     [snapshot, source, new Date().toISOString()],
   );
-  await query(
-    "INSERT INTO source_group_grants(source_id,group_id,member_id) VALUES(?,?,?)",
-    "INSERT INTO source_group_grants(source_id,group_id,member_id) VALUES($1,$2,$3)",
-    [source, group.id, alice.id],
-  );
   assert.equal((await reader.publicMember(owner.id)).visible_share_count, 1);
   await manager.setGroupMembers(group.id, 2, [owner.id]);
   assert.equal((await reader.publicMember(owner.id)).visible_share_count, 0);
@@ -130,12 +125,7 @@ export async function memberDirectoryContract(
   assert.equal((await reader.publicMember(owner.id)).visible_share_count, 1);
   const input = keyCreateSchema.parse({
     name: "Directory reader",
-    scopes: ["members:read", "groups:read", "sources:read"],
-    resource_policy: {
-      groups: { existing_ids: [group.id], allow_create: false },
-      members: { existing_ids: [] },
-      sources: { existing_ids: [source], allow_create: false },
-    },
+
     expires_in_days: 1,
   });
   const key = await new CredentialService(env, alice).createKey(
@@ -148,47 +138,22 @@ export async function memberDirectoryContract(
       hash: await digest(key.token),
       key_id: key.key.id,
       created_at: key.key.created_at,
-      scopes: input.scopes,
-      policy: input.resource_policy,
     },
     keyed = new CircleService(env, kp);
   assert.equal((await keyed.publicMember(owner.id)).visible_share_count, 1);
   assert.equal((await keyed.publicMember(owner.id)).groups[0].id, group.id);
-  await query(
-    "UPDATE api_keys SET resource_policy=? WHERE id=?",
-    "UPDATE api_keys SET resource_policy=$1 WHERE id=$2",
-    [
-      JSON.stringify({
-        ...input.resource_policy,
-        groups: { existing_ids: [], allow_create: false },
-        sources: { existing_ids: [], allow_create: false },
-      }),
-      key.key.id,
-    ],
+  assert.deepEqual(
+    await keyed.publicMember(owner.id),
+    await reader.publicMember(owner.id),
   );
-  assert.equal((await keyed.publicMember(owner.id)).visible_share_count, 0);
-  assert.deepEqual((await keyed.publicMember(owner.id)).groups, []);
-  await assert.rejects(keyed.members("", false, { group_id: group.id }), {
-    code: "forbidden",
-  });
-  await query(
-    "UPDATE api_keys SET scopes=? WHERE id=?",
-    "UPDATE api_keys SET scopes=$1 WHERE id=$2",
-    [JSON.stringify(["members:read"]), key.key.id],
+  assert.deepEqual(
+    await keyed.members("", false, { group_id: group.id }),
+    await reader.members("", false, { group_id: group.id }),
   );
-  assert.equal((await keyed.publicMember(owner.id)).visible_share_count, null);
-  assert.deepEqual((await keyed.publicMember(owner.id)).groups, []);
-  await assert.rejects(keyed.members("", false, { group_id: group.id }), {
-    code: "forbidden",
-  });
-  await query(
-    "UPDATE api_keys SET scopes=? WHERE id=?",
-    "UPDATE api_keys SET scopes=$1 WHERE id=$2",
-    [JSON.stringify(["profile:write"]), key.key.id],
-  );
-  await assert.rejects(keyed.publicMember(owner.id), { code: "forbidden" });
+  await assert.rejects(keyed.managedMember(owner.id), { code: "forbidden" });
   await f.setStatus(owner.id, "suspended");
   await assert.rejects(reader.publicMember(owner.id), { code: "not_found" });
+  await assert.rejects(keyed.publicMember(owner.id), { code: "not_found" });
   await f.setStatus(alice.id, "suspended");
   await assert.rejects(reader.members(""), { code: "forbidden" });
 }

@@ -281,14 +281,14 @@ test("renewal resumes its original failed child, confirms replacement loading an
   );
 });
 
-test('renewal API delegates only current explicit machine and DNS grants and key revocation fences its child',async t=>{
+test('renewal API preserves owner access and Key revocation fences its child',async t=>{
  const x=await loaded(t),node=x.node.node_id,path=`/machines/${x.machine}/nodes/${node}/certificate-renewal`;
- const key=await x.f.createKey('alice',['machines:read','machines:write','dns:write'],{...x.f.policy,machines:{existing_ids:[x.machine],allow_create:false},dns_connections:{existing_ids:[x.dns.id],allow_create:false}});
+ const key=await x.f.createKey('alice');
  assert.equal((await x.f.request(path,'bob')).status,404);
  const response=await x.f.request(path,key.token,'PUT',{enabled:true,request_id:x.input.request_id,revision:0});assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');
  const svc=new CertificateRenewalsService(x.env);await x.f.db.prepare('UPDATE certificate_renewal_policies SET next_run_at=0 WHERE node_id=?').bind(node).run();await svc.runPending();
  const child=(await svc.read(x.p,x.machine,node)).policy!.active_request_id!;assert(child);
- await x.f.db.prepare("UPDATE api_keys SET scopes='[]' WHERE id=?").bind(key.key.id).run();
+ await x.f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?").bind(key.key.id).run();
  assert.equal((await svc.read(x.p,x.machine,node)).policy?.state,'attention');assert.equal((await x.runner.repo.read(x.p,x.machine,node,child)).authorization_current,false);
- assert.equal((await x.f.request(path,key.token,'PUT',{enabled:false,request_id:x.input.request_id,revision:2})).status,403);
+ assert.equal((await x.f.request(path,key.token,'PUT',{enabled:false,request_id:x.input.request_id,revision:2})).status,401);
 });

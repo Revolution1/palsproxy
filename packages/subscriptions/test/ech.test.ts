@@ -8,7 +8,8 @@ import {
 import { parseSubscription } from "../src/import.ts";
 import { renderMihomo, renderRedactedMihomo } from "../src/render.ts";
 import { renderSingBox } from "../src/sing-box.ts";
-import { parse } from "yaml";
+import { parse, stringify } from "yaml";
+import { renderSurge } from "../src/surge.ts";
 
 const config = createECHConfigList(
   "public.example.test",
@@ -111,4 +112,81 @@ test("ECH cannot be silently removed by invalid TLS modes or unsupported protoco
     }).success,
   );
   assert.equal(parseECHConfigList(config + "\n"), null);
+});
+
+test("DNS-based ECH preserves the lookup name independently from TLS SNI", () => {
+  const proxy = {
+    name: "ECH DNS",
+    type: "trojan",
+    server: "host.example.test",
+    port: 443,
+    password: "test-password",
+    sni: "tls.example.test",
+  };
+  for (const name of [undefined, "lookup.example.test"]) {
+    const ech = {
+      enable: true,
+      ...(name ? { "query-server-name": name } : {}),
+    };
+    const node = parseSubscription(
+      stringify({ proxies: [{ ...proxy, "ech-opts": ech }] }),
+    ).nodes[0]!;
+    assert.equal(node.protocol, "trojan");
+    assert.equal(node.sni, proxy.sni);
+    assert.deepEqual(node.ech_dns, name ? { query_server_name: name } : {});
+    const input = [
+      { source_id: crypto.randomUUID(), node_id: crypto.randomUUID(), node },
+    ];
+    assert.deepEqual(parse(renderMihomo(input)).proxies[0]["ech-opts"], ech);
+    const expectedDNS = name ? { query_server_name: name } : {};
+    assert.deepEqual(
+      JSON.parse(renderSingBox(input)).outbounds.find(
+        (outbound: { type: string }) => outbound.type === "trojan",
+      ).tls.ech,
+      { enabled: true, ...expectedDNS },
+    );
+    assert.throws(() => renderSurge(input), {
+      code: "surge_unsupported_transport",
+    });
+    const preview = parse(renderRedactedMihomo(input)).proxies[0]["ech-opts"];
+    assert.deepEqual(preview, {
+      enable: true,
+      ...(name ? { "query-server-name": "redacted.invalid" } : {}),
+    });
+    assert(
+      !manualNodeSchema.safeParse({ ...node, ech_config_list: config }).success,
+    );
+  }
+  const withStatic = parseSubscription(
+    stringify({
+      proxies: [
+        {
+          ...proxy,
+          "ech-opts": {
+            enable: true,
+            config,
+            "query-server-name": "unused.example.test",
+          },
+        },
+      ],
+    }),
+  ).nodes[0]!;
+  assert.equal(withStatic.protocol, "trojan");
+  assert.equal(withStatic.ech_config_list, config);
+  assert.equal(withStatic.ech_dns, undefined);
+  assert.throws(() =>
+    parseSubscription(
+      stringify({
+        proxies: [
+          {
+            ...proxy,
+            "ech-opts": {
+              enable: true,
+              "query-server-name": "https://name.example.test",
+            },
+          },
+        ],
+      }),
+    ),
+  );
 });

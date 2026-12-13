@@ -1,8 +1,9 @@
+import { ChevronDown, KeyRound, Terminal } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { Machine } from "@palsproxy/contracts";
-import { Badge } from "../../components/ui/badge";
+import { SetupStateBadge } from "./setup-state-badge";
 import { Button } from "../../components/ui/button";
 import {
   Collapsible,
@@ -31,34 +32,42 @@ export function MachineSetup({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2>{t("machineSetup.title")}</h2>
-        <Badge
-          variant={
-            state === "failed" || state === "revoked"
-              ? "destructive"
-              : "secondary"
-          }
-        >
-          {t("machineSetup.states." + state)}
-        </Badge>
+        <SetupStateBadge state={state} />
       </div>
-      <p className="text-sm text-muted-foreground">{t("machineSetup.hint")}</p>
-      {machine.enrollment_state === "pending" && (
-        <Button className="self-start" onClick={() => setPairing(true)}>
-          {t("machines.pair")}
-        </Button>
-      )}
+      <p className="text-sm text-muted-foreground">
+        {t(
+          state === "pending"
+            ? "machineSetup.pendingHint"
+            : state === "reported"
+              ? "machineSetup.hint"
+              : "machineAttention.reasons." + state,
+        )}
+      </p>
       {pairing && (
         <PairMachine machine={machine} close={() => setPairing(false)} />
       )}
       <Collapsible
-        defaultOpen={expanded || state !== "reported"}
+        defaultOpen={expanded}
         className="min-w-0 flex flex-col gap-4"
       >
-        <CollapsibleTrigger asChild>
-          <Button variant="outline" className="self-start">
-            {t("machineSetup.guide")}
-          </Button>
-        </CollapsibleTrigger>
+        <div className="flex flex-wrap items-center gap-3">
+          {machine.enrollment_state === "pending" && (
+            <Button onClick={() => setPairing(true)}>
+              <KeyRound aria-hidden />
+              {t("machines.pair")}
+            </Button>
+          )}
+          <CollapsibleTrigger asChild>
+            <Button variant="outline" className="group">
+              <Terminal aria-hidden className="text-info" />
+              {t("machineSetup.guide")}
+              <ChevronDown
+                aria-hidden
+                className="size-3.5 group-data-[state=open]:rotate-180"
+              />
+            </Button>
+          </CollapsibleTrigger>
+        </div>
         <CollapsibleContent className="min-w-0 flex flex-col gap-5">
           <ol className="min-w-0 flex list-decimal flex-col gap-5 pl-5">
             <li>

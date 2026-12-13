@@ -224,7 +224,14 @@ test("ECH server and source controls preserve drafts and save in Chinese and Eng
       { exact: true },
     );
     assert.equal(await field.inputValue(), keys.ech_config_list);
-    await field.fill("");
+    const dns = editor.getByRole("checkbox", { name: en ? "Look up ECH configuration via DNS" : "通过 DNS 获取 ECH 配置" });
+    const lookup = editor.getByLabel(en ? "ECH lookup domain (optional)" : "ECH 查询域名（可选）");
+    await dns.check();
+    assert.equal(await field.count(), 0);
+    assert.equal(await lookup.inputValue(), "");
+    await lookup.fill("lookup.example.test");
+    // Keep the existing clear path in Chinese and verify persisted DNS mode in English.
+    if (!en) await dns.uncheck();
     await editor
       .getByRole("button", {
         name: en ? "Review node changes" : "检查节点变更",
@@ -234,14 +241,14 @@ test("ECH server and source controls preserve drafts and save in Chinese and Eng
     await page
       .getByRole("alertdialog")
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Save node" : "保存节点",
         exact: true,
       })
       .click();
     await editor.waitFor({ state: "hidden" });
-    const cleared = await f.request(downloadPath, "unknown");
-    assert.equal(cleared.status, 200);
-    assert.equal(parse(await cleared.text()).proxies[0]["ech-opts"], undefined);
+    const updated = await f.request(downloadPath, "unknown");
+    assert.equal(updated.status, 200);
+    assert.deepEqual(parse(await updated.text()).proxies[0]["ech-opts"], en ? {enable:true, "query-server-name":"lookup.example.test"} : undefined);
 
     await assertAuditSurface(page);
     await page.close();

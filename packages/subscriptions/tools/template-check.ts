@@ -4,6 +4,8 @@ import {
   localContextParameters,
 } from "./local-input.ts";
 import { compileTemplate } from "../src/template.ts";
+import { prepareRoutedRecipe } from "../src/recipe-restrictions.ts";
+import { RenderError } from "../src/render-error.ts";
 import { RecipeError } from "../src/recipe.ts";
 
 try {
@@ -24,13 +26,14 @@ try {
       state: "local-preview",
       distribution_checked: false,
       ...result,
+      plan: prepareRoutedRecipe(nodes, result.plan).plan,
     }) + "\n",
   );
 } catch (error) {
   // Do not echo JSON parser messages, paths or untrusted input.
   process.stderr.write(
     JSON.stringify({
-      error: error instanceof RecipeError ? error.code : "invalid_local_input",
+      error: error instanceof RecipeError || error instanceof RenderError ? error.code : "invalid_local_input",
     }) + "\n",
   );
   process.exitCode = 1;

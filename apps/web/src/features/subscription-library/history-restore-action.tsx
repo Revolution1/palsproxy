@@ -58,6 +58,7 @@ export function HistoryRestoreAction({
       <ConfirmAction
         variant="default"
         title={t("historyRestore.title")}
+        confirmLabel={t(uncertain ? "historyRestore.retry" : "historyRestore.title")}
         description={t("historyRestore.confirm", {
           name: preview.historical.name,
         })}

@@ -135,19 +135,13 @@ test("machine inventory aggregates authorized certificate observations without p
     (await (await f.request("/machines", "bob")).json()).items,
     [],
   );
-  const key = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.deepEqual(
     (await (await f.request("/machines", key.token)).json()).items[0]
       .certificate_summary,
     summary,
   );
-  const other = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [], allow_create: false },
-  });
+  const other = await f.createKey("bob");
   assert.deepEqual(
     (await (await f.request("/machines", other.token)).json()).items,
     [],

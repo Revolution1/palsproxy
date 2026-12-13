@@ -52,7 +52,7 @@ export async function executeSourceSync(
     ),
   ) as StoredNode[];
   const imported = await content.importURL(url, remote.input_format, headers),
-    snapshot = await content.snapshot(id, imported.nodes, stored);
+    snapshot = await content.snapshot(id, imported.nodes, stored, imported);
   await content.repo.replace(
     content.p,
     id,
@@ -71,6 +71,7 @@ export async function executeSourceSync(
     ),
     {
       format: imported.format,
+      usage: imported.usage,
       ...(replacementHeaders === undefined
         ? {}
         : {

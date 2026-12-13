@@ -3,11 +3,12 @@ import {
   FullConfigurationActions,
   type FullConfiguration,
 } from "./full-configuration-actions";
-import { lazy, Suspense, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { IncompatibleNodes, PreviewFeedback, useConfigurationPreview } from "./format-compatibility";
+import { lazy, Suspense, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { subscriptionConfigurationSchema } from "@palsproxy/contracts";
-import { api } from "../../lib/api";
+import { Route } from "lucide-react";
+import { OutputFormat } from "./output-format";
+import type { SubscriptionTarget } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
 import {
@@ -19,11 +20,13 @@ import {
   SheetDescription,
   SheetClose,
 } from "../../components/ui/sheet";
-import { Feedback } from "../circle/common";
+import { queryAccessDenied } from "../circle/common";
+import { ActorContext } from "../circle/hooks";
 const HighlightedCode = lazy(() => import("../subscriptions/highlighted-code"));
 
-export function ConfigurationDrawer({ id }: { id: string }) {
+export function ConfigurationDrawer({ id, name, initialTarget = "clash-meta" }: { id: string; name: string; initialTarget?: SubscriptionTarget }) {
   const { t } = useTranslation();
+  const actor = useContext(ActorContext);
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -45,35 +48,38 @@ export function ConfigurationDrawer({ id }: { id: string }) {
           </div>
           <SheetDescription>{t("configurationPreview.hint")}</SheetDescription>
         </SheetHeader>
-        {open && <ConfigurationContent key={id} id={id} />}
+        {open && (
+          <ConfigurationContent
+            key={actor + ":" + id}
+            actor={actor}
+            id={id}
+            name={name}
+            initialTarget={initialTarget}
+          />
+        )}
       </SheetContent>
     </Sheet>
   );
 }
-function ConfigurationContent({ id }: { id: string }) {
+function ConfigurationContent({ actor, id, name, initialTarget }: {
+  name: string;
+  actor: string;
+  id: string;
+  initialTarget: SubscriptionTarget;
+}) {
   const { t, i18n } = useTranslation();
+  const [target, setTarget] = useState<SubscriptionTarget>(initialTarget);
   const [full, setFull] = useState<FullConfiguration | null>(null);
-  const query = useQuery({
-    queryKey: ["subscription-configuration-preview", id],
-    gcTime: 0,
-    staleTime: 0,
-    retry: false,
-    refetchOnWindowFocus: false,
-    queryFn: () =>
-      api(
-        `/api/v1/subscriptions/${id}/configuration-preview`,
-        subscriptionConfigurationSchema,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: "{}",
-        },
-      ),
-  });
-  const data = full ?? query.data;
+  const query = useConfigurationPreview(actor, id, target);
+  const denied = queryAccessDenied(query);
+  useEffect(() => {
+    if (denied) setFull(null);
+  }, [denied]);
+  const data = denied ? undefined : (full?.target === target ? full : null) ?? query.data;
   // Mounted only while open; do not keep generated configuration in the query cache.
   return (
     <div className="min-w-0 space-y-4">
+      <OutputFormat value={target} onChange={(next) => { setFull(null); setTarget(next); }} />
       <Button
         onClick={() => {
           setFull(null);
@@ -87,12 +93,17 @@ function ConfigurationContent({ id }: { id: string }) {
             : "configurationPreview.generate",
         )}
       </Button>
-      <FullConfigurationActions
-        id={id}
-        onReveal={setFull}
-        revealed={full !== null}
-      />
-      <Feedback error={query.error} />
+      {!denied && (
+        <FullConfigurationActions
+          key={target}
+          id={id}
+          name={name}
+          target={target}
+          onReveal={setFull}
+          revealed={full !== null}
+        />
+      )}
+      <PreviewFeedback error={query.error} />
       {query.isFetching && <Skeleton className="h-64 w-full" />}
       {data && (full !== null || query.isSuccess) && !query.isFetching && (
         <>
@@ -117,6 +128,19 @@ function ConfigurationContent({ id }: { id: string }) {
                   : "configurationPreview.fullWarning",
               )}
             </p>
+            {data.redacted && (
+              <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
+                <Route aria-hidden className="mt-0.5 size-4 shrink-0 text-info" />
+                <div className="min-w-0 space-y-1">
+                  <p className="font-medium text-foreground">
+                    {t("configurationPreview.routing", data.routing)}
+                  </p>
+                  <p>{data.routing.specific_rules
+                    ? t("configurationPreview.specificRules", { count: data.routing.specific_rules })
+                    : t("configurationPreview.fallbackOnly")}</p>
+                </div>
+              </div>
+            )}
             {!!data.omitted.length && (
               <p>
                 {t("configurationPreview.omitted", {
@@ -125,6 +149,7 @@ function ConfigurationContent({ id }: { id: string }) {
               </p>
             )}
           </div>
+          <IncompatibleNodes nodes={data.incompatible} />
           <Suspense fallback={<Skeleton className="h-64 w-full" />}>
             <pre
               tabIndex={0}

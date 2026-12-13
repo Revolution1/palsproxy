@@ -1,4 +1,3 @@
-import { machineDNSAccess } from "./machine-dns-access.ts";
 import {
   nodeDNSPreviewSchema,
   type nodeDNSPreviewInputSchema,
@@ -8,16 +7,13 @@ import { CircleRepository } from "./circle.ts";
 import type { Principal } from "../services/principal.ts";
 import { AppError } from "../services/errors.ts";
 export class NodeDNSPreviewsRepository extends CircleRepository {
-  protected access(p: Principal, write: boolean) {
-    return machineDNSAccess(p, write);
-  }
   // Only read-back of an already submitted immutable intent may outlive its node version.
   // Preparation and the one-shot submission claim always require an exact revision.
   protected query(p: Principal, write: boolean, recovering = false) {
     return `FROM node_instances n JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.owner_id=m.owner_id
       WHERE m.id=? AND n.id=? AND m.owner_id=? AND n.archived_at IS NULL
       AND d.id=? AND d.status='active' AND d.revision=?
-      AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)${recovering ? ">=" : "="}? ${this.access(p, write)}`;
+      AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)${recovering ? ">=" : "="}?`;
   }
   protected values(
     p: Principal,
@@ -35,7 +31,6 @@ export class NodeDNSPreviewsRepository extends CircleRepository {
       input.connection_id,
       input.connection_revision,
       input.node_revision,
-      ...(p.kind === "key" ? [p.hash] : []),
     ];
   }
   async authorize(
@@ -101,11 +96,10 @@ export class NodeDNSPreviewsRepository extends CircleRepository {
     const result = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT v.preview,v.expires_at,EXISTS(SELECT 1 FROM dns_operations o WHERE o.preview_id=v.id) AS consumed,d.revision AS connection_revision,(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1) AS node_revision FROM node_dns_previews v JOIN node_instances n ON n.id=v.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=v.connection_id WHERE m.id=? AND n.id=? AND m.owner_id=? AND n.archived_at IS NULL AND d.owner_id=m.owner_id AND d.status='active' ${this.access(p, false)}`,
+        `SELECT v.preview,v.expires_at,EXISTS(SELECT 1 FROM dns_operations o WHERE o.preview_id=v.id) AS consumed,d.revision AS connection_revision,(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1) AS node_revision FROM node_dns_previews v JOIN node_instances n ON n.id=v.node_id JOIN machines m ON m.id=n.machine_id JOIN dns_connections d ON d.id=v.connection_id WHERE m.id=? AND n.id=? AND m.owner_id=? AND n.archived_at IS NULL AND d.owner_id=m.owner_id AND d.status='active'`,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = result.at(-1)!.results[0] as

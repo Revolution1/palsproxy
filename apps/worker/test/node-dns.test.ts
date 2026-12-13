@@ -89,18 +89,15 @@ test("DNS checks enforce ownership, literal inputs and revalidate node versions 
     (await f.request(path, "alice", "POST", { host: "other.invalid" })).status,
     400,
   );
-  const key = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [machine], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal((await f.request(path, key.token, "POST", {})).status, 200);
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.machines.existing_ids',json('[]')) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(await digest(key.token))
     .run();
-  assert.equal((await f.request(path, key.token, "POST", {})).status, 404);
+  assert.equal((await f.request(path, key.token, "POST", {})).status, 401);
   await assert.rejects(
     new NodeDNSService(f.env, p, {
       resolve: async (host) => {

@@ -5,11 +5,13 @@ import {
   recipePreviewSchema,
   configurationPreviewSchema,
   type SubscriptionInput,
+  type SubscriptionTarget,
 } from "@palsproxy/contracts";
 import { api } from "../../lib/api";
 import { Button } from "../../components/ui/button";
 import { SelectField } from "../../components/fields";
 import { Feedback } from "../circle/common";
+import { OutputFormat } from "./output-format";
 import { PreviewResult } from "../recipe-library/preview-result";
 
 export function ProcessingPreview({
@@ -62,6 +64,7 @@ export function ProcessingTrial({
   onSuccess?: () => void;
 }) {
   const { t } = useTranslation();
+  const [target, setTarget] = useState<SubscriptionTarget>(input.target ?? "clash-meta");
   const primary = input.template ?? input.script;
   const mutation = useMutation({
     onSuccess: () => onSuccess?.(),
@@ -73,7 +76,7 @@ export function ProcessingTrial({
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ inputs: input.inputs }),
+            body: JSON.stringify({ inputs: input.inputs, target }),
           },
         );
       return api(
@@ -84,6 +87,7 @@ export function ProcessingTrial({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             inputs: input.inputs,
+            target,
             params: primary.params,
             ...(input.template && input.script
               ? {
@@ -101,6 +105,14 @@ export function ProcessingTrial({
   });
   return (
     <div className="min-w-0 space-y-3">
+      <OutputFormat
+        value={target}
+        disabled={disabled || mutation.isPending}
+        onChange={(value) => {
+          setTarget(value);
+          mutation.reset();
+        }}
+      />
       <Button
         type="button"
         variant="outline"

@@ -1,0 +1,16 @@
+{
+  "fetchCalls": 2,
+  "sync": {
+    "id": "301be152-1ec4-4769-96e1-e323421f288f",
+    "state": "succeeded",
+    "created_at": 1794743818,
+    "started_at": 1794743818,
+    "finished_at": 1794743818,
+    "error_code": null,
+    "eligible_at": null
+  },
+  "names": [
+    "N-RzQBeznzS0aobtFbOCS1lP6qUbvmm0sxospEmwsDfT0 Imported-rename"
+  ],
+  "firstTransfer": true
+}

@@ -62,33 +62,11 @@ test("public directory filters active members by literal nickname and active gro
   ]) {
     assert.equal((await f.request("/members" + query, "alice")).status, 400);
   }
-  const key = await f.createKey("alice", ["members:read"]);
+  const key = await f.createKey("alice");
   const headers = { Authorization: "Bearer " + key.token };
   assert.equal((await read("?q=Alice", headers)).items.length, 1);
-  assert.equal(
-    (
-      await f.request(
-        "/members?group_id=" + group.id,
-        "",
-        "GET",
-        undefined,
-        headers,
-      )
-    ).status,
-    403,
-  );
-  const scoped = await f.createKey("alice", ["members:read"], {
-    ...f.policy,
-    groups: { existing_ids: [group.id], allow_create: false },
-  });
-  assert.equal(
-    (
-      await read("?group_id=" + group.id, {
-        Authorization: "Bearer " + scoped.token,
-      })
-    ).items.length,
-    2,
-  );
+  const groupPath = "?group_id=" + group.id;
+  assert.deepEqual(await read(groupPath, headers), await read(groupPath));
   await f.request(
     `/admin/members/${f.ids.bob}`,
     "owner",

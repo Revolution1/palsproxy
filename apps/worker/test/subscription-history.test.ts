@@ -196,16 +196,10 @@ test("successful configuration history is encrypted, atomic, owner scoped and di
     assert.equal((await f.request(history, who)).status, 404);
     assert.equal((await f.request(history + "/" + first.id, who)).status, 404);
   }
-  const key = await f.createKey("alice", ["subscriptions:read"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [sub.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal((await f.request(history, key.token)).status, 200);
-  const wrong = await f.createKey("alice", ["subscriptions:read"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [], allow_create: false },
-  });
-  assert.equal((await f.request(history, wrong.token)).status, 403);
+  const other = await f.createKey("bob");
+  assert.equal((await f.request(history, other.token)).status, 404);
   // Simulate a pre-history installation: the first new save captures the previous configuration once.
   await f.db
     .prepare("DELETE FROM subscription_history WHERE subscription_id=?")

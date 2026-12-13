@@ -1,5 +1,20 @@
-import { ResourceRecordSummary } from "../../components/resource-record-summary";
-import { Radio } from "lucide-react";
+import { UpstreamUsage } from "./upstream-usage";
+import {
+  Archive,
+  ArrowUpRight,
+  CircleCheck,
+  Clock3,
+  Info,
+  Link2,
+  LockKeyhole,
+  Network,
+  Pause,
+  Plus,
+  Radio,
+  Route,
+  Server,
+  Users,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Source } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
@@ -29,15 +44,34 @@ export function SourceCard({
   const available =
     source.status === "active" &&
     !source.distribution_paused &&
+    source.managed_ready !== false &&
     source.nodes.length > 0;
+  const KindIcon =
+    source.kind === "subscription_url"
+      ? Link2
+      : source.kind === "managed"
+        ? Server
+        : Radio;
+  const SharingIcon =
+    source.sharing.visibility === "private" ? LockKeyhole : Users;
   return (
     <article className="panel source-card">
       <div className="row between">
-        <span className="tile-icon" aria-hidden="true">
-          <Radio size={22} />
+        <span
+          className="inline-grid size-11 place-items-center rounded-xl bg-info-soft"
+          aria-hidden="true"
+        >
+          <KindIcon className="size-5 text-info" />
         </span>
         <div className="flex items-center gap-3">
-          <Badge variant="outline">{t("sources." + source.status)}</Badge>
+          <Badge variant={available ? "success" : "outline"}>
+            {source.status === "archived" ? (
+              <Archive aria-hidden="true" />
+            ) : (
+              <CircleCheck aria-hidden="true" />
+            )}
+            {t("sources." + source.status)}
+          </Badge>
           <CheckField
             aria-label={t("sourceLibrary.selectNamed", { name: source.name })}
             checked={selected}
@@ -65,13 +99,35 @@ export function SourceCard({
         )}{" "}
         · {mine ? t("sources.mine") : (source.owner_name ?? source.owner_id)}
       </p>
+      {!!source.purposes?.length && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {source.purposes.map((purpose, index) => (
+            <Badge
+              key={index}
+              variant="purpose"
+              className="max-w-full whitespace-normal break-words"
+            >
+              <Route aria-hidden="true" />
+              {purpose.name}
+            </Badge>
+          ))}
+        </div>
+      )}
       <div className="source-facts">
         <div>
-          <span>{t("sources.nodes")}</span>
-          <strong>{formatNumber(source.nodes.length)}</strong>
+          <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Network aria-hidden="true" className="size-3.5 text-info" />
+            {t("sources.nodes")}
+          </div>
+          <strong className="tabular-nums">
+            {formatNumber(source.nodes.length)}
+          </strong>
         </div>
         <div>
-          <span>{t("sources.visibility")}</span>
+          <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <SharingIcon aria-hidden="true" className="size-3.5" />
+            {t("sources.visibility")}
+          </div>
           <strong>{t("sources." + source.sharing.visibility)}</strong>
         </div>
       </div>
@@ -79,29 +135,49 @@ export function SourceCard({
         {source.remote ? (
           <SourceSyncStatus source={source} compact />
         ) : (
-          <span className="hint">
+          <span
+            className={
+              "hint inline-flex items-center gap-1.5 " +
+                (source.managed_ready === false || source.nodes.length === 0
+                ? "text-warning"
+                : "text-muted-foreground")
+            }
+          >
+              {source.managed_ready === false || source.nodes.length === 0 ? (
+              <Clock3 aria-hidden="true" className="size-3.5" />
+            ) : (
+              <Info aria-hidden="true" className="size-3.5 text-info" />
+            )}
             {t(
-              source.nodes.length
-                ? "sourceLibrary.summaryAvailable"
-                : "sourceLibrary.noNodes",
+              source.managed_ready === false
+                ? "sourceLibrary.managedNotReady"
+                : source.nodes.length
+                  ? "sourceLibrary.summaryAvailable"
+                  : "sourceLibrary.noNodes",
             )}
           </span>
         )}
         {source.distribution_paused && (
-          <Badge variant="outline">
+          <Badge variant="warning">
+            <Pause aria-hidden="true" />
             {t("sourceLifecycle.distributionPaused")}
           </Badge>
         )}
         {source.refresh_paused && (
-          <Badge variant="outline">{t("sourceLifecycle.refreshPaused")}</Badge>
+          <Badge variant="warning">
+            <Pause aria-hidden="true" />
+            {t("sourceLifecycle.refreshPaused")}
+          </Badge>
         )}
       </div>
-      <ResourceRecordSummary record={source.record} />
+      <UpstreamUsage source={source} compact />
       <div className="card-footer">
         <Button variant="outline" onClick={onOpen}>
           {t("shell.viewSource")}
+          <ArrowUpRight aria-hidden="true" />
         </Button>
         <Button disabled={!available} onClick={onUse}>
+          <Plus aria-hidden="true" />
           {t("shell.useSource")}
         </Button>
       </div>

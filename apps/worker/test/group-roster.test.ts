@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
 
-test("group preview and full roster use active public members, complete pagination and explicit key scopes", async (t) => {
+test("group preview and full roster use active public members, complete pagination and current member access", async (t) => {
   const f = await circleFixture(t);
   const group = await (
     await f.request("/groups", "owner", "POST", { name: "Travel" })
@@ -73,23 +73,8 @@ test("group preview and full roster use active public members, complete paginati
     new Set([...first.items, ...second.items].map((m: any) => m.id)).size,
     52,
   );
-  const policy = {
-    ...f.policy,
-    groups: { existing_ids: [group.id], allow_create: false },
-  };
-  const groupOnly = await f.createKey("alice", ["groups:read"], policy);
-  assert.deepEqual((await list("", groupOnly.token))[0].member_preview, []);
-  const reader = await f.createKey(
-    "alice",
-    ["groups:read", "members:read"],
-    policy,
-  );
-  assert.equal((await list("", reader.token))[0].member_preview.length, 3);
-  const noResource = await f.createKey("alice", [
-    "groups:read",
-    "members:read",
-  ]);
-  assert.deepEqual(await list("", noResource.token), []);
+  const reader = await f.createKey("alice");
+  assert.deepEqual((await list("", reader.token))[0], publicGroup);
   await f.db
     .prepare("UPDATE members SET status='suspended' WHERE id=?")
     .bind(ids[0])

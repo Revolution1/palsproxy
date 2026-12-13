@@ -5,7 +5,7 @@ import {
   sourceUpstreamHeadersSchema,
   type SourceUpstreamHeaders,
 } from "@palsproxy/contracts";
-import { SourceFetcher } from "../adapters/source-fetch.ts";
+import { SourceFetcher, UpstreamHttpError } from "../adapters/source-fetch.ts";
 import { nowSeconds } from "./auth.ts";
 import type { Bindings } from "../types.ts";
 import type {
@@ -28,20 +28,11 @@ import {
 } from "./source-content.ts";
 import type { SourceSyncJob } from "../repositories/source-sync.ts";
 export class SourceService extends SourceContentService {
-  sharePermission() {
-    if (this.p.kind === "key" && !this.p.scopes!.includes("sources:share"))
-      throw new AppError("forbidden", 403, "密钥不能修改分享范围。");
-  }
+
   async create(input: SourceInput, key?: string) {
-    if (this.p.kind === "key" && !this.p.policy!.sources.allow_create)
-      throw new AppError("forbidden", 403, "密钥不能创建来源。");
-    if (input.sharing.visibility !== "private") this.sharePermission();
-    if (
-      input.distribution !== undefined &&
-      this.p.kind === "key" &&
-      !this.p.scopes?.includes("sources:policy")
-    )
-      throw new AppError("forbidden", 403, "密钥不能设置来源 IP 策略。");
+    if (input.kind === "subscription_url" && input.refresh_interval_seconds === undefined)
+      input = { ...input, refresh_interval_seconds: 21600 };
+
     return idempotent(
       this.env,
       this.repo,
@@ -77,6 +68,7 @@ export class SourceService extends SourceContentService {
             : await this.sealHeaders(id, headers);
         const result: Source = {
           id,
+          purposes: [],
           owner_id: this.p.id,
           owner_name: await this.repo.ownerName(this.p.id),
           name: input.name,
@@ -162,7 +154,6 @@ export class SourceService extends SourceContentService {
       throw new AppError("source_kind_mismatch", 400, "自建来源的记录请在服务器详情中维护。");
     const changed =
       JSON.stringify(current.sharing) !== JSON.stringify(input.sharing);
-    if (changed) this.sharePermission();
     await this.repo.update(
       this.p,
       id,
@@ -194,6 +185,11 @@ export class SourceService extends SourceContentService {
         400,
         "仅订阅 URL 来源有导入设置。",
       );
+    const needsRefresh = input.input_format !== (source.remote?.input_format ?? "auto") ||
+      input.upstream_headers !== undefined;
+    if (needsRefresh && source.refresh_paused)
+      throw new AppError("source_refresh_paused", 409, "请先恢复来源刷新。");
+    const job = needsRefresh ? await this.syncJob(id, revision + 1) : undefined;
     let headers;
     if (input.upstream_headers !== undefined) {
       const remote = await this.repo.remote(id);
@@ -228,7 +224,9 @@ export class SourceService extends SourceContentService {
       input.input_format,
       headers,
       input.refresh_interval_seconds,
+      job,
     );
+    return job?.id;
   }
   async syncJob(
     id: string,
@@ -238,20 +236,7 @@ export class SourceService extends SourceContentService {
     headers?: SourceUpstreamHeaders,
   ): Promise<SourceSyncJob> {
     const jobId = crypto.randomUUID();
-    // Creation atomically adds this source to a creating key's explicit resource list.
-    const p =
-      creating && this.p.kind === "key"
-        ? {
-            ...this.p,
-            policy: {
-              ...this.p.policy!,
-              sources: {
-                ...this.p.policy!.sources,
-                existing_ids: [...this.p.policy!.sources.existing_ids, id],
-              },
-            },
-          }
-        : this.p;
+    const p = this.p;
     return {
       id: jobId,
       source_id: id,
@@ -290,9 +275,10 @@ export class SourceService extends SourceContentService {
     env: Bindings,
     jobId: string,
     fetcher = new SourceFetcher(env),
+    requestedByOwner = false,
   ) {
     const repo = sourceSyncStore(env),
-      job = await repo.claim(jobId);
+      job = await repo.claim(jobId, requestedByOwner);
     if (!job) return false;
     try {
       await authStore(env).policy(env);
@@ -370,7 +356,7 @@ export class SourceService extends SourceContentService {
             );
       await repo.failJob(
         job,
-        safe.code,
+        safe instanceof UpstreamHttpError ? `source_http_${safe.upstreamStatus}` : safe.code,
         safe.status === 401 ||
           safe.status === 403 ||
           safe.status === 404 ||
@@ -401,9 +387,14 @@ export class SourceService extends SourceContentService {
       throw new AppError("revision_conflict", 409, "来源已改变或归档。");
     if (source.refresh_paused)
       throw new AppError("source_refresh_paused", 409, "请先恢复来源刷新。");
+    const pending = source.remote?.sync;
+    if (!newURL && pending && (pending.state === "queued" || pending.state === "running")) {
+      // An explicit refresh can pick up a queued job. An active lease still owns its fetch.
+      return SourceService.runSyncJob(this.env, pending.id, this.fetcher, true);
+    }
     const job = await this.syncJob(id, revision, newURL, false, headers);
     await this.repo.enqueue(this.p, job);
-    await SourceService.runSyncJob(this.env, job.id, this.fetcher);
+    return SourceService.runSyncJob(this.env, job.id, this.fetcher);
   }
   async replace(id: string, revision: number, nodes: ManualNode[]) {
     const source = await this.owned(id);

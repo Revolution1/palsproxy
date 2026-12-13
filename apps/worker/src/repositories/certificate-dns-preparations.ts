@@ -17,7 +17,6 @@ export class CertificateDNSPreparationsRepository extends CertificateStageReposi
         `SELECT r.receipt_json,r.created_at ${joins} JOIN certificate_dns_preparations r ON r.request_id=c.id WHERE c.id=? AND c.owner_id=? AND c.state='csr_ready' AND ${live} ${machineDNSAccess(p, true)}`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0];
@@ -49,7 +48,6 @@ export class CertificateDNSPreparationsRepository extends CertificateStageReposi
           receipt,
           id,
           certificateOwner(p),
-          ...(p.kind === "key" ? [p.hash] : []),
         ),
         ...this.guard(),
       ]);

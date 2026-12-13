@@ -116,8 +116,8 @@ async function actor(f: Fixture, who = "alice"): Promise<Principal> {
     created_at: 100,
   };
 }
-async function create(f: Fixture, input: unknown = manual) {
-  const r = await f.request("/sources", "alice", "POST", input);
+async function create(f: Fixture, input: unknown = manual, who = "alice") {
+  const r = await f.request("/sources", who, "POST", input);
   assert.equal(r.status, 201, await r.clone().text());
   return sourceSchema.parse(await r.json());
 }
@@ -156,6 +156,63 @@ async function subscribe(
   assert.equal(r.status, 201, await r.clone().text());
   return r.json() as Promise<{ id: string }>;
 }
+
+test("a contributor returning restores their shared source but preserves independent pauses and friends' links", async (t) => {
+  const f = await circleFixture(t, { runtime: true, ipMode: "local" });
+  const sourceFor = (who: string, host: string, shared = true) => create(f, {
+    ...manual,
+    name: host,
+    sharing: { ...manual.sharing, visibility: shared ? "circle" : "private" },
+    nodes: [{ ...manual.nodes[0], name: host, server: host }],
+  }, who);
+  const active = await sourceFor("alice", "active.example.invalid");
+  const paused = await sourceFor("alice", "paused.example.invalid");
+  const other = await sourceFor("bob", "unrelated.example.invalid", false);
+  const subscription = await f.request("/subscriptions", "bob", "POST", {
+    name: "Friend's combined subscription",
+    inputs: [active, paused, other].map((source) => ({
+      source_id: source.id, required: source.id === other.id, selector: { mode: "all" },
+    })),
+  });
+  assert.equal(subscription.status, 201);
+  const path = "/subscriptions/" + (await subscription.json()).id + "/link";
+  const link = await f.request(path, "bob");
+  assert.equal(link.status, 200);
+  const downloadPath = new URL((await link.json()).url).pathname.replace("/api/v1", "");
+  const verifyNodes = async (expected: string[]) => {
+    const response = await f.request(downloadPath, "unknown");
+    assert.equal(response.status, 200);
+    const body = await response.text();
+    for (const source of [active, paused, other])
+      assert.equal(body.includes(source.name), expected.includes(source.name), source.name);
+  };
+  const memberPath = "/admin/members/" + f.ids.alice;
+  const changeStatus = async (status: "active" | "suspended") => {
+    const current = await f.request(memberPath, "admin");
+    assert.equal(current.status, 200);
+    const result = await f.request(memberPath, "admin", "PATCH", { role: "member", status }, {
+      "If-Match": '"' + (await current.json()).revision + '"',
+    });
+    assert.equal(result.status, 200);
+  };
+  const key = await f.createKey("alice");
+  assert.equal((await f.request("/sources/" + active.id, "admin")).status, 200);
+  assert.equal((await f.request("/sources/" + other.id, "admin")).status, 404);
+  assert.equal((await f.request(path, "admin")).status, 404);
+  await verifyNodes([active.name, paused.name, other.name]);
+  await change(f, paused.id, "pause_distribution");
+  await verifyNodes([active.name, other.name]);
+  await changeStatus("suspended");
+  await verifyNodes([other.name]);
+  assert.equal((await f.request("/sources/" + active.id, "bob")).status, 404);
+  await changeStatus("active");
+  await verifyNodes([active.name, other.name]);
+  const remembered = await f.request("/sources/" + paused.id, "bob");
+  assert.equal(remembered.status, 200);
+  assert.equal((await remembered.json()).distribution_paused, true);
+  assert.equal((await f.request("/sources", key.token)).status, 401);
+  assert.equal((await f.request("/sources", "alice")).status, 401);
+});
 
 test("distribution pause blocks owner and friend downloads, including conditional requests, while metadata stays readable", async (t) => {
   const f = await circleFixture(t, {
@@ -207,18 +264,16 @@ test("impact discloses only authorized own names and catches reference changes a
   assert.equal(before.active_subscriptions, 2);
   assert.equal(before.other_subscriptions, 1);
   assert.equal(before.members, 2);
+  assert.deepEqual(new Set(before.affected_members.map((member) => member.id)), new Set([f.ids.alice, f.ids.bob]));
   assert.deepEqual(
     before.own_subscriptions.map((s) => s.id),
     [own.id],
   );
   assert.ok(!JSON.stringify(before).includes(other.id));
   assert.ok(!JSON.stringify(before).includes("Secret Bob"));
-  const key = await f.createKey("alice", ["sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const limited = await impact(f, s.id, key.token);
-  assert.deepEqual(limited.own_subscriptions, []);
+  assert.deepEqual(limited.own_subscriptions.map((subscription) => subscription.id), [own.id]);
   assert.equal(limited.own_subscriptions_total, 1);
   const service = new SourceLifecycleService(f.env, await actor(f)),
     snapshot = (await service.inspect(s.id)).snapshot;
@@ -432,14 +487,11 @@ test("distribution revoked after admission cannot return rendered credentials or
   );
 });
 
-test("source lifecycle honors limited Key scopes and fresh resource authorization", async (t) => {
+test("source lifecycle enforces current ownership and key revocation", async (t) => {
   const f = await circleFixture(t),
     s = await create(f),
     preview = await impact(f, s.id);
-  const read = await f.createKey("alice", ["sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const read = await f.createKey("bob");
   const input = {
       action: "pause_distribution",
       impact_token: preview.impact_token,
@@ -457,10 +509,7 @@ test("source lifecycle honors limited Key scopes and fresh resource authorizatio
     ).status,
     403,
   );
-  const write = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const write = await f.createKey("alice");
   assert.equal(
     (
       await f.request(
@@ -480,20 +529,16 @@ test("source lifecycle honors limited Key scopes and fresh resource authorizatio
     hash: await digest(write.token),
     key_id: write.key.id,
     created_at: 100,
-    scopes: ["sources:write"],
-    policy: {
-      ...f.policy,
-      sources: { existing_ids: [s.id], allow_create: false },
-      subscriptions: { existing_ids: [], allow_create: false },
-    },
+
+
   });
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
     .bind(write.key.id)
     .run();
   await assert.rejects(
     () => service.update(s.id, 2, "resume_distribution", preview.impact_token),
-    { code: "revision_conflict" },
+    { code: "forbidden" },
   );
   assert.equal(
     (await f.db

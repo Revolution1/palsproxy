@@ -1,3 +1,5 @@
+import { ChevronDown, RefreshCw } from "lucide-react";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../components/ui/collapsible";
 import { AdminMachineAttention } from "./admin-machine-attention";
 import { AdminOperationAttention } from "./admin-operation-attention";
 import { AdminSourceAttention } from "./admin-source-attention";
@@ -36,6 +38,7 @@ export function AdminOverview() {
           disabled={query.isFetching}
           onClick={() => void query.refetch()}
         >
+          <RefreshCw aria-hidden />
           {t("adminOverview.refresh")}
         </Button>
       </header>
@@ -47,24 +50,6 @@ export function AdminOverview() {
                 time: formatDate(data.sampled_at),
               })}
             </p>
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-              {metrics.map((metric) => (
-                <section
-                  key={metric}
-                  className="rounded-lg border bg-card p-4 sm:p-5 space-y-3"
-                >
-                  <h2 className="text-sm! font-medium! text-muted-foreground">
-                    {t("adminOverview." + metric)}
-                    <HelpTip label={t("adminOverview." + metric)}>
-                      {t("adminOverview.notes." + metric)}
-                    </HelpTip>
-                  </h2>
-                  <strong className="block text-3xl font-semibold tabular-nums text-foreground">
-                    {formatNumber(data![metric])}
-                  </strong>
-                </section>
-              ))}
-            </div>
           </>
         )}
       </QueryView>
@@ -137,6 +122,36 @@ export function AdminOverview() {
           ))}
         </div>
       </section>
+      {data && (
+        <Collapsible className="rounded-lg border p-4">
+          <CollapsibleTrigger asChild>
+            <Button variant="ghost" className="group flex w-full justify-between">
+              {t("adminOverview.inventory")}
+              <ChevronDown className="size-4 group-data-[state=open]:rotate-180" aria-hidden="true" />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-3">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+              {metrics.map((metric) => (
+                <section
+                  key={metric}
+                  className="rounded-lg border bg-card p-4 sm:p-5 space-y-3"
+                >
+                  <h2 className="text-sm! font-medium! text-muted-foreground">
+                    {t("adminOverview." + metric)}
+                    <HelpTip label={t("adminOverview." + metric)}>
+                      {t("adminOverview.notes." + metric)}
+                    </HelpTip>
+                  </h2>
+                  <strong className="block text-3xl font-semibold tabular-nums text-foreground">
+                    {formatNumber(data![metric])}
+                  </strong>
+                </section>
+              ))}
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      )}
     </div>
   );
 }

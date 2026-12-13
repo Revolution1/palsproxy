@@ -21,6 +21,7 @@ test("local template planning accepts every supported protocol without inventing
     const nodes = sourceProtocolNames.map((protocol) => ({
       ref: source + ":" + crypto.randomUUID(),
       name: protocol,
+      blocked_hostnames: ["blocked.example"],
       protocol,
     }));
     await writeFile(
@@ -29,6 +30,9 @@ test("local template planning accepts every supported protocol without inventing
     );
     const result = run(template.pathname, path);
     assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout).plan.rules[0], {
+      type: "DOMAIN", value: "blocked.example", policy: { kind: "builtin", name: "REJECT" },
+    });
     assert.deepEqual(
       JSON.parse(result.stdout).plan.nodes.map((n: { ref: string }) => n.ref),
       nodes.map((n) => n.ref),

@@ -168,7 +168,7 @@ test("multiplex controls save once and preserve protocol, padding and source opt
     await page
       .getByRole("alertdialog")
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Save node" : "保存节点",
         exact: true,
       })
       .click();

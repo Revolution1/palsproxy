@@ -29,7 +29,6 @@ export class SubscriptionLinksRepository extends SubscriptionRepository {
     try {
       const result = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.keyGuard(p, "subscriptions:read", subscriptionId),
         ...this.subscriptionGuard(p.id, subscriptionId, revision),
         this.statement(
           "SELECT id,label,status,created_at,last_download_at FROM subscription_links WHERE subscription_id=? ORDER BY created_at,id LIMIT 49",
@@ -50,7 +49,6 @@ export class SubscriptionLinksRepository extends SubscriptionRepository {
     try {
       await this.db.batch([
         ...this.principalGuard(p),
-        ...this.keyGuard(p, "subscriptions:links", subscriptionId),
         ...this.subscriptionGuard(p.id, subscriptionId, revision),
       ]);
     } catch (error) {
@@ -69,7 +67,6 @@ export class SubscriptionLinksRepository extends SubscriptionRepository {
   async createLink(p: Principal, revision: number, row: SubscriptionLinkRow) {
     const guard = crypto.randomUUID();
     await this.write(p, "subscription.link_created", row.id, [
-      ...this.keyGuard(p, "subscriptions:links", row.subscription_id),
       ...this.subscriptionGuard(p.id, row.subscription_id, revision),
       this.statement(
         "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN (SELECT COUNT(*) FROM subscription_links WHERE subscription_id=?)<49 THEN 1 ELSE 0 END",
@@ -103,7 +100,6 @@ export class SubscriptionLinksRepository extends SubscriptionRepository {
       action,
       linkId === "default" ? subscriptionId : linkId,
       [
-        ...this.keyGuard(p, "subscriptions:links", subscriptionId),
         ...this.subscriptionGuard(p.id, subscriptionId, revision),
         statement,
         ...this.guard(),
@@ -202,9 +198,8 @@ export class SubscriptionLinksRepository extends SubscriptionRepository {
       const result = await this.db.batch([
         ...this.principalGuard(p),
         this.statement(
-          `SELECT r.*,CASE WHEN r.resource_kind='subscription_link' AND EXISTS(SELECT 1 FROM subscription_links l JOIN subscriptions s ON s.id=l.subscription_id WHERE l.id=r.resource_id AND s.owner_id=? ${p.kind === "key" ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='subscriptions:links') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.subscriptions.existing_ids') WHERE value=s.id))" : ""}) THEN 1 ELSE 0 END AS available FROM operation_receipts r WHERE r.id=?`,
+          `SELECT r.*,CASE WHEN r.resource_kind='subscription_link' AND EXISTS(SELECT 1 FROM subscription_links l JOIN subscriptions s ON s.id=l.subscription_id WHERE l.id=r.resource_id AND s.owner_id=?) THEN 1 ELSE 0 END AS available FROM operation_receipts r WHERE r.id=?`,
           p.id,
-          ...(p.kind === "key" ? [p.hash] : []),
           id,
         ),
       ]);

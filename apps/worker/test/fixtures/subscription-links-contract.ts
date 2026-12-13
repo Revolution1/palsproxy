@@ -174,13 +174,8 @@ export async function subscriptionLinksContract(
   const credentials = new CredentialService(env, alice),
     ki = keyCreateSchema.parse({
       name: "Links",
-      scopes: ["subscriptions:read", "subscriptions:links"],
-      resource_policy: {
-        subscriptions: { existing_ids: [sub.id], allow_create: false },
-        sources: { existing_ids: [], allow_create: false },
-        groups: { existing_ids: [], allow_create: false },
-        members: { existing_ids: [] },
-      },
+
+
       expires_in_days: 1,
     });
   const key = await credentials.createKey(ki, "links-key-create");
@@ -189,8 +184,8 @@ export async function subscriptionLinksContract(
     kind: "key",
     key_id: key.key.id,
     hash: await digest(key.token),
-    scopes: ki.scopes,
-    policy: ki.resource_policy,
+
+
   };
   const keyed = new SubscriptionLinksService(env, kp);
   assert.equal((await keyed.list(sub.id)).items.length, 2);

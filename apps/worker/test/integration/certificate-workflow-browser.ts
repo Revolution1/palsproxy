@@ -31,7 +31,7 @@ for (const lang of ["zh-CN", "en"])
     );
     await activateWithKeyboard(page
       .getByRole("button", {
-        name: environment === "production" ? (en ? "Request and deploy trusted certificate" : "申请并部署正式证书") : (en ? "Request and deploy test certificate" : "申请并部署测试证书"),
+        name: environment === "production" ? (en ? "Automatically manage trusted certificate" : "自动管理正式证书") : (en ? "Automatically manage test certificate" : "自动管理测试证书"),
         exact: true,
       }));
     await activateWithKeyboard(page
@@ -71,13 +71,14 @@ for (const lang of ["zh-CN", "en"])
     await activateWithKeyboard(page
       .getByRole("button", {
         name: en
-          ? "Confirm request and automatic deployment"
-          : "确认申请并自动部署",
+          ? "Confirm automatic certificate management"
+          : "确认自动管理证书",
         exact: true,
       }));
     const result = await response;
     assert.equal(result.status(), 201);
     assert.equal(result.request().postDataJSON().environment,environment);
+    assert.equal(result.request().postDataJSON().renew_after_install, true);
     const { workflow } = await result.json();
     assert.equal(await x.f.db.prepare('SELECT environment FROM certificate_tasks WHERE id=?').bind(workflow.request_id).first('environment'),environment);
     const region = page.getByRole("region", {
@@ -165,7 +166,7 @@ for (const lang of ["zh-CN", "en"])
       .waitFor();
     await page
       .getByRole("button", {
-        name: environment === "production" ? (en ? "Request and deploy trusted certificate" : "申请并部署正式证书") : (en ? "Request and deploy test certificate" : "申请并部署测试证书"),
+        name: environment === "production" ? (en ? "Automatically manage trusted certificate" : "自动管理正式证书") : (en ? "Automatically manage test certificate" : "自动管理测试证书"),
         exact: true,
       })
       .waitFor();

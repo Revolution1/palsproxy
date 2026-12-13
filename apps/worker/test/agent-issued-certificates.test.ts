@@ -214,15 +214,8 @@ test("member deployment API reports intent, replays without writes, and denies o
       "/api/v1/machines/{id}/nodes/{nodeId}/certificate-tasks/{taskId}/deployment"
     ];
   assert.equal(operation.post.operationId, "selectCertificateDeployment");
-  assert.deepEqual(operation.get["x-required-scopes"], [
-    "machines:read",
-    "dns:read",
-  ]);
-  assert.deepEqual(operation.post["x-required-scopes"], [
-    "machines:read",
-    "machines:write",
-    "dns:write",
-  ]);
+  assert.equal(operation.get["x-required-scopes"], undefined);
+  assert.equal(operation.post["x-required-scopes"], undefined);
   assert.ok(
     operation.post.parameters.some(
       (p: any) => p.name === "If-Match" && p.required,
@@ -476,10 +469,7 @@ test("progress API is read-only and exposes safe user stages without issuer or k
     doc.paths[
       "/api/v1/machines/{id}/nodes/{nodeId}/certificate-tasks/{taskId}/progress"
     ].get;
-  assert.deepEqual(operation["x-required-scopes"], [
-    "machines:read",
-    "dns:read",
-  ]);
+  assert.equal(operation["x-required-scopes"], undefined);
   assert.equal(operation.operationId, "getCertificateProgress");
   assert.ok(doc.components.schemas.CertificateProgress);
 });

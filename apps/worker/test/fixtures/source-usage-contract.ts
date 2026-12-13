@@ -210,13 +210,7 @@ export async function sourceUsageContract(
   const credentials = new CredentialService(env, p);
   const ki = keyCreateSchema.parse({
     name: "Usage reader",
-    scopes: ["sharing:usage:read"],
-    resource_policy: {
-      sources: { existing_ids: [source.id], allow_create: false },
-      subscriptions: { existing_ids: [], allow_create: false },
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [] },
-    },
+
     expires_in_days: 1,
   });
   const key = await credentials.createKey(ki, "source-usage-reader-key");
@@ -225,12 +219,13 @@ export async function sourceUsageContract(
     kind: "key",
     key_id: key.key.id,
     hash: await digest(key.token),
-    scopes: ki.scopes,
-    policy: ki.resource_policy,
   };
   const keyed = new SourceUsageService(env, kp);
   assert.equal((await keyed.list(source.id)).summary.distributed_members, 1);
-  await assert.rejects(() => keyed.list(empty.id), { code: "not_found" });
+  const keyedEmpty = await keyed.list(empty.id);
+  assert.equal(keyedEmpty.summary.total_members, 0);
+  assert.equal(keyedEmpty.summary.node_count, 1);
+  assert.deepEqual(keyedEmpty.items, []);
   await credentials.revokeKey(key.key.id);
   await assert.rejects(() => keyed.list(source.id));
   const extra = Array.from({ length: 51 }, () => ({

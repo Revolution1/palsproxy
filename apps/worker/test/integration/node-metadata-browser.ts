@@ -56,6 +56,9 @@ test("owners label nodes then members select region and tag rules in both langua
     await dialog
       .getByRole("textbox", { name: en ? "Tags" : "标签", exact: true })
       .fill("fast\ntravel");
+    await dialog
+      .getByRole("textbox", { name: en ? "Blocked destinations" : "禁止使用此节点的目标", exact: true })
+      .fill("AI.EXAMPLE\n.Corp.Example\n192.0.2.0/24\n2001:db8::/32");
     await screenshot("node-metadata-editor");
     await dialog
       .getByRole("button", { name: en ? "Save" : "保存", exact: true })
@@ -67,6 +70,7 @@ test("owners label nodes then members select region and tag rules in both langua
     assert.deepEqual(saved.nodes[0].metadata, {
       region: "JP",
       tags: ["fast", "travel"],
+      blocked_hostnames: ["ai.example", ".corp.example", "192.0.2.0/24", "2001:db8::/32"],
     });
     const sub = await (
       await f.request("/subscriptions", "alice", "POST", {
@@ -83,6 +87,7 @@ test("owners label nodes then members select region and tag rules in both langua
         name: en ? "Edit subscription" : "编辑订阅",
         exact: true,
       })
+      .first()
       .click();
     await page
       .getByRole("combobox", {
@@ -137,6 +142,7 @@ test("owners label nodes then members select region and tag rules in both langua
         name: en ? "Edit subscription" : "编辑订阅",
         exact: true,
       })
+      .first()
       .waitFor();
     const result = await (
       await f.request(`/subscriptions/${sub.id}`, "alice")

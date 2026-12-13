@@ -22,20 +22,15 @@ export class ResourceHistoryRepository extends CircleRepository {
     const lower = new Date(
       Math.max(Date.parse(q.from), Date.parse(retained)),
     ).toISOString();
-    const key =
-      p.kind === "key"
-        ? "AND EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:read') AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id))"
-        : "";
     let result;
     try {
       result = await this.db.batch([
         ...this.principalGuard(p),
         this.statement(
-          `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m WHERE m.id=? AND m.owner_id=? ${key}) THEN 1 ELSE 0 END`,
+          `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines m WHERE m.id=? AND m.owner_id=?) THEN 1 ELSE 0 END`,
           guard,
           machineId,
           p.id,
-          ...(p.kind === "key" ? [p.hash] : []),
         ),
         this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
         this.statement(

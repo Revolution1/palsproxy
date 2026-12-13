@@ -2,7 +2,6 @@ import type { Principal } from "../services/principal.ts";
 import type { SourceSyncJob } from "./source-sync.ts";
 import type { DatabaseStatement } from "../database/port.ts";
 
-import { keyPolicySchema, keyScopeSchema, z } from "@palsproxy/contracts";
 import type {
   SourceRefreshActor,
   SourceRefreshAuthority,
@@ -24,8 +23,6 @@ const eligible = `
     AND (r.delegate_key_id IS NULL OR (
       k.member_id=r.owner_id AND k.token_hash=r.delegate_key_hash
       AND k.revoked_at IS NULL AND k.expires_at>?
-      AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='sources:write')
-      AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.sources.existing_ids') WHERE value=r.source_id)
     ))
 `;
 
@@ -172,36 +169,7 @@ export class SourceRefreshScheduleRepository extends AuthRepository {
     const authority = await this.authority(sourceId, generation, nowSeconds());
     if (!authority)
       throw new AppError("revision_conflict", 409, "来源或委托已改变。");
-    const result = await this.db.batch([
-      ...this.authorityGuard(authority, nowSeconds()),
-      this.statement(
-        "SELECT k.id,k.token_hash,k.scopes,k.resource_policy FROM source_refresh_schedules r JOIN api_keys k ON k.id=r.delegate_key_id WHERE r.source_id=?",
-        sourceId,
-      ),
-    ]);
-    const key = result.at(-1)!.results[0] as
-      | {
-          id: string;
-          token_hash: string;
-          scopes: string;
-          resource_policy: string;
-        }
-      | undefined;
-    return {
-      kind: "source_refresh",
-      id: authority.owner_id,
-      authority,
-      ...(key
-        ? {
-            key: {
-              key_id: key.id,
-              hash: key.token_hash,
-              scopes: z.array(keyScopeSchema).parse(JSON.parse(key.scopes)),
-              policy: keyPolicySchema.parse(JSON.parse(key.resource_policy)),
-            },
-          }
-        : {}),
-    };
+    return { kind: "source_refresh", id: authority.owner_id, authority };
   }
 
   async commit(
@@ -304,8 +272,6 @@ export class SourceRefreshScheduleRepository extends AuthRepository {
             WHEN r.delegate_key_id IS NOT NULL AND (
               k.id IS NULL OR k.member_id<>r.owner_id OR k.token_hash<>r.delegate_key_hash
               OR k.revoked_at IS NOT NULL OR k.expires_at<=?
-              OR NOT EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='sources:write')
-              OR NOT EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.sources.existing_ids') WHERE value=r.source_id)
             ) THEN 'delegation_invalid'
           END AS reason
         FROM source_refresh_schedules r

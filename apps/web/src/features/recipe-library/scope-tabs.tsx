@@ -1,3 +1,4 @@
+import { BookOpen, Folder, Users } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
@@ -22,9 +23,15 @@ export function RecipeScopeTabs() {
       }
     >
       <TabsList className="h-auto flex-wrap">
-        <TabsTrigger value="builtin">{t("assetBuiltins.catalog")}</TabsTrigger>
-        <TabsTrigger value="mine">{t("assetLibrary.mine")}</TabsTrigger>
-        <TabsTrigger value="shared">{t("assetSharing.catalog")}</TabsTrigger>
+        <TabsTrigger value="builtin">
+          <BookOpen aria-hidden="true" /> {t("assetBuiltins.catalog")}
+        </TabsTrigger>
+        <TabsTrigger value="mine">
+          <Folder aria-hidden="true" /> {t("assetLibrary.mine")}
+        </TabsTrigger>
+        <TabsTrigger value="shared">
+          <Users aria-hidden="true" /> {t("assetSharing.catalog")}
+        </TabsTrigger>
       </TabsList>
     </Tabs>
   );

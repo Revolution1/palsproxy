@@ -1,3 +1,4 @@
+import { Server } from "lucide-react";
 import { useContext, useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -23,8 +24,11 @@ export function AdminMachineAttention({ summary }: { summary: Summary }) {
       aria-label={t("adminMachineAttention.title")}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2>{t("adminMachineAttention.title")}</h2>
-        <span className="text-sm tabular-nums">
+        <h2 className="flex items-center gap-2">
+          <Server className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          {t("adminMachineAttention.title")}
+        </h2>
+        <span className={summary.count > 0 ? "text-sm font-semibold tabular-nums text-warning" : "text-sm tabular-nums"}>
           {formatNumber(summary.count)}
         </span>
       </div>

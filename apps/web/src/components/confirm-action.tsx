@@ -14,6 +14,7 @@ import {
 /** Failed actions keep their confirmation open, with the calling form's feedback. */
 export function ConfirmAction({
   title,
+  confirmLabel = title,
   variant = "destructive",
   description,
   trigger,
@@ -25,6 +26,7 @@ export function ConfirmAction({
   onCloseAutoFocus,
 }: {
   title: string;
+  confirmLabel?: string;
   variant?: "default" | "destructive";
   description: string;
   trigger?: ReactNode;
@@ -76,7 +78,7 @@ export function ConfirmAction({
               }
             }}
           >
-            {t(pending ? "common.working" : "interaction.confirm")}
+            {pending ? t("common.working") : confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -256,11 +256,8 @@ export async function operationsContract(
   const credentials = new CredentialService(env, p);
   const ki = keyCreateSchema.parse({
     name: "Operations manager",
-    scopes: ["site:manage"],
-    resource_policy: {
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [] },
-    },
+
+
     expires_in_days: 1,
   });
   const key = await credentials.createKey(ki, "operations-manager-key");
@@ -269,8 +266,8 @@ export async function operationsContract(
     kind: "key",
     key_id: key.key.id,
     hash: await digest(key.token),
-    scopes: ki.scopes,
-    policy: ki.resource_policy,
+
+
   };
   const keyed = new OperationsService(env, kp);
   await keyed.act(

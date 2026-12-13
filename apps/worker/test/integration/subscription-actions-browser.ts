@@ -113,7 +113,7 @@ test("subscription menu supports cancel, independent duplication, pause/resume a
     const confirm = page.getByRole("alertdialog");
     await confirm
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Pause subscription" : "暂停订阅",
         exact: true,
       })
       .click();
@@ -129,7 +129,7 @@ test("subscription menu supports cancel, independent duplication, pause/resume a
       .click();
     await confirm
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Resume subscription" : "恢复订阅",
         exact: true,
       })
       .click();
@@ -166,7 +166,7 @@ test("subscription menu supports cancel, independent duplication, pause/resume a
       .click();
     await confirm
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Delete subscription" : "删除订阅",
         exact: true,
       })
       .click();

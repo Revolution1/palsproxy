@@ -25,10 +25,12 @@ for (const lang of ["zh-CN", "en"])
         exact: true,
       })
       .waitFor();
-    await page
-      .getByText(lang === "en" ? "Active members" : "有效成员", { exact: true })
-      .first()
-      .waitFor();
+    const inventory = page.getByRole("button", {
+      name: lang === "en" ? "Site counts" : "站点统计",
+      exact: true,
+    });
+    await inventory.waitFor();
+    assert.equal(await inventory.getAttribute("aria-expanded"), "false");
     await page.screenshot({
       path: resolve(
         process.env.PALSPROXY_SCREENSHOT_DIR || "/tmp",
@@ -36,6 +38,12 @@ for (const lang of ["zh-CN", "en"])
       ),
       fullPage: true,
     });
+    await activateWithKeyboard(inventory);
+    await page
+      .getByRole("heading", {
+        name: lang === "en" ? "Active members" : "有效成员",
+      })
+      .waitFor();
     await page.goto(origin + "/#/admin/groups");
     await page
       .getByRole("heading", {
@@ -49,7 +57,14 @@ for (const lang of ["zh-CN", "en"])
         name: lang === "en" ? "Search nicknames" : "搜索昵称",
       })
       .fill("alice");
-    await page.getByRole("row").filter({ hasText: "alice" }).waitFor();
+    const member = page.getByRole("row").filter({ hasText: "alice" });
+    await member.waitFor();
+    const details = member.getByRole("button", {
+      name: lang === "en" ? "Details" : "详情",
+      exact: true,
+    });
+    const bounds = await details.boundingBox();
+    assert(bounds && bounds.x + bounds.width <= await page.evaluate(() => innerWidth));
     await page.reload();
     assert.equal(
       await page

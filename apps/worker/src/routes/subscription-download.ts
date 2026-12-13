@@ -1,3 +1,4 @@
+import { subscriptionFilename, subscriptionTargetSchema } from "@palsproxy/contracts";
 import { appOrigin } from "../auth/config.ts";
 import { Hono } from "hono";
 import type { AppEnv } from "../types.ts";
@@ -20,16 +21,26 @@ subscriptionDownloadRoutes.all("/subscription-download/:token", async (c) => {
     );
   }
   try {
+    const requestedTarget = c.req.query("target");
+    const parsedTarget = subscriptionTargetSchema.optional().safeParse(requestedTarget);
+    if (!parsedTarget.success)
+      throw new AppError("invalid_input", 400, "订阅输出格式无效。");
     const result = await new SubscriptionDownload(c.env).generate(
       c.req.param("token"),
       distributionClientIP(c.req.raw, c.env) ?? undefined,
+      undefined,
+      parsedTarget.data,
     );
     const format = result.target === "surge" ? "conf" : result.target === "sing-box" ? "json" : "yaml";
     c.header("Content-Type", format === "conf" ? "text/plain; charset=utf-8" : format === "json" ? "application/json; charset=utf-8" : "text/yaml; charset=utf-8");
-    c.header("Content-Disposition", `attachment; filename="palsproxy.${format}"`);
-    // Only an admitted link download receives its own managed-update URL. Never reflect query parameters.
+    const filename = subscriptionFilename(result.name);
+    const encoded = encodeURIComponent(filename).replace(/['()*]/g, char =>
+      "%" + char.charCodeAt(0).toString(16).toUpperCase());
+    const fallback = /^[A-Za-z0-9._-]+$/.test(filename) ? filename : "PalsProxy";
+    c.header("Content-Disposition", `attachment; filename=${fallback}; filename*=UTF-8''${encoded}`);
+    // Preserve only the validated format in the admitted managed-update URL.
     const text = result.target === "surge"
-      ? `#!MANAGED-CONFIG ${appOrigin(c.env, c.req.url)}/api/v1/subscription-download/${encodeURIComponent(c.req.param("token"))} interval=43200 strict=true\n${result.text}`
+      ? `#!MANAGED-CONFIG ${appOrigin(c.env, c.req.url)}/api/v1/subscription-download/${encodeURIComponent(c.req.param("token"))}${parsedTarget.data ? `?target=${parsedTarget.data}` : ""} interval=43200 strict=true\n${result.text}`
       : result.text;
     return c.body(text);
   } catch (error) {

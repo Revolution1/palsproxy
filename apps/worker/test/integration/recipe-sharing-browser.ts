@@ -28,7 +28,7 @@ test('members explicitly share a fixed asset, copy privately and revoke future a
    await publish.waitFor();assert.equal(await page.getByRole('alertdialog').count(),0,'old sharing confirmation reopened');
    assert.equal((await(await f.request('/recipes/'+asset.id+'/sharing','alice')).json()).published_version,null);
   }
-  await publish.click();await page.getByRole('alertdialog').getByRole('button',{name:en?'Confirm action':'确认操作',exact:true}).click();
+  await publish.click();await page.getByRole('alertdialog').getByRole('button',{name:en ? "Share version 1" : "共享版本 1",exact:true}).click();
   await page.getByText(en?'Version 1 is shared with the circle':'正在向朋友圈共享版本 1',{exact:true}).waitFor();
   await friend.goto(origin+'/#/recipes?catalog=shared');await friend.getByRole('link',{name,exact:true}).waitFor();await shot(friend,'catalog');
   await friend.getByRole('link',{name,exact:true}).click();await friend.locator('pre').filter({hasText:'export default'}).waitFor();assert.equal(await friend.getByRole('textbox').count(),0);await shot(friend,'detail');
@@ -45,7 +45,7 @@ test('members explicitly share a fixed asset, copy privately and revoke future a
   const copyId=friend.url().match(/recipes\/([a-f0-9-]+)\/versions/)![1];
   await friend.getByText(en?'Only you can access this asset':'仅自己可见',{exact:true}).waitFor();await shot(friend,'private-copy');
   assert.equal((await f.request(`/recipes/${asset.id}/versions/1`,'bob')).status,404);
-  await page.getByRole('button',{name:en?'Stop sharing':'停止共享',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:en?'Confirm action':'确认操作',exact:true}).click();await page.getByText(en?'Only you can access this asset':'仅自己可见',{exact:true}).waitFor();
+  await page.getByRole('button',{name:en?'Stop sharing':'停止共享',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:en ? "Stop sharing" : "停止共享",exact:true}).click();await page.getByText(en?'Only you can access this asset':'仅自己可见',{exact:true}).waitFor();
   await friend.goto(origin+`/#/recipes/shared/${asset.id}`);await friend.getByRole('alert').waitFor();assert.equal(await friend.getByRole('button',{name:en?'Copy to my library':'复制到我的资产',exact:true}).count(),0);
   assert.equal((await f.request(`/recipes/${copyId}/versions/1`,'bob')).status,200);
   assert.equal((await f.db.prepare('SELECT COUNT(*) n FROM recipes WHERE owner_id=? AND name=?').bind(f.ids.bob,'My own '+lang).first<{n:number}>())?.n,1);

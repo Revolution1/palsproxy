@@ -11,15 +11,14 @@ test("inline source creation keeps the subscription draft, isolates submits and 
   const f = await circleFixture(t, {
     runtime: true,
     origin,
-    
-    
+
     outboundService: async () =>
       fail
         ? new Response("unavailable", { status: 503 })
         : new Response(
             "ss://" +
-                btoa("aes-128-gcm:synthetic-inline") +
-                "@example.invalid:443#Inline",
+              btoa("aes-128-gcm:synthetic-inline") +
+              "@example.invalid:443#Inline",
           ),
   });
   const browser = await launchBrowser();
@@ -161,6 +160,18 @@ test("inline source creation keeps the subscription draft, isolates submits and 
       1,
     );
     assert.equal(source.nodes.length, 0);
+    const unavailableLabel = page
+      .locator('.source-choice [data-slot="label"]')
+      .filter({ hasText: "Inline " + language });
+    assert.equal(
+      await unavailableLabel.getByRole("checkbox").isDisabled(),
+      true,
+    );
+    assert.ok(
+      await unavailableLabel
+        .getByText("Inline " + language, { exact: true })
+        .evaluate((name: HTMLElement) => name.clientWidth >= 80),
+    );
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
         path: resolve(
@@ -170,13 +181,6 @@ test("inline source creation keeps the subscription draft, isolates submits and 
         fullPage: true,
       });
     fail = false;
-    // Advance the fixture past the real site refresh cooldown.
-    await f.db
-      .prepare(
-        "UPDATE source_fetch_attempts SET attempted_at=unixepoch()-(SELECT refresh_minutes*60 FROM usage_policy WHERE id=1)-1 WHERE source_id=?",
-      )
-      .bind(source.id)
-      .run();
     await newlySaved
       .getByRole("button", {
         name: en ? "Retry sync" : "重试同步",
@@ -193,6 +197,12 @@ test("inline source creation keeps the subscription draft, isolates submits and 
       ),
     );
     assert.equal(await checkbox.isChecked(), true);
+    assert.equal(
+      await checkbox
+        .locator("..")
+        .evaluate((label: HTMLElement) => getComputedStyle(label).display),
+      "flex",
+    );
     assert.equal(await name.inputValue(), "Draft " + language);
     assert.equal(subscriptionWrites, 0);
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
@@ -242,12 +252,6 @@ test("inline source creation keeps the subscription draft, isolates submits and 
     ).items.find((item: any) => item.name === "Later " + language);
     assert.ok(later);
     fail = false;
-    await f.db
-      .prepare(
-        "UPDATE source_fetch_attempts SET attempted_at=unixepoch()-(SELECT refresh_minutes*60 FROM usage_policy WHERE id=1)-1 WHERE source_id=?",
-      )
-      .bind(later.id)
-      .run();
     await page
       .locator(".source-choice")
       .filter({ hasText: "Later " + language })

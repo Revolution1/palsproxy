@@ -55,6 +55,7 @@ export function blankSourceDraft(): SourceCreateDraft {
     kind: "subscription_url",
     url: "",
     input_format: "auto",
+    refresh_interval_seconds: 21600,
     nodes: [blankNode()],
   };
 }
@@ -72,7 +73,7 @@ export function sourceCreateInput(value: SourceCreateDraft): SourceInput {
         ...common,
         kind: "subscription_url",
         url: value.url,
-        ...(value.refresh_interval_seconds == null
+        ...(value.refresh_interval_seconds === undefined
           ? {}
           : { refresh_interval_seconds: value.refresh_interval_seconds }),
         ...(value.upstream_headers === undefined

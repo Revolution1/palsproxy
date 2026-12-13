@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Search, ShieldAlert, UserRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   managedSourceListSchema,
@@ -27,7 +28,7 @@ import { SelectField } from "../../components/fields";
 import { useSearchUpdate } from "../../lib/use-search-update";
 import { useVersionedForm } from "../../lib/use-versioned-form";
 import { FieldError, RevisionConflict } from "../../components/form-feedback";
-import { errorKey } from "../../i18n";
+import { formatErrorCode } from "../../i18n";
 type Row = z.infer<typeof managedSourceListSchema>["items"][number];
 export function SourceGovernance() {
   const { t } = useTranslation(),
@@ -82,14 +83,34 @@ export function SourceGovernance() {
       >
         {t("governance.states." + (row.governance?.state ?? "clear"))}
       </Badge>
-      <p className="text-sm">
-        {t("sources." + row.status)}
+      {row.governance && row.governance.state !== "clear" && (
+        <p className="flex max-w-sm items-start gap-2 text-sm leading-relaxed">
+          {row.governance.state === "quarantined" ? (
+            <ShieldAlert
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-destructive"
+            />
+          ) : (
+            <UserRound
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400"
+            />
+          )}
+          {t(
+            row.governance.state === "quarantined"
+              ? "governance.adminReleaseNext"
+              : "governance.ownerReviewNext",
+          )}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {t("governance.recordState", { state: t("sources." + row.status) })}
         {row.distribution_paused
           ? " · " + t("sourceLifecycle.distributionPaused")
           : ""}
       </p>
       {row.error_code && (
-        <p className="text-sm">{t(errorKey(row.error_code))}</p>
+        <p className="text-sm">{formatErrorCode(row.error_code)}</p>
       )}
       {row.governance && (
         <p className="max-w-md whitespace-pre-wrap break-words text-sm">
@@ -182,6 +203,7 @@ export function SourceGovernance() {
           ))}
         </SelectField>
         <Button type="submit" variant="outline">
+          <Search aria-hidden />
           {t("governance.searchButton")}
         </Button>
       </form>
@@ -338,8 +360,8 @@ function GovernanceDialog({
         <p className="text-sm">{t("governance.reasonHint")}</p>
         <Feedback error={command.error} />
         <div className="flex gap-2">
-          <Button disabled={!eligible || state.stale || command.isPending}>
-            {t("governance.confirm")}
+          <Button variant={action === "quarantine" ? "destructive" : "default"} disabled={!eligible || state.stale || command.isPending}>
+            {t(command.isPending ? "common.working" : "governance." + action)}
           </Button>
           <Button
             type="button"

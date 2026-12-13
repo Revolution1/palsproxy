@@ -13,7 +13,6 @@ export class SourceGovernanceRepository extends SourceRepository {
     try {
       const results = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.credentialScopeGuard(p, "site:manage"),
         this.statement(
           `SELECT s.id,s.name,s.owner_id,m.display_name AS owner_name,s.kind,s.visibility,s.status,s.revision,s.refresh_paused,s.distribution_paused,
       r.last_error AS error_code,g.state AS governance_state,g.reason,g.updated_at
@@ -72,7 +71,6 @@ export class SourceGovernanceRepository extends SourceRepository {
       "source." + (quarantine ? "quarantined" : "quarantine_released"),
       id,
       [
-        ...this.credentialScopeGuard(p, "site:manage"),
         this.statement(
           `UPDATE sources SET refresh_paused=1,distribution_paused=1,revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL
       AND ${quarantine ? "NOT EXISTS(SELECT 1 FROM source_governance g WHERE g.source_id=sources.id AND g.state='quarantined')" : "EXISTS(SELECT 1 FROM source_governance g WHERE g.source_id=sources.id AND g.state='quarantined')"}`,

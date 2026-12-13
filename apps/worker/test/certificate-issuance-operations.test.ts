@@ -187,21 +187,16 @@ test("submitted issuance cannot dispatch after revocation but can recover origin
   assert.equal((await x.service.execute(...x.args, "recover")).state, "issued");
 });
 
-test("issuance automation keeps dispatch write grants and recovery read grants separate", async (t) => {
+test("issuance automation rejects foreign members and permits owned recovery", async (t) => {
   const x = await setup(t);
   const { digest } = await import("../src/services/setup.ts");
-  const policy = {
-    ...x.f.policy,
-    machines: { existing_ids: [x.machine], allow_create: false },
-    dns_connections: { existing_ids: [x.dns.id], allow_create: false },
-  };
+
   const reader = await x.f.createKey(
-    "alice",
-    ["machines:read", "dns:read"],
-    policy,
+    "bob",
   );
   const rp = {
     ...x.p,
+    id: x.f.ids.bob,
     kind: "key" as const,
     key_id: reader.key.id,
     hash: await digest(reader.token),
@@ -243,11 +238,14 @@ test("issuance automation keeps dispatch write grants and recovery read grants s
       "retry",
     ),
   );
+  await assert.rejects(x.service.execute(rp, x.machine, x.node.node_id, x.input.request_id, "recover"));
+  const ownKey = await x.f.createKey("alice");
+  const recovery = { ...x.p, kind: "key" as const, key_id: ownKey.key.id, hash: await digest(ownKey.token) };
   x.flags.lost = false;
   assert.equal(
     (
       await x.service.execute(
-        rp,
+        recovery,
         x.machine,
         x.node.node_id,
         x.input.request_id,

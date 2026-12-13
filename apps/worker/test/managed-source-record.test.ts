@@ -27,10 +27,7 @@ test("managed source records read the server record and source writes cannot cre
     monthly_traffic_gb: 150,
     notes: "Server record",
   };
-  const key = await f.createKey("alice", ["sources:read", "sources:write"], {
-    ...f.policy,
-    sources: { existing_ids: [id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const write = await f.request(
     `/machines/${id}/record`,
     "alice",
@@ -100,14 +97,27 @@ test("managed source records read the server record and source writes cannot cre
     (await readMachine()).desired_revision,
     machine.desired_revision,
   );
+  const keyRecord = { ...record, notes: "Key updated server record" };
+  assert.equal(
+    (
+      await f.request(`/machines/${id}/record`, key.token, "PUT", keyRecord, {
+        "If-Match": `"${(await readMachine()).revision}"`,
+      })
+    ).status,
+    200,
+  );
+  assert.deepEqual((await readMachine()).record, keyRecord);
+  assert.deepEqual((await readSource("bob")).record, keyRecord);
+  await f.request(`/api-keys/${key.key.id}/revoke`, "alice", "POST", {});
   assert.equal(
     (
       await f.request(`/machines/${id}/record`, key.token, "PUT", legacy, {
         "If-Match": `"${(await readMachine()).revision}"`,
       })
     ).status,
-    403,
+    401,
   );
+  assert.deepEqual((await readMachine()).record, keyRecord);
   const current = await readMachine();
   const cleared = {
     ...record,

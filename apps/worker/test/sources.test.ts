@@ -41,18 +41,15 @@ test("source records have an owner-only versioned command without changing shari
     ...f.policy,
     sources: { existing_ids: [source.id], allow_create: false },
   };
-  const readKey = await f.createKey("alice", ["sources:read"], policy);
+  const readKey = await f.createKey("bob");
   assert.equal(
     (await f.request(path, readKey.token, "PUT", record, headers)).status,
-    403,
+    404,
   );
-  const otherKey = await f.createKey("alice", ["sources:write"], {
-    ...policy,
-    sources: { existing_ids: [], allow_create: false },
-  });
+  const otherKey = await f.createKey("owner");
   assert.equal(
     (await f.request(path, otherKey.token, "PUT", record, headers)).status,
-    403,
+    404,
   );
   assert.equal(
     (
@@ -67,7 +64,7 @@ test("source records have an owner-only versioned command without changing shari
     400,
   );
   assert.equal((await f.request(path, "alice", "PUT", record)).status, 400);
-  const key = await f.createKey("alice", ["sources:write"], policy);
+  const key = await f.createKey("alice");
   const result = await f.request(path, key.token, "PUT", record, headers);
   assert.equal(result.status, 200, await result.text());
   const updated = sourceSchema.parse(
@@ -187,7 +184,7 @@ test("manual source creates one encrypted immutable snapshot under concurrent re
     await digest(JSON.stringify(sourceCreateSchema.parse(input))),
   );
 });
-test("circle and approved-group sharing revoke immediately; new group members need explicit approval and exclusions override all grants", async (t) => {
+test("circle and group sharing follow the active roster and explicit exclusions", async (t) => {
   const f = await circleFixture(t);
   let s = await (await f.request("/sources", "alice", "POST", input)).json();
   s = await change(f, s, {
@@ -209,7 +206,7 @@ test("circle and approved-group sharing revoke immediately; new group members ne
   );
   s = await change(f, s, {
     visibility: "groups",
-    groups: [{ id: group.id, revision: 2, member_ids: [f.ids.bob] }],
+    groups: [{ id: group.id }],
     excluded_member_ids: [],
   });
   assert.equal((await f.request("/sources/" + s.id, "bob")).status, 200);
@@ -221,22 +218,19 @@ test("circle and approved-group sharing revoke immediately; new group members ne
     { member_ids: [f.ids.bob, f.ids.admin] },
     { "If-Match": '"2"' },
   );
-  assert.equal((await f.request("/sources/" + s.id, "admin")).status, 404);
-  const stale = await f.request(
-    "/sources/" + s.id,
-    "alice",
-    "PATCH",
-    editInput(s, {
-      visibility: "groups",
-      groups: [{ id: group.id, revision: 2, member_ids: [f.ids.admin] }],
-    }),
-    { "If-Match": '"' + s.revision + '"' },
-  );
-  assert.equal(stale.status, 409);
+  assert.equal((await f.request("/sources/" + s.id, "admin")).status, 200);
+  const createdAfterRosterChange = await f.request("/sources", "alice", "POST", {
+    ...input,
+    sharing: { visibility: "groups", groups: [{ id: group.id }], excluded_member_ids: [] },
+  });
+  assert.equal(createdAfterRosterChange.status, 201);
+  const created = await createdAfterRosterChange.json();
+  assert.deepEqual(created.sharing.groups, [{ id: group.id }]);
+  assert.equal((await f.request("/sources/" + created.id, "admin")).status, 200);
   s = await change(f, s, {
     visibility: "groups",
     groups: [
-      { id: group.id, revision: 3, member_ids: [f.ids.bob, f.ids.admin] },
+      { id: group.id },
     ],
     excluded_member_ids: [f.ids.admin],
   });
@@ -310,18 +304,16 @@ test("node replacement preserves IDs on rename but rotates on credential change;
   );
   assert.equal((await replace([node], 4)).status, 409);
 });
-test("API keys require explicit source IDs and creation/share scopes; old keys get no new authority", async (t) => {
+test("source catalog and owned writes use the current member while sharing withdrawal hides access", async (t) => {
   const f = await circleFixture(t),
-    old = await f.createKey("alice", ["members:read"]);
-  assert.equal((await f.request("/sources", old.token)).status, 403);
+    old = await f.createKey("alice");
+  assert.equal((await f.request("/sources", old.token)).status, 200);
   const policy = {
     ...f.policy,
     sources: { existing_ids: [], allow_create: true },
   };
   const key = await f.createKey(
     "alice",
-    ["sources:read", "sources:write"],
-    policy,
   );
   const created = await f.request("/sources", key.token, "POST", input);
   assert.equal(created.status, 201);
@@ -341,27 +333,16 @@ test("API keys require explicit source IDs and creation/share scopes; old keys g
         { "If-Match": '"1"' },
       )
     ).status,
-    403,
+    200,
   );
-  const readOnly = await f.createKey("bob", ["sources:read"]);
-  await change(f, s, {
-    visibility: "circle",
-    groups: [],
-    excluded_member_ids: [],
-  });
+  const readOnly = await f.createKey("bob");
   assert.equal(
     (await f.request("/sources/" + s.id, readOnly.token)).status,
-    403,
+    200,
   );
-  const reader = await f.createKey("bob", ["sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const reader = await f.createKey("bob");
   assert.equal((await f.request("/sources/" + s.id, reader.token)).status, 200);
-  const share = await f.createKey("alice", ["sources:write", "sources:share"], {
-    ...f.policy,
-    sources: { existing_ids: [s.id], allow_create: false },
-  });
+  const share = await f.createKey("alice");
   assert.equal(
     (
       await f.request("/sources/" + s.id, share.token, "PATCH", editInput(s), {
@@ -418,30 +399,25 @@ test("invalid protocols, duplicate nodes, missing encryption and stale principal
   );
 });
 
-test("invalid approvals and full key resource policies roll back creation; owner suspension hides shared sources", async (t) => {
+test("invalid groups and revoked keys roll back creation; owner suspension hides shared sources", async (t) => {
   const f = await circleFixture(t);
   const invalid = await f.request("/sources", "alice", "POST", {
     ...input,
     sharing: {
       visibility: "groups",
       groups: [
-        { id: crypto.randomUUID(), revision: 1, member_ids: [f.ids.bob] },
+        { id: crypto.randomUUID() },
       ],
     },
   });
   assert.equal(invalid.status, 409);
-  const key = await f.createKey("alice", ["sources:write"], {
-    ...f.policy,
-    sources: {
-      existing_ids: Array.from({ length: 100 }, () => crypto.randomUUID()),
-      allow_create: true,
-    },
-  });
+  const key = await f.createKey("alice");
+  await f.request("/api-keys/" + key.key.id + "/revoke", "alice", "POST", {});
   assert.equal(
     (await f.request("/sources", key.token, "POST", input)).status,
-    409,
+    401,
   );
-  for (const table of ["sources", "source_snapshots", "source_group_grants"])
+  for (const table of ["sources", "source_snapshots"])
     assert.equal(
       (await f.db.prepare("SELECT COUNT(*) AS n FROM " + table).first())!.n,
       0,
@@ -469,14 +445,15 @@ test("invalid approvals and full key resource policies roll back creation; owner
     ].schema.$ref,
     "#/components/schemas/Source",
   );
-  assert.ok(
-    spec.paths["/api/v1/sources/{id}"].patch["x-additional-scope-conditions"][
-      "sources:share"
-    ],
+  for (const path of ["/api/v1/sources", "/api/v1/sources/{id}"])
+    assert.equal(spec.paths[path].get["x-required-scope"], undefined);
+  assert.equal(
+    spec.paths["/api/v1/sources/{id}"].patch["x-additional-scope-conditions"],
+    undefined,
   );
 });
 
-test("member share browsing filters owners without widening visibility or key resource grants", async (t) => {
+test("member share browsing filters by owner and follows the current sharing audience", async (t) => {
   const f = await circleFixture(t, { runtime: true });
   const shared = await (
     await f.request("/sources", "alice", "POST", {
@@ -500,14 +477,8 @@ test("member share browsing filters owners without widening visibility or key re
     (await f.request("/sources?owner_id=invalid", "bob")).status,
     400,
   );
-  const key = await f.createKey("bob", ["sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [], allow_create: false },
-  });
-  assert.equal(
-    (await (await f.request(path, key.token)).json()).items.length,
-    0,
-  );
+  const key = await f.createKey("bob");
+  assert.deepEqual((await (await f.request(path, key.token)).json()).items, visible.items);
   await change(f, shared, {
     visibility: "private",
     groups: [],

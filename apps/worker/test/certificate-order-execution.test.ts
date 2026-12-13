@@ -173,17 +173,15 @@ test("authority revoked during dispatch preserves the factual receipt but cannot
   assert.equal(calls, 1);
 });
 
-test("write-scoped automation receives its successful receipt without a DNS read grant", async (t) => {
+test("member Key receives its original successful receipt through read and retry", async (t) => {
   const { env, p, input, f, machine, dns } = await ready(t);
   const { digest } = await import("../src/services/setup.ts");
-  const key = await f.createKey("alice", ["machines:read", "machines:write", "dns:write"], {
-    ...f.policy,
-    machines: { existing_ids: [machine], allow_create: false },
-    dns_connections: { existing_ids: [dns.id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const principal = { ...p, kind: "key" as const, key_id: key.key.id, hash: await digest(key.token) };
   const service = new CertificateOrderExecutionService(env, new CertificateIssuer(env, (async (_url, init) => Response.json(receipt(JSON.parse(String(init?.body))))) as typeof fetch));
   assert.equal((await service.start(principal, input.request_id)).state, "order_known");
   assert.equal((await service.retry(principal, input.request_id)).state, "order_known");
+  assert.equal((await service.recover(principal, input.request_id)).state, "order_known");
+  await f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?").bind(key.key.id).run();
   await assert.rejects(service.recover(principal, input.request_id));
 });

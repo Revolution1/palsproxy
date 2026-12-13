@@ -49,30 +49,8 @@ test("subscription source history reports actual scheduled snapshot changes and 
   );
   assert.equal((await f.request(path, "alice")).status, 404);
   assert.equal((await f.request(path + "?cursor=bad", "bob")).status, 400);
-  const key = await f.createKey("bob", ["subscriptions:read", "sources:read"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [sub.id], allow_create: false },
-    sources: { existing_ids: [source.id], allow_create: false },
-  });
-  assert.equal(
-    (await (await f.request(path, key.token)).json()).items.length,
-    3,
-  );
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.sources.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
-  assert.equal(
-    (await (await f.request(path, key.token)).json()).items.length,
-    0,
-  );
-  await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind(JSON.stringify(["subscriptions:read"]), key.key.id)
-    .run();
-  assert.equal((await f.request(path, key.token)).status, 403);
+  const key = await f.createKey("bob");
+  assert.deepEqual((await (await f.request(path, key.token)).json()).items, body.items);
   // Legacy jobs must remain unknown rather than showing invented zero changes.
   await f.db
     .prepare(
@@ -101,6 +79,7 @@ test("subscription source history reports actual scheduled snapshot changes and 
     )
     .run();
   assert.deepEqual((await (await f.request(path, "bob")).json()).items, []);
+  assert.deepEqual((await (await f.request(path, key.token)).json()).items, []);
 });
 
 test("sync snapshot migration preserves completed tasks and links; source history pagination survives newer events", async (t) => {

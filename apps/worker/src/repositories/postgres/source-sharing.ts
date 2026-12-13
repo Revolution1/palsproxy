@@ -17,7 +17,6 @@ export class PgSourceSharing
   extends PgDistribution
   implements SourceSharingStore
 {
-  protected override readScope = "sources:share";
   async sharingCall<T>(
     action: "sharing_inspect" | "sharing_save" | "sharing_policy_assert",
     p: Principal,

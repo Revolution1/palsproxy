@@ -7,7 +7,7 @@ import { GroupChangeService } from "../src/services/group-change.ts";
 import { CircleRepository } from "../src/repositories/circle.ts";
 import { digest } from "../src/services/setup.ts";
 
-test("group previews compare live grant unions, exclusions and retained approvals without leaking hidden sources", async (t) => {
+test("group previews compare live group unions, exclusions and retained access without leaking hidden sources", async (t) => {
   const f = await circleFixture(t, { runtime: true });
   const makeGroup = async (name: string, members: string[]) => {
     const group = await (
@@ -54,11 +54,7 @@ test("group previews compare live grant unions, exclusions and retained approval
     const proposal = {
       sharing: {
         visibility: "groups",
-        groups: groups.map((g) => ({
-          id: g.id,
-          revision: g.revision,
-          member_ids: g.member_ids,
-        })),
+        groups: groups.map((g) => ({ id: g.id })),
         excluded_member_ids: excluded,
       },
       distribution: null,
@@ -93,8 +89,8 @@ test("group previews compare live grant unions, exclusions and retained approval
   const union = await makeSource("Two groups", "owner", [a, b]);
   const excluded = await makeSource("Excluded", "owner", [a], [f.ids.bob]);
   const hidden = await makeSource("Hidden contributor source", "alice", [
-    { ...a, member_ids: [f.ids.bob] },
-  ]);
+    a,
+  ], [f.ids.owner]);
   const proposal = {
     name: a.name,
     status: "active",
@@ -131,39 +127,18 @@ test("group previews compare live grant unions, exclusions and retained approval
   );
   assert.equal(impact.sources.find((s) => s.id === excluded.id)?.lost_count, 0);
   assert.equal(
-    impact.sources.find((s) => s.id === single.id)?.pending_count,
+    impact.sources.find((s) => s.id === single.id)?.gained_count,
     1,
   );
   assert.equal(JSON.stringify(impact).includes(hidden.id), false);
   assert.equal(JSON.stringify(impact).includes("synthetic-secret"), false);
   assert.equal(JSON.stringify(impact).includes("@"), false);
-  const policy = {
-    ...f.policy,
-    groups: { existing_ids: [a.id], allow_create: false },
-    sources: { existing_ids: [single.id], allow_create: false },
-  };
-  const minimal = await f.createKey("owner", ["groups:manage"], policy);
-  assert.equal((await preview(proposal, 2, "", minimal.token)).status, 403);
-  const noSources = await f.createKey(
-    "owner",
-    ["groups:manage", "members:read"],
-    policy,
-  );
-  const limited = await (
-    await preview(proposal, 2, "", noSources.token)
-  ).json();
-  assert.equal(limited.sources_scope, "unavailable");
-  assert.deepEqual(limited.sources, []);
-  const scoped = await f.createKey(
-    "owner",
-    ["groups:manage", "members:read", "sources:read"],
-    policy,
-  );
-  const allowed = await (await preview(proposal, 2, "", scoped.token)).json();
-  assert.deepEqual(
-    allowed.sources.map((s: any) => s.id),
-    [single.id],
-  );
+  const key = await f.createKey("owner");
+  const keyedResponse = await preview(proposal, 2, "", key.token);
+  assert.equal(keyedResponse.status, 200);
+  const keyed = await keyedResponse.json();
+  assert.deepEqual(keyed.sources, impact.sources);
+  assert.equal(keyed.sources_scope, impact.sources_scope);
   const save = (input: unknown, revision: number) =>
     f.request(`/groups/${a.id}`, "owner", "PATCH", input, {
       "If-Match": `"${revision}"`,
@@ -175,7 +150,7 @@ test("group previews compare live grant unions, exclusions and retained approval
   );
   assert.equal((await f.request(`/sources/${single.id}`, "bob")).status, 404);
   assert.equal((await f.request(`/sources/${union.id}`, "bob")).status, 200);
-  assert.equal((await f.request(`/sources/${single.id}`, "admin")).status, 404);
+  assert.equal((await f.request(`/sources/${single.id}`, "admin")).status, 200);
   const rejoin = {
     ...proposal,
     member_ids: [f.ids.owner, f.ids.alice, f.ids.bob],
@@ -201,9 +176,9 @@ test("group previews compare live grant unions, exclusions and retained approval
   );
   await f.db
     .prepare(
-      "DELETE FROM source_group_grants WHERE source_id=? AND member_id=?",
+      "UPDATE sources SET sharing=json_set(sharing,'$.excluded_member_ids',json_array(?)) WHERE id=?",
     )
-    .bind(single.id, f.ids.bob)
+    .bind(f.ids.bob, single.id)
     .run();
   assert.equal(
     (await save({ ...rejoin, preview_token: restored.preview_token }, 3))
@@ -219,7 +194,7 @@ test("group previews compare live grant unions, exclusions and retained approval
   const archiveImpact = await (await preview(archive as any, 3)).json();
   assert.equal(
     archiveImpact.sources.find((s: any) => s.id === union.id).lost_count,
-    1,
+    2,
   );
   assert.equal(
     (await save({ ...archive, preview_token: archiveImpact.preview_token }, 3))

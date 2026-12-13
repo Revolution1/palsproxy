@@ -61,6 +61,15 @@ test("full configuration requires explicit confirmation and rechecks each downlo
       .click();
     const sheet = page.getByRole("dialog");
     await sheet.locator("pre code").waitFor();
+
+    const ruleCount = singBox ? 35 : 36;
+    await sheet.getByText(en ? `Destination-specific rules: ${ruleCount}` : `${ruleCount} 条目的地分流规则`, {exact:true}).waitFor();
+    if (process.env.PALSPROXY_SCREENSHOT_DIR) {
+      await page.screenshot({
+        path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `routing-preview-${sub.target}-${lang}.png`),
+        animations: "disabled",
+      });
+    }
     const reveal = sheet.getByRole("button", {
       name: en ? "View full configuration" : "查看完整配置",
       exact: true,
@@ -88,7 +97,7 @@ test("full configuration requires explicit confirmation and rechecks each downlo
     );
     await confirmation
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "View full configuration" : "查看完整配置",
         exact: true,
       })
       .click();
@@ -120,25 +129,37 @@ test("full configuration requires explicit confirmation and rechecks each downlo
     const downloaded = page.waitForEvent("download");
     await confirmation
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Download full configuration" : "下载完整配置",
         exact: true,
       })
       .click();
     const file = await downloaded;
-    assert.equal(file.suggestedFilename(), surge ? "palsproxy.conf" : singBox ? "palsproxy.json" : "palsproxy.yaml");
+    assert.equal(file.suggestedFilename(), `Private configuration.${surge ? "conf" : singBox ? "json" : "yaml"}`);
     assert((await readFile((await file.path())!, "utf8")).includes("browser-full-canary"));
     await file.delete();
     assert.equal(await count(), start + 2);
     await confirmation.waitFor({ state: "hidden" });
     await page.keyboard.press("Escape");
     await sheet.waitFor({ state: "hidden" });
-    await page
-      .getByRole("button", {
-        name: en ? "View generated configuration" : "查看生成配置",
-        exact: true,
-      })
-      .click();
+    const openPreview = page.getByRole("button", {
+      name: en ? "View generated configuration" : "查看生成配置",
+      exact: true,
+    });
+    const previewPath = "**/configuration-preview";
+    await page.route(previewPath, () => {});
+    const stalled = page.waitForRequest(previewPath);
+    await openPreview.click();
+    await stalled;
+    const aborted = page.waitForEvent("requestfailed", {
+      predicate: (request: { url(): string }) => request.url().endsWith("/configuration-preview"),
+    });
+    await page.keyboard.press("Escape");
+    assert.match((await aborted).failure()?.errorText ?? "", /ERR_ABORTED/);
+    await sheet.waitFor({ state: "hidden" });
+    await page.unroute(previewPath);
+    await openPreview.click();
     await sheet.locator("pre code").waitFor();
+
     assert(!(await page.locator("pre code").textContent())?.includes("browser-full-canary"));
     await page.route("**/configuration", (route: any) =>
       route.fulfill({
@@ -161,7 +182,7 @@ test("full configuration requires explicit confirmation and rechecks each downlo
     );
     await confirmation
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "View full configuration" : "查看完整配置",
         exact: true,
       })
       .click();

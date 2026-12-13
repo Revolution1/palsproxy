@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SourceFetcher } from "../src/adapters/source-fetch.ts";
+import { parseSubscription } from "@palsproxy/subscriptions/import";
 import type { Bindings } from "../src/types.ts";
 const env = {} as Bindings;
 const start = "https://source.example.invalid/sub?token=synthetic";
@@ -39,6 +40,25 @@ test("native fetch follows same-origin redirects then permanently drops supplied
   );
   assert.equal(supplied.Authorization, "Bearer synthetic");
 });
+test("format negotiation retains upstream routes and respects explicit node-only and custom requests", async () => {
+  const yaml = [
+    "proxies: [{name: Node, type: trojan, server: node.example.invalid, port: 443, password: synthetic}]",
+    'proxy-groups: [{name: OpenAI, type: select, proxies: [Node]}]',
+    'rules: ["DOMAIN,chat.example.invalid,OpenAI", "MATCH,DIRECT"]',
+  ].join("\n");
+  const uri = "trojan://synthetic@node.example.invalid:443#Node";
+  const source = new SourceFetcher(env, async (_url, init) => {
+    const headers = new Headers(init?.headers);
+    assert.equal(headers.get("User-Agent"), "PalsProxy/0.1");
+    return new Response(headers.get("Accept")?.startsWith("application/yaml") ? yaml : uri);
+  });
+  const rich = parseSubscription(await source.fetch(start));
+  assert.equal(rich.format, "clash");
+  assert.deepEqual(rich.upstreamRoutes?.get("Node"), [{hostname: "chat.example.invalid", purpose: "ai"}]);
+  assert.equal(await source.fetch(start, undefined, undefined, "uri"), uri);
+  assert.equal(await source.fetch(start, {Accept: "text/plain"}), uri);
+});
+
 test("native URL and header checks reject before fetching, including redirect targets", async () => {
   let calls = 0;
   const mock: typeof fetch = async () => {
@@ -71,6 +91,12 @@ test("native URL and header checks reject before fetching, including redirect ta
     code: "source_url_blocked",
   });
   assert.equal(calls, 1);
+});
+test("upstream rejections preserve their status and a safe API category", async () => {
+  for (const [status, code] of [[401, "source_upstream_auth_error"], [403, "source_upstream_auth_error"], [429, "source_upstream_rate_limited"], [404, "source_http_error"], [410, "source_http_error"], [502, "source_http_error"], [599, "source_http_error"]] as const) {
+    const adapter = new SourceFetcher(env, async () => new Response("private upstream detail", {status}));
+    await assert.rejects(adapter.fetch(start), {code, upstreamStatus: status, status: 503, retryable: ![401, 403, 404, 410].includes(status)});
+  }
 });
 test("native fetch bounds redirects, UTF-8 and streamed output", async () => {
   let calls = 0;

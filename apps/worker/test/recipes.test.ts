@@ -111,10 +111,10 @@ test("recipe versions append atomically, retain encrypted immutable history and 
     1,
   );
 });
-test("recipe storage reads current key scope and resource policy, not cached principal grants", async (t) => {
+test("recipe storage checks the live key on reads and writes", async (t) => {
   const f = await circleFixture(t),
     repo = new RecipeRepository(f.env.DB),
-    key = await f.createKey("alice", ["sources:read"]);
+    key = await f.createKey("alice");
   const p: Principal = {
     id: f.ids.alice,
     role: "member",
@@ -123,17 +123,6 @@ test("recipe storage reads current key scope and resource policy, not cached pri
     key_id: key.key.id,
     created_at: 100,
   };
-  // Internal future recipe scopes only: no public endpoint advertises them yet.
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET scopes=?,resource_policy=json_set(resource_policy,'$.recipes',json(?)) WHERE id=?",
-    )
-    .bind(
-      JSON.stringify(["recipes:read", "recipes:write"]),
-      JSON.stringify({ existing_ids: [], allow_create: true }),
-      key.key.id,
-    )
-    .run();
   const id = crypto.randomUUID(),
     ciphertext = await seal(f.env.DATA_ENCRYPTION_KEY, "{}", "fixture");
   await repo.create(p, {
@@ -143,20 +132,11 @@ test("recipe storage reads current key scope and resource policy, not cached pri
     ciphertext,
   });
   assert.equal((await repo.version(p, id, 1)).kind, "template");
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.recipes.existing_ids',json('[]')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
+  await f.request("/api-keys/" + key.key.id + "/revoke", "alice", "POST", {});
   await assert.rejects(repo.version(p, id, 1), { code: "not_found" });
   await assert.rejects(repo.append(p, id, 1, ciphertext), {
     code: "revision_conflict",
   });
-  await f.db
-    .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
-    .bind(key.key.id)
-    .run();
   await assert.rejects(
     repo.create(p, {
       id: crypto.randomUUID(),

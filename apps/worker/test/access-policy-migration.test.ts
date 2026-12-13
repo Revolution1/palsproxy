@@ -10,7 +10,7 @@ test("0090 upgrades populated auth without extending or reviving credentials", a
   const invite = await (
     await f.request("/invitations", "owner", "POST", {})
   ).json();
-  const key = await f.createKey("alice", ["members:read"]);
+  const key = await f.createKey("alice");
   await f.db
     .prepare("UPDATE invitations SET revoked_at=1 WHERE id=?")
     .bind(invite.id)
@@ -90,7 +90,7 @@ test("0090 upgrades populated auth without extending or reviving credentials", a
 
 test("operator login recovery respects environment and never revives credentials", async (t) => {
   const f = await circleFixture(t);
-  const key = await f.createKey("owner", ["site:manage"]);
+  const key = await f.createKey("owner");
   await f.db
     .prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?")
     .bind(key.key.id)

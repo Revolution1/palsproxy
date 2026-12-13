@@ -4,9 +4,7 @@ export const certificateResourceAuthority = `owner.status='active' AND m.owner_i
  AND (d.site_node_id IS NULL OR (d.site_node_id=c.node_id AND EXISTS(SELECT 1 FROM site_node_dns sd WHERE sd.node_id=c.node_id AND sd.binding_id=d.id AND sd.name=c.server_name)))
  AND d.status='active' AND d.revision=c.connection_revision
  AND EXISTS(SELECT 1 FROM json_each(d.names) WHERE value=c.server_name)
- AND (c.creator_key_hash IS NULL OR EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=c.creator_key_hash AND k.member_id=c.owner_id AND k.revoked_at IS NULL AND k.expires_at>unixepoch()
- AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:read') AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='machines:write') AND (d.site_node_id IS NOT NULL OR EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value='dns:write'))
- AND EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.machines.existing_ids') WHERE value=m.id) AND (d.site_node_id IS NOT NULL OR EXISTS(SELECT 1 FROM json_each(k.resource_policy,'$.dns_connections.existing_ids') WHERE value=d.id))))`;
+ AND (c.creator_key_hash IS NULL OR EXISTS(SELECT 1 FROM api_keys k WHERE k.token_hash=c.creator_key_hash AND k.member_id=c.owner_id AND k.revoked_at IS NULL AND k.expires_at>unixepoch()))`;
 export const certificateTaskLive = `c.completed_at IS NULL AND ${certificateResourceAuthority}
  AND (d.site_node_id IS NULL OR EXISTS(SELECT 1 FROM site_node_dns sd WHERE sd.node_id=c.node_id AND sd.state='configured'))
  AND m.enrollment_state='paired' AND n.archived_at IS NULL AND n.paused=0

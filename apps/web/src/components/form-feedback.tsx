@@ -41,6 +41,7 @@ export function RevisionConflict({
           </Button>
           <ConfirmAction
             title={t("forms.keepTitle")}
+            confirmLabel={t("forms.keepDraft")}
             description={t("forms.keepHint")}
             disabled={disabled}
             trigger={

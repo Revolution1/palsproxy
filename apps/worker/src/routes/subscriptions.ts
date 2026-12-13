@@ -12,12 +12,12 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
   subscriptionInputSchema,
+  subscriptionConfigurationRequestSchema,
   subscriptionRestoreRequestSchema,
   builtinPreviewInputSchema,
   subscriptionCloneSchema,
   subscriptionListFiltersSchema,
   validationIssues,
-  subscriptionRecordSchema,
   subscriptionStatusSchema,
   z,
 } from "@palsproxy/contracts";
@@ -41,7 +41,7 @@ for (const path of ["/subscriptions", "/subscriptions/*"])
     }),
   );
 subscriptionRoutes.get("/subscriptions", async (c) => {
-  const principal = await businessPrincipal(c, "subscriptions:read");
+  const principal = await businessPrincipal(c, "authenticated");
   const { cursor: _cursor, ...filters } = c.req.query();
   const parsed = subscriptionListFiltersSchema.safeParse(filters);
   if (!parsed.success)
@@ -50,49 +50,49 @@ subscriptionRoutes.get("/subscriptions", async (c) => {
 });
 subscriptionRoutes.route("/", subscriptionLinkRoutes);
 subscriptionRoutes.post("/subscriptions/preview", async (c) =>
-  c.json(await new RecipePreviewService(c.env, await businessPrincipal(c, "sources:read"))
+  c.json(await new RecipePreviewService(c.env, await businessPrincipal(c, "authenticated"))
     .builtin(await body(c, builtinPreviewInputSchema))),
 );
 subscriptionRoutes.post("/subscriptions/:id/configuration", async(c) => {
-  const principal=await businessPrincipal(c,"subscriptions:links");
-  await body(c,z.object({}).strict());
+  const principal=await businessPrincipal(c,"authenticated");
+  const { target } = await body(c, subscriptionConfigurationRequestSchema);
   c.header("Cache-Control","private, no-store, max-age=0");
   c.header("CDN-Cache-Control","no-store");
   c.header("Cloudflare-CDN-Cache-Control","no-store");
-  return c.json(await new SubscriptionConfigurationService(c.env,principal).full(id(c),distributionClientIP(c.req.raw,c.env) ?? undefined));
+  return c.json(await new SubscriptionConfigurationService(c.env,principal).full(id(c),distributionClientIP(c.req.raw,c.env) ?? undefined,target));
 });
 subscriptionRoutes.post("/subscriptions/:id/configuration-preview", async(c) => {
-  const principal = await businessPrincipal(c,"subscriptions:read");
-  await body(c,z.object({}).strict());
+  const principal = await businessPrincipal(c,"authenticated");
+  const { target } = await body(c, subscriptionConfigurationRequestSchema);
   c.header("Cache-Control","no-store");
-  return c.json(await new SubscriptionConfigurationService(c.env,principal).preview(id(c)));
+  return c.json(await new SubscriptionConfigurationService(c.env,principal).preview(id(c),target));
 });
 subscriptionRoutes.post("/subscriptions/:id/history/:historyId/restore", async c => {
  const input=await body(c,subscriptionRestoreRequestSchema);
- return c.json(await new SubscriptionRestoreService(c.env,await businessPrincipal(c,"subscriptions:write")).restore(id(c),id(c,"historyId"),revision(c),input.preview_token,c.req.header("Idempotency-Key")));
+ return c.json(await new SubscriptionRestoreService(c.env,await businessPrincipal(c,"authenticated")).restore(id(c),id(c,"historyId"),revision(c),input.preview_token,c.req.header("Idempotency-Key")));
 });
 subscriptionRoutes.post("/subscriptions/:id/history/:historyId/restore-preview", async c => {
  await body(c,z.object({}).strict());
  c.header("Cache-Control","private, no-store, max-age=0");
  c.header("CDN-Cache-Control","no-store");
- return c.json(await new SubscriptionRestoreService(c.env,await businessPrincipal(c,"subscriptions:read")).preview(id(c),id(c,"historyId")));
+ return c.json(await new SubscriptionRestoreService(c.env,await businessPrincipal(c,"authenticated")).preview(id(c),id(c,"historyId")));
 });
 subscriptionRoutes.post("/subscriptions/:id/generation-requests",async c=>{
  await body(c,z.object({}).strict());const subscriptionId=id(c);
- const result=await new SubscriptionGenerationRequest(c.env,await businessPrincipal(c,"subscriptions:write")).request(subscriptionId,revision(c),c.req.header("Idempotency-Key"));
+ const result=await new SubscriptionGenerationRequest(c.env,await businessPrincipal(c,"authenticated")).request(subscriptionId,revision(c),c.req.header("Idempotency-Key"));
  try {c.executionCtx.waitUntil(withDatabaseBudget(c.env,"ordinary",env=>new SubscriptionGenerationService(env).runRequested(subscriptionId)).catch(()=>{}));}catch {/* The durable request can also be claimed by Cron. */}
  return c.json(result,202);
 });
-subscriptionRoutes.get("/subscriptions/:id/generations",async c=>c.json(await new SubscriptionGenerationHistory(c.env,await businessPrincipal(c,"subscriptions:read")).list(id(c),c.req.query("cursor")??"")));
-subscriptionRoutes.get("/subscriptions/:id/source-updates",async c=>c.json(await new SubscriptionSourceUpdatesService(c.env,await businessPrincipal(c,"subscriptions:read")).list(id(c),c.req.query("cursor")??"")));
-subscriptionRoutes.get("/subscriptions/:id/failures",async c=>c.json(await new SubscriptionFailureService(c.env,await businessPrincipal(c,"subscriptions:read")).list(id(c),c.req.query("cursor")??"")));
-subscriptionRoutes.get("/subscriptions/:id/history",async(c)=>c.json((await new SubscriptionHistoryService(c.env,await businessPrincipal(c,"subscriptions:read")).read(id(c),c.req.query("cursor")??"")).list!));
-subscriptionRoutes.get("/subscriptions/:id/history/:historyId",async(c)=>c.json((await new SubscriptionHistoryService(c.env,await businessPrincipal(c,"subscriptions:read")).read(id(c),"",id(c,"historyId"))).detail!));
+subscriptionRoutes.get("/subscriptions/:id/generations",async c=>c.json(await new SubscriptionGenerationHistory(c.env,await businessPrincipal(c,"authenticated")).list(id(c),c.req.query("cursor")??"")));
+subscriptionRoutes.get("/subscriptions/:id/source-updates",async c=>c.json(await new SubscriptionSourceUpdatesService(c.env,await businessPrincipal(c,"authenticated")).list(id(c),c.req.query("cursor")??"")));
+subscriptionRoutes.get("/subscriptions/:id/failures",async c=>c.json(await new SubscriptionFailureService(c.env,await businessPrincipal(c,"authenticated")).list(id(c),c.req.query("cursor")??"")));
+subscriptionRoutes.get("/subscriptions/:id/history",async(c)=>c.json((await new SubscriptionHistoryService(c.env,await businessPrincipal(c,"authenticated")).read(id(c),c.req.query("cursor")??"")).list!));
+subscriptionRoutes.get("/subscriptions/:id/history/:historyId",async(c)=>c.json((await new SubscriptionHistoryService(c.env,await businessPrincipal(c,"authenticated")).read(id(c),"",id(c,"historyId"))).detail!));
 subscriptionRoutes.get("/subscriptions/:id", async (c) =>
   c.json(
     await new SubscriptionService(
       c.env,
-      await businessPrincipal(c, "subscriptions:read"),
+      await businessPrincipal(c, "authenticated"),
     ).get(id(c)),
   ),
 );
@@ -100,7 +100,7 @@ subscriptionRoutes.get("/subscriptions/:id/link", async (c) => {
   const origin = appOrigin(c.env, c.req.url);
   const result = await new SubscriptionService(
     c.env,
-    await businessPrincipal(c, "subscriptions:links"),
+    await businessPrincipal(c, "authenticated"),
   ).link(id(c));
   return c.json({
     url: origin + "/api/v1/subscription-download/" + result.token,
@@ -111,7 +111,7 @@ subscriptionRoutes.get("/subscriptions/:id/link", async (c) => {
 subscriptionRoutes.post("/subscriptions", async (c) => {
   const service = new SubscriptionService(
     c.env,
-    await businessPrincipal(c, "subscriptions:write"),
+    await businessPrincipal(c, "authenticated"),
   );
   return c.json(
     await service.create(
@@ -124,7 +124,7 @@ subscriptionRoutes.post("/subscriptions", async (c) => {
 subscriptionRoutes.put("/subscriptions/:id", async (c) => {
   const service = new SubscriptionService(
     c.env,
-    await businessPrincipal(c, "subscriptions:write"),
+    await businessPrincipal(c, "authenticated"),
   );
   await service.update(
     id(c),
@@ -136,7 +136,7 @@ subscriptionRoutes.put("/subscriptions/:id", async (c) => {
 subscriptionRoutes.put("/subscriptions/:id/status", async (c) => {
   const service = new SubscriptionService(
     c.env,
-    await businessPrincipal(c, "subscriptions:write"),
+    await businessPrincipal(c, "authenticated"),
   );
   await service.status(
     id(c),
@@ -148,33 +148,20 @@ subscriptionRoutes.put("/subscriptions/:id/status", async (c) => {
 subscriptionRoutes.post("/subscriptions/:id/link/reset", async (c) => {
   const service = new SubscriptionService(
     c.env,
-    await businessPrincipal(c, "subscriptions:links"),
+    await businessPrincipal(c, "authenticated"),
   );
   await body(c, z.object({}).strict());
   await service.rotate(id(c), revision(c));
   return c.json({ ok: true });
 });
 
-subscriptionRoutes.put("/subscriptions/:id/record", async (c) => {
-  const service = new SubscriptionService(
-    c.env,
-    await businessPrincipal(c, "subscriptions:write"),
-  );
-  await service.setRecord(
-    id(c),
-    revision(c),
-    await body(c, subscriptionRecordSchema),
-  );
-  return c.json({ ok: true });
-});
-
 subscriptionRoutes.post("/subscriptions/:id/clone", async c => {
-  const service = new SubscriptionService(c.env, await businessPrincipal(c, "subscriptions:write"));
+  const service = new SubscriptionService(c.env, await businessPrincipal(c, "authenticated"));
   const input = await body(c, subscriptionCloneSchema);
   return c.json(await service.clone(id(c), revision(c), input.name, c.req.header("Idempotency-Key")), 201);
 });
 subscriptionRoutes.delete("/subscriptions/:id", async c => {
-  const service = new SubscriptionService(c.env, await businessPrincipal(c, "subscriptions:write"));
+  const service = new SubscriptionService(c.env, await businessPrincipal(c, "authenticated"));
   await service.remove(id(c), revision(c));
   return c.json({ ok: true });
 });

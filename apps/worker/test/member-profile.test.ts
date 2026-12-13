@@ -45,20 +45,20 @@ test("public bio supports legacy name-only writes, clearing, scoped writes and s
     );
   }
   assert.equal((await member()).display_name, "Alice renamed");
-  const readOnly = await f.createKey("alice", ["members:read"]);
+  const personal = await f.createKey("alice");
   assert.equal(
     (
       await f.request(
         "/me",
         "",
         "PATCH",
-        { display_name: "Wrong", bio: "Wrong" },
-        { Authorization: "Bearer " + readOnly.token },
+        { display_name: "Personal name", bio: "Personal profile" },
+        { Authorization: "Bearer " + personal.token },
       )
     ).status,
-    403,
+    200,
   );
-  const writer = await f.createKey("alice", ["profile:write"]);
+  const writer = await f.createKey("alice");
   assert.equal(
     (
       await f.request(

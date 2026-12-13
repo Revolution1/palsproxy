@@ -27,7 +27,11 @@ test("built-in preview plan matches the default download group and rule", () => 
   assert.equal(plan.groups[0].name, config["proxy-groups"][0].name);
   assert.equal(plan.groups[0].type, config["proxy-groups"][0].type);
   assert.equal(plan.groups[0].members.length, config["proxy-groups"][0].proxies.length);
-  assert.deepEqual(config.rules, [`${plan.rules[0].type},${plan.groups[0].name}`]);
+  assert.equal(config.rules.length, plan.rules.length);
+  assert.ok(config.rules.includes("DOMAIN-SUFFIX,cn,DIRECT"));
+  assert.ok(config.rules.includes("IP-CIDR,192.168.0.0/16,DIRECT,no-resolve"));
+  assert.ok(config.rules.includes("IP-CIDR6,fc00::/7,DIRECT,no-resolve"));
+  assert.deepEqual(config.rules.slice(-2), ["GEOIP,CN,DIRECT", "MATCH,PalsProxy"]);
 });
 test("trusted renderer preserves SS/Trojan credentials, TLS verification and YAML scalar boundaries", () => {
   const a = entry("DIRECT\nrules: [MATCH,DIRECT]"),
@@ -47,7 +51,7 @@ test("trusted renderer preserves SS/Trojan credentials, TLS verification and YAM
   assert.equal(c.proxies[0].password, a.node.password);
   assert.equal(c.proxies[1]["skip-cert-verify"], false);
   assert.equal(c.proxies[1].udp, false);
-  assert.deepEqual(c.rules, ["MATCH,PalsProxy"]);
+  assert.deepEqual(c.rules.filter((r: string) => r.startsWith("MATCH,")), ["MATCH,PalsProxy"]);
   assert.equal(c["allow-lan"], false);
   assert.deepEqual(
     c["proxy-groups"][0].proxies,
@@ -58,14 +62,16 @@ test("trusted renderer preserves SS/Trojan credentials, TLS verification and YAM
   assert.equal(imported.nodes[0].password, a.node.password);
 });
 test("pruning and reordering retain stable unique names without dangling references or direct fallback", () => {
-  const a = entry("same"),
-    b = entry("same");
+  const label = "🇭🇰 香港专线 · Streaming / Gaming 03";
+  const a = entry(label),
+    b = entry(label);
   const full = parse(renderMihomo([a, b])),
     reversed = parse(renderMihomo([b, a])),
     pruned = parse(renderMihomo([b]));
   assert.equal(full.proxies[1].name, reversed.proxies[0].name);
   assert.equal(full.proxies[1].name, pruned.proxies[0].name);
   assert.notEqual(full.proxies[0].name, full.proxies[1].name);
+  assert.ok(full.proxies[0].name.startsWith(`N- ${label} [`));
   assert.deepEqual(pruned["proxy-groups"][0].proxies, [pruned.proxies[0].name]);
   assert.ok(!pruned["proxy-groups"][0].proxies.includes("DIRECT"));
   assert.throws(() => renderMihomo([]), { code: "subscription_empty" });

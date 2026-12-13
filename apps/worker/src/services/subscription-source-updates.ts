@@ -29,7 +29,6 @@ export class SubscriptionSourceUpdatesService {
   }
   async list(id: string, cursor = "") {
     const subscriptions = new SubscriptionService(this.env, this.p);
-    subscriptions.scope("sources:read");
     const current = await subscriptions.get(id);
     let time = 0,
       key = 0;

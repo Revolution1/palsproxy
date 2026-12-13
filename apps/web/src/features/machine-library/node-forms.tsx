@@ -78,6 +78,17 @@ export function NodeArchive({
       <QueryView query={impact}>
         {data && !impact.isError && !impact.isFetching && (
           <div className="flex flex-col gap-3 text-sm">
+            <p>{t("nodeArchiveImpact.affectedMembers", { count: data.affected_member_count })}</p>
+            {!!data.affected_members.length && (
+              <ul className="list-disc space-y-1 break-words pl-5">
+                {data.affected_members.map((member) => <li key={member.id}>{member.display_name}</li>)}
+              </ul>
+            )}
+            {data.affected_member_count > data.affected_members.length && (
+              <p className="text-muted-foreground">
+                {t("sourceLifecycle.moreAffected", { count: data.affected_member_count - data.affected_members.length })}
+              </p>
+            )}
             {!current && <p>{t("nodeArchiveImpact.changed")}</p>}
             {data.dns_operation_pending && (
               <>

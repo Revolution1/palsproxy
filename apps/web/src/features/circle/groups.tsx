@@ -40,6 +40,8 @@ export function Groups({ manager, administration = false }: { manager: boolean; 
   const [lifecycle, setLifecycle] = useState<z.infer<
     typeof groupSchema
   > | null>(null);
+  const Title = administration ? "h1" : "h2";
+  const GroupTitle = administration ? "h2" : "h3";
   const canManage = manager && !queryAccessDenied(query);
   useEffect(() => {
     if (canManage) return;
@@ -52,7 +54,7 @@ export function Groups({ manager, administration = false }: { manager: boolean; 
     <section className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 grid gap-2">
-          <h2>{t("circle.groups")}</h2>
+          <Title>{t("circle.groups")}</Title>
           <p className="m-0! max-w-2xl text-sm text-muted-foreground">
             {t("circle.groupHint")}
           </p>
@@ -71,7 +73,7 @@ export function Groups({ manager, administration = false }: { manager: boolean; 
             <article key={g.id} className="panel flex min-w-0 flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0 grid gap-2">
-                  <h3 className="break-words">{g.name}</h3>
+                  <GroupTitle className="break-words">{g.name}</GroupTitle>
                   <p className="m-0! text-sm text-muted-foreground">
                     {t("circle.groupSize", { count: g.member_ids.length })} ·{" "}
                     {t("circle." + g.status)}

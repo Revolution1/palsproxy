@@ -1,0 +1,527 @@
+{
+  "baseline": "9310ea648cda293f5f5c26b7a7fa8c445097ebfa",
+  "environment": "isolated local workerd D1 + current built SPA + synthetic resources",
+  "note": "A passing test covers its assertions only; E02 defect reproduction is separate. query-access failures require scoped-form correction described in record.",
+  "runs": [
+    {
+      "batch": "use-share-local",
+      "checks": [
+        "✔ unified sharing previews before saving, keeps policy conflict drafts, and revokes a member through usage on desktop Chinese / mobile English (9840.85ms)",
+        "✔ unconfirmed subscription creation retries the original request and opens its only saved result (6660.286208ms)"
+      ],
+      "totals": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 18633.880334
+      }
+    },
+    {
+      "batch": "tasks-next",
+      "checks": [
+        "✔ access settings browser zh-CN (6441.12025ms)",
+        "✔ access settings browser en (5710.595667ms)",
+        "✔ access policy conflict, cancel, readonly admin, member invitation and Key limits (7763.138625ms)",
+        "✔ admin members and invitation recovery zh-CN (8996.591958ms)",
+        "✔ admin members and invitation recovery en (8321.554333ms)",
+        "✔ server creation continues into setup and lost responses retry the same creation (11395.979084ms)",
+        "✔ inline source creation keeps the subscription draft, isolates submits and selects only after sync succeeds (8160.796709ms)"
+      ],
+      "totals": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 60506.053875
+      }
+    },
+    {
+      "batch": "lifecycle",
+      "checks": [
+        "✔ source lifecycle confirms impact, cancels without writes, handles conflicts, preserves pauses and deletes in Chinese desktop / English mobile (8840.964ms)",
+        "✔ subscription menu supports cancel, independent duplication, pause/resume and confirmed deletion (7590.675458ms)",
+        "✔ full configuration requires explicit confirmation and rechecks each download without retaining secrets on close (7729.103292ms)",
+        "✔ node inventory filters all candidates; draft review and discard preserve saved configuration (9449.593917ms)",
+        "✔ restore confirmation cancels safely, rejects stale previews and recovers a lost response without restoring twice (5856.113667ms)"
+      ],
+      "totals": {
+        "tests": 5,
+        "pass": 5,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 43212.083125
+      }
+    },
+    {
+      "batch": "advanced-account",
+      "checks": [
+        "✔ automation guidance and task presets zh-CN (5940.474ms)",
+        "✔ automation guidance and task presets en (5269.966834ms)",
+        "✔ draft template preview binds a fixed script and independent parameters without applying (5599.08ms)",
+        "✔ asset categories, canonical fixed-version routes, tab state and read-only code work in both languages (9938.800417ms)",
+        "✔ account lists real own sessions in both languages and refreshes after another login is revoked (5078.379625ms)",
+        "✔ sign out others confirms, cancels and retries a lost response without revoking later sign-ins (5148.350208ms)",
+        "✔ an older login can recover through normal password sign-in before revoking other sessions (4152.192791ms)"
+      ],
+      "totals": {
+        "tests": 7,
+        "pass": 7,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 44493.899875
+      }
+    },
+    {
+      "batch": "governance-social",
+      "checks": [
+        "✔ operation summary filters and navigation zh-CN (7448.339125ms)",
+        "✔ operation summary filters and navigation en (6616.837333ms)",
+        "✔ source governance owner handoff browser zh-CN (6134.682084ms)",
+        "✔ source governance owner handoff browser en (6025.186958ms)",
+        "✔ group management works across pages, keyboard menus and ordinary-member access (6863.065542ms)",
+        "✔ members can search and filter the directory with reload, tab and clear recovery (8430.326167ms)",
+        "✔ notice publication and withdrawal browser zh-CN (10053.288208ms)",
+        "✔ notice publication and withdrawal browser en (10034.689208ms)",
+        "✔ source and server records cancel and clear locally before an independent save (7857.340167ms)"
+      ],
+      "totals": {
+        "tests": 9,
+        "pass": 9,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 73947.040125
+      }
+    },
+    {
+      "batch": "nodes-crosspage",
+      "checks": [
+        "✔ certificate deployment user journey (zh-CN) (7223.122667ms)",
+        "✔ certificate deployment user journey (en) (6709.674667ms)",
+        "✔ five-minute Trojan usage displays measured deltas in both languages and viewport sizes (7758.290458ms)",
+        "✔ shared source navigation preserves keyboard focus, history and reduced-motion loading in both layouts (6904.513667ms)",
+        "✔ admin keyboard filters and detail focus survive history navigation without writes in both layouts (6830.096ms)",
+        "✔ node detail preserves identity across edit, scoped tabs and archive (28746.480583ms)",
+        "✔ node evidence exposes unverified layers, recovers failed reads and expires without pretending public health (6593.297917ms)",
+        "✖ cached management forms disappear when current access is denied and recover after retry (7677.267917ms)",
+        "✖ failing tests:",
+        "✖ cached management forms disappear when current access is denied and recover after retry (7677.267917ms)"
+      ],
+      "totals": {
+        "tests": 8,
+        "pass": 7,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 83560.633333
+      }
+    },
+    {
+      "batch": "remaining-management",
+      "checks": [
+        "✔ administrative audit browser zh-CN (5073.651084ms)",
+        "✔ administrative audit browser en (4830.352833ms)",
+        "✔ database budget shows real pool counts and circuit state in both languages and widths (6127.228041ms)",
+        "✔ configured headroom and explicit Paid slots are visible in capacity notices (11103.061917ms)",
+        "✔ formal login checks return resources and separates access loss from temporary failure (9013.527167ms)",
+        "✔ site settings save and cancel zh-CN (6086.019667ms)",
+        "✔ site settings save and cancel en (5902.383167ms)",
+        "✔ periodic source creation and settings work in Chinese desktop and English mobile (11362.384291ms)",
+        "✔ storage retention settings save once, validate watermarks and persist in both languages (7757.532334ms)",
+        "✔ retained history warning is shown for an old monitoring window with reclaimed samples (10449.784458ms)",
+        "✔ a concurrent final link preserves the name draft and explains capacity in both languages (16793.364333ms)",
+        "✔ named links are managed independently through the real overview in both languages (6828.35275ms)",
+        "✖ cached management forms disappear when current access is denied and recover after retry (8434.942083ms)",
+        "✖ failing tests:",
+        "✖ cached management forms disappear when current access is denied and recover after retry (8434.942083ms)"
+      ],
+      "totals": {
+        "tests": 13,
+        "pass": 12,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 116833.647625
+      }
+    },
+    {
+      "batch": "social-advanced-gaps",
+      "checks": [
+        "✔ activity opens current sources and public member details, then hides removed objects in both languages (8386.617792ms)",
+        "✔ invitation join handles expired links and transient preview errors, consumes once and reaches subscriptions (23529.821417ms)",
+        "✔ member drawer preserves directory focus, shows only visible shares and leads to subscription creation (10116.167959ms)",
+        "✔ ordinary sharer browses all recipients, retries the failed page and refreshes external sharing changes (6901.121333ms)",
+        "✔ shared source pagination survives reload and stop-sharing on the final page has a first-page recovery (14630.825083ms)",
+        "✔ operations cancel browser zh-CN (5027.416667ms)",
+        "✔ operations cancel browser en (4815.799958ms)",
+        "✔ operations generation retry browser zh-CN (4256.141583ms)",
+        "✔ operations generation retry browser en (4305.804625ms)",
+        "✔ asset application previews both stages, cancels safely, invalidates changed parameters and preserves subscription settings (7895.513084ms)",
+        "✔ version deletion preserves bound versions, skips gaps and retries lost responses in both languages (9598.018708ms)",
+        "✔ five-minute Trojan usage displays measured deltas in both languages and viewport sizes (9747.240667ms)"
+      ],
+      "totals": {
+        "tests": 12,
+        "pass": 12,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 115304.858917
+      }
+    },
+    {
+      "batch": "targeted-clarifications",
+      "checks": [
+        "✔ five-minute Trojan usage displays measured deltas in both languages and viewport sizes (10066.003667ms)",
+        "✔ cached management forms disappear when current access is denied and recover after retry (8497.472958ms)"
+      ],
+      "totals": {
+        "tests": 2,
+        "pass": 2,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 20113.79025
+      }
+    },
+    {
+      "batch": "resource-gaps",
+      "checks": [
+        "✔ asset application and announcement drafts survive transient failures and close on access denial (10304.136834ms)",
+        "✔ ordinary members open group rosters, retain group across pages and inspect profiles (8243.951666ms)",
+        "✔ server tasks have stable deep links, scoped events, visible records and responsive layout (18025.258208ms)",
+        "✔ a member edits a public bio and other members read it as text (11558.050542ms)",
+        "✔ members explicitly share a fixed asset, copy privately and revoke future access in both languages (10411.077083ms)",
+        "✔ source cards retain selection, search, detail and use-in-subscription flows on desktop and mobile (5833.494042ms)",
+        "✔ managed source nodes link their owner to the existing server node management page (4472.696916ms)",
+        "✔ source detail tabs and manual node editing preserve secrets, show reference impact and work in Chinese desktop / English mobile (13246.692584ms)",
+        "✖ write-only upstream form preserves drafts on failure and concurrent updates, keeps the old URL on failure, and never reveals stored URLs (14260.957458ms)",
+        "✔ subscription filters use server results and survive reload and browser navigation (11181.006292ms)",
+        "✔ source update history shows real scheduled outcomes, safe counts and revoked sharing in both languages (6740.795042ms)",
+        "✖ failing tests:",
+        "✖ write-only upstream form preserves drafts on failure and concurrent updates, keeps the old URL on failure, and never reveals stored URLs (14260.957458ms)"
+      ],
+      "totals": {
+        "tests": 11,
+        "pass": 10,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 122496.669583
+      }
+    },
+    {
+      "batch": "upstream-observe",
+      "checks": [
+        "✖ write-only upstream form preserves drafts on failure and concurrent updates, keeps the old URL on failure, and never reveals stored URLs (14720.946375ms)",
+        "✖ failing tests:",
+        "✖ write-only upstream form preserves drafts on failure and concurrent updates, keeps the old URL on failure, and never reveals stored URLs (14720.946375ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 15673.257667
+      }
+    },
+    {
+      "batch": "upstream-after-interval",
+      "checks": [
+        "✔ write-only upstream form preserves drafts on failure and concurrent updates, keeps the old URL on failure, and never reveals stored URLs (6581.205875ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 7376.757208
+      }
+    },
+    {
+      "batch": "live-user-chain",
+      "checks": [
+        "✔ real Go control process reports to workerd and exits after credential revocation (40354.65825ms)",
+        "✔ selected sources create one subscription and joining an existing subscription only applies on save (9316.767833ms)",
+        "✔ managed CLI applies sharing revocation, rotates rejoined credentials, reports traffic and stops on revocation (221019.170709ms)"
+      ],
+      "totals": {
+        "tests": 3,
+        "pass": 3,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 273155.636375
+      }
+    },
+    {
+      "batch": "dns-browser",
+      "checks": [
+        "✖ renewal consent and disabling keep loaded certificate (zh-CN) (9462.950708ms)",
+        "✖ renewal consent and disabling keep loaded certificate (en) (9184.439792ms)",
+        "✔ inline DNS credentials create, retry lost responses, rotate, revoke and protect drafts in both layouts (7344.151375ms)",
+        "✔ DNS mutation lost-response (zh-CN) (5825.406ms)",
+        "✔ DNS mutation lost-response (en) (5484.436584ms)",
+        "✔ DNS mutation prepared-resume (zh-CN) (5683.610958ms)",
+        "✔ DNS mutation prepared-resume (en) (5621.822625ms)",
+        "✔ expected DNS UI detects extra AAAA, recovers lost save replies, protects drafts and expires comparisons (10174.099709ms)",
+        "✔ node DNS preview uses real API, retains results across refresh and hides failed or expired evidence (9306.526708ms)",
+        "✖ failing tests:",
+        "✖ renewal consent and disabling keep loaded certificate (zh-CN) (9462.950708ms)",
+        "✖ renewal consent and disabling keep loaded certificate (en) (9184.439792ms)"
+      ],
+      "totals": {
+        "tests": 9,
+        "pass": 7,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 72111.079167
+      }
+    },
+    {
+      "batch": "renewal-observe",
+      "checks": [
+        "✖ renewal consent and disabling keep loaded certificate (en) (9590.206209ms)",
+        "✖ failing tests:",
+        "✖ renewal consent and disabling keep loaded certificate (en) (9590.206209ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 10369.562791
+      }
+    },
+    {
+      "batch": "renewal-reenable",
+      "checks": [
+        "✖ renewal consent and disabling keep loaded certificate (en) (9481.710625ms)",
+        "✖ failing tests:",
+        "✖ renewal consent and disabling keep loaded certificate (en) (9481.710625ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 10267.020333
+      }
+    },
+    {
+      "batch": "renewal-state",
+      "checks": [
+        "✖ renewal consent and disabling keep loaded certificate (en) (10434.096834ms)",
+        "✖ failing tests:",
+        "✖ renewal consent and disabling keep loaded certificate (en) (10434.096834ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 11654.438625
+      }
+    },
+    {
+      "batch": "renewal-cleanup",
+      "checks": [
+        "✔ renewal consent and disabling keep loaded certificate (en) (10338.516958ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 11126.881
+      }
+    },
+    {
+      "batch": "cross-boundaries",
+      "checks": [
+        "✔ key revoke and shared query boundaries (6223.18775ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 7333.601209
+      }
+    },
+    {
+      "batch": "upstream-live-chain",
+      "checks": [
+        "✖ managed CLI applies sharing revocation, rotates rejoined credentials, reports traffic and stops on revocation (44274.989ms)",
+        "✖ failing tests:",
+        "✖ managed CLI applies sharing revocation, rotates rejoined credentials, reports traffic and stops on revocation (44274.989ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 45051.037
+      }
+    },
+    {
+      "batch": "upstream-live-after-response",
+      "checks": [
+        "✖ URL import and update preserve live client subscription (19174.982042ms)",
+        "✖ failing tests:",
+        "✖ URL import and update preserve live client subscription (19174.982042ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 26850.791042
+      }
+    },
+    {
+      "batch": "upstream-live-state",
+      "checks": [
+        "✖ URL import and update preserve live client subscription (13051.474167ms)",
+        "✖ failing tests:",
+        "✖ URL import and update preserve live client subscription (13051.474167ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 14328.57175
+      }
+    },
+    {
+      "batch": "upstream-live-diagnostic",
+      "checks": [
+        "✖ URL import and update preserve live client subscription (13383.231333ms)",
+        "✖ failing tests:",
+        "✖ URL import and update preserve live client subscription (13383.231333ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 14477.812541
+      }
+    },
+    {
+      "batch": "upstream-live-final",
+      "checks": [
+        "✔ URL import and update preserve live client subscription (13615.377ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 14871.222917
+      }
+    },
+    {
+      "batch": "server-live-chain",
+      "checks": [
+        "✔ server contribution SPA and CLI end to end (20192.47775ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 21421.108083
+      }
+    },
+    {
+      "batch": "final-coverage",
+      "checks": [
+        "✖ activity filters, pagination and refresh preserve the task in both languages (8098.058333ms)",
+        "✔ group deletion previews sharing impact, cancels safely and recovers a lost response (7191.83475ms)",
+        "✔ all sharing effects remain browsable with recoverable pages and explicit snapshot restart (17231.088875ms)",
+        "✔ server inventory separates control/configuration, links counts and hides cached errors (13564.238417ms)",
+        "✖ usage shows distinct empty/bound/distributed states, group routes and honest full-window restrictions in Chinese desktop and English mobile (14424.863709ms)",
+        "✔ history tab shows real saved records, survives refresh and explains migration in both languages (10423.954ms)",
+        "✖ failing tests:",
+        "✖ activity filters, pagination and refresh preserve the task in both languages (8098.058333ms)",
+        "✖ usage shows distinct empty/bound/distributed states, group routes and honest full-window restrictions in Chinese desktop and English mobile (14424.863709ms)"
+      ],
+      "totals": {
+        "tests": 6,
+        "pass": 4,
+        "fail": 2,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 76709.951958
+      }
+    },
+    {
+      "batch": "final-access",
+      "checks": [
+        "✖ group notice and revoked full configuration obey current authorization (4863.703791ms)",
+        "✖ failing tests:",
+        "✖ group notice and revoked full configuration obey current authorization (4863.703791ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 0,
+        "fail": 1,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 5689.559375
+      }
+    },
+    {
+      "batch": "coverage-corrections",
+      "checks": [
+        "✔ avatar draft, cancel, failed save, persistence, circle visibility and removal work in both languages (16422.971042ms)",
+        "✔ activity filters, pagination and refresh preserve the task in both languages (12863.181041ms)",
+        "✔ group notice and revoked full configuration obey current authorization (7667.234667ms)",
+        "✔ usage shows distinct empty/bound/distributed states, group routes and honest full-window restrictions in Chinese desktop and English mobile (7852.798ms)"
+      ],
+      "totals": {
+        "tests": 4,
+        "pass": 4,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 48752.841625
+      }
+    },
+    {
+      "batch": "link-actions",
+      "checks": [
+        "✔ private link copy and QR disclosure (4595.766042ms)"
+      ],
+      "totals": {
+        "tests": 1,
+        "pass": 1,
+        "fail": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "duration_ms": 5320.899042
+      }
+    }
+  ]
+}

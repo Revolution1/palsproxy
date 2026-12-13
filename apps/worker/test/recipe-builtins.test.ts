@@ -138,22 +138,12 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
   );
 });
 
-test("built-in copies enforce key scope and create permission without requiring an existing asset grant", async (t) => {
+test("built-in copies use current membership and reject a revoked key", async (t) => {
   const f = await circleFixture(t);
-  const key = await f.createKey("alice", ["recipes:read", "recipes:write"], {
-    ...f.policy,
-    recipes: { existing_ids: [], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal((await f.request("/builtin-recipes", key.token)).status, 200);
   const path = "/builtin-recipes/select-all/copies",
     input = { name: "Key copy", version: 1 };
-  assert.equal((await f.request(path, key.token, "POST", input)).status, 403);
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.recipes.allow_create',json('true')) WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
   const r = await f.request(path, key.token, "POST", input);
   assert.equal(r.status, 201, await r.clone().text());
   const copy = await r.json();
@@ -161,9 +151,6 @@ test("built-in copies enforce key scope and create permission without requiring 
     (await f.request(`/recipes/${copy.id}/versions/1`, key.token)).status,
     200,
   );
-  await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind(JSON.stringify(["recipes:read"]), key.key.id)
-    .run();
-  assert.equal((await f.request(path, key.token, "POST", input)).status, 403);
+  await f.request("/api-keys/" + key.key.id + "/revoke", "alice", "POST", {});
+  assert.equal((await f.request(path, key.token, "POST", input)).status, 401);
 });

@@ -46,7 +46,6 @@ export class SubscriptionLinksService {
     this.subscriptions = new SubscriptionService(env, p);
   }
   async list(id: string) {
-    this.subscriptions.scope("subscriptions:read");
     const parent = await this.subscriptions.owned(id);
     const rows = await this.repo.readLinks(this.p, id, parent.revision);
     return {
@@ -71,7 +70,6 @@ export class SubscriptionLinksService {
     raw: { label: string },
     key?: string,
   ) {
-    this.subscriptions.scope("subscriptions:links");
     await this.subscriptions.owned(id);
     const input = subscriptionLinkLabelSchema.parse(raw);
     return idempotent(
@@ -104,7 +102,6 @@ export class SubscriptionLinksService {
     );
   }
   private async ownedLink(id: string, linkId: string) {
-    this.subscriptions.scope("subscriptions:links");
     const parent = await this.subscriptions.owned(id);
     const row =
       linkId === "default"

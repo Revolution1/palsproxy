@@ -1,3 +1,4 @@
+import { Copy, MailPlus } from "lucide-react";
 import { Heading } from "../../components/ui/common";
 import { MemberAvatar } from "../../components/member-avatar";
 import { Badge } from "../../components/ui/badge";
@@ -207,7 +208,7 @@ export function InvitationForm() {
           disabled={mutation.isPending}
         />
         <Button disabled={mutation.isPending}>
-          {t(mutation.isPending ? "common.working" : "auth.createInvite")}
+          <MailPlus aria-hidden="true" /> {t(mutation.isPending ? "common.working" : "auth.createInvite")}
         </Button>
       </form>
       {mutation.error && <p role="alert">{t(errorKey(mutation.error))}</p>}
@@ -234,6 +235,7 @@ export function InvitationForm() {
               }
             }}
           >
+            <Copy aria-hidden="true" />
             {t("common.copy")}
           </Button>
           {copyState && <p role="status">{t(copyState)}</p>}

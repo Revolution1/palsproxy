@@ -6,13 +6,6 @@ import { appOrigin } from "../auth/config.ts";
 import { AuthService, nowSeconds } from "./auth.ts";
 import { digest } from "./setup.ts";
 import { AppError } from "./errors.ts";
-import {
-  keyPolicySchema,
-  keyScopeSchema,
-  z,
-  type KeyScope,
-  type KeyPolicy,
-} from "@palsproxy/contracts";
 export type Principal = {
   request_id?: string;
   id: string;
@@ -21,8 +14,6 @@ export type Principal = {
   kind: "session" | "key";
   created_at: number;
   key_id?: string;
-  scopes?: KeyScope[];
-  policy?: KeyPolicy;
 };
 // Download credentials cannot be passed to mutation services as a Principal.
 export type SubscriptionPrincipal = {
@@ -46,7 +37,7 @@ export type DeliveryPrincipal = Principal | SubscriptionPrincipal;
 export type ReadPrincipal = DeliveryPrincipal | GenerationPrincipal;
 export async function principal(
   c: Context<AppEnv>,
-  scope?: KeyScope,
+  access?: "authenticated",
 ): Promise<Principal> {
   const origin = appOrigin(c.env, c.req.url);
   const auth = await AuthService.create(c.env);
@@ -56,17 +47,13 @@ export async function principal(
       throw new AppError("authentication_required", 401, "请登录。");
     if (c.req.header("Origin") && c.req.header("Origin") !== origin)
       throw new AppError("origin_not_allowed", 403, "请求来源不匹配。");
-    if (!scope) throw new AppError("forbidden", 403, "此操作需要浏览器会话。");
+    if (!access) throw new AppError("forbidden", 403, "此操作需要浏览器会话。");
     const hash = await digest(authorization.slice(7));
     const row = await credentialStore(c.env).findKey(
       hash,
       nowSeconds(),
     );
     if (!row) throw new AppError("authentication_required", 401, "密钥无效。");
-    const scopes = z.array(keyScopeSchema).parse(JSON.parse(row.scopes));
-    if (!scopes.includes(scope) && !(scope.startsWith("invitations:") && scopes.includes("invitations:manage")))
-      throw new AppError("forbidden", 403, "密钥没有所需权限。");
-    const policy = keyPolicySchema.parse(JSON.parse(row.resource_policy));
     await credentialStore(c.env).recordKeyUse(hash, nowSeconds());
     return {
       id: row.member_id,
@@ -75,8 +62,6 @@ export async function principal(
       hash,
       key_id: row.id,
       created_at: row.created_at,
-      scopes,
-      policy,
     };
   }
   if (c.req.method !== "GET" && c.req.header("Origin") !== origin)
@@ -101,12 +86,4 @@ export function requireManager(p: Principal) {
 export function requireFresh(p: Principal) {
   if (p.kind !== "session" || nowSeconds() - p.created_at > 600)
     throw new AppError("reauthentication_required", 401, "请重新登录。");
-}
-export function resource(
-  p: Principal,
-  kind: "members" | "groups" | "sources" | "subscriptions",
-  id: string,
-) {
-  if (p.kind === "key" && !p.policy![kind].existing_ids.includes(id))
-    throw new AppError("forbidden", 403, "密钥没有此资源权限。");
 }

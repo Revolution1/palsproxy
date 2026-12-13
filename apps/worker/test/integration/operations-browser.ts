@@ -65,6 +65,24 @@ for (const lang of ["zh-CN", "en"])
     await page
       .getByRole("heading", { name: "Travel subscription sync", exact: true })
       .waitFor();
+    await page
+      .getByText(lang === "en" ? "On request" : "按需执行", { exact: true })
+      .waitFor();
+    assert.equal(
+      await page
+        .locator("article")
+        .first()
+        .evaluate((task: HTMLElement) => {
+          const components = [...document.querySelectorAll("h2")].find(
+            (heading) => /组件状态|Components/.test(heading.textContent ?? ""),
+          );
+          return !!(
+            task.compareDocumentPosition(components!) &
+            Node.DOCUMENT_POSITION_FOLLOWING
+          );
+        }),
+      true,
+    );
     await page.screenshot({
       path: resolve(
         process.env.PALSPROXY_SCREENSHOT_DIR || "/tmp",
@@ -81,7 +99,7 @@ for (const lang of ["zh-CN", "en"])
     const dialog = page.getByRole("dialog");
     await activateWithKeyboard(
       dialog.getByRole("button", {
-        name: lang === "en" ? "Confirm action" : "确认操作",
+        name: lang === "en" ? "Cancel task" : "取消任务",
         exact: true,
       }),
     );
@@ -184,7 +202,7 @@ for (const lang of ["zh-CN", "en"])
     const dialog = page.getByRole("dialog");
     await activateWithKeyboard(
       dialog.getByRole("button", {
-        name: lang === "en" ? "Confirm action" : "确认操作",
+        name: lang === "en" ? "Queue again" : "重新排队",
         exact: true,
       }),
     );

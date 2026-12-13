@@ -1,0 +1,19 @@
+{
+  "key": {
+    "allowedBefore": true,
+    "outOfScopeDenied": true,
+    "revokedDenied": true
+  },
+  "renameReads": [
+    "/api/v1/sources",
+    "/api/v1/sources/6041c8e8-5680-4330-9865-273cf9b29269",
+    "/api/v1/auth/methods",
+    "/api/v1/auth/session",
+    "/api/v1/system/status"
+  ],
+  "preview": {
+    "abortedOnClose": false,
+    "requestContinued": true,
+    "hiddenAfterClose": true
+  }
+}

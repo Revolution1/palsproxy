@@ -88,8 +88,8 @@ export class PgSourceSync implements SourceSyncStore {
   constructor(env: Bindings) {
     this.env = env;
   }
-  claim: SourceSyncStore["claim"] = (id) =>
-    sourceSyncCall(this.env, "source_sync_claim", { id }, jobSchema.nullable());
+  claim: SourceSyncStore["claim"] = (id, requestedByOwner = false) =>
+    sourceSyncCall(this.env, "source_sync_claim", { id, requested_by_owner: requestedByOwner }, jobSchema.nullable());
   authorize: SourceSyncStore["authorize"] = async (principal, job) => {
     await sourceSyncCall(
       this.env,

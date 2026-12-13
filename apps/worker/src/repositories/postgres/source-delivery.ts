@@ -15,9 +15,10 @@ export class PgSourceDelivery implements SourceDeliveryStore {
     now,
     managed = [],
     authorization,
+    routeMetadataSources = [],
   ) => {
     validateDistributionRecord(principal, sources, admission, now, managed);
-    const input = { principal, sources, admission, now, managed, authorization };
+    const input = { principal, sources, admission, now, managed, authorization, route_metadata_sources: routeMetadataSources };
     let raw: unknown;
     if (this.env.PG_IDENTITY_RPC)
       raw = await this.env.PG_IDENTITY_RPC.call(

@@ -222,7 +222,7 @@ test("asset application previews both stages, cancels safely, invalidates change
     await activateWithKeyboard(apply);
     await activateWithKeyboard(
       dialog.getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Confirm application" : "确认应用到订阅",
         exact: true,
       }),
     );
@@ -300,7 +300,7 @@ test("asset application previews both stages, cancels safely, invalidates change
       await activateWithKeyboard(
         page
           .getByRole("alertdialog")
-          .getByRole("button", { name: "Confirm action", exact: true }),
+          .getByRole("button", { name: "Confirm application", exact: true }),
       );
       await page
         .getByText(
@@ -384,7 +384,7 @@ test("asset application previews both stages, cancels safely, invalidates change
       await activateWithKeyboard(
         page
           .getByRole("alertdialog")
-          .getByRole("button", { name: "Confirm action", exact: true }),
+          .getByRole("button", { name: "Confirm application", exact: true }),
       );
       await page
         .getByText(
@@ -415,6 +415,38 @@ test("asset application previews both stages, cancels safely, invalidates change
         ).revision,
         conflicted.revision + 1,
       );
+    }
+    const pending = [];
+    for (const suffix of ["work", "other"]) {
+      const name = `Existing ${suffix} ${lang}`;
+      const queued = await f.request("/subscriptions", "alice", "POST", {
+        name,
+        target: "clash-meta",
+        inputs: [{ source_id: source.id, required: true, selector: { mode: "all" } }],
+        template: { recipe_id: asset.id, version: 1, params: { port: 7902 } },
+        script: { recipe_id: script.id, version: 1, params: { label: "My group" } },
+      });
+      assert.equal(queued.status, 201, await queued.clone().text());
+      pending.push(await queued.json());
+    }
+    await page.goto(origin + `/#/recipes/${asset.id}/versions/2`);
+    await activateWithKeyboard(page.getByRole("button", {
+      name: en ? "Update subscriptions using this recipe" : "更新正在使用此编排的订阅",
+      exact: true,
+    }));
+    const batch = page.getByRole("dialog");
+    for (const sub of pending) await batch.getByText(sub.name, { exact: true }).waitFor();
+    await shot("asset-apply-all");
+    await activateWithKeyboard(batch.getByRole("button", {
+      name: en ? "Update listed subscriptions" : "更新列表中的订阅",
+      exact: true,
+    }));
+    await batch.waitFor({ state: "hidden" });
+    for (const sub of pending) {
+      const updated = await (await f.request("/subscriptions/" + sub.id, "alice")).json();
+      assert.equal(updated.template.version, 2);
+      assert.deepEqual(updated.template.params, { port: 7902 });
+      assert.deepEqual(updated.script, sub.script);
     }
     await assertAuditSurface(page);
     await context.close();

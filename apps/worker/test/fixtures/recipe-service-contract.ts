@@ -10,9 +10,11 @@ import {
 import { identityDatabase } from "./identity-database.ts";
 import { initialize, digest } from "../../src/services/setup.ts";
 import { instanceStore } from "../../src/repositories/identity.ts";
+import { ActivityService } from "../../src/services/activity.ts";
 import { AuthService } from "../../src/services/auth.ts";
 import { RecipeLifecycleService } from "../../src/services/recipe-lifecycle.ts";
 import { RecipeSharingService } from "../../src/services/recipe-sharing.ts";
+import { RecipeApplicationService } from "../../src/services/recipe-application.ts";
 import { RecipeCatalogService } from "../../src/services/recipe-catalog.ts";
 import { RecipeService } from "../../src/services/recipes.ts";
 import { SubscriptionService } from "../../src/services/subscriptions.ts";
@@ -177,19 +179,7 @@ export async function recipeServiceContract(
   const credentials = new CredentialService(env, p),
     ki = keyCreateSchema.parse({
       name: "Bound writer",
-      scopes: [
-        "recipes:read",
-        "sources:read",
-        "subscriptions:read",
-        "subscriptions:write",
-      ],
-      resource_policy: {
-        recipes: { existing_ids: [first.id, script.id], allow_create: false },
-        sources: { existing_ids: [source.id], allow_create: false },
-        subscriptions: { existing_ids: [sub.id], allow_create: true },
-        groups: { existing_ids: [], allow_create: false },
-        members: { existing_ids: [] },
-      },
+
       expires_in_days: 1,
     }),
     key = await credentials.createKey(ki, "recipe-binding-key-create");
@@ -198,31 +188,29 @@ export async function recipeServiceContract(
       kind: "key",
       key_id: key.key.id,
       hash: await digest(key.token),
-      scopes: ki.scopes,
-      policy: ki.resource_policy,
+
+
     },
     keyed = new SubscriptionService(env, kp);
   const keyCatalog = new RecipeCatalogService(env, kp);
   assert.equal((await keyCatalog.dependencies(script.id)).items[0].id, sub.id);
   assert.equal((await catalog.dependencies(first.id)).items.length, 0);
+  const nextScript = await new RecipeService(env, kp).append(
+    script.id, 1, scriptBundle, "member-key-script-revision",
+  );
+  assert.equal(nextScript.version, 2);
+  const activity = await new ActivityService(env, kp).list({ object: "recipe", resource_id: script.id });
+  assert.equal(activity.items[0]?.target?.id, script.id);
+  assert.equal((await keyed.get(sub.id)).script?.version, 1);
+  const application = new RecipeApplicationService(env, kp);
+  const proposal = await application.preview(script.id, nextScript.version);
+  assert.deepEqual(proposal.subscriptions.map((s) => s.id), [sub.id]);
+  await application.apply(script.id, nextScript.version, proposal.impact_token);
+  assert.equal((await subscriptions.get(sub.id)).script?.version, 2);
   const validate = keyed.validate.bind(keyed);
-  keyed.validate = async (raw) => {
-    const result = await validate(raw);
-    const scopes = JSON.stringify(
-      ki.scopes.filter((s) => s !== "recipes:read"),
-    );
-    if (env.PG)
-      await env.PG.transaction((tx) =>
-        tx.query("UPDATE api_keys SET scopes=$1 WHERE id=$2", [
-          scopes,
-          key.key.id,
-        ]),
-      );
-    else
-      await env
-        .DB!.prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-        .bind(scopes, key.key.id)
-        .run();
+  keyed.validate = async (...args) => {
+    const result = await validate(...args);
+    await credentials.revokeKey(key.key.id);
     return result;
   };
   await assert.rejects(keyed.create(input, "recipe-revoked-binding"));
@@ -235,7 +223,7 @@ export async function recipeServiceContract(
   const lifecycle = new RecipeLifecycleService(env, p),
     sharing = new RecipeSharingService(env, p);
   assert.equal((await lifecycle.preview(script.id)).has_subscriptions, true);
-  await assert.rejects(lifecycle.remove(script.id, 1, "asset-delete-bound"), {
+  await assert.rejects(lifecycle.remove(script.id, 2, "asset-delete-bound"), {
     code: "revision_conflict",
   });
   await sharing.setPolicy(first.id, 1, { published_version: 2 });
@@ -267,13 +255,8 @@ export async function recipeServiceContract(
   );
   assert.equal(third.version, 3);
   const deleteKeyInput = keyCreateSchema.parse({
-    ...ki,
     name: "Asset deleter",
-    scopes: ["recipes:read", "recipes:write"],
-    resource_policy: {
-      ...ki.resource_policy,
-      recipes: { existing_ids: [first.id], allow_create: false },
-    },
+    expires_in_days: 7,
   });
   const deleteKey = await credentials.createKey(
     deleteKeyInput,
@@ -284,8 +267,8 @@ export async function recipeServiceContract(
     kind: "key",
     key_id: deleteKey.key.id,
     hash: await digest(deleteKey.token),
-    scopes: deleteKeyInput.scopes,
-    policy: deleteKeyInput.resource_policy,
+
+
   };
   const deleter = new RecipeLifecycleService(env, dp);
   assert.deepEqual(await deleter.remove(first.id, 4, "asset-delete-entire"), {

@@ -1,3 +1,4 @@
+import { Layers, Workflow } from "lucide-react";
 import { SubscriptionGenerations } from "./history-generations";
 import { ConfigurationDrawer } from "./configuration-drawer";
 import { ProcessingSummary } from "./processing-summary";
@@ -8,7 +9,6 @@ import type { subscriptionSchema, z } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
 import { formatDate } from "../../i18n";
 import { SubscriptionLinkPanel } from "./link-panel";
-import { SubscriptionRecord } from "./record";
 import { SourceSummary } from "./source-summary";
 
 export function SubscriptionOverview({
@@ -24,16 +24,15 @@ export function SubscriptionOverview({
   return (
     <div className="grid gap-[24px] subscription-overview">
       <SubscriptionLinkPanel subscription={subscription} />
-      <SubscriptionGenerations id={subscription.id} compact />
-      <SubscriptionRecord
-        compact
-        key={"record-" + subscription.id}
-        subscription={subscription}
-      />
       <div className="overview-grid">
         <section className="panel grid content-start gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2>{t("shell.inputs")}</h2>
+            <h2 className="flex items-center gap-2">
+              <span aria-hidden="true" className="inline-grid size-9 shrink-0 place-items-center rounded-lg bg-info-soft text-info">
+                <Layers className="size-5" />
+              </span>
+              {t("shell.inputs")}
+            </h2>
             <Button variant="ghost" onClick={edit} disabled={editDisabled}>
               {t("subscriptions.edit")}
             </Button>
@@ -55,7 +54,12 @@ export function SubscriptionOverview({
           </p>
         </section>
         <section className="panel grid content-start gap-4">
-          <h2>{t("subscriptionOverview.processing")}</h2>
+          <h2 className="flex items-center gap-2">
+            <span aria-hidden="true" className="inline-grid size-9 shrink-0 place-items-center rounded-lg bg-purpose-soft text-purpose">
+              <Workflow className="size-5" />
+            </span>
+            {t("subscriptionOverview.processing")}
+          </h2>
           <p>
             <ProcessingSummary value={subscription} />
           </p>
@@ -64,7 +68,7 @@ export function SubscriptionOverview({
               {t("subscriptionBindings.advanced")}
             </Link>
           </Button>
-          <ConfigurationDrawer id={subscription.id} />
+          <ConfigurationDrawer name={subscription.name} id={subscription.id} initialTarget={subscription.target} />
           <p className="text-sm text-muted-foreground">
             {t("subscriptions.updated")} ·{" "}
             <time dateTime={subscription.updated_at}>
@@ -76,6 +80,7 @@ export function SubscriptionOverview({
           </p>
         </section>
       </div>
+      <SubscriptionGenerations id={subscription.id} compact />
     </div>
   );
 }

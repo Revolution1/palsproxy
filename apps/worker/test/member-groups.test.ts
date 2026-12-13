@@ -38,22 +38,8 @@ test("public member group labels include only active groups within the caller's 
     { id: groups[1].id, name: "Friends" },
     { id: groups[0].id, name: "Travel" },
   ]);
-  const policy = {
-    ...f.policy,
-    groups: { existing_ids: [groups[0].id], allow_create: false },
-  };
-  const directoryOnly = await f.createKey("alice", ["members:read"], policy);
-  assert.deepEqual((await read(directoryOnly.token)).groups, []);
-  const scoped = await f.createKey(
-    "alice",
-    ["members:read", "groups:read"],
-    policy,
-  );
-  assert.deepEqual((await read(scoped.token)).groups, [
-    { id: groups[0].id, name: "Travel" },
-  ]);
-  const unscoped = await f.createKey("alice", ["members:read", "groups:read"]);
-  assert.deepEqual((await read(unscoped.token)).groups, []);
+  const scoped = await f.createKey("alice");
+  assert.deepEqual((await read(scoped.token)).groups, (await read()).groups);
   assert.equal(
     (
       await f.request(
@@ -67,6 +53,7 @@ test("public member group labels include only active groups within the caller's 
     200,
   );
   assert.deepEqual((await read(scoped.token)).groups, [
+    { id: groups[1].id, name: "Friends" },
     { id: groups[0].id, name: "Trip" },
   ]);
   assert.equal(
@@ -81,7 +68,7 @@ test("public member group labels include only active groups within the caller's 
     ).status,
     200,
   );
-  assert.deepEqual((await read(scoped.token)).groups, []);
+  assert.deepEqual((await read(scoped.token)).groups, (await read()).groups);
   assert.deepEqual((await read()).groups, [
     { id: groups[1].id, name: "Friends" },
   ]);

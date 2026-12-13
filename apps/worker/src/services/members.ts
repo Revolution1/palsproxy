@@ -1,6 +1,6 @@
 import type { Bindings } from "../types.ts";
 import type { Principal } from "./principal.ts";
-import { requireManager, resource } from "./principal.ts";
+import { requireManager } from "./principal.ts";
 import { memberStore, type MemberStore } from "../repositories/members.ts";
 import { prepareMemberAvatar } from "./member-avatar.ts";
 import { AppError } from "./errors.ts";
@@ -19,7 +19,6 @@ export class MemberService {
   }
   async members(cursor: string, filters: ManagedMemberListFilters = {}) {
     requireManager(this.p);
-    if (filters.group_id) resource(this.p, "groups", filters.group_id);
     try {
       const rows = await this.repo.members(this.p, cursor, true, filters);
       return {
@@ -34,7 +33,7 @@ export class MemberService {
   }
   async managedMember(id: string) {
     requireManager(this.p);
-    resource(this.p, "members", id);
+
     try {
       const row = await this.repo.managedMember(this.p, id);
       if (!row) throw new AppError("not_found", 404, "成员不存在。");
@@ -51,7 +50,7 @@ export class MemberService {
     input: z.infer<typeof memberUpdateSchema>,
   ) {
     requireManager(this.p);
-    resource(this.p, "members", id);
+
     const target = await this.repo.memberAccess(id);
     if (!target) throw new AppError("not_found", 404, "成员不存在。");
     if (target.status === "pending_verification")

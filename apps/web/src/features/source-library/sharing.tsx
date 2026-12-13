@@ -128,7 +128,13 @@ function SharingForm({
     review && review.signature === JSON.stringify(value) && !state.stale
       ? review.data
       : null;
+  // The write receipt releases the draft guard. Wait for the existing reads
+  // before enabling another edit, so both policy and source revisions are current.
+  const waitForCurrentReads = () => client.refetchQueries(
+    { queryKey: ["circle"], fetchStatus: "fetching" }, { cancelRefetch: false },
+  );
   const pending = preview.isPending || save.isPending || settling;
+  const changesPolicy = JSON.stringify(value.distribution?.policy) !== JSON.stringify(values.distribution?.policy);
   return (
     <>
       <form
@@ -139,6 +145,24 @@ function SharingForm({
             if (state.stale || !readReady) return;
             save.reset();
             setReview(null);
+            if (!changesPolicy) {
+              setSettling(true);
+              try {
+                await save.mutateAsync({
+                  path: `/sources/${source.id}/sharing`,
+                  method: "PUT",
+                  revision: state.revision,
+                  input: { ...input, distribution: null },
+                });
+                state.accept(input);
+                await waitForCurrentReads();
+              } catch (error) {
+                state.report(error);
+              } finally {
+                setSettling(false);
+              }
+              return;
+            }
             try {
               const data = await preview.mutateAsync(input);
               if (data.revision !== state.revision)
@@ -269,7 +293,7 @@ function SharingForm({
           <Button
             disabled={pending || !readReady || state.stale || !state.dirty}
           >
-            {t("sharingSettings.preview")}
+            {t(changesPolicy ? "sharingSettings.preview" : "sharingSettings.save")}
           </Button>
           <Button
             type="button"
@@ -306,9 +330,6 @@ function SharingForm({
                   preview_token: visible.preview_token,
                 },
               });
-              // Both revisions must refresh before accepting the baseline; otherwise a fast edit
-              // could mistake our own policy save for somebody else's concurrent update.
-              await client.invalidateQueries({ queryKey: ["circle"] });
               state.accept({
                 ...visible.proposal,
                 distribution: visible.proposal.distribution
@@ -319,6 +340,7 @@ function SharingForm({
                   : null,
               });
               setReview(null);
+              await waitForCurrentReads();
             } catch (error) {
               state.report(error);
             } finally {
@@ -375,11 +397,6 @@ export function SharingReview({
           )}
         </div>
       ))}
-      {data.sharing_adjusted && (
-        <p role="status" className="hint">
-          {t("sharingSettings.adjusted")}
-        </p>
-      )}
       {!data.distribution_available && (
         <p role="status" className="hint">
           {t("sharingSettings.unavailable")}

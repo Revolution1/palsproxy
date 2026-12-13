@@ -1,3 +1,4 @@
+import type { UpstreamUsage } from "@palsproxy/contracts";
 import { validateVlessClientKeys } from "../crypto/vless-encryption.ts";
 import { usageBudgetStore } from "../repositories/usage-budgets.ts";
 import {
@@ -52,24 +53,39 @@ export class SourceContentService<
     sourceId: string,
     nodes: ManualNode[],
     previous: StoredNode[] = [],
+    upstream?: Pick<ReturnType<typeof parseSubscription>, "upstreamGroups" | "upstreamRoutes">,
   ) {
     for (const node of nodes) await validateVlessClientKeys(node);
     const id = crypto.randomUUID();
     // Identity ignores the display name, but includes every connection parameter.
     const identity = ({ name: _name, id: _id, ...connection }: StoredNode) =>
       JSON.stringify(connection);
-    const unique = new Set<string>();
-    const stored = nodes.map((node) => {
+    const incoming = new Map<string, Set<string>>();
+    const entries = [];
+    for (const node of nodes) {
       const fingerprint = identity({ ...node, id: "" });
-      if (unique.has(fingerprint))
+      const names = incoming.get(fingerprint) ?? new Set<string>();
+      if (!upstream && names.size)
         throw new AppError("duplicate_node", 400, "同一来源不能包含重复连接。");
-      unique.add(fingerprint);
-      return {
-        ...node,
-        id:
-          previous.find((n) => identity(n) === fingerprint)?.id ??
-          crypto.randomUUID(),
-      };
+      if (names.has(node.name)) continue;
+      names.add(node.name);
+      incoming.set(fingerprint, names);
+      entries.push({ node, fingerprint });
+    }
+    const previousByConnection = new Map<string, StoredNode[]>();
+    for (const node of previous) {
+      const key = identity(node);
+      const matches = previousByConnection.get(key) ?? [];
+      matches.push(node);
+      previousByConnection.set(key, matches);
+    }
+    const stored = entries.map(({ node, fingerprint }) => {
+      const candidates = previousByConnection.get(fingerprint) ?? [];
+      const named = candidates.find(old => old.name === node.name);
+      // A rename is unambiguous only for a connection with a single entry on both sides.
+      const renamed = candidates.length === 1 && incoming.get(fingerprint)?.size === 1
+        ? candidates[0] : undefined;
+      return { ...node, id: named?.id ?? renamed?.id ?? crypto.randomUUID() };
     });
     return {
       id,
@@ -79,7 +95,15 @@ export class SourceContentService<
         JSON.stringify(["source", sourceId, id]),
       ),
       safe_nodes: JSON.stringify(
-        stored.map(({ id, name, protocol }) => ({ id, name, protocol })),
+        stored.map(({ id, name, protocol }) => {
+          const groups = upstream?.upstreamGroups?.get(name);
+          const routes = upstream?.upstreamRoutes?.get(name);
+          return {
+            id, name, protocol,
+            ...(groups?.length ? { upstream_groups: groups } : {}),
+            ...(routes?.length ? { upstream_routes: routes } : {}),
+          };
+        }),
       ),
     };
   }
@@ -112,9 +136,10 @@ export class SourceContentService<
     headers?: SourceUpstreamHeaders,
   ) {
     await usageBudgetStore(this.env).admit("fetches");
-    const text = await this.fetcher.fetch(url, headers);
+    let usage: UpstreamUsage | null = null;
+    const text = await this.fetcher.fetch(url, headers, (value) => { usage = value; }, inputFormat);
     try {
-      return parseSubscription(text, inputFormat);
+      return { ...parseSubscription(text, inputFormat), usage };
     } catch (error) {
       if (error instanceof SubscriptionParseError)
         throw new AppError(

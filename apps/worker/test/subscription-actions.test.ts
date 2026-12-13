@@ -58,12 +58,14 @@ test("copy revalidates configuration and creates one private result with a new d
   const template = await readFile(new URL("../../../packages/subscriptions/examples/template.json", import.meta.url), "utf8");
   const recipe = await (await f.request("/recipes", "alice", "POST", {name: "Pinned template", bundle: {sdk_version: "1", target: "clash-meta", payload: {kind: "template", format: "json", source: template}}})).json();
   assert.equal((await f.mutate("", "PUT", {...f.input, template: {recipe_id: recipe.id, version: 1}})).status, 200);
-  await f.mutate("/record", "PUT", {
+  const existingRecord = {
     monthly_cost: 5,
     currency: "CNY",
     monthly_traffic_gb: 100,
     notes: "record",
-  });
+  };
+  await f.db.prepare("UPDATE subscriptions SET record=? WHERE id=?")
+    .bind(JSON.stringify(existingRecord), f.sub.id).run();
   await f.mutate("/links", "POST", { label: "Phone" });
   await f.mutate("/status", "PUT", { status: "paused" });
   const original = await f.get();
@@ -84,6 +86,7 @@ test("copy revalidates configuration and creates one private result with a new d
   assert.deepEqual(copy.inputs, original.inputs);
   assert.deepEqual(copy.template, original.template);
   assert.equal(copy.status, "active");
+  assert.deepEqual(original.record, existingRecord);
   assert.equal(copy.record, null);
   assert.equal(copy.link_count, 1);
   assert.equal(copy.base_node_count, 1);
@@ -135,36 +138,9 @@ test("copy revalidates configuration and creates one private result with a new d
   );
 });
 
-test("copy checks current Key read, source and creation grants and rejects changed originals at commit", async (t) => {
+test("copy uses member permissions and rejects changed originals at commit", async (t) => {
   const f = await fixture(t);
-  const policy = {
-    ...f.policy,
-    sources: { existing_ids: [f.source.id], allow_create: false },
-    subscriptions: { existing_ids: [f.sub.id], allow_create: true },
-  };
-  for (const scopes of [
-    ["subscriptions:write", "sources:read"],
-    ["subscriptions:read", "subscriptions:write"],
-  ]) {
-    const key = await f.createKey("alice", scopes as any, policy);
-    assert.equal(
-      (
-        await f.request(
-          f.path + "/clone",
-          key.token,
-          "POST",
-          { name: "Denied" },
-          { "If-Match": '"1"' },
-        )
-      ).status,
-      403,
-    );
-  }
-  const key = await f.createKey(
-    "alice",
-    ["subscriptions:read", "subscriptions:write", "sources:read"],
-    policy,
-  );
+  const key = await f.createKey("alice");
   const copied = await f.request(
     f.path + "/clone",
     key.token,
@@ -228,14 +204,7 @@ test("delete invalidates every link and in-flight output while retaining sources
     ).status,
     200,
   );
-  const key = await f.createKey(
-    "alice",
-    ["subscriptions:read", "subscriptions:write"],
-    {
-      ...f.policy,
-      subscriptions: { existing_ids: [f.sub.id], allow_create: true },
-    },
-  );
+  const key = await f.createKey("alice");
   assert.equal(
     (await f.request(f.path, "bob", "DELETE", {}, { "If-Match": '"2"' }))
       .status,
@@ -293,14 +262,7 @@ test("delete invalidates every link and in-flight output while retaining sources
     ).n,
     0,
   );
-  const remaining = await f.db
-    .prepare("SELECT resource_policy FROM api_keys WHERE id=?")
-    .bind(key.key.id)
-    .first<any>();
-  assert.deepEqual(
-    JSON.parse(remaining.resource_policy).subscriptions.existing_ids,
-    [],
-  );
+  assert.equal((await f.request(f.path, key.token)).status, 404);
   assert.equal(
     (await f.request(f.path, "alice", "DELETE", {}, { "If-Match": '"2"' }))
       .status,
@@ -314,7 +276,7 @@ test("copy and delete publish their revision, idempotency and response contracts
   const clone = spec.paths["/api/v1/subscriptions/{id}/clone"].post;
   assert.ok(clone.responses["201"]);
   for (const name of ["If-Match", "Idempotency-Key"]) assert.ok(clone.parameters.some((p: any) => p.name === name && p.required));
-  assert.ok(clone["x-additional-scope-conditions"]["subscriptions:read"]);
+  assert.equal(clone["x-required-scope"], undefined);
   const remove = spec.paths["/api/v1/subscriptions/{id}"].delete;
   assert.ok(remove.parameters.some((p: any) => p.name === "If-Match" && p.required));
   assert.ok(remove.responses["200"]);

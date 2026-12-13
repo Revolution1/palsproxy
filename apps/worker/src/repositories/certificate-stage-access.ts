@@ -7,11 +7,10 @@ import type {
 import type { ReadPrincipal } from "../services/principal.ts";
 import { CircleRepository } from "./circle.ts";
 import { workflowGuard } from "./certificate-workflow-guard.ts";
-import { machineDNSAccess } from "./machine-dns-access.ts";
 import { AppError } from "../services/errors.ts";
 /** Certificate SQL already binds its task ID; this adds the exact background task boundary. */
 export function certificateAccess(p: CertificateActor, write: boolean) {
-  if (p.kind !== "certificate_workflow") return machineDNSAccess(p, write);
+  if (p.kind !== "certificate_workflow") return "";
   // A canonical UUID is the only literal accepted here; never interpolate credentials or input text.
   if (
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(

@@ -26,14 +26,12 @@ test('node creation receipt is atomic, concurrent-safe and rechecks current auth
  await f.db.prepare("UPDATE members SET status='suspended' WHERE id=?").bind(f.ids.bob).run();
  await assert.rejects(()=>create(),{code:'idempotency_unavailable'});
  await f.db.prepare("UPDATE members SET status='active' WHERE id=?").bind(f.ids.bob).run();
- const key=await f.createKey('alice',['machines:write'],{...f.policy,machines:{existing_ids:[machine],allow_create:false}});
+ const key=await f.createKey('alice');
  const kp:Principal={...p,kind:'key',hash:await digest(key.token)};
  const keyed=()=>new NodeConfigService(f.env,kp).createIdempotent(machine,2,{...input,name:'key node',settings:{...input.settings,port:8444}},'node-key-create-0001');
  const keyedResult=await keyed();assert.deepEqual(await keyed(),keyedResult);
- await f.db.prepare("UPDATE api_keys SET scopes='[]' WHERE token_hash=?").bind(kp.hash).run();
- await assert.rejects(()=>keyed(),{code:'idempotency_unavailable'});
- await f.db.prepare("UPDATE api_keys SET scopes=?,resource_policy=? WHERE token_hash=?").bind(JSON.stringify(['machines:write']),JSON.stringify({...f.policy,machines:{existing_ids:[],allow_create:false}}),kp.hash).run();
- await assert.rejects(()=>keyed(),{code:'idempotency_unavailable'});
+ await f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?").bind(kp.hash).run();
+ await assert.rejects(()=>keyed(),{code:'revision_conflict'});
  await f.db.prepare("UPDATE machines SET enrollment_state='revoked' WHERE id=?").bind(machine).run();
  await assert.rejects(()=>create(),{code:'idempotency_unavailable'});
 });

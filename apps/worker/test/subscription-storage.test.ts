@@ -23,7 +23,7 @@ async function fixture(t: any) {
     created_at: nowSeconds(),
   });
   const alice = await actor("alice");
-  const input: SubscriptionInput = {
+  const input = {
     name: "Daily",
     target: "clash-meta",
     inputs: [
@@ -33,7 +33,7 @@ async function fixture(t: any) {
         selector: { mode: "all" },
       },
     ],
-  };
+  } satisfies SubscriptionInput;
   const row: SubscriptionRow = {
     id: crypto.randomUUID(),
     owner_id: alice.id,

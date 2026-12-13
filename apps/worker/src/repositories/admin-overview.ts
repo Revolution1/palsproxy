@@ -13,7 +13,6 @@ export class AdminOverviewRepository extends CircleRepository {
     try {
       const results = await this.db.batch([
         ...this.principalGuard(p),
-        ...this.credentialScopeGuard(p, "site:manage"),
         this.statement(
           `SELECT ? AS sampled_at,
           (SELECT COUNT(*) FROM members WHERE status='active') AS active_members,

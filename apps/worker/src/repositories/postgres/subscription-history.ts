@@ -26,11 +26,10 @@ export class PgSubscriptionHistory extends PgSubscriptions {
     id,
     revision,
     checks,
-    writing = false,
   ) => {
     await this.call(
       "subscription_history_assert",
-      { id, revision, checks, writing },
+      { id, revision, checks },
       z.null(),
       p,
     );

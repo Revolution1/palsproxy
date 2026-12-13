@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { Link2, Plus, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { okSchema, sourceSchema } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
@@ -33,7 +34,7 @@ export function InlineSourceCreator({
           disabled={disabled || selectionFull || savedId !== null}
           onClick={() => setOpen(true)}
         >
-          {t("sources.add")}
+          <Plus aria-hidden="true" />{t("sources.add")}
         </Button>
       </div>
       {open && (
@@ -99,7 +100,7 @@ function PendingSource({
         {source && (
           <>
             <p className="font-medium break-words">{source.name}</p>
-            <SourceSyncStatus source={source} />
+            <SourceSyncStatus source={source} refreshing={refresh.isPending} />
             {source.kind === "subscription_url" && (
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -108,7 +109,7 @@ function PendingSource({
                   disabled={
                     disabled ||
                     refresh.isPending ||
-                    isSyncing(source) ||
+                    source.remote?.sync?.state === "running" ||
                     source.refresh_paused ||
                     source.status !== "active"
                   }
@@ -122,7 +123,7 @@ function PendingSource({
                     )
                   }
                 >
-                  {t("sourceSync.retry")}
+                  <RefreshCw aria-hidden="true" />{t("sourceSync.retry")}
                 </Button>
                 <Button
                   type="button"
@@ -136,7 +137,7 @@ function PendingSource({
                   }
                   onClick={() => setChangingURL(true)}
                 >
-                  {t("sources.changeURL")}
+                  <Link2 aria-hidden="true" />{t("sources.changeURL")}
                 </Button>
               </div>
             )}
@@ -146,7 +147,7 @@ function PendingSource({
           </>
         )}
       </QueryView>
-      <Feedback error={refresh.error} pending={refresh.isPending} />
+      <Feedback error={refresh.error} />
       <Button
         type="button"
         variant="ghost"

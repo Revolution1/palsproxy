@@ -141,8 +141,8 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
         fullPage: false,
         animations: "disabled",
       });
-    await activateWithKeyboard(page
-      .getByRole("tab", { name: en ? "Versions" : "版本", exact: true }));
+    await activateWithKeyboard(page.getByRole("tab", { name: en ? "About & parameters" : "说明与参数", exact: true }));
+    await activateWithKeyboard(page.getByRole("link", { name: en ? "Revision details" : "修订详情", exact: true }));
     await activateWithKeyboard(page
       .getByRole("link", {
         name: en ? "Previous version" : "上一版本",

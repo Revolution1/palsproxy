@@ -47,7 +47,6 @@ export class CertificateTXTOperationsRepository extends CertificateStageReposito
         `SELECT x.*,c.machine_id,c.node_id,c.connection_id,c.connection_revision,c.server_name,r.receipt_json ${joins} JOIN certificate_dns_preparations r ON r.request_id=c.id JOIN certificate_txt_operations x ON x.request_id=c.id WHERE c.id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, write)}`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const raw = rows.at(-1)!.results[0];
@@ -62,7 +61,6 @@ export class CertificateTXTOperationsRepository extends CertificateStageReposito
         id,
         certificateOwner(p),
         zoneId,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);
@@ -75,7 +73,6 @@ export class CertificateTXTOperationsRepository extends CertificateStageReposito
         `SELECT c.id ${joins} JOIN certificate_txt_operations x ON x.request_id=c.id WHERE c.id=? AND c.owner_id=? AND d.zone_id=x.zone_id AND ${cleanup ? cleanupLive : live} ${machineDNSAccess(p, true)}`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     if (!rows.at(-1)!.results.length)
@@ -102,7 +99,6 @@ export class CertificateTXTOperationsRepository extends CertificateStageReposito
           before,
           id,
           certificateOwner(p),
-          ...(p.kind === "key" ? [p.hash] : []),
         ),
         ...this.guard(),
       ],
@@ -117,7 +113,6 @@ export class CertificateTXTOperationsRepository extends CertificateStageReposito
         id,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);

@@ -65,6 +65,14 @@ export function parseECHConfigList(
 export const echConfigListSchema = z
   .string()
   .refine((value) => parseECHConfigList(value) !== null);
+export const echDnsSchema = z
+  .object({ query_server_name: z.hostname().optional() })
+  .strict();
+export type ECHDNS = z.infer<typeof echDnsSchema>;
+export const clientECHFields = {
+  ech_config_list: echConfigListSchema.optional(),
+  ech_dns: echDnsSchema.optional(),
+};
 export function validECHPrivateMaterial(
   name: string,
   keys: string,
@@ -102,12 +110,14 @@ export function validManagedECH(value: {
 export function validClientECH(value: {
   protocol: string;
   ech_config_list?: string;
+  ech_dns?: ECHDNS;
   security?: string;
   tls?: boolean;
 }): boolean {
   return (
-    value.ech_config_list === undefined ||
-    (["vmess", "vless", "trojan"].includes(value.protocol) &&
+    (value.ech_config_list === undefined && value.ech_dns === undefined) ||
+    (!(value.ech_config_list && value.ech_dns) &&
+      ["vmess", "vless", "trojan"].includes(value.protocol) &&
       value.security !== "none" &&
       value.security !== "reality" &&
       value.tls !== false)

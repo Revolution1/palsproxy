@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { AdminMemberDetails } from "./admin-member-details";
 import { Link } from "react-router-dom";
 import { formatDate } from "../../i18n";
@@ -145,10 +146,9 @@ export function Members({
               <TableHead>{t("auth.role")}</TableHead>
               {manager && (
                 <>
-                  <TableHead>{t("common.email")}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{t("common.email")}</TableHead>
                   <TableHead>{t("circle.status")}</TableHead>
-                  <TableHead>{t("memberAdmin.joined")}</TableHead>
-                  <TableHead>{t("circle.actions")}</TableHead>
+                  <TableHead className="hidden sm:table-cell">{t("memberAdmin.joined")}</TableHead>
                 </>
               )}
             </TableRow>
@@ -156,18 +156,14 @@ export function Members({
           <TableBody>
             {query.data?.items.map((m) => (
               <TableRow key={m.id}>
-                <TableCell>{m.display_name}</TableCell>
-                <TableCell>{t("auth." + m.role)}</TableCell>
-                {manager && "email" in m && (
-                  <>
-                    <TableCell>{String(m.email)}</TableCell>
-                    <TableCell>{t("circle." + String(m.status))}</TableCell>
-                    <TableCell>
-                      {formatDate(Date.parse(m.created_at) / 1000)}
-                    </TableCell>
-                    <TableCell>
+                <TableCell className="whitespace-normal [overflow-wrap:anywhere]">
+                  <div className="flex flex-col items-start">
+                    <span className="break-words font-medium">{m.display_name}</span>
+                    {manager && "email" in m && (
                       <Button
-                        variant="outline"
+                        variant="ghost"
+                        size="sm"
+                        className="-ms-2 min-h-11 text-muted-foreground sm:min-h-8"
                         ref={(node) => {
                           if (node) detailTriggers.current.set(m.id, node);
                           else detailTriggers.current.delete(m.id);
@@ -179,7 +175,20 @@ export function Members({
                         }}
                       >
                         {t("memberAdmin.viewDetails")}
+                        <ChevronRight className="size-4" aria-hidden="true" />
                       </Button>
+                    )}
+                  </div>
+                </TableCell>
+                <TableCell>{t("auth." + m.role)}</TableCell>
+                {manager && "email" in m && (
+                  <>
+                    <TableCell className="hidden sm:table-cell">{String(m.email)}</TableCell>
+                    <TableCell className="whitespace-normal">
+                      {t("circle." + String(m.status))}
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">
+                      {formatDate(Date.parse(m.created_at) / 1000)}
                     </TableCell>
                   </>
                 )}

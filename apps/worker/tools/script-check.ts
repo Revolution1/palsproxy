@@ -5,6 +5,8 @@ import {
   localContextNodes,
   localContextParameters,
 } from "../../../packages/subscriptions/tools/local-input.ts";
+import { prepareRoutedRecipe } from "../../../packages/subscriptions/src/recipe-restrictions.ts";
+import { RenderError } from "../../../packages/subscriptions/src/render-error.ts";
 import { RecipeError } from "@palsproxy/subscriptions/recipe";
 import { runQuickJSRecipe } from "../src/adapters/recipe-quickjs.ts";
 
@@ -74,9 +76,10 @@ try {
     const { source, context } = JSON.parse(input);
     if (typeof source !== "string")
       throw new RecipeError("invalid_script_source");
+    const nodes = localContextNodes(context, true);
     const plan = await runQuickJSRecipe(
       source,
-      localContextNodes(context, true),
+      nodes,
       undefined,
       localContextParameters(context),
     );
@@ -84,7 +87,7 @@ try {
       JSON.stringify({
         state: "local-preview",
         distribution_checked: false,
-        plan,
+        plan: prepareRoutedRecipe(nodes, plan).plan,
         settings: {},
       }) + "\n",
     );
@@ -100,7 +103,7 @@ try {
 } catch (error) {
   process.stderr.write(
     JSON.stringify({
-      error: error instanceof RecipeError ? error.code : "invalid_local_input",
+      error: error instanceof RecipeError || error instanceof RenderError ? error.code : "invalid_local_input",
     }) + "\n",
   );
   process.exitCode = 1;

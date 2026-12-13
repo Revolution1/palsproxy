@@ -1,5 +1,7 @@
+import { History, LayoutDashboard, Network, Pencil, Settings2, X } from "lucide-react";
 import { subscriptionTab } from "./navigation";
 import { SubscriptionHistory } from "./history";
+import { SubscriptionRecord } from "./record";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { subscriptionSchema } from "@palsproxy/contracts";
@@ -14,7 +16,6 @@ import {
 import { Button } from "../../components/ui/button";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, queryAccessDenied } from "../circle/common";
-import { SubscriptionRecord } from "./record";
 import { SubscriptionEditor } from "./editor";
 import { SourceSummary } from "./source-summary";
 import { SubscriptionNodes } from "./node-inventory";
@@ -57,20 +58,31 @@ export function SubscriptionDetail({ id }: { id: string }) {
       title={data?.name ?? t("subscriptions.title")}
       description={
         data
-          ? `${data.target === "surge" ? "Surge" : data.target === "sing-box" ? "sing-box" : "Mihomo (Clash Meta)"} · ${t("sourceLibrary.selected", { count: data.inputs.length })} · ${t("subscriptions." + data.status)}`
+          ? `${t("sourceLibrary.selected", { count: data.inputs.length })} · ${t("subscriptions." + data.status)}`
           : t("subscriptions.detailHint")
       }
       action={
         data && (
-          <CopySubscriptionLink
-            key={data.revision}
-            id={id}
-            revision={data.revision}
-            disabled={
-              data.status === "paused" ||
-              data.default_link_status === "paused"
-            }
-          />
+          <div className="flex flex-wrap items-end gap-2">
+            {tab !== "overview" && (
+              <CopySubscriptionLink
+                key={data.revision}
+                id={id}
+                revision={data.revision}
+                initialTarget={data.target}
+                disabled={
+                  data.status === "paused" ||
+                  data.default_link_requires_reset || data.default_link_status === "paused"
+                }
+              />
+            )}
+            {!editing && (
+              <Button variant="outline" onClick={() => setEditing(true)} disabled={query.isFetching || query.isError}>
+                <Pencil aria-hidden="true" />
+                {t("subscriptions.edit")}
+              </Button>
+            )}
+          </div>
         )
       }
     >
@@ -97,19 +109,21 @@ export function SubscriptionDetail({ id }: { id: string }) {
                 })
               }
             >
-              <TabsList className="h-auto flex-wrap justify-start">
+              <TabsList variant="line" className="h-auto flex-wrap justify-start">
                 <TabsTrigger value="overview">
+                  <LayoutDashboard aria-hidden="true" />
                   {t("shell.overview")}
                 </TabsTrigger>
-                <TabsTrigger value="inputs">{t("shell.inputs")}</TabsTrigger>
+                <TabsTrigger value="inputs">
+                  <Network aria-hidden="true" /> {t("shell.inputs")}
+                </TabsTrigger>
                 <TabsTrigger value="advanced">
+                  <Settings2 aria-hidden="true" />
                   {t("subscriptionBindings.advanced")}
                 </TabsTrigger>
                 <TabsTrigger value="history">
+                  <History aria-hidden="true" />
                   {t("subscriptionHistory.title")}
-                </TabsTrigger>
-                <TabsTrigger value="settings">
-                  {t("subscriptionHistory.records")}
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="overview">
@@ -119,14 +133,9 @@ export function SubscriptionDetail({ id }: { id: string }) {
                   editDisabled={query.isFetching || query.isError}
                 />
               </TabsContent>
-              <TabsContent value="history">
+              <TabsContent value="history" className="space-y-6">
                 <SubscriptionHistory key={id} id={id} />
-              </TabsContent>
-              <TabsContent value="settings">
-                <SubscriptionRecord
-                  key={"record-" + data.id}
-                  subscription={data}
-                />
+                {data.record && <SubscriptionRecord record={data.record} />}
               </TabsContent>
               <TabsContent value="advanced">
                 <SubscriptionEditor
@@ -150,6 +159,7 @@ export function SubscriptionDetail({ id }: { id: string }) {
                     disabled={!editing && (query.isFetching || query.isError)}
                     onClick={() => setEditing(!editing)}
                   >
+                    {editing ? <X aria-hidden="true" /> : <Pencil aria-hidden="true" />}
                     {t(
                       editing
                         ? "subscriptions.cancelEdit"

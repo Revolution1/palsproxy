@@ -77,7 +77,14 @@ test("server creation continues into setup and lost responses retry the same cre
       exact: true,
     });
     await region.waitFor();
+    assert.equal(await page.getByText(en ? "Awaiting pairing" : "等待配对", { exact: true }).count(), 1);
+    assert.equal(await page.getByRole("region", { name: en ? "Needs attention" : "需要关注", exact: true }).count(), 0);
+    const guide = region.getByRole("button", { name: en ? "View setup steps" : "查看接入步骤", exact: true });
+    assert.equal(await guide.getAttribute("aria-expanded"), "false");
+    await activateWithKeyboard(guide);
     assert((await region.textContent()).includes(id));
+    await activateWithKeyboard(guide);
+    assert.equal(await guide.getAttribute("aria-expanded"), "false");
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

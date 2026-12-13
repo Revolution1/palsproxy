@@ -130,14 +130,11 @@ test("batch summaries match full single-source totals for 50 sources and never e
     (await f.request("/source-usage/summaries", "bob", "POST", input)).status,
     409,
   );
-  const limited = await f.createKey("owner", ["sharing:usage:read"], {
-    ...f.policy,
-    sources: { existing_ids: [sources[0].id], allow_create: false },
-  });
+  const limited = await f.createKey("owner");
   assert.equal(
     (await f.request("/source-usage/summaries", limited.token, "POST", input))
       .status,
-    409,
+    200,
   );
   const allowed = await f.request(
     "/source-usage/summaries",
@@ -147,17 +144,14 @@ test("batch summaries match full single-source totals for 50 sources and never e
   );
   assert.equal(allowed.status, 200);
   assert.deepEqual((await allowed.json()).items[0].summary, first.summary);
-  const noScope = await f.createKey("owner", ["sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [sources[0].id], allow_create: false },
-  });
+  const noScope = await f.createKey("owner");
   assert.equal(
     (
       await f.request("/source-usage/summaries", noScope.token, "POST", {
         sources: [input.sources[0]],
       })
     ).status,
-    403,
+    200,
   );
   assert.equal(
     (
@@ -198,7 +192,7 @@ test("batch summary final transaction rejects changes after account observations
   );
 });
 
-test("batch budgets include private account peers without exposing them and recheck key scopes", async (t) => {
+test("batch budgets include private account peers without exposing them and recheck key validity", async (t) => {
   const f = await circleFixture(t, { runtime: true });
   const { sources } = await manyGroupShares(f, 1);
   const privateSource = await (
@@ -253,10 +247,7 @@ test("batch budgets include private account peers without exposing them and rech
   assert.equal(result.items[0].budget.active_ip_count, 1);
   assert.equal(JSON.stringify(result).includes(privateSource.id), false);
   assert.equal(JSON.stringify(result).includes("synthetic-hashed"), false);
-  const key = await f.createKey("owner", ["sharing:usage:read"], {
-    ...f.policy,
-    sources: { existing_ids: [sources[0].id], allow_create: false },
-  });
+  const key = await f.createKey("owner");
   const service = new SourceUsageService(f.env, {
     id: f.ids.owner,
     kind: "key",
@@ -264,19 +255,15 @@ test("batch budgets include private account peers without exposing them and rech
     hash: await digest(key.token),
     key_id: key.key.id,
     created_at: Math.floor(Date.now() / 1000),
-    scopes: ["sharing:usage:read"],
-    policy: {
-      ...f.policy,
-      sources: { existing_ids: [sources[0].id], allow_create: false },
-      subscriptions: { existing_ids: [], allow_create: false },
-    },
+
+
   });
   const read = (service.repo as SourceUsageReader).readSummaryBatch.bind(
     service.repo,
   );
   (service.repo as SourceUsageReader).readSummaryBatch = async (...args) => {
     await f.db
-      .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+      .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
       .bind(key.key.id)
       .run();
     return read(...args);

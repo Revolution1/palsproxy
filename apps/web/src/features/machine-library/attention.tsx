@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { CircleAlert, ChevronRight } from "lucide-react";
+import { CircleAlert, ChevronRight, RefreshCw } from "lucide-react";
 import {
   nodesResponseSchema,
   machineCertificatesSchema,
@@ -49,7 +49,8 @@ export function MachineAttention({
             void certificates.refetch();
           }}
         >
-          {t("machines.refresh")}
+          <RefreshCw aria-hidden />
+          {t("machineAttention.refreshItems")}
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">
@@ -67,7 +68,7 @@ export function MachineAttention({
                       className="flex min-w-0 items-center gap-3 rounded-md py-4 hover:bg-muted focus-visible:outline-2"
                     >
                       <CircleAlert
-                        className="size-4 shrink-0 text-muted-foreground"
+                        className="size-4 shrink-0 text-warning"
                         aria-hidden
                       />
                       <span className="min-w-0 flex-1">

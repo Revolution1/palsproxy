@@ -30,17 +30,20 @@ export function validRealityClient(value: {
   reality_public_key?: string;
   reality_short_id?: string;
   client_fingerprint?: string;
+  skip_cert_verify?: boolean;
 }): boolean {
   if (value.protocol !== "vless" && value.protocol!=="trojan") return true;
   if (value.security === "reality") {
     return (
       !!value.reality_public_key &&
+      !value.skip_cert_verify &&
       (value.network === undefined || value.network === "tcp")
     );
   }
+  const ordinaryVlessTLS = value.protocol === "vless" && value.security !== "none";
   return (
     value.reality_public_key === undefined &&
     value.reality_short_id === undefined &&
-    value.client_fingerprint === undefined
+    (ordinaryVlessTLS || (value.client_fingerprint === undefined && !value.skip_cert_verify))
   );
 }

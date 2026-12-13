@@ -27,6 +27,9 @@ test("local scripts receive every supported protocol as credential-free metadata
       name: "Node",
       protocol,
       source_alias: "daily",
+      upstream_routes: [{ hostname: "ai.example", purpose: "ai" }],
+      source_purposes: [{ name: "Infra", hostname: "office.example" }],
+      blocked_hostnames: ["blocked.example"],
     }));
     await writeFile(
       context,
@@ -34,13 +37,16 @@ test("local scripts receive every supported protocol as credential-free metadata
     );
     await writeFile(
       script,
-      "export default ctx=>({sdk_version:'1',target:'clash-meta',nodes:ctx.nodes.map(n=>({ref:n.ref,name:n.protocol+':'+n.source_alias})),groups:[{id:'all',name:'All',type:'select',members:ctx.nodes.map(n=>({kind:'node',ref:n.ref}))}],rules:[{type:'MATCH',policy:{kind:'group',id:'all'}}]})",
+      "export default ctx=>({sdk_version:'1',target:'clash-meta',nodes:ctx.nodes.map(n=>({ref:n.ref,name:n.protocol+':'+n.source_alias+':'+n.upstream_routes[0].purpose+':'+n.source_purposes[0].name})),groups:[{id:'all',name:'All',type:'select',members:ctx.nodes.map(n=>({kind:'node',ref:n.ref}))}],rules:[{type:'MATCH',policy:{kind:'group',id:'all'}}]})",
     );
     const result = run(script, context);
     assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout).plan.rules[0], {
+      type: "DOMAIN", value: "blocked.example", policy: { kind: "builtin", name: "REJECT" },
+    });
     assert.deepEqual(
       JSON.parse(result.stdout).plan.nodes.map((n: { name: string }) => n.name),
-      sourceProtocolNames.map((p) => p + ":daily"),
+      sourceProtocolNames.map((p) => p + ":daily:ai:Infra"),
     );
   } finally {
     await rm(dir, { recursive: true, force: true });

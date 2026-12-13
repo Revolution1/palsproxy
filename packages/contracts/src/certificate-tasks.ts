@@ -127,15 +127,7 @@ export const certificateTaskOperations = [
     authentication: "machine",
   },
 ] as const;
-export const certificateTaskScopes = {getCertificateRenewal:"machines:read",configureCertificateRenewal:"machines:write",cancelCertificateWorkflow:"machines:write",startAutomaticCertificate:"machines:write",getCertificateWorkflow:"machines:read",resumeCertificateWorkflow:"machines:write",
-  getCertificateProgress: "machines:read",
-  getCertificateDeployment: "machines:read",
-  selectCertificateDeployment: "machines:write",
-  getLatestCertificateTask: "machines:read",
-  createCertificateTask: "machines:write",
-  getCertificateTask: "machines:read",
-  cancelCertificateTask: "machines:write",
-} as const;
+
 export const certificateTaskResponses = {getCertificateRenewal:"CertificateRenewalResponse",configureCertificateRenewal:"CertificateRenewalResponse",cancelCertificateWorkflow:"CertificateWorkflowResponse",startAutomaticCertificate:"CertificateWorkflowResponse",getCertificateWorkflow:"CertificateWorkflowResponse",resumeCertificateWorkflow:"CertificateWorkflowResponse",
   getCertificateProgress: "CertificateProgress",
   getCertificateDeployment: "CertificateDeployment",
@@ -240,7 +232,10 @@ export const certificateProgressSchema = z
   })
   .strict();
 
-export const automaticCertificateInputSchema=certificateTaskCreateSchema.extend({deploy:z.boolean().default(true)});
+export const automaticCertificateInputSchema = certificateTaskCreateSchema.extend({
+  deploy: z.boolean().default(true),
+  renew_after_install: z.boolean().default(false),
+}).refine(({ deploy, renew_after_install }) => deploy || !renew_after_install);
 export const certificateWorkflowSchema=z.object({request_id:z.uuid(),state:z.enum(['active','attention','cancel_requested','completed','cancelled','failed']),stage:z.enum(['preparing','order','dns','challenge','issuance','delivery','loading','cleanup']),revision:z.number().int().positive(),deploy:z.boolean(),deadline:z.number().int(),next_run_at:z.number().int(),attempts:z.number().int().nonnegative(),last_error:z.enum(['authorization_changed','stage_budget_exhausted','authorization_failed','execution_unavailable']).nullable(),created_at:z.number().int(),updated_at:z.number().int()}).strict();
 export const certificateWorkflowResponseSchema=z.object({workflow:certificateWorkflowSchema.nullable()}).strict();
 

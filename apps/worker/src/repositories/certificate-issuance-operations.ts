@@ -24,7 +24,6 @@ export class CertificateIssuanceOperationsRepository extends CertificateStageRep
         `SELECT i.*,o.order_url ${joins} JOIN certificate_orders o ON o.request_id=c.id JOIN certificate_issuance_operations i ON i.request_id=c.id WHERE c.id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, write)}`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0];
@@ -38,7 +37,6 @@ export class CertificateIssuanceOperationsRepository extends CertificateStageRep
         `INSERT INTO certificate_issuance_operations(request_id,state,created_at,updated_at) SELECT c.id,'prepared',unixepoch(),unixepoch() ${joins} JOIN certificate_challenge_operations h ON h.request_id=c.id WHERE c.id=? AND c.owner_id=? AND c.state='csr_ready' AND h.state='authorization_valid' AND ${live} ${machineDNSAccess(p, true)} ON CONFLICT(request_id) DO UPDATE SET request_id=excluded.request_id`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);
@@ -51,7 +49,6 @@ export class CertificateIssuanceOperationsRepository extends CertificateStageRep
         id,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);
@@ -63,7 +60,6 @@ export class CertificateIssuanceOperationsRepository extends CertificateStageRep
         `SELECT i.request_id ${joins} JOIN certificate_issuance_operations i ON i.request_id=c.id JOIN certificate_challenge_operations h ON h.request_id=c.id WHERE c.id=? AND c.owner_id=? AND c.state='csr_ready' AND i.state='submitted' AND h.state='authorization_valid' AND ${live} ${machineDNSAccess(p, true)}`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     if (!rows.at(-1)!.results.length)

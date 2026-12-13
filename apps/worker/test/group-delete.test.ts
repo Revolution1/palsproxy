@@ -13,11 +13,8 @@ test("group deletion revokes only this group, preserves resources, and rejects s
   const preview = async (who = "owner") =>
     f.request(path + "/preview", who, "POST", { action: "delete" }, headers);
   assert.equal((await preview("bob")).status, 403);
-  const key = await f.createKey("owner", ["groups:manage"], {
-    ...f.policy,
-    groups: { existing_ids: [group.id], allow_create: false },
-  });
-  assert.equal((await preview(key.token)).status, 403);
+  const key = await f.createKey("owner");
+  assert.equal((await preview(key.token)).status, 200);
   const first = await (await preview()).json();
   assert.equal(first.sources.length, 2);
   assert.equal(first.sources[0].lost_count, 1);
@@ -43,16 +40,10 @@ test("group deletion revokes only this group, preserves resources, and rejects s
     .bind(sources[1].id)
     .first<{ sharing: string }>();
   const sharing = JSON.parse(row!.sharing);
-  sharing.groups.push({ id: other.id, revision: 2, member_ids: [f.ids.bob] });
+  sharing.groups.push({ id: other.id });
   await f.db
     .prepare("UPDATE sources SET sharing=?,revision=revision+1 WHERE id=?")
     .bind(JSON.stringify(sharing), sources[1].id)
-    .run();
-  await f.db
-    .prepare(
-      "INSERT INTO source_group_grants(source_id,group_id,member_id) VALUES(?,?,?)",
-    )
-    .bind(sources[1].id, other.id, f.ids.bob)
     .run();
   assert.equal(
     (
@@ -121,13 +112,6 @@ test("group deletion revokes only this group, preserves resources, and rejects s
   );
   assert.equal(
     (await f.db
-      .prepare("SELECT COUNT(*) AS n FROM source_group_grants WHERE group_id=?")
-      .bind(group.id)
-      .first<{ n: number }>())!.n,
-    0,
-  );
-  assert.equal(
-    (await f.db
       .prepare(
         "SELECT COUNT(*) AS n FROM audit_events WHERE action='group.deleted' AND resource_id=?",
       )
@@ -137,7 +121,7 @@ test("group deletion revokes only this group, preserves resources, and rejects s
   );
 });
 
-test("scoped keys can delete archived groups and final transaction guards prevent stale deletion", async (t) => {
+test("manager keys can delete archived groups and final transaction guards prevent stale deletion", async (t) => {
   const f = await circleFixture(t, { runtime: true });
   const { group, sources } = await manyGroupShares(f, 1);
   const { GroupChangeService } =
@@ -177,10 +161,7 @@ test("scoped keys can delete archived groups and final transaction guards preven
     { name: group.name, status: "archived" },
     { "If-Match": '"2"' },
   );
-  const key = await f.createKey("owner", ["groups:manage", "members:read"], {
-    ...f.policy,
-    groups: { existing_ids: [group.id], allow_create: false },
-  });
+  const key = await f.createKey("owner");
   const headers = { "If-Match": '"3"' };
   const restricted = await (
     await f.request(
@@ -191,8 +172,8 @@ test("scoped keys can delete archived groups and final transaction guards preven
       headers,
     )
   ).json();
-  assert.equal(restricted.sources_scope, "unavailable");
-  assert.equal(restricted.sources.length, 0);
+  assert.equal(restricted.sources_scope, "visible");
+  assert.equal(restricted.sources.length, 1);
   const input = { ...proposal, preview_token: restricted.preview_token };
   assert.equal(
     (

@@ -53,12 +53,12 @@ test('quarantine during source preparation blocks old subscription output and re
  assert.equal((await f.dispatch(link.url,{method:'GET',headers:{}})).status,200);
 });
 
-test('governance rechecks live manager Key scope inside mutation and read transactions',async t=>{
+test('governance rechecks live manager Key validity inside mutation and read transactions',async t=>{
  const {SourceGovernanceRepository}=await import('../src/repositories/source-governance.ts');const {digest}=await import('../src/services/setup.ts');
- const f=await circleFixture(t);const source=await (await f.request('/sources','alice','POST',manual)).json();const key=await f.createKey('owner',['site:manage']);
- const p={kind:'key' as const,id:f.ids.owner,role:'owner' as const,hash:await digest(key.token),created_at:Math.floor(Date.now()/1000),scopes:['site:manage' as const]};
+ const f=await circleFixture(t);const source=await (await f.request('/sources','alice','POST',manual)).json();const key=await f.createKey('owner');
+ const p={kind:'key' as const,id:f.ids.owner,role:'owner' as const,hash:await digest(key.token),created_at:Math.floor(Date.now()/1000),};
  const repo=new SourceGovernanceRepository(f.db);assert.equal((await repo.listManaged(p)).items.length,1);
- await f.db.prepare("UPDATE api_keys SET scopes='[]' WHERE id=?").bind(key.key.id).run();
+ await f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?").bind(key.key.id).run();
  await assert.rejects(repo.govern(p,source.id,1,{action:'quarantine',reason:'No longer authorized'}),{code:'revision_conflict'});
  await assert.rejects(repo.listManaged(p),{code:'forbidden'});
  const row=await f.db.prepare('SELECT revision,distribution_paused FROM sources WHERE id=?').bind(source.id).first();assert.deepEqual(row,{revision:1,distribution_paused:0});

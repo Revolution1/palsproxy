@@ -9,7 +9,6 @@ export class SubscriptionHistoryRepository extends SubscriptionRepository {
   readGuards(p: Principal, id: string, revision: number) {
     return [
       ...this.principalGuard(p),
-      ...this.keyGuard(p, "subscriptions:read", id),
       ...this.subscriptionGuard(p.id, id, revision),
     ];
   }
@@ -18,13 +17,11 @@ export class SubscriptionHistoryRepository extends SubscriptionRepository {
     id: string,
     revision: number,
     checks?: SubscriptionChecks,
-    writing = false,
   ) {
     try {
       await this.db.batch([
         ...this.readGuards(p, id, revision),
         ...this.validationGuards(p, checks),
-        ...(writing ? this.keyGuard(p, "subscriptions:write", id) : []),
       ]);
     } catch (error) {
       this.rethrow(error);

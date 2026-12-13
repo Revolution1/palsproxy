@@ -153,7 +153,7 @@ test("Trojan creation uses the assigned domain, preserves its IP and hides the s
   );
 });
 
-test("site certificate authority is exact-node and retains the original limited Key grants", async (t) => {
+test("site certificate authority is exact-node and follows the original Key's current validity", async (t) => {
   const instance = crypto.randomUUID(),
     zone = "a".repeat(32);
   const f = await circleFixture(t, {
@@ -181,10 +181,7 @@ test("site certificate authority is exact-node and retains the original limited 
     .prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?")
     .bind(machine)
     .run();
-  const key = await f.createKey("alice", ["machines:read", "machines:write"], {
-    ...f.policy,
-    machines: { existing_ids: [machine], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   const kp: Principal = {
     ...p,
     kind: "key",
@@ -257,7 +254,7 @@ test("site certificate authority is exact-node and retains the original limited 
     ),
   );
   await f.db
-    .prepare("UPDATE api_keys SET scopes='[\"machines:read\"]' WHERE id=?")
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?")
     .bind(key.key.id)
     .run();
   await assert.rejects(() => certificateDNSGrant(f.env, kp, id, 1));

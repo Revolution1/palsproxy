@@ -24,7 +24,7 @@ async function until(check:()=>Promise<boolean>, timeout=45000){
  assert.fail("local integration condition timed out");
 }
 
-test("managed CLI applies sharing revocation, rotates rejoined credentials, reports traffic and stops on revocation",{timeout:420000},async(t)=>{
+test("managed CLI applies dynamic group revocation, rotates rejoined credentials, reports traffic and stops on revocation",{timeout:420000},async(t)=>{
  const f=await circleFixture(t,{runtime:true,databaseBudget:"{}"});
  const gateway=await controlFaultGateway(t,f.runtimeURL!);
  const dir=await mkdtemp(join(tmpdir(),'palsproxy-managed-'));await chmod(dir,0o700);
@@ -48,13 +48,26 @@ test("managed CLI applies sharing revocation, rotates rejoined credentials, repo
  await f.db.prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?").bind(machine).run();
  const created=await f.request('/machines/'+machine+'/nodes','alice','POST',{name:'local Trojan',settings:{protocol:'trojan',listen:'127.0.0.1',port,server:'localhost',server_port:port,server_name:'localhost',certificate_ref:'main'}},{'If-Match':'"1"'});
  assert.equal(created.status,201);const node=await created.json() as {node_id:string};
- const sharing={visibility:'circle',groups:[],excluded_member_ids:Object.entries(f.ids).filter(([name])=>!['alice','bob'].includes(name)).map(([,id])=>id)};
- async function share(value:{visibility:string;groups:never[];excluded_member_ids:string[]}){
+ const groupResponse=await f.request('/groups','owner','POST',{name:'Managed node friends'});
+ assert.equal(groupResponse.status,201);
+ const group=await groupResponse.json() as {id:string;revision:number};
+ let groupRevision=group.revision;
+ const sharing={visibility:'groups',groups:[{ id: group.id }],excluded_member_ids:[]};
+ async function share(value:{visibility:string;groups:{id:string}[];excluded_member_ids:string[]}){
   const current=await(await f.request('/sources/'+machine,'alice')).json() as {name:string;record:unknown;revision:number};
   const response=await f.request('/sources/'+machine,'alice','PATCH',{name:current.name,record:current.record,status:'active',sharing:value},{'If-Match':'"'+current.revision+'"'});
   assert.equal(response.status,200);
  }
  await share(sharing);
+ assert.equal((await f.request('/sources/'+machine,'bob')).status,404);
+ async function members(memberIds:string[]){
+  const response=await f.request('/groups/'+group.id+'/members','owner','PUT',{member_ids:memberIds},{'If-Match':'"'+groupRevision+'"'});
+  assert.equal(response.status,200);
+  groupRevision++;
+ }
+ // Future group members gain the existing share without another owner approval.
+ await members([f.ids.bob]);
+ assert.equal((await f.request('/sources/'+machine,'bob')).status,200);
  await f.db.prepare('INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)').bind(crypto.randomUUID(),machine,await digest(token)).run();
  const applied=async(revision:number,state="running")=>{
   const row=await f.db.prepare("SELECT json_extract(heartbeat,'$.applied_revision') AS revision,json_extract(heartbeat,'$.core_state') AS state FROM machine_runtime WHERE id=?").bind(machine).first<{revision:number;state:string}>();
@@ -104,7 +117,7 @@ test("managed CLI applies sharing revocation, rotates rejoined credentials, repo
  },10000);
  await new Promise<void>((resolve,reject)=>{const socket=connect({host:'127.0.0.1',port,servername:'localhost',ca});socket.setTimeout(2000,()=>socket.destroy(new Error('TLS observation timeout')));socket.once('error',reject);socket.once('secureConnect',()=>{try{assert.equal(createHash('sha256').update(socket.getPeerCertificate().raw).digest('hex'),expectedFingerprint);resolve();}catch(error){reject(error);}finally{socket.destroy();}});});
  for(const who of ['alice','bob']){
-  const response=await f.request('/subscriptions',who,'POST',{name:'Live managed',target:'clash-meta',inputs:[{source_id:machine,required:true,selector:{mode:'all'}}]});
+  const response=await f.request('/subscriptions',who,'POST',{name:'Live managed',inputs:[{source_id:machine,required:true,selector:{mode:'all'}}]});
   assert.equal(response.status,201);const subscription=await response.json() as {id:string};
   const link=await(await f.request('/subscriptions/'+subscription.id+'/link',who)).json() as {url:string};
   paths[who]=new URL(link.url).pathname.replace('/api/v1','');
@@ -126,15 +139,16 @@ test("managed CLI applies sharing revocation, rotates rejoined credentials, repo
   const totals=await f.db.prepare('SELECT d.member_id,CAST(SUM(CAST(d.upload_bytes AS INTEGER)) AS TEXT) AS upload,CAST(SUM(CAST(d.download_bytes AS INTEGER)) AS TEXT) AS download FROM node_usage_delta_observations d JOIN node_usage_batches b ON b.machine_id=d.machine_id AND b.batch_id=d.batch_id WHERE b.node_id=? GROUP BY d.member_id').bind(node.node_id).all<{member_id:string;upload:string;download:string}>();
   return totals.results.length===2&&totals.results.every(row=>BigInt(row.upload)>=BigInt(row.member_id===f.ids.alice?4096:(client?24576:8192))&&BigInt(row.download)>=BigInt(row.member_id===f.ids.alice?4096:8192));
  });
- // Public source edits only; the running Agent performs normal synchronization.
- await share({visibility:'private',groups:[],excluded_member_ids:[]});
+ // Public group edits only; the running Agent performs normal synchronization.
+ await members([]);
+ assert.equal((await f.request('/sources/'+machine,'bob')).status,404);
  assert.equal((await f.request(paths.bob,'unknown')).status,409);
  await until(()=>applied(3),45000);
  await assert.rejects(transfer(bobPassword,Buffer.from('removed member')));
  if(client)await assert.rejects(client.transfer(echoPort,Buffer.from('revoked native client')));
  const retainedPayload=Buffer.from('retained member still works');
  assert.deepEqual(await transfer(alicePassword,retainedPayload),retainedPayload);
- await share(sharing);
+ await members([f.ids.bob]);
  await until(()=>applied(4),45000);
  const newBobPassword=await download('bob');
  assert.notEqual(newBobPassword,bobPassword);

@@ -2,6 +2,7 @@ import { SubscriptionConfigurationService } from "../../src/services/subscriptio
 import { CredentialService } from "../../src/services/credentials.ts";
 import { keyCreateSchema } from "@palsproxy/contracts";
 import { readFile } from "node:fs/promises";
+import { SubscriptionOutput } from "../../src/services/subscription-output.ts";
 import { RecipeService } from "../../src/services/recipes.ts";
 import { SubscriptionDownload } from "../../src/services/subscription-download.ts";
 import { recipeBundleSchema } from "@palsproxy/contracts";
@@ -186,13 +187,8 @@ export async function subscriptionConfigurationContract(
   const credentials = new CredentialService(env, alice),
     ki = keyCreateSchema.parse({
       name: "Exporter",
-      scopes: ["subscriptions:links"],
-      resource_policy: {
-        subscriptions: { existing_ids: [sub.id], allow_create: false },
-        sources: { existing_ids: [], allow_create: false },
-        groups: { existing_ids: [], allow_create: false },
-        members: { existing_ids: [] },
-      },
+
+
       expires_in_days: 1,
     });
   const key = await credentials.createKey(ki, "configuration-export-key"),
@@ -201,11 +197,31 @@ export async function subscriptionConfigurationContract(
       kind: "key",
       key_id: key.key.id,
       hash: await digest(key.token),
-      scopes: ki.scopes,
-      policy: ki.resource_policy,
+
+
     },
     keyed = new SubscriptionConfigurationService(env, kp);
-  await assert.rejects(keyed.preview(sub.id));
+  const keyPreview = await keyed.preview(sub.id);
+  assert("yaml" in keyPreview);
+  assert.equal(keyPreview.yaml, preview.yaml);
+  assert.equal(keyPreview.distribution_checked, false);
+  assert.equal(await usageCount(), 0);
+
+  // Withdraw the actual share after input preparation, before exposing any cached result.
+  const prepare = SubscriptionOutput.prototype.prepare;
+  const pending = t.mock.method(SubscriptionOutput.prototype, "prepare",
+    async function (this: SubscriptionOutput, ...args: Parameters<typeof prepare>) {
+      const result = await prepare.apply(this, args);
+      await share("private");
+      return result;
+    }, { times: 1 });
+  try {
+    await assert.rejects(keyed.preview(sub.id), { code: "revision_conflict" });
+    assert.equal(pending.mock.callCount(), 1);
+  } finally {
+    pending.mock.restore();
+  }
+  await share("circle");
   const full = await keyed.full(sub.id, "192.0.2.1");
   assert("yaml" in full);
   assert.equal(full.redacted, false);
@@ -222,6 +238,7 @@ export async function subscriptionConfigurationContract(
   };
   await assert.rejects(keyed.full(sub.id, "192.0.2.1"));
   assert.equal(await usageCount(), 1);
+  await assert.rejects(keyed.preview(sub.id));
   SubscriptionDownload.prototype.generate = original;
   await share("private");
   await assert.rejects(config.preview(sub.id));

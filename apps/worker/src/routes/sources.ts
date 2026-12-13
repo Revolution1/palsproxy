@@ -1,7 +1,7 @@
 import { withDatabaseBudget } from "../database/budget.ts";
 import { nodeMetadataSchema } from "@palsproxy/contracts";
 import { SourceNodeMetadataService } from "../services/source-node-metadata.ts";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
   sourceUpstreamSchema,
@@ -20,12 +20,25 @@ import {
 } from "@palsproxy/contracts";
 import type { AppEnv } from "../types.ts";
 import { SourceService } from "../services/sources.ts";
+import { SourceReader } from "../services/source-reader.ts";
 import { SourceLifecycleService } from "../services/source-lifecycle.ts";
 import { SourceNodeService } from "../services/source-nodes.ts";
 import { SourceHistoryService } from "../services/source-history.ts";
 import { AppError } from "../services/errors.ts";
 import { businessPrincipal } from "./business.ts";
 import { body, revision, id, cursor } from "./input.ts";
+// Start the persisted import on this request. The scheduler recovers an interrupted job.
+function startSourceSync(c: Context<AppEnv>, jobId: string) {
+  // Direct app.request callers have no Worker execution context.
+  let ctx;
+  try {
+    ctx = c.executionCtx;
+  } catch {
+    return;
+  }
+  ctx.waitUntil(withDatabaseBudget(c.env, "ordinary", env => SourceService.runSyncJob(env, jobId)).catch(() => {}));
+}
+
 export const sourceRoutes = new Hono<AppEnv>();
 for (const path of ["/sources", "/sources/*"])
   sourceRoutes.use(
@@ -38,7 +51,7 @@ for (const path of ["/sources", "/sources/*"])
     }),
   );
 sourceRoutes.get("/sources", async (c) => {
-  const caller = await businessPrincipal(c, "sources:read");
+  const caller = await businessPrincipal(c, "authenticated");
   const { cursor: _cursor, ...filters } = c.req.query();
   const parsed = sourceListFiltersSchema.safeParse(filters);
   if (!parsed.success)
@@ -50,31 +63,32 @@ sourceRoutes.get("/sources", async (c) => {
       validationIssues(parsed.error.issues),
     );
   return c.json(
-    await new SourceService(c.env, caller).list(
+    await new SourceReader(c.env, caller).list(
       cursor(c),
       parsed.data.owner_id,
       parsed.data,
+      "member_catalog",
     ),
   );
 });
 sourceRoutes.get("/sources/:id", async (c) =>
   c.json(
-    await new SourceService(
+    await new SourceReader(
       c.env,
-      await businessPrincipal(c, "sources:read"),
-    ).get(id(c)),
+      await businessPrincipal(c, "authenticated"),
+    ).get(id(c), "member_catalog"),
   ),
 );
 sourceRoutes.get("/sources/:id/impact", async (c) =>
   c.json(
     await new SourceLifecycleService(
       c.env,
-      await businessPrincipal(c, "sources:read"),
+      await businessPrincipal(c, "authenticated"),
     ).impact(id(c)),
   ),
 );
 sourceRoutes.put("/sources/:id/lifecycle", async (c) => {
-  const p = await businessPrincipal(c, "sources:write"),
+  const p = await businessPrincipal(c, "authenticated"),
     input = await body(c, sourceLifecycleInputSchema);
   await new SourceLifecycleService(c.env, p).update(
     id(c),
@@ -87,30 +101,19 @@ sourceRoutes.put("/sources/:id/lifecycle", async (c) => {
 sourceRoutes.post("/sources", async (c) => {
   const s = new SourceService(
     c.env,
-    await businessPrincipal(c, "sources:write"),
+    await businessPrincipal(c, "authenticated"),
   );
   const source = await s.create(
     await body(c, sourceCreateSchema),
     c.req.header("Idempotency-Key"),
   );
-  if (source.remote?.sync?.state === "queued") {
-    const syncId = source.remote.sync.id;
-    // In Workers, this runs after the saved response. Persisted jobs survive interruption.
-    // app.request unit tests have no execution context; the scheduler can also drain them.
-    try {
-      c.executionCtx.waitUntil(
-        withDatabaseBudget(c.env,"ordinary",env=>SourceService.runSyncJob(env, syncId)).catch(() => {}),
-      );
-    } catch {
-      /* No execution context outside Workers. */
-    }
-  }
+  if (source.remote?.sync?.state === "queued") startSourceSync(c, source.remote.sync.id);
   return c.json(source, 201);
 });
 sourceRoutes.patch("/sources/:id", async (c) => {
   const s = new SourceService(
     c.env,
-    await businessPrincipal(c, "sources:write"),
+    await businessPrincipal(c, "authenticated"),
   );
   await s.update(id(c), revision(c), await body(c, sourceEditSchema));
   return c.json({ ok: true });
@@ -118,7 +121,7 @@ sourceRoutes.patch("/sources/:id", async (c) => {
 sourceRoutes.put("/sources/:id/nodes", async (c) => {
   const s = new SourceService(
     c.env,
-    await businessPrincipal(c, "sources:write"),
+    await businessPrincipal(c, "authenticated"),
   );
   await s.replace(id(c), revision(c), (await body(c, nodesInputSchema)).nodes);
   return c.json({ ok: true });
@@ -127,7 +130,7 @@ sourceRoutes.get("/sources/:id/nodes/:nodeId", async (c) =>
   c.json(
     await new SourceNodeService(
       c.env,
-      await businessPrincipal(c, "sources:read"),
+      await businessPrincipal(c, "authenticated"),
     ).getNode(id(c), id(c, "nodeId")),
   ),
 );
@@ -135,7 +138,7 @@ sourceRoutes.get("/sources/:id/history", async (c) =>
   c.json(
     await new SourceHistoryService(
       c.env,
-      await businessPrincipal(c, "sources:read"),
+      await businessPrincipal(c, "authenticated"),
     ).history(id(c), c.req.query("cursor")),
   ),
 );
@@ -143,14 +146,14 @@ sourceRoutes.get("/sources/:id/nodes/:nodeId/impact", async (c) =>
   c.json(
     await new SourceNodeService(
       c.env,
-      await businessPrincipal(c, "sources:read"),
+      await businessPrincipal(c, "authenticated"),
     ).nodeImpact(id(c), id(c, "nodeId")),
   ),
 );
 sourceRoutes.post("/sources/:id/nodes", async (c) => {
   const service = new SourceNodeService(
       c.env,
-      await businessPrincipal(c, "sources:write"),
+      await businessPrincipal(c, "authenticated"),
     ),
     input = await body(c, sourceNodeCreateSchema);
   return c.json(
@@ -166,7 +169,7 @@ sourceRoutes.post("/sources/:id/nodes", async (c) => {
 sourceRoutes.put("/sources/:id/nodes/:nodeId", async (c) => {
   const service = new SourceNodeService(
       c.env,
-      await businessPrincipal(c, "sources:write"),
+      await businessPrincipal(c, "authenticated"),
     ),
     input = await body(c, sourceNodeUpdateSchema);
   return c.json(
@@ -182,7 +185,7 @@ sourceRoutes.put("/sources/:id/nodes/:nodeId", async (c) => {
 sourceRoutes.delete("/sources/:id/nodes/:nodeId", async (c) => {
   const service = new SourceNodeService(
       c.env,
-      await businessPrincipal(c, "sources:write"),
+      await businessPrincipal(c, "authenticated"),
     ),
     input = await body(c, sourceNodeDeleteSchema);
   await service.deleteNode(
@@ -196,7 +199,7 @@ sourceRoutes.delete("/sources/:id/nodes/:nodeId", async (c) => {
 sourceRoutes.put("/sources/:id/record", async (c) => {
   const s = new SourceService(
     c.env,
-    await businessPrincipal(c, "sources:write"),
+    await businessPrincipal(c, "authenticated"),
   );
   await s.record(id(c), revision(c), await body(c, sourceRecordSchema));
   return c.json({ ok: true });
@@ -205,40 +208,41 @@ sourceRoutes.put("/sources/:id/record", async (c) => {
 sourceRoutes.put("/sources/:id/import-settings", async (c) => {
   const s = new SourceService(
     c.env,
-    await businessPrincipal(c, "sources:write"),
+    await businessPrincipal(c, "authenticated"),
   );
-  await s.importSettings(
+  const jobId = await s.importSettings(
     id(c),
     revision(c),
     await body(c, sourceImportSettingsSchema),
   );
+  if (jobId) startSourceSync(c, jobId);
   return c.json({ ok: true });
 });
 sourceRoutes.post("/sources/:id/refresh", async (c) => {
   const s = new SourceService(
     c.env,
-    await businessPrincipal(c, "sources:write"),
+    await businessPrincipal(c, "authenticated"),
   );
   await body(c, z.object({}).strict());
-  await s.refresh(id(c), revision(c));
-  return c.json({ ok: true });
+  const completed = await s.refresh(id(c), revision(c));
+  return c.json({ ok: true }, completed ? 200 : 202);
 });
 sourceRoutes.put("/sources/:id/upstream", async (c) => {
   const s = new SourceService(
     c.env,
-    await businessPrincipal(c, "sources:write"),
+    await businessPrincipal(c, "authenticated"),
   );
   const input = await body(c, sourceUpstreamSchema);
-  await s.refresh(
+  const completed = await s.refresh(
     id(c),
     revision(c),
     input.url,
     input.upstream_headers,
   );
-  return c.json({ ok: true });
+  return c.json({ ok: true }, completed ? 200 : 202);
 });
 
 sourceRoutes.put("/sources/:id/nodes/:nodeId/metadata", async (c) => {
-  const service = new SourceNodeMetadataService(c.env, await businessPrincipal(c, "sources:write"));
+  const service = new SourceNodeMetadataService(c.env, await businessPrincipal(c, "authenticated"));
   return c.json(await service.update(id(c), id(c, "nodeId"), revision(c), await body(c, nodeMetadataSchema), c.req.header("Idempotency-Key")));
 });

@@ -6,12 +6,10 @@ export class SubscriptionFailureRepository extends SubscriptionRepository {
   private guards(
     p: Principal,
     id: string,
-    scope: "subscriptions:read" | "subscriptions:write",
   ) {
     const guard = crypto.randomUUID();
     return [
       ...this.principalGuard(p),
-      ...this.keyGuard(p, scope, id),
       this.statement(
         "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM subscriptions WHERE id=? AND owner_id=?) THEN 1 ELSE 0 END",
         guard,
@@ -28,7 +26,7 @@ export class SubscriptionFailureRepository extends SubscriptionRepository {
     code: string,
   ) {
     await this.db.batch([
-      ...this.guards(p, id, "subscriptions:write"),
+      ...this.guards(p, id),
       this.statement(
         "INSERT INTO audit_events(id,actor_id,action,resource_id,created_at,error_code,request_id) VALUES(?,?,?,?,?,?,?)",
         crypto.randomUUID(),
@@ -44,7 +42,7 @@ export class SubscriptionFailureRepository extends SubscriptionRepository {
   async list(p: Principal, id: string, cursor: string) {
     try {
       const result = await this.db.batch([
-        ...this.guards(p, id, "subscriptions:read"),
+        ...this.guards(p, id),
         this.statement(
           `SELECT id,actor_id,action,created_at,error_code FROM audit_events WHERE resource_id=? AND actor_id=? AND action IN ('subscription.update_failed','subscription.restore_failed') AND (?='' OR (created_at,id)<(SELECT created_at,id FROM audit_events WHERE id=? AND resource_id=? AND actor_id=?)) ORDER BY created_at DESC,id DESC LIMIT 51`,
           id,

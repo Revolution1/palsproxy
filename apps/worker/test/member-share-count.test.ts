@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
 
-test("member share counts match visible shared sources including self, exclusions, groups and key limits", async (t) => {
+test("member share counts match visible shared sources across sessions and Keys, including self, exclusions and groups", async (t) => {
   const f = await circleFixture(t);
   const group = await (
     await f.request("/groups", "owner", "POST", { name: "Travel" })
@@ -14,6 +14,7 @@ test("member share counts match visible shared sources including self, exclusion
     { member_ids: [f.ids.alice] },
     { "If-Match": '"1"' },
   );
+  const directoryKey = await f.createKey("alice");
   const sources = [];
   for (const sharing of [
     { visibility: "circle", groups: [], excluded_member_ids: [] },
@@ -21,7 +22,7 @@ test("member share counts match visible shared sources including self, exclusion
     { visibility: "circle", groups: [], excluded_member_ids: [f.ids.alice] },
     {
       visibility: "groups",
-      groups: [{ id: group.id, revision: 2, member_ids: [f.ids.alice] }],
+      groups: [{ id: group.id }],
       excluded_member_ids: [],
     },
   ]) {
@@ -74,19 +75,13 @@ test("member share counts match visible shared sources including self, exclusion
     assert.equal(member.visible_share_count, expected);
     assert.equal((await list.json()).items.length, expected);
   }
-  const directoryOnly = await f.createKey("alice", ["members:read"]);
-  const missing = await counts("", directoryOnly.token);
-  assert.equal(missing.member.visible_share_count, null);
-  assert.equal(missing.list.status, 403);
-  const scoped = await f.createKey("alice", ["members:read", "sources:read"], {
-    ...f.policy,
-    sources: { existing_ids: [sources[0].id], allow_create: false },
-  });
-  const limited = await counts("", scoped.token);
-  assert.equal(limited.member.visible_share_count, 1);
-  assert.equal((await limited.list.json()).items.length, 1);
-  const none = await f.createKey("alice", ["members:read", "sources:read"]);
-  assert.equal((await counts("", none.token)).member.visible_share_count, 0);
+  const legacyScoped = await f.createKey("alice");
+  for (const key of [directoryKey, legacyScoped]) {
+    const { member, list } = await counts("", key.token);
+    assert.equal(member.visible_share_count, 2);
+    assert.equal(list.status, 200);
+    assert.equal((await list.json()).items.length, 2);
+  }
   // A paused distribution remains discoverable; visibility does not imply downloadable.
   await f.db
     .prepare("UPDATE sources SET distribution_paused=1 WHERE id=?")
@@ -100,9 +95,11 @@ test("member share counts match visible shared sources including self, exclusion
     { member_ids: [] },
     { "If-Match": '"2"' },
   );
-  const removed = await counts("alice");
-  assert.equal(removed.member.visible_share_count, 1);
-  assert.equal((await removed.list.json()).items.length, 1);
+  for (const who of ["alice", directoryKey.token]) {
+    const removed = await counts(who);
+    assert.equal(removed.member.visible_share_count, 1);
+    assert.equal((await removed.list.json()).items.length, 1);
+  }
   await f.db
     .prepare("UPDATE sources SET status='archived' WHERE id=?")
     .bind(sources[0].id)

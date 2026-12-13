@@ -48,6 +48,9 @@ test("existing background DO executes the same isolated script and produces the 
     (await (await f.request(path, "alice")).json()).status,
     "pending",
   );
+  // Simulate a durable manual request whose immediate dispatch was interrupted.
+  await f.db.prepare("INSERT INTO subscription_generation_state(requested_at,requested_revision,subscription_id) VALUES(?,1,?) ON CONFLICT(subscription_id) DO UPDATE SET requested_at=excluded.requested_at,requested_revision=1")
+    .bind(new Date().toISOString(), sub.id).run();
   await scheduled(
     { cron: backgroundCrons.subscriptions, scheduledTime: 0 } as any,
     f.env,

@@ -82,14 +82,14 @@ test("restore confirmation cancels safely, rejects stale previews and recovers a
     await activateWithKeyboard(open);
     await activateWithKeyboard(confirmation
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Restore this configuration" : "恢复这份配置",
         exact: true,
       }));
     await confirmation.getByRole("alert").waitFor();
     assert.equal(
       await confirmation
         .getByRole("button", {
-          name: en ? "Confirm action" : "确认操作",
+          name: en ? "Restore this configuration" : "恢复这份配置",
           exact: true,
         })
         .isDisabled(),
@@ -129,7 +129,7 @@ test("restore confirmation cancels safely, rejects stale previews and recovers a
     });
     await activateWithKeyboard(confirmation
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Restore this configuration" : "恢复这份配置",
         exact: true,
       }));
     await confirmation
@@ -147,7 +147,7 @@ test("restore confirmation cancels safely, rejects stale previews and recovers a
 
     await activateWithKeyboard(confirmation
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Check restore result" : "核对恢复结果",
         exact: true,
       }));
     await confirmation.waitFor({ state: "hidden" });

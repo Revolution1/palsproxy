@@ -154,6 +154,23 @@ test("source detail tabs and manual node editing preserve secrets, show referenc
       .getByRole("tab", { name: en ? "Overview" : "概览", exact: true })
       .waitFor();
     assert.equal(await page.getByRole("tab").count(), 5);
+    await page.getByRole("button", { name: en ? "Edit name and purposes" : "编辑名称和用途" }).click();
+    await page.getByRole("button", { name: en ? "Add purpose rule" : "添加用途规则" }).click();
+    await page.getByLabel(en ? "Purpose name" : "用途名称", { exact: true }).fill("Altlayer Infra");
+    await page.getByLabel(en ? "Destination" : "分流目标", { exact: true }).fill(".corp.example");
+    await page.getByRole("button", { name: en ? "Add purpose rule" : "添加用途规则" }).click();
+    await page.getByLabel(en ? "Purpose name" : "用途名称", { exact: true }).nth(1).fill("Lab");
+    await page.getByLabel(en ? "Destination" : "分流目标", { exact: true }).nth(1).fill("10.8.0.0/16");
+    await page.getByRole("button", { name: en ? "Save" : "保存", exact: true }).click();
+    await page.getByText("10.8.0.0/16", { exact: true }).waitFor();
+    await page.getByText(".corp.example", { exact: true }).waitFor();
+    await page.reload();
+    await page.getByText("Altlayer Infra", { exact: true }).waitFor();
+    assert.equal(await page.getByText(en ? "All nodes in this source" : "本来源全部节点", { exact: true }).count(), 2);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({ path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, "source-purpose-" + lang + ".png") });
+
     assert.equal(await page.getByText(en ? /^Source account allowance:/ : /^来源账户额度/).count(), 0);
     await page
       .getByRole("tab", { name: en ? "Nodes" : "节点", exact: true })
@@ -227,7 +244,7 @@ test("source detail tabs and manual node editing preserve secrets, show referenc
       .getByRole("button", { name: en ? "Cancel" : "取消", exact: true })
       .click();
     assert.equal(writes.length, 0);
-    assert.equal((await current()).revision, 1);
+    assert.equal((await current()).revision, source.revision + 1);
     await editor
       .getByRole("button", { name: en ? "Cancel" : "取消", exact: true })
       .click();
@@ -263,7 +280,7 @@ test("source detail tabs and manual node editing preserve secrets, show referenc
       });
     await review
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Save node" : "保存节点",
         exact: true,
       })
       .click();
@@ -310,7 +327,7 @@ test("source detail tabs and manual node editing preserve secrets, show referenc
       .waitFor();
     await review
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Save node" : "保存节点",
         exact: true,
       })
       .click();
@@ -353,7 +370,7 @@ test("source detail tabs and manual node editing preserve secrets, show referenc
       .waitFor();
     await review
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Delete node" : "删除节点",
         exact: true,
       })
       .click();

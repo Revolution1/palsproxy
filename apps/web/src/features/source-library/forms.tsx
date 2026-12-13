@@ -4,7 +4,7 @@ import {
   CollapsibleTrigger,
   CollapsibleContent,
 } from "../../components/ui/collapsible";
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   groupsResponseSchema,
@@ -26,7 +26,7 @@ export const blankNode = (): ManualNode => ({
   password: "",
   udp: true,
 });
-export const blankEdit = (): Required<SourceEdit> => ({
+export const blankEdit = (): Required<Omit<SourceEdit, "purposes">> => ({
   name: "",
   status: "active",
   sharing: { visibility: "private", groups: [], excluded_member_ids: [] },
@@ -38,19 +38,23 @@ export const blankEdit = (): Required<SourceEdit> => ({
   },
 });
 export function SharingFields({
+  icon,
   sharing,
   onChange,
   disabled,
 }: {
+  icon?: ReactNode;
   sharing: SourceEdit["sharing"];
   onChange: (value: SourceEdit["sharing"]) => void;
   disabled: boolean;
 }) {
   const { t } = useTranslation();
+  const id = useId();
   return (
-    <div className="grid gap-3">
-      <Label>{t("sources.visibility")}</Label>
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{icon}{t("sources.visibility")}</Label>
       <SelectField
+        id={id}
         aria-label={t("sources.visibility")}
         value={sharing.visibility}
         disabled={disabled}
@@ -69,7 +73,7 @@ export function SharingFields({
         ))}
       </SelectField>
       {sharing.visibility === "groups" && (
-        <GroupApprovals
+        <GroupSelection
           sharing={sharing}
           change={onChange}
           disabled={disabled}
@@ -81,7 +85,7 @@ export function SharingFields({
     </div>
   );
 }
-function GroupApprovals({
+function GroupSelection({
   sharing,
   change,
   disabled,
@@ -92,117 +96,41 @@ function GroupApprovals({
 }) {
   const { t } = useTranslation(),
     [cursor, setCursor] = useState(""),
-    query = useCircleQuery("/groups", groupsResponseSchema, cursor),
-    members = useCircleQuery("/members", membersResponseSchema);
+    query = useCircleQuery("/groups", groupsResponseSchema, cursor);
+  const remove = (id: string) =>
+    change({ ...sharing, groups: sharing.groups.filter((group) => group.id !== id) });
   return (
-    <div className="rounded-lg border p-3">
-      <p className="hint">{t("sources.approvalHint")}</p>
-      {sharing.groups.map((g) => (
-        <div key={g.id} className="flex flex-wrap items-center gap-2 mb-2">
-          <span className="text-sm break-all">
-            {query.data?.items.find((current) => current.id === g.id)?.name ??
-              g.id}{" "}
-            · {t("sources.savedApprovalCount", { count: g.member_ids.length })}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            disabled={disabled}
-            onClick={() =>
-              change({
-                ...sharing,
-                groups: sharing.groups.filter((current) => current.id !== g.id),
-              })
-            }
-          >
+    <div className="grid gap-3 rounded-lg border p-3">
+      <p className="text-sm text-muted-foreground">{t("sources.dynamicGroupsHint")}</p>
+      {sharing.groups.filter((group) => !query.data?.items.some((item) => item.id === group.id && item.status === "active")).map((group) => (
+        <div key={group.id} className="flex flex-wrap items-center justify-between gap-2">
+          <span className="break-all text-sm">{group.id}</span>
+          <Button type="button" variant="ghost" disabled={disabled} onClick={() => remove(group.id)}>
             {t("sources.removeGroup")}
           </Button>
         </div>
       ))}
       <QueryView query={query}>
-        <div className="grid gap-3">
-          {query.data?.items
-            .filter((g) => g.status === "active")
-            .map((g) => {
-              const selected = sharing.groups.find((a) => a.id === g.id),
-                approve = () =>
+        {query.data?.items.filter((group) => group.status === "active").map((group) => {
+          const selected = sharing.groups.some((item) => item.id === group.id);
+          return (
+            <Label key={group.id} className="flex min-h-11 gap-2">
+              <CheckField
+                disabled={disabled || (!selected && sharing.groups.length >= 20)}
+                checked={selected}
+                onChange={(event) => {
+                  if (!event.target.checked) return remove(group.id);
                   change({
                     ...sharing,
-                    groups: [
-                      ...sharing.groups.filter((a) => a.id !== g.id),
-                      {
-                        id: g.id,
-                        revision: g.revision,
-                        member_ids: g.member_ids,
-                      },
-                    ],
+                    groups: [...sharing.groups, { id: group.id }],
                   });
-              return (
-                <div key={g.id}>
-                  <label className="flex gap-2 items-center">
-                    <CheckField
-                      disabled={
-                        disabled ||
-                        !g.member_ids.length ||
-                        (!selected && sharing.groups.length >= 20)
-                      }
-                      checked={!!selected}
-                      onChange={(e) =>
-                        e.target.checked
-                          ? approve()
-                          : change({
-                              ...sharing,
-                              groups: sharing.groups.filter(
-                                (a) => a.id !== g.id,
-                              ),
-                            })
-                      }
-                    />
-                    {g.name} ({g.member_ids.length})
-                  </label>
-                  <p className="hint break-words">
-                    {g.member_ids
-                      .map(
-                        (id) =>
-                          members.data?.items.find((m) => m.id === id)
-                            ?.display_name ?? id,
-                      )
-                      .join(" · ")}
-                  </p>
-                  {selected && (
-                    <p className="hint" role="status">
-                      {t("sources.currentApprovalCount", {
-                        count: g.member_ids.filter((id) =>
-                          selected.member_ids.includes(id),
-                        ).length,
-                      })}
-                      {" · "}
-                      {t("sources.pendingApprovalCount", {
-                        count: g.member_ids.filter(
-                          (id) => !selected.member_ids.includes(id),
-                        ).length,
-                      })}
-                    </p>
-                  )}
-                  {selected && selected.revision !== g.revision && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={disabled || !g.member_ids.length}
-                      onClick={approve}
-                    >
-                      {t("sources.approveCurrent")}
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-        </div>
-        <Pager
-          cursor={cursor}
-          next={query.data?.next_cursor}
-          onChange={setCursor}
-        />
+                }}
+              />
+              <span>{group.name} ({group.member_ids.length})</span>
+            </Label>
+          );
+        })}
+        <Pager cursor={cursor} next={query.data?.next_cursor} onChange={setCursor} />
       </QueryView>
     </div>
   );

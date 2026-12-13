@@ -18,20 +18,19 @@ export function SubscriptionChangeSummary({
 }) {
   const { t } = useTranslation();
   const changes = subscriptionChanges(saved, draft);
-  const changed =
+  const inputsChanged =
     changes.added.length + changes.removed.length + changes.changed.length >
-      0 ||
-    changes.name ||
-    changes.target ||
-    changes.template ||
-    changes.parameters ||
-    changes.order;
+      0 || changes.order;
+  const changed =
+    inputsChanged || changes.name || changes.template || changes.parameters;
   return (
     <section
       aria-label={title ?? t("subscriptionChanges.title")}
       className="grid gap-3 rounded-lg border border-border bg-muted/30 p-4"
     >
-      <h3 className="font-semibold">{title ?? t("subscriptionChanges.title")}</h3>
+      <h3 className="font-semibold">
+        {title ?? t("subscriptionChanges.title")}
+      </h3>
       {changed ? (
         <ul className="list-disc pl-5 space-y-1 text-sm">
           {changes.added.length > 0 && (
@@ -57,7 +56,6 @@ export function SubscriptionChangeSummary({
           {changes.name && (
             <li>{t("subscriptionChanges.name", { name: draft.name })}</li>
           )}
-          {changes.target && <li>{t("subscriptionChanges.target")}</li>}
           {changes.parameters && <li>{t("subscriptionChanges.parameters")}</li>}
           {changes.template && <li>{t("subscriptionChanges.template")}</li>}
         </ul>
@@ -67,7 +65,7 @@ export function SubscriptionChangeSummary({
       <p className="text-sm text-muted-foreground">
         {hint ?? t("subscriptionChanges.hint")}
       </p>
-      {includeNodeChanges && (
+      {includeNodeChanges && inputsChanged && (
         <SubscriptionNodeChanges saved={saved.inputs} draft={draft.inputs} />
       )}
     </section>

@@ -1,3 +1,4 @@
+import { Copy } from "lucide-react";
 import { useState } from "react";
 import { AssetCode } from "./asset-code";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -90,7 +91,7 @@ export function BuiltinRecipeDetail() {
       action={
         data && (
           <Button onClick={() => setCopying(true)}>
-            {t("assetSharing.copy")}
+            <Copy aria-hidden="true" /> {t("assetSharing.copy")}
           </Button>
         )
       }

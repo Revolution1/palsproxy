@@ -19,16 +19,14 @@ export class SourceUsageService {
     this.repo = sourceUsageStore(env);
   }
   async summaries(input: SourceUsageBatchInput) {
-    if (this.p.kind === "key" && !this.p.scopes?.includes("sharing:usage:read"))
-      throw new AppError("forbidden", 403, "密钥没有查看使用情况的权限。");
+
     return this.repo.summaries(
       this.p,
       sourceUsageBatchInputSchema.parse(input).sources,
     );
   }
   async list(sourceId: string, cursor = "") {
-    if (this.p.kind === "key" && !this.p.scopes?.includes("sharing:usage:read"))
-      throw new AppError("forbidden", 403, "密钥没有查看使用情况的权限。");
+
     if (
       !z.uuid().safeParse(sourceId).success ||
       (cursor && !z.uuid().safeParse(cursor).success)

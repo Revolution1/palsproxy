@@ -9,6 +9,7 @@ import { InvitationEntry } from "./invitation-entry";
 import { Workspace } from "../circle/workspace";
 import { Skeleton } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
+import { ApiError } from "../../lib/api";
 import { errorKey } from "../../i18n";
 export function AuthScreen() {
   const { t } = useTranslation(),
@@ -33,6 +34,27 @@ export function AuthScreen() {
         window.location.pathname + window.location.search,
       );
   }, [fragment]);
+  const denied = session.error instanceof ApiError &&
+    (session.error.status === 401 || session.error.status === 403);
+  const sessionCurrent = session.data?.session &&
+    session.data.session.expires_at > Date.now() / 1000;
+
+  if (sessionCurrent && session.data?.session && !denied) {
+    return (
+      <>
+        {(session.isError || methods.isError) && (
+          <div role="status" className="border-b bg-muted px-4 py-2 text-sm text-muted-foreground">
+            {t(errorKey(session.error ?? methods.error))}
+          </div>
+        )}
+        <Workspace
+          key={session.data.session.member.id}
+          session={session.data.session}
+          passwordEnabled={methods.data?.password.enabled ?? false}
+        />
+      </>
+    );
+  }
   if (methods.isPending || session.isPending) return <Skeleton />;
   if (methods.isError || session.isError)
     return (
@@ -49,12 +71,7 @@ export function AuthScreen() {
         </Button>
       </section>
     );
-  return session.data.session ? (
-    <Workspace
-      session={session.data.session}
-      passwordEnabled={methods.data.password.enabled}
-    />
-  ) : (
+  return (
     <main className="instance-page">
       <header className="instance-header">
         <div className="brand"><Brand /></div>

@@ -60,11 +60,15 @@ test("write-only upstream form preserves drafts on failure and concurrent update
       })
       .click();
     const dialog = page.getByRole("dialog"),
-      input = dialog.locator("#upstream-url"),
+      input = dialog.getByRole("textbox", {
+        name: en ? "Upstream subscription URL" : "上游订阅链接",
+        exact: true,
+      }),
       save = dialog.getByRole("button", {
         name: en ? "Save" : "保存",
         exact: true,
       });
+    assert.equal(await input.getAttribute("type"), "url");
     assert.equal(await input.inputValue(), "");
     assert.equal(await save.isDisabled(), true);
     await input.fill("http://invalid.example.invalid/sub");
@@ -136,7 +140,7 @@ test("write-only upstream form preserves drafts on failure and concurrent update
     await page
       .getByRole("alertdialog")
       .getByRole("button", {
-        name: en ? "Confirm action" : "确认操作",
+        name: en ? "Review and keep draft" : "检查后保留草稿",
         exact: true,
       })
       .click();

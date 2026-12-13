@@ -209,7 +209,7 @@ test("link creation is atomic and idempotent; retries do not restore changed lab
   assert.equal(receipt!.response_json, null);
 });
 
-test("link metadata and secrets enforce ownership and current parent key scope", async (t) => {
+test("link metadata and secrets enforce current member ownership", async (t) => {
   const f = await fixture(t),
     link = await f.create("Phone");
   for (const who of ["owner", "bob"]) {
@@ -219,30 +219,9 @@ test("link metadata and secrets enforce ownership and current parent key scope",
       404,
     );
   }
-  const policy = {
-    ...f.policy,
-    subscriptions: { existing_ids: [f.subscription.id], allow_create: false },
-  };
-  const reader = await f.createKey("alice", ["subscriptions:read"], policy);
-  assert.equal((await f.request(f.path + "/links", reader.token)).status, 200);
-  assert.equal(
-    (await f.request(f.path + `/links/${link.id}/secret`, reader.token)).status,
-    403,
-  );
-  const limited = await f.createKey("alice", ["subscriptions:links"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [], allow_create: false },
-  });
-  assert.equal(
-    (await f.request(f.path + `/links/${link.id}/secret`, limited.token))
-      .status,
-    403,
-  );
-  const writer = await f.createKey("alice", ["subscriptions:links"], policy);
-  assert.equal(
-    (await f.request(f.path + `/links/${link.id}/secret`, writer.token)).status,
-    200,
-  );
+  const key = await f.createKey("alice");
+  assert.equal((await f.request(f.path + "/links", key.token)).status, 200);
+  assert.equal((await f.request(f.path + `/links/${link.id}/secret`, key.token)).status, 200);
   const token = (await f.secret(link.id)).url.split("/").at(-1)!;
   assert.equal((await f.request(f.path + "/links", token)).status, 401);
   const otherResponse = await f.request("/subscriptions", "alice", "POST", {
@@ -320,14 +299,7 @@ test("named links share source IP budgets and final guards reject in-flight paus
 test("revoking key authority after preparation prevents link writes and secret disclosure", async (t) => {
   const f = await fixture(t),
     link = await f.create("Phone");
-  const policy = {
-    ...f.policy,
-    sources: { existing_ids: [], allow_create: false },
-    subscriptions: { existing_ids: [f.subscription.id], allow_create: false },
-    machines: { existing_ids: [], allow_create: false },
-    recipes: { existing_ids: [], allow_create: false },
-  };
-  const key = await f.createKey("alice", ["subscriptions:links"], policy);
+  const key = await f.createKey("alice");
   const p: Principal = {
     id: f.ids.alice,
     role: "member",
@@ -335,14 +307,12 @@ test("revoking key authority after preparation prevents link writes and secret d
     hash: await digest(key.token),
     key_id: key.key.id,
     created_at: 0,
-    scopes: ["subscriptions:links"],
-    policy,
   };
   const service = new SubscriptionLinksService(f.env, p),
     write = service.repo.createLink.bind(service.repo);
   service.repo.createLink = async (...args) => {
     await f.db
-      .prepare("UPDATE api_keys SET scopes='[]' WHERE id=?")
+      .prepare("UPDATE api_keys SET revoked_at=1 WHERE id=?")
       .bind(key.key.id)
       .run();
     return write(...args);
@@ -359,23 +329,19 @@ test("revoking key authority after preparation prevents link writes and secret d
     { code: "revision_conflict" },
   );
   assert.deepEqual(await f.list(), before);
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET scopes='[\"subscriptions:links\"]' WHERE id=?",
-    )
-    .bind(key.key.id)
-    .run();
-  const verify = service.repo.verifySecret.bind(service.repo);
-  service.repo.verifySecret = async (...args) => {
+  const secondKey = await f.createKey("alice");
+  const secondService = new SubscriptionLinksService(f.env, {
+    ...p, key_id: secondKey.key.id, hash: await digest(secondKey.token),
+  });
+  const verify = secondService.repo.verifySecret.bind(secondService.repo);
+  secondService.repo.verifySecret = async (...args) => {
     await f.db
-      .prepare(
-        "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.existing_ids',json('[]')) WHERE id=?",
-      )
-      .bind(key.key.id)
+      .prepare("UPDATE api_keys SET expires_at=1 WHERE id=?")
+      .bind(secondKey.key.id)
       .run();
     return verify(...args);
   };
-  await assert.rejects(() => service.secret(f.subscription.id, link.id), {
+  await assert.rejects(() => secondService.secret(f.subscription.id, link.id), {
     code: "revision_conflict",
   });
 });
@@ -441,7 +407,7 @@ test("subscription link migration preserves legacy addresses, encrypted purposes
   );
 });
 
-test("named link routes publish their scopes, parent revision and default identifier", async (t) => {
+test("named link routes publish their parent revision and default identifier", async (t) => {
   const f = await circleFixture(t),
     spec = await (await f.request("/openapi.json", "unknown")).json();
   const create = spec.paths["/api/v1/subscriptions/{id}/links"].post;
@@ -542,4 +508,38 @@ test("concurrent final-slot creation never exceeds fifty links and retries remai
     200,
   );
   assert.equal((await f.list()).items.length, 50);
+});
+
+test("restoring a suspended member keeps saved subscriptions and requires new link credentials", async (t) => {
+  const f = await fixture(t);
+  const main = await f.secret();
+  const named = await f.create("Second client");
+  const namedSecret = await f.secret(named.id);
+  const path = "/admin/members/" + f.ids.alice;
+  const setStatus = async (status: "active" | "suspended") => {
+    const member = await (await f.request(path, "owner")).json();
+    const result = await f.request(path, "owner", "PATCH", { role: "member", status }, {
+      "If-Match": `"${member.revision}"`,
+    });
+    assert.equal(result.status, 200);
+  };
+  await setStatus("suspended");
+  assert.equal((await f.download(main.url)).status, 404);
+  assert.equal((await f.download(namedSecret.url)).status, 404);
+  await setStatus("active");
+  assert.equal((await f.download(main.url)).status, 404);
+  assert.equal((await f.download(namedSecret.url)).status, 404);
+  assert.equal((await f.request(f.path, "alice")).status, 401);
+  f.cookies.alice = f.cookies.alice.split("=")[0] + "=" + await f.auth.issue(f.ids.alice, "github", 0);
+  const subscription = await (await f.request(f.path, "alice")).json();
+  assert.equal(subscription.name, "Daily");
+  assert.equal(subscription.status, "active");
+  assert.equal(subscription.default_link_requires_reset, true);
+  const revoked = await f.request(f.path + "/link", "alice");
+  assert.equal(revoked.status, 409);
+  assert.equal((await revoked.json()).error.code, "subscription_link_reset_required");
+  assert.equal((await f.write("/link/reset", "POST", {})).status, 200);
+  assert.equal((await f.download((await f.secret()).url)).status, 200);
+  assert.equal((await f.download(main.url)).status, 404);
+  assert.equal((await f.download(namedSecret.url)).status, 404);
 });

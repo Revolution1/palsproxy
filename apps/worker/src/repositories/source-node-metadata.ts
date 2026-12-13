@@ -14,7 +14,6 @@ export class SourceNodeMetadataRepository extends SourceRepository {
     metadata: NodeMetadata,
   ) {
     return this.write(p, "source.node_metadata_updated", id, [
-      ...this.sourceWriteGuard(p, id),
       this.statement(
         `UPDATE sources SET revision=revision+1 WHERE id=? AND owner_id=? AND revision=? AND status='active' AND deleted_at IS NULL AND (
           (kind='managed' AND EXISTS(SELECT 1 FROM source_managed_nodes b JOIN node_instances n ON n.id=b.node_id WHERE b.source_id=sources.id AND n.id=? AND n.archived_at IS NULL)) OR
@@ -28,11 +27,12 @@ export class SourceNodeMetadataRepository extends SourceRepository {
       ),
       ...this.guard(),
       this.statement(
-        "INSERT INTO source_node_metadata(source_id,node_id,region,tags) VALUES(?,?,?,?) ON CONFLICT(source_id,node_id) DO UPDATE SET region=excluded.region,tags=excluded.tags",
+        "INSERT INTO source_node_metadata(source_id,node_id,region,tags,blocked_hostnames) VALUES(?,?,?,?,?) ON CONFLICT(source_id,node_id) DO UPDATE SET region=excluded.region,tags=excluded.tags,blocked_hostnames=excluded.blocked_hostnames",
         id,
         nodeId,
         metadata.region,
         JSON.stringify(metadata.tags),
+        JSON.stringify(metadata.blocked_hostnames ?? []),
       ),
     ]);
   }

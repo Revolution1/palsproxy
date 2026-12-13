@@ -1,0 +1,775 @@
+{
+  "baseline": "9310ea6",
+  "runtime": "current built SPA + local workerd/D1; synthetic data; automatic DNS and certificates enabled; no actual Agent or CA",
+  "results": [
+    {
+      "id": "01-subscriptions",
+      "path": "/subscriptions",
+      "lang": "zh-CN",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "documentHeight": 1000,
+      "scrollWidth": 1440,
+      "sourceChoiceStyle": null,
+      "headings": [
+        "我的订阅",
+        "我的日常订阅"
+      ],
+      "buttons": [
+        {
+          "label": "aalice成员",
+          "y": 920
+        },
+        {
+          "label": "语言",
+          "y": 18
+        },
+        {
+          "label": "我的订阅说明",
+          "y": 117
+        },
+        {
+          "label": "订阅状态",
+          "y": 210
+        },
+        {
+          "label": "客户端",
+          "y": 210
+        },
+        {
+          "label": "我的日常订阅的更多操作",
+          "y": 329
+        },
+        {
+          "label": "基础配置节点说明",
+          "y": 460
+        },
+        {
+          "label": "私密订阅链接说明",
+          "y": 461
+        },
+        {
+          "label": "复制订阅链接",
+          "y": 576
+        }
+      ]
+    },
+    {
+      "id": "02-subscription-detail",
+      "path": "/subscriptions/ebcc958f-09c4-409b-9b54-2162a09e5a60",
+      "lang": "zh-CN",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "documentHeight": 1497,
+      "scrollWidth": 1440,
+      "sourceChoiceStyle": null,
+      "headings": [
+        "我的日常订阅",
+        "私密订阅链接",
+        "自动生成检查",
+        "月度成本与流量记录",
+        "来源与节点",
+        "配置方式"
+      ],
+      "buttons": [
+        {
+          "label": "aalice成员",
+          "y": 920
+        },
+        {
+          "label": "语言",
+          "y": 18
+        },
+        {
+          "label": "复制订阅链接",
+          "y": 178
+        },
+        {
+          "label": "概览",
+          "y": 263
+        },
+        {
+          "label": "来源与节点",
+          "y": 263
+        },
+        {
+          "label": "高级设置",
+          "y": 263
+        },
+        {
+          "label": "更新记录",
+          "y": 263
+        },
+        {
+          "label": "成本与流量",
+          "y": 263
+        },
+        {
+          "label": "私密订阅链接说明",
+          "y": 363
+        },
+        {
+          "label": "复制订阅链接",
+          "y": 454
+        },
+        {
+          "label": "显示链接",
+          "y": 454
+        },
+        {
+          "label": "订阅二维码",
+          "y": 454
+        },
+        {
+          "label": "重置链接",
+          "y": 519
+        },
+        {
+          "label": "暂停订阅",
+          "y": 519
+        },
+        {
+          "label": "管理订阅链接",
+          "y": 584
+        },
+        {
+          "label": "刷新最新记录",
+          "y": 696
+        },
+        {
+          "label": "重新检查",
+          "y": 802
+        },
+        {
+          "label": "月度成本与流量记录说明",
+          "y": 919
+        },
+        {
+          "label": "添加记录",
+          "y": 909
+        },
+        {
+          "label": "编辑订阅",
+          "y": 1097
+        },
+        {
+          "label": "基础配置节点说明",
+          "y": 1215
+        },
+        {
+          "label": "查看生成配置",
+          "y": 1225
+        }
+      ]
+    },
+    {
+      "id": "03-subscription-edit",
+      "path": "/subscriptions/ebcc958f-09c4-409b-9b54-2162a09e5a60",
+      "lang": "zh-CN",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "documentHeight": 2588,
+      "scrollWidth": 1440,
+      "sourceChoiceStyle": {
+        "display": "block",
+        "smallFont": "10px"
+      },
+      "headings": [
+        "我的日常订阅",
+        "选择来源",
+        "保存前检查",
+        "订阅节点"
+      ],
+      "buttons": [
+        {
+          "label": "aalice成员",
+          "y": 920
+        },
+        {
+          "label": "语言",
+          "y": 18
+        },
+        {
+          "label": "复制订阅链接",
+          "y": 178
+        },
+        {
+          "label": "概览",
+          "y": 263
+        },
+        {
+          "label": "来源与节点",
+          "y": 263
+        },
+        {
+          "label": "高级设置",
+          "y": 263
+        },
+        {
+          "label": "更新记录",
+          "y": 263
+        },
+        {
+          "label": "成本与流量",
+          "y": 263
+        },
+        {
+          "label": "收起编辑",
+          "y": 334
+        },
+        {
+          "label": "sing-box",
+          "y": 440
+        },
+        {
+          "label": "客户端格式说明",
+          "y": 483
+        },
+        {
+          "label": "选择来源说明",
+          "y": 533
+        },
+        {
+          "label": "添加来源",
+          "y": 525
+        },
+        {
+          "label": "全部可用",
+          "y": 611
+        },
+        {
+          "label": "我添加的",
+          "y": 611
+        },
+        {
+          "label": "朋友分享",
+          "y": 611
+        },
+        {
+          "label": "",
+          "y": 745
+        },
+        {
+          "label": "",
+          "y": 865
+        },
+        {
+          "label": "",
+          "y": 986
+        },
+        {
+          "label": "调整节点选择",
+          "y": 1127
+        },
+        {
+          "label": "移除",
+          "y": 1189
+        },
+        {
+          "label": "",
+          "y": 1239
+        },
+        {
+          "label": "必选来源说明",
+          "y": 1235
+        },
+        {
+          "label": "节点选择方式",
+          "y": 1267
+        },
+        {
+          "label": "输出别名",
+          "y": 1313
+        },
+        {
+          "label": "高级选项",
+          "y": 1382
+        },
+        {
+          "label": "放弃修改",
+          "y": 1818
+        },
+        {
+          "label": "保存修改",
+          "y": 1818
+        },
+        {
+          "label": "来源",
+          "y": 2031
+        },
+        {
+          "label": "协议",
+          "y": 2031
+        },
+        {
+          "label": "地区标注",
+          "y": 2031
+        },
+        {
+          "label": "选择结果",
+          "y": 2031
+        },
+        {
+          "label": "清除筛选",
+          "y": 2421
+        },
+        {
+          "label": "上一页",
+          "y": 2421
+        },
+        {
+          "label": "下一页",
+          "y": 2421
+        }
+      ]
+    },
+    {
+      "id": "04-source-detail",
+      "path": "/sources/7121638c-fa28-4bbe-af44-c529b99c6564",
+      "lang": "zh-CN",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "documentHeight": 1313,
+      "scrollWidth": 1440,
+      "sourceChoiceStyle": null,
+      "headings": [
+        "日常线路 · 东京与新加坡",
+        "来源状态与维护",
+        "月度成本与流量记录"
+      ],
+      "buttons": [
+        {
+          "label": "aalice成员",
+          "y": 920
+        },
+        {
+          "label": "语言",
+          "y": 18
+        },
+        {
+          "label": "返回列表",
+          "y": 108
+        },
+        {
+          "label": "用于订阅",
+          "y": 259
+        },
+        {
+          "label": "概览",
+          "y": 341
+        },
+        {
+          "label": "节点",
+          "y": 341
+        },
+        {
+          "label": "分享与限制",
+          "y": 341
+        },
+        {
+          "label": "使用情况",
+          "y": 341
+        },
+        {
+          "label": "更新记录",
+          "y": 341
+        },
+        {
+          "label": "编辑来源名称",
+          "y": 591
+        },
+        {
+          "label": "来源状态与维护说明",
+          "y": 680
+        },
+        {
+          "label": "暂停分发",
+          "y": 774
+        },
+        {
+          "label": "归档来源",
+          "y": 774
+        },
+        {
+          "label": "删除来源",
+          "y": 774
+        },
+        {
+          "label": "月度成本与流量记录说明",
+          "y": 879
+        },
+        {
+          "label": "币种",
+          "y": 1000
+        },
+        {
+          "label": "保存记录",
+          "y": 1157
+        },
+        {
+          "label": "取消修改",
+          "y": 1157
+        },
+        {
+          "label": "清空记录",
+          "y": 1157
+        }
+      ]
+    },
+    {
+      "id": "05-node-connection",
+      "path": "/machines/1d6ed0b8-cb9c-4a77-b665-18c27cb23f2a/nodes/0ecaaea4-3caf-4bb3-a053-d15ba420e167?tab=connection",
+      "lang": "zh-CN",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "documentHeight": 1449,
+      "scrollWidth": 1440,
+      "sourceChoiceStyle": null,
+      "headings": [
+        "Travel node",
+        "自动节点域名",
+        "连接设置",
+        "域名与已加载证书",
+        "域名解析"
+      ],
+      "buttons": [
+        {
+          "label": "aalice成员",
+          "y": 920
+        },
+        {
+          "label": "语言",
+          "y": 18
+        },
+        {
+          "label": "刷新",
+          "y": 259
+        },
+        {
+          "label": "编辑节点",
+          "y": 259
+        },
+        {
+          "label": "归档节点",
+          "y": 259
+        },
+        {
+          "label": "暂停节点",
+          "y": 259
+        },
+        {
+          "label": "运行概览",
+          "y": 319
+        },
+        {
+          "label": "使用情况",
+          "y": 319
+        },
+        {
+          "label": "连接与证书",
+          "y": 319
+        },
+        {
+          "label": "事件",
+          "y": 319
+        },
+        {
+          "label": "域名与已加载证书说明",
+          "y": 669
+        },
+        {
+          "label": "刷新",
+          "y": 661
+        },
+        {
+          "label": "检查解析",
+          "y": 1254
+        },
+        {
+          "label": "检查解析说明",
+          "y": 1262
+        }
+      ]
+    },
+    {
+      "id": "06-create-subscription",
+      "path": "/subscriptions/new",
+      "lang": "zh-CN",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "documentHeight": 1343,
+      "scrollWidth": 1440,
+      "sourceChoiceStyle": {
+        "display": "block",
+        "smallFont": "10px"
+      },
+      "headings": [
+        "创建订阅",
+        "选择来源",
+        "这份订阅",
+        "创建后你会得到"
+      ],
+      "buttons": [
+        {
+          "label": "aalice成员",
+          "y": 920
+        },
+        {
+          "label": "语言",
+          "y": 18
+        },
+        {
+          "label": "Mihomo (Clash Meta)",
+          "y": 312
+        },
+        {
+          "label": "客户端格式说明",
+          "y": 355
+        },
+        {
+          "label": "选择来源说明",
+          "y": 404
+        },
+        {
+          "label": "添加来源",
+          "y": 397
+        },
+        {
+          "label": "全部可用",
+          "y": 482
+        },
+        {
+          "label": "我添加的",
+          "y": 482
+        },
+        {
+          "label": "朋友分享",
+          "y": 482
+        },
+        {
+          "label": "",
+          "y": 616
+        },
+        {
+          "label": "",
+          "y": 737
+        },
+        {
+          "label": "",
+          "y": 858
+        },
+        {
+          "label": "高级选项",
+          "y": 999
+        },
+        {
+          "label": "取消",
+          "y": 1176
+        },
+        {
+          "label": "创建订阅",
+          "y": 1176
+        }
+      ]
+    },
+    {
+      "id": "07-create-mobile",
+      "path": "/subscriptions/new",
+      "lang": "zh-CN",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "documentHeight": 1857,
+      "scrollWidth": 390,
+      "sourceChoiceStyle": {
+        "display": "block",
+        "smallFont": "10px"
+      },
+      "headings": [
+        "创建订阅",
+        "选择来源",
+        "这份订阅",
+        "创建后你会得到"
+      ],
+      "buttons": [
+        {
+          "label": "打开导航",
+          "y": 10
+        },
+        {
+          "label": "语言",
+          "y": 14
+        },
+        {
+          "label": "Mihomo (Clash Meta)",
+          "y": 397
+        },
+        {
+          "label": "客户端格式说明",
+          "y": 440
+        },
+        {
+          "label": "选择来源说明",
+          "y": 496
+        },
+        {
+          "label": "添加来源",
+          "y": 485
+        },
+        {
+          "label": "全部可用",
+          "y": 582
+        },
+        {
+          "label": "我添加的",
+          "y": 582
+        },
+        {
+          "label": "朋友分享",
+          "y": 582
+        },
+        {
+          "label": "",
+          "y": 714
+        },
+        {
+          "label": "",
+          "y": 829
+        },
+        {
+          "label": "",
+          "y": 943
+        },
+        {
+          "label": "高级选项",
+          "y": 1104
+        },
+        {
+          "label": "取消",
+          "y": 1335
+        },
+        {
+          "label": "创建订阅",
+          "y": 1335
+        }
+      ]
+    },
+    {
+      "id": "08-node-mobile",
+      "path": "/machines/1d6ed0b8-cb9c-4a77-b665-18c27cb23f2a/nodes/0ecaaea4-3caf-4bb3-a053-d15ba420e167?tab=connection",
+      "lang": "zh-CN",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "documentHeight": 1930,
+      "scrollWidth": 390,
+      "sourceChoiceStyle": null,
+      "headings": [
+        "Travel node",
+        "自动节点域名",
+        "连接设置",
+        "域名与已加载证书",
+        "域名解析"
+      ],
+      "buttons": [
+        {
+          "label": "打开导航",
+          "y": 10
+        },
+        {
+          "label": "语言",
+          "y": 14
+        },
+        {
+          "label": "刷新",
+          "y": 237
+        },
+        {
+          "label": "编辑节点",
+          "y": 237
+        },
+        {
+          "label": "归档节点",
+          "y": 237
+        },
+        {
+          "label": "暂停节点",
+          "y": 292
+        },
+        {
+          "label": "运行概览",
+          "y": 360
+        },
+        {
+          "label": "使用情况",
+          "y": 360
+        },
+        {
+          "label": "连接与证书",
+          "y": 360
+        },
+        {
+          "label": "事件",
+          "y": 404
+        },
+        {
+          "label": "域名与已加载证书说明",
+          "y": 1289
+        },
+        {
+          "label": "刷新",
+          "y": 1278
+        },
+        {
+          "label": "检查解析",
+          "y": 1756
+        },
+        {
+          "label": "检查解析说明",
+          "y": 1767
+        }
+      ]
+    },
+    {
+      "id": "flow-unready",
+      "selectedSource": "Travel server",
+      "error": [
+        "资源已有更新，草稿已保留\n\n先读取最新内容进行检查。加载最新内容会替换草稿；保留草稿只更新编辑基线，不会自动保存。\n\n加载最新内容\n检查后保留草稿",
+        "无法按当前版本保存，请核对最新数据和权限后重试。\n\n请求编号 78345e67-1575-4ea0-a1ea-c7f99f758939\n反馈问题时可附上此编号，方便定位。"
+      ]
+    },
+    {
+      "id": "flow-create",
+      "steps": [
+        "进入创建页",
+        "命名（默认名称可直接使用）",
+        "选择明确可用来源",
+        "一次提交",
+        "自动进入详情"
+      ],
+      "url": "/subscriptions/9bc90109-feaa-44f0-aa6e-5cb7787f8065",
+      "extraPublishRequired": false
+    }
+  ],
+  "failedRequests": [
+    {
+      "status": 409,
+      "code": "revision_conflict"
+    }
+  ],
+  "pageErrors": []
+}

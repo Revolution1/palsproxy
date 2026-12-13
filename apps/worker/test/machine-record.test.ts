@@ -23,10 +23,7 @@ test("machine records are owner-scoped notes, preserve zero and do not configure
     (await put("alice", 1, { ...record, monthly_cost: -1 })).status,
     400,
   );
-  const key = await f.createKey("alice", ["machines:write"], {
-    ...f.policy,
-    machines: { existing_ids: [initial.id] },
-  });
+  const key = await f.createKey("alice");
   assert.equal((await put(key.token, 1)).status, 200);
   const updated = await (await f.request(path, "alice")).json();
   assert.deepEqual(updated.record, record);

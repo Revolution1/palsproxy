@@ -160,7 +160,7 @@ test("late original receipts are retained after revocation without restoring iss
   await assert.rejects(repo.claim(p, input.request_id));
 });
 
-test("order preparation and reads enforce owner, both Key scopes and current grants", async (t) => {
+test("order preparation and reads enforce ownership and live Key revocation", async (t) => {
   const { repo, f, p, input, machine, dns } = await ready(t);
   const owner: Principal = {
     ...p,
@@ -171,12 +171,6 @@ test("order preparation and reads enforce owner, both Key scopes and current gra
   await assert.rejects(repo.prepare(owner, input.request_id, account));
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:read", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [machine], allow_create: false },
-      dns_connections: { existing_ids: [], allow_create: false },
-    },
   );
   const kp: Principal = {
     ...p,
@@ -184,26 +178,11 @@ test("order preparation and reads enforce owner, both Key scopes and current gra
     key_id: key.key.id,
     hash: await digest(key.token),
   };
-  await assert.rejects(repo.prepare(kp, input.request_id, account));
+  await repo.prepare(kp, input.request_id, account);
   await repo.prepare(p, input.request_id, account);
   await assert.rejects(repo.read(owner, input.request_id));
-  await assert.rejects(repo.read(kp, input.request_id));
-  await f.db
-    .prepare("UPDATE api_keys SET resource_policy=? WHERE id=?")
-    .bind(
-      JSON.stringify({
-        ...f.policy,
-        machines: { existing_ids: [machine], allow_create: false },
-        dns_connections: { existing_ids: [dns.id], allow_create: false },
-      }),
-      key.key.id,
-    )
-    .run();
   assert.equal((await repo.read(kp, input.request_id)).state, "prepared");
-  await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE id=?")
-    .bind(JSON.stringify(["machines:read", "dns:read"]), key.key.id)
-    .run();
+  await f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?").bind(key.key.id).run();
   await assert.rejects(repo.claim(kp, input.request_id));
   assert.equal((await repo.read(p, input.request_id)).state, "prepared");
   await assert.rejects(

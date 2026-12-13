@@ -24,9 +24,10 @@ import { createHash, X509Certificate } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 import { fixture } from "../fixtures/certificate-task.ts";
 import { NodeConfigService } from "../../src/services/node-configs.ts";
+import { certificateRenewalAt } from "../../src/domain/certificate-renewal.ts";
 
 test(
-  "real managed Agent receives, loads and renews locally signed certificates through Worker workflows",
+  "one member Key consent renews only after real Agent loading and cleans stopped local certificate work",
   { timeout: 360000 },
   async (t) => {
     const { f, machine, node, p, input, token } = await fixture(t, true, {issuer:localIssuerSettings});
@@ -41,6 +42,8 @@ test(
         child.kill("SIGKILL");
       if (exited) await exited;
       await rm(dir, { recursive: true, force: true });
+      await assert.rejects(stat(dir), { code: "ENOENT" });
+      t.diagnostic("The local Agent exited and its temporary certificate, identity and configuration directory was removed.");
     });
     const exec = promisify(execFile),
       binary = join(dir, "agent");
@@ -101,12 +104,21 @@ test(
     );
     const configured = await configs.get(machine, node.node_id);
     const path = `/machines/${machine}/nodes/${node.node_id}/certificate-tasks`;
-    const requested = await f.request(path+"/automatic", "alice", "POST", {
+    const memberKey = await f.createKey("alice");
+    const renewalPath=`/machines/${machine}/nodes/${node.node_id}/certificate-renewal`;
+    const readPolicy = async () => {
+      const response = await f.request(renewalPath, memberKey.token);
+      assert.equal(response.status, 200);
+      return (await response.json()).policy;
+    };
+    const requested = await f.request(path+"/automatic", memberKey.token, "POST", {
       ...input,
       deploy:true,
+      renew_after_install:true,
       node_revision: configured.node.revision,
     });
     assert.equal(requested.status, 201, await requested.clone().text());
+    assert.equal(await readPolicy(), null, "consent alone must not create a renewal policy");
     await writeFile(
       join(dir, "identity/identity.json"),
       JSON.stringify({ panel_origin: f.runtimeURL, machine_token: token }),
@@ -116,6 +128,7 @@ test(
     await writeFile(
       config,
       JSON.stringify({
+        reporting: { sync_seconds: 30, certificate_poll_seconds: 30, usage_flush_seconds: 30 },
         machine_id: machine,
         identity_dir: join(dir, "identity"),
         usage_dir: join(dir, "usage"),
@@ -188,20 +201,49 @@ test(
       await peerFingerprint(),
       createHash("sha256").update(new X509Certificate(ca).raw).digest("hex"),
     );
+    // The test-only issuer signs actual Agent CSRs locally; no external CA or DNS is contacted.
     const local=localCertificateIssuer(f.env,dir);
     const runner=new CertificateWorkflowRunner(f.env,local.issuer,new CertificateTXTOperationsService(f.env,local.issuer,()=>local.provider));
     async function finish(id:string,previous:string){
       const until=Date.now()+140000;let last='';
       while(Date.now()<until){
         assert.equal(child!.exitCode,null,'managed exited during certificate workflow');
+        const before=await f.request(path+'/'+id+'/workflow',memberKey.token);
+        assert.equal(before.status,200);
+        const waiting=(await before.json()).workflow;
+        let waitingForAgent=false;
+        if(waiting.state==='active' && waiting.stage==='preparing'){
+          const task=await f.request(path+'/'+id,memberKey.token);
+          assert.equal(task.status,200);
+          waitingForAgent=(await task.json()).state!=='csr_ready';
+        }
+        if(waiting.state==='active' && ['delivery','loading'].includes(waiting.stage)){
+          const observation=await f.request(path+'/'+id+'/deployment',memberKey.token);
+          assert.equal(observation.status,200);
+          const evidence=await observation.json();
+          waitingForAgent=waiting.stage==='delivery'?evidence.received_at===null:evidence.loading.state!=='loaded';
+        }
+        if(waitingForAgent){
+          if(id===input.request_id)assert.equal(await readPolicy(),null);
+          // Wait for the real Agent's normal reporting cadence without consuming retry attempts.
+          await pause(4000);
+          continue;
+        }
         // Accelerate only scheduler eligibility, preserving all leases, deadlines and retry budgets.
         await f.db.prepare("UPDATE certificate_workflows SET next_run_at=0 WHERE request_id=? AND state='active'").bind(id).run();
         await runner.runPending();
-        const response=await f.request(path+'/'+id+'/workflow','alice');assert.equal(response.status,200);
+        const response=await f.request(path+'/'+id+'/workflow',memberKey.token);assert.equal(response.status,200);
         const w=(await response.json()).workflow;
         if(w.stage!==last){last=w.stage;t.diagnostic('certificate stage: '+last);}
         assert.equal(w.last_error,null,'workflow stopped: '+w.last_error);
-        if(w.state==='completed')return;
+        if(w.state==='completed'){
+          const loaded=await f.request(path+'/'+id+'/deployment',memberKey.token);
+          assert.equal(loaded.status,200);
+          assert.equal((await loaded.json()).loading.state,'loaded','completion requires actual Agent loading');
+          return;
+        }
+        if(id===input.request_id)
+          assert.equal(await readPolicy(),null,'renewal policy must wait for confirmed Agent loading');
         if(!['loading'].includes(w.stage))assert.equal(await peerFingerprint(),previous,'old listener certificate changed before deployment');
         await pause(4000);
       }
@@ -211,11 +253,18 @@ test(
     await finish(input.request_id,original);
     const first=local.certificate(input.request_id)!.fingerprint_sha256;
     assert.notEqual(first,original);assert.equal(await peerFingerprint(),first);
-    const renewalPath=`/machines/${machine}/nodes/${node.node_id}/certificate-renewal`;
-    assert.equal((await f.request(renewalPath,'alice','PUT',{enabled:true,request_id:input.request_id,revision:0})).status,200);
+    const automatic=await readPolicy();
+    assert.equal(automatic.state,'active');
+    assert.equal(automatic.base_request_id,input.request_id);
+    assert.equal(automatic.revision,1);
+    assert.equal(automatic.active_request_id,null);
+    const validity=await f.db.prepare("SELECT json_extract(receipt_json,'$.certificate.not_before') AS start,json_extract(receipt_json,'$.certificate.not_after') AS end FROM certificate_issuance_operations WHERE request_id=?").bind(input.request_id).first<{start:string;end:string}>();
+    assert(validity);
+    assert.equal(automatic.next_run_at,certificateRenewalAt(validity.start,validity.end));
+    t.diagnostic('The initial confirmed loading created the renewal policy without a separate enable request.');
     await f.db.prepare('UPDATE certificate_renewal_policies SET next_run_at=0 WHERE node_id=?').bind(node.node_id).run();
     await new CertificateRenewalsService(f.env).runPending();
-    const policy=(await (await f.request(renewalPath,'alice')).json()).policy;
+    const policy=await readPolicy();
     assert(policy.active_request_id);
     await finish(policy.active_request_id,first);
     const renewed=local.certificate(policy.active_request_id)!.fingerprint_sha256;
@@ -223,8 +272,52 @@ test(
     assert.deepEqual(local.counts(),{creates:2,deletes:2,signatures:2,recoveries:2});
     await f.db.prepare('UPDATE certificate_renewal_policies SET next_run_at=0 WHERE node_id=?').bind(node.node_id).run();
     await new CertificateRenewalsService(f.env).runPending();
-    const next=(await (await f.request(renewalPath,'alice')).json()).policy;
+    const next=await readPolicy();
     assert.equal(next.base_request_id,policy.active_request_id);assert.equal(next.active_request_id,null);
+    // Stop a subsequent child after its exact TXT exists, keeping the selected certificate in service.
+    await f.db.prepare('UPDATE certificate_renewal_policies SET next_run_at=0 WHERE node_id=?').bind(node.node_id).run();
+    await new CertificateRenewalsService(f.env).runPending();
+    const stopping=await readPolicy();
+    assert(stopping.active_request_id);
+    const stopDeadline=Date.now()+60000;
+    let pending;
+    while(Date.now()<stopDeadline){
+      const task=await f.request(path+'/'+stopping.active_request_id,memberKey.token);
+      assert.equal(task.status,200);
+      if((await task.json()).state!=='csr_ready'){
+        await pause(1000);
+        continue;
+      }
+      await f.db.prepare("UPDATE certificate_workflows SET next_run_at=0 WHERE request_id=? AND state='active'").bind(stopping.active_request_id).run();
+      await runner.runPending();
+      const response=await f.request(path+'/'+stopping.active_request_id+'/workflow',memberKey.token);
+      assert.equal(response.status,200);
+      pending=(await response.json()).workflow;
+      assert.equal(pending.last_error,null);
+      if(pending.stage==='challenge')break;
+      await pause(1000);
+    }
+    assert.equal(pending?.stage,'challenge','the cleanup branch needs an existing local TXT');
+    assert.equal(await f.db.prepare('SELECT state FROM certificate_txt_operations WHERE request_id=?').bind(stopping.active_request_id).first('state'),'present');
+    const disabled=await f.request(renewalPath,memberKey.token,'PUT',{enabled:false,request_id:next.base_request_id,revision:stopping.revision});
+    assert.equal(disabled.status,200);
+    assert.equal((await disabled.json()).policy.state,'disabled');
+    const cancelled=await f.request(path+'/'+stopping.active_request_id+'/workflow/cancel',memberKey.token,'POST',{}, {'If-Match':'"'+pending.revision+'"'});
+    assert.equal(cancelled.status,200);
+    assert.equal((await cancelled.json()).workflow.state,'cancel_requested');
+    await runner.runPending();
+    const cleaned=await f.request(path+'/'+stopping.active_request_id+'/workflow',memberKey.token);
+    assert.equal(cleaned.status,200);
+    assert.equal((await cleaned.json()).workflow.state,'cancelled');
+    assert.equal(await f.db.prepare('SELECT state FROM certificate_txt_operations WHERE request_id=?').bind(stopping.active_request_id).first('state'),'cleaned');
+    const stoppedTaskCount=await f.db.prepare('SELECT count(*) AS n FROM certificate_tasks').first('n');
+    await new CertificateRenewalsService(f.env).runPending();
+    assert.equal(await f.db.prepare('SELECT count(*) AS n FROM certificate_tasks').first('n'),stoppedTaskCount);
+    assert.equal((await readPolicy()).state,'disabled');
+    assert.equal(await f.db.prepare('SELECT request_id FROM node_certificate_selections WHERE node_id=?').bind(node.node_id).first('request_id'),policy.active_request_id);
+    assert.equal(await peerFingerprint(),renewed,'disabling and cleanup preserve the loaded certificate');
+    assert.deepEqual(local.counts(),{creates:3,deletes:3,signatures:2,recoveries:2});
+    t.diagnostic('Stopping removed only the pending local TXT; the renewed listener certificate stayed loaded and no new child was dispatched.');
     child.kill("SIGTERM");
     assert.equal(
       await Promise.race([
@@ -237,6 +330,7 @@ test(
     );
     assert(
       !output.includes(token) &&
+        !output.includes(memberKey.token) &&
         !output.includes("PRIVATE KEY") &&
         !output.includes("CERTIFICATE REQUEST"),
     );

@@ -1,5 +1,7 @@
 # Cloudflare 部署准备
 
+2026-11-27 正式试用入口为 https://palsproxy.revol.one。Cloudflare 已将全部流量切到 `fbc10a21-cd6e-4444-a6f3-1579d3ef8c08`，绑定 APAC 新库 `palsproxy-production-20261127`。原 Owner 继续用 GitHub 登录。[本次部署及回退基线](records/2026-11-27-production-manual-trial.md)
+
 2026-11-12 数据库部署参数与写入保护见[配置与边界](database-deployment.md)：私有SQLite预算DO、三池准入、Cron同步与可选PostgreSQL边界；当前只有D1可用。
 **部署硬边界（2026-11-11）**：遵循[项目目标与约束](project-constraints.md)。下文外部fetcher/issuer/probe配置描述现存实现和历史验收，不能作为符合目标的默认生产部署教程。Cloudflare原生替代尚未完成时，明确记为实现缺口，不要求用户购买或长期维护外部中央服务。sub2api仅测试。
 

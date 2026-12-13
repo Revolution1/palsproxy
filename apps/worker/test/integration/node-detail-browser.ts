@@ -1,5 +1,4 @@
 import {activateWithKeyboard,assertAuditSurface} from "../fixtures/spa-browser.ts";
-import { keyPresets } from "../../../web/src/features/circle/key-presets.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
@@ -36,6 +35,10 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
     // Select the authoritative node ID; list order is not an identity contract.
     await page.goto(origin + `/#/machines/${id}/nodes/${node.node_id}`);
     await page.getByRole("heading", { name: node.name, exact: true }).waitFor();
+    const inspect = page.getByRole("link", { name: en ? /Inspect issues for/ : /查看 .* 的问题/ });
+    assert.equal(await inspect.getAttribute("href"), "#/machines/" + id + "?tab=overview&setup=1");
+    await activateWithKeyboard(inspect);
+    await page.getByRole("heading", { name: en ? "Prepare the Agent" : "准备 Agent", exact: true }).waitFor();
     const labels = en
       ? ["Overview", "Usage", "Connection & certificate", "Events"]
       : ["运行概览", "使用情况", "连接与证书", "事件"];
@@ -158,7 +161,7 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
         exact: true,
       })
       .waitFor();
-    const maintenanceKey = await f.createKey("alice", [...keyPresets.machineManage], {...f.policy, machines: {existing_ids: [id], allow_create: false}} as Parameters<typeof f.createKey>[2]);
+    const maintenanceKey = await f.createKey("alice");
     for(const paused of [true, false]) {
       const current = await (await f.request("/machines/" + id + "/nodes", maintenanceKey.token)).json();
       const selected = current.items.find((item: {node_id: string}) => item.node_id === node.node_id);

@@ -167,7 +167,7 @@ test("asset versions expose fixed subscription bindings, retain navigation and h
       .getByRole("link", { name: "Daily template", exact: true })
       .click();
     await page
-      .getByRole("tab", { name: en ? "Versions" : "版本", exact: true })
+      .getByRole("link", { name: en ? "Revision details" : "修订详情", exact: true })
       .click();
     const versions = page.getByRole("region", {
       name: en ? "Saved versions" : "已保存版本",

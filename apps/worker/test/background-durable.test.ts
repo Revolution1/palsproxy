@@ -87,6 +87,14 @@ test("SQLite Durable Object runs the same formal subscription generation and rej
     { cron: backgroundCrons.subscriptions, scheduledTime: 0 } as any,
     f.env,
   );
+  assert.equal((await (await f.request(path, "alice")).json()).items.length, 0);
+  // Simulate a durable manual request whose immediate dispatch was interrupted.
+  await f.db.prepare("INSERT INTO subscription_generation_state(requested_at,requested_revision,subscription_id) VALUES(?,1,?) ON CONFLICT(subscription_id) DO UPDATE SET requested_at=excluded.requested_at,requested_revision=1")
+    .bind(new Date().toISOString(), sub.id).run();
+  await scheduled(
+    { cron: backgroundCrons.subscriptions, scheduledTime: 0 } as any,
+    f.env,
+  );
   const history = await (await f.request(path, "alice")).json();
   assert.equal(history.status, "succeeded");
   assert.equal(history.items[0].node_count, 1);
@@ -149,7 +157,10 @@ test("SQLite DO drains a subscription backlog across overlapping deliveries with
       ],
     });
     assert.equal(created.status, 201);
-    ids.push((await created.json()).id);
+    const id = (await created.json()).id;
+    ids.push(id);
+    await f.db.prepare("INSERT INTO subscription_generation_state(requested_at,requested_revision,subscription_id) VALUES(?,1,?) ON CONFLICT(subscription_id) DO UPDATE SET requested_at=excluded.requested_at,requested_revision=1")
+      .bind(new Date().toISOString(), id).run();
   }
   const tick = () =>
     scheduled(

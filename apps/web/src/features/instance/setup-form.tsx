@@ -1,3 +1,4 @@
+import { HousePlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { errorKey } from "../../i18n";
 import { useState, type FormEvent } from "react";
@@ -41,48 +42,58 @@ export function SetupForm() {
       <h1>{t("setup.title")}</h1>
       <p>{t("setup.intro")}</p>
       <form noValidate onSubmit={submit} className="instance-form">
-        <Label htmlFor="site-name">{t("setup.siteName")}</Label>
-        <Input
-          id="site-name"
-          name="siteName"
-          maxLength={80}
-          required
-          disabled={busy}
-        />
-        <Label htmlFor="owner-name">{t("setup.ownerName")}</Label>
-        <Input
-          id="owner-name"
-          name="ownerName"
-          maxLength={80}
-          required
-          disabled={busy}
-        />
-        <Label htmlFor="owner-email">{t("setup.ownerEmail")}</Label>
-        <Input
-          id="owner-email"
-          aria-describedby="owner-email-hint"
-          name="ownerEmail"
-          type="email"
-          maxLength={254}
-          required
-          disabled={busy}
-        />
-        <p id="owner-email-hint" className="hint">{t("setup.ownerEmailHint")}</p>
-        <Label htmlFor="setup-secret">{t("common.setupSecret")}</Label>
-        <Input
-          id="setup-secret"
-          type="password"
-          autoComplete="off"
-          minLength={32}
-          maxLength={256}
-          required
-          disabled={busy}
-          value={secret}
-          onChange={(e) => setSecret(e.target.value)}
-        />
-        <p className="hint">{t("setup.secretHint")}</p>
+        <div className="grid gap-2">
+          <Label htmlFor="site-name">{t("setup.siteName")}</Label>
+          <Input
+            id="site-name"
+            name="siteName"
+            maxLength={80}
+            required
+            disabled={busy}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="owner-name">{t("setup.ownerName")}</Label>
+          <Input
+            id="owner-name"
+            name="ownerName"
+            maxLength={80}
+            required
+            disabled={busy}
+          />
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="owner-email">{t("setup.ownerEmail")}</Label>
+          <Input
+            id="owner-email"
+            aria-describedby="owner-email-hint"
+            name="ownerEmail"
+            type="email"
+            maxLength={254}
+            required
+            disabled={busy}
+          />
+          <p id="owner-email-hint" className="hint">{t("setup.ownerEmailHint")}</p>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="setup-secret">{t("common.setupSecret")}</Label>
+          <Input
+            id="setup-secret"
+            aria-describedby="setup-secret-hint"
+            type="password"
+            autoComplete="off"
+            minLength={32}
+            maxLength={256}
+            required
+            disabled={busy}
+            value={secret}
+            onChange={(e) => setSecret(e.target.value)}
+          />
+          <p id="setup-secret-hint" className="hint">{t("setup.secretHint")}</p>
+        </div>
         {error && <p role="alert">{t(error)}</p>}
         <Button type="submit" disabled={busy}>
+          <HousePlus aria-hidden="true" />
           {t(busy ? "setup.busy" : "setup.submit")}
         </Button>
       </form>

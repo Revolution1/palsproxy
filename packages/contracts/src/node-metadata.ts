@@ -1,3 +1,4 @@
+import ipaddr from "ipaddr.js";
 import { z } from "zod";
 
 export const nodeRegionSchema = z
@@ -5,15 +6,90 @@ export const nodeRegionSchema = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z]{2}$/);
+export const nodeTagSchema = z.string().trim().min(1).max(32);
 export const nodeTagsSchema = z
-  .array(z.string().trim().min(1).max(32))
+  .array(nodeTagSchema)
   .max(10)
   .refine((tags) => new Set(tags).size === tags.length);
-/** Owner-provided labels, not measured exit geography. */
+export const routeHostnameSchema = z.string().trim().toLowerCase().max(253).regex(
+  /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/,
+);
+// Require the network address itself. This keeps a mistyped host from silently widening a route.
+const cidrSchema = z.union([z.cidrv4(), z.cidrv6()]);
+const routeNetworkSchema = z.string().trim().pipe(cidrSchema)
+  .transform((value, ctx) => {
+    const [address, bits] = ipaddr.parseCIDR(value);
+    const network = value.includes(":") ? ipaddr.IPv6.networkAddressFromCIDR(value) : ipaddr.IPv4.networkAddressFromCIDR(value);
+    if (network.toString() !== address.toString()) {
+      ctx.addIssue({ code: "custom", message: "network_address_required" });
+      return z.NEVER;
+    }
+    return network.toString() + "/" + bits;
+  }).pipe(cidrSchema);
+const destinationFields = {
+  hostname: { hostname: routeHostnameSchema },
+  suffix: { suffix: routeHostnameSchema },
+  cidr: { cidr: routeNetworkSchema },
+};
+export const routeDestinationSchema = z.union([
+  z.strictObject(destinationFields.hostname), z.strictObject(destinationFields.suffix), z.strictObject(destinationFields.cidr),
+]);
+type RouteDestination = z.infer<typeof routeDestinationSchema>;
+export function routeDestinationText(target: RouteDestination) {
+  if ("hostname" in target) return target.hostname;
+  if ("suffix" in target) return "." + target.suffix;
+  return target.cidr;
+}
+export function parseDestinationText(text: string): RouteDestination {
+  const value = text.trim();
+  if (value.startsWith(".")) return { suffix: value.slice(1) };
+  return value.includes("/") ? { cidr: value } : { hostname: value };
+}
+// The metadata list uses the same textual notation as source purpose destinations.
+export const blockedHostnamesSchema = z.array(z.string().max(254).transform(parseDestinationText)
+  .pipe(routeDestinationSchema).transform(routeDestinationText).pipe(z.string().max(254)
+    .describe("Exact hostname, dot-prefixed domain suffix including the apex, or IPv4/IPv6 CIDR network."))).max(16)
+  .refine((values) => new Set(values).size === values.length);
+
+/** Network prefixes compare by address bits, including compressed IPv6 and partial octets. */
+export function routeNetworkPrefix(cidr: string) {
+  const [address, bits] = ipaddr.parseCIDR(cidr);
+  return address.kind() + ":" + address.toByteArray().map((byte) =>
+    byte.toString(2).padStart(8, "0")).join("").slice(0, bits);
+}
+const purposeFields = {
+  name: z.string().trim().min(1).max(40).regex(/^[^,\u0000-\u001f\u007f]+$/),
+  tag: nodeTagSchema.optional(),
+};
+/** Shared source declarations. A missing tag selects all nodes of this source. */
+export const sourcePurposeSchema = z.union([
+  z.strictObject({ ...purposeFields, ...destinationFields.hostname }),
+  z.strictObject({ ...purposeFields, ...destinationFields.suffix }),
+  z.strictObject({ ...purposeFields, ...destinationFields.cidr }),
+]);
+export const sourcePurposesSchema = z.array(sourcePurposeSchema).max(16)
+  .refine((rules) => new Set(rules.map(routeDestinationText)).size === rules.length);
+export type SourcePurpose = z.infer<typeof sourcePurposeSchema>;
+
+/** Owner-provided labels and restrictions, not measured exit geography. */
 export const nodeMetadataSchema = z
   .object({
     region: nodeRegionSchema.nullable(),
     tags: nodeTagsSchema,
+    blocked_hostnames: blockedHostnamesSchema.optional(),
   })
   .strict();
 export type NodeMetadata = z.infer<typeof nodeMetadataSchema>;
+
+export const upstreamGroupNameSchema = z.string().min(1).max(80)
+  .regex(/^[^,\u0000-\u001f\u007f]+$/).refine((name) => name === name.trim() && !name.includes("://"));
+export const maxUpstreamHints = 16;
+export const upstreamGroupsSchema = z.array(upstreamGroupNameSchema).max(maxUpstreamHints);
+
+// Only exact hostnames are eligible for automatic upstream routing.
+export const upstreamRouteSchema = z.object({
+  hostname: routeHostnameSchema,
+  purpose: z.enum(["ai", "gaming", "streaming"]),
+}).strict();
+export const upstreamRoutesSchema = z.array(upstreamRouteSchema).max(maxUpstreamHints);
+export type UpstreamRoute = z.infer<typeof upstreamRouteSchema>;

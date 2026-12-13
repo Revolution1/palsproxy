@@ -56,14 +56,17 @@ export class SourceLifecycleService {
   ) {
     const refs = JSON.parse(snapshot.dependencies) as {
       owner_id: string;
+      member_name: string;
       status: string;
     }[];
+    const affected = new Map(refs.map((ref) => [ref.owner_id, ref.member_name]));
     return sourceImpactSchema.parse({
       source_id: id,
       revision: snapshot.revision,
       active_subscriptions: refs.filter((r) => r.status === "active").length,
       paused_subscriptions: refs.filter((r) => r.status === "paused").length,
-      members: new Set(refs.map((r) => r.owner_id)).size,
+      members: affected.size,
+      affected_members: Array.from(affected, ([id, display_name]) => ({ id, display_name })).slice(0, 50),
       other_subscriptions: refs.filter((r) => r.owner_id !== this.p.id).length,
       own_subscriptions: own,
       own_subscriptions_total: refs.filter((r) => r.owner_id === this.p.id)

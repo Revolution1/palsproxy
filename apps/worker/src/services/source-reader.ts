@@ -7,7 +7,6 @@ import {
 } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
 import { SourceRepository } from "../repositories/sources.ts";
-import { resource } from "./principal.ts";
 import { AppError } from "./errors.ts";
 import type { SourceReadActor } from "./source-actor.ts";
 export type SourceReadStore = Pick<SourceRepository, "list" | "snapshot">;
@@ -29,6 +28,7 @@ export class SourceReader {
     cursor: string,
     ownerId?: string,
     filters: SourceListFilters = { view: "all" },
+    accessMode?: "member_catalog",
   ) {
     if (ownerId !== undefined && !z.uuid().safeParse(ownerId).success)
       throw new AppError("invalid_input", 400, "成员 ID 无效。");
@@ -47,20 +47,15 @@ export class SourceReader {
       undefined,
       ownerId ?? parsed.data.owner_id,
       parsed.data,
+      accessMode,
     );
     return {
       items: rows.slice(0, 50),
       next_cursor: rows.length > 50 ? rows[49].id : null,
     };
   }
-  async get(id: string) {
-    if (
-      this.p.kind !== "subscription" &&
-      this.p.kind !== "subscription_generation" &&
-      this.p.kind !== "source_refresh"
-    )
-      resource(this.p, "sources", id);
-    const row = (await this.repo.list(this.p, "", id))[0];
+  async get(id: string, accessMode?: "member_catalog") {
+    const row = (await this.repo.list(this.p, "", id, undefined, undefined, accessMode))[0];
     if (!row) throw new AppError("not_found", 404, "来源不存在或不可访问。");
     return row;
   }

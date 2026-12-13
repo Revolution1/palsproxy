@@ -8,8 +8,7 @@ export class UsagePolicyRepository extends CircleRepository {
     requireManager(p);
     try {
       const result=await this.db.batch([
-        ...this.principalGuard(p),...this.credentialScopeGuard(p,"site:manage"),
-        this.statement(`SELECT p.*,unixepoch() AS sampled_at,
+        ...this.principalGuard(p),this.statement(`SELECT p.*,unixepoch() AS sampled_at,
           (SELECT bytes FROM usage_content_totals) AS used_content_bytes,
           (SELECT COUNT(*) FROM subscription_generation_state WHERE lease_until>unixepoch()) AS build_leases,
           (SELECT COUNT(*) FROM sources WHERE kind<>'managed' AND deleted_at IS NULL) AS sources,
@@ -33,7 +32,6 @@ export class UsagePolicyRepository extends CircleRepository {
     const data=usagePolicyInputSchema.parse(input);
     const keys=Object.keys(usagePolicyInputSchema.shape) as (keyof UsagePolicyInput)[];
     await this.write(p,"site.usage_updated","instance",[
-      ...this.credentialScopeGuard(p,"site:manage"),
       this.statement(`UPDATE usage_policy SET ${keys.map(key=>key+'=?').join(',')},revision=revision+1 WHERE id=1 AND revision=?`,...keys.map(key=>data[key]),revision),
       ...this.guard(),
     ]);

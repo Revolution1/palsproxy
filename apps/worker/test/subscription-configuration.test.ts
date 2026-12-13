@@ -64,21 +64,12 @@ test("generated configuration is redacted, current, read-authorized and does not
   );
   for (const who of ["bob", "owner"])
     assert.equal((await f.request(path, who, "POST", {})).status, 404);
-  const key = await f.createKey(
-    "alice",
-    ["subscriptions:read", "sources:read"],
-    {
-      ...f.policy,
-      subscriptions: { existing_ids: [subscription.id], allow_create: false },
-      sources: { existing_ids: [source.id], allow_create: false },
-    },
-  );
-  assert.equal((await f.request(path, key.token, "POST", {})).status, 200);
-  const limited = await f.createKey("alice", ["subscriptions:read"], {
-    ...f.policy,
-    subscriptions: { existing_ids: [subscription.id], allow_create: false },
-  });
-  assert.equal((await f.request(path, limited.token, "POST", {})).status, 403);
+  const key = await f.createKey("alice");
+  const fromKey = await f.request(path, key.token, "POST", {});
+  assert.equal(fromKey.status, 200);
+  assert.equal((await fromKey.json()).yaml, result.yaml);
+  const friend = await f.createKey("bob");
+  assert.equal((await f.request(path, friend.token, "POST", {})).status, 404);
   assert.equal(
     (await f.request(path, "alice", "POST", { redacted: false })).status,
     400,
@@ -96,7 +87,41 @@ test("generated configuration is redacted, current, read-authorized and does not
       .run();
     return original.apply(this, args);
   };
-  const raced = await f.request(path, "alice", "POST", {});
+  const raced = await f.request(path, key.token, "POST", {});
   assert.equal(raced.status, 409);
   assert.equal((await raced.json()).error.code, "revision_conflict");
+});
+
+test("blocked preview rechecks sharing before returning a node name and omits withdrawn sources from diagnoses", async (t) => {
+  const f = await circleFixture(t);
+  const source = await (await f.request("/sources", "alice", "POST", {
+    kind: "manual", name: "Office", sharing: { visibility: "circle", groups: [], excluded_member_ids: [] },
+    nodes: [{
+      name: "Private office node", protocol: "vless", server: "private.invalid", sni: "private.invalid",
+      port: 443, password: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", network: "tcp", security: "tls",
+    }],
+  })).json();
+  const sub = await (await f.request("/subscriptions", "bob", "POST", {
+    name: "Shared office", inputs: [{ source_id: source.id, required: true, selector: { mode: "all" } }],
+  })).json();
+  const preview = () => f.request("/subscriptions/" + sub.id + "/configuration-preview", "bob", "POST", { target: "surge" });
+  const granted = await preview();
+  assert.equal(granted.status, 409);
+  const diagnosis = (await granted.json()).error.incompatible;
+  assert.deepEqual(diagnosis, [{ source_id: source.id, node_id: source.nodes[0].id, name: "Private office node", protocol: "vless" }]);
+  const assertCurrent = SubscriptionHistoryRepository.prototype.assertCurrent;
+  const revoke = t.mock.method(SubscriptionHistoryRepository.prototype, "assertCurrent",
+    async function (this: SubscriptionHistoryRepository, ...args: Parameters<typeof assertCurrent>) {
+      await f.db.prepare("UPDATE sources SET visibility='private',sharing=json_set(sharing,'$.visibility','private'),revision=revision+1 WHERE id=?").bind(source.id).run();
+      return assertCurrent.apply(this, args);
+    }, { times: 1 });
+  const raced = await preview();
+  assert.equal(raced.status, 409);
+  assert.equal(revoke.mock.callCount(), 1);
+  const conflict = await raced.json();
+  assert.equal(conflict.error.code, "revision_conflict");
+  assert.ok(!("incompatible" in conflict.error) && !JSON.stringify(conflict).includes("Private office node"));
+  const withdrawn = await (await preview()).json();
+  assert.equal(withdrawn.error.code, "subscription_required_source");
+  assert.ok(!("incompatible" in withdrawn.error) && !JSON.stringify(withdrawn).includes("Private office node"));
 });

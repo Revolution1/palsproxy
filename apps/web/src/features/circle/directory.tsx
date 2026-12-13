@@ -1,3 +1,4 @@
+import { ArrowUpRight, FolderTree, Share2, Users } from "lucide-react";
 import { MyShares } from "./my-shares";
 import { MemberShareCount } from "./member-share-count";
 import { MemberGroups } from "./member-groups";
@@ -60,6 +61,7 @@ export function CircleDirectory({ manager }: { manager: boolean }) {
         description={t("circle.directoryHint")}
       />
       <Tabs
+        className="min-w-0 gap-4"
         value={
           ["groups", "shares"].includes(search.get("tab") ?? "")
             ? search.get("tab")!
@@ -67,10 +69,16 @@ export function CircleDirectory({ manager }: { manager: boolean }) {
         }
         onValueChange={(tab) => updateSearch((next) => next.set("tab", tab))}
       >
-        <TabsList className="mb-6">
-          <TabsTrigger value="members">{t("circle.members")}</TabsTrigger>
-          <TabsTrigger value="groups">{t("circle.groups")}</TabsTrigger>
-          <TabsTrigger value="shares">{t("shell.myShares")}</TabsTrigger>
+        <TabsList variant="line" className="h-auto flex-wrap justify-start">
+          <TabsTrigger value="members">
+            <Users aria-hidden="true" /> {t("circle.members")}
+          </TabsTrigger>
+          <TabsTrigger value="groups">
+            <FolderTree aria-hidden="true" /> {t("circle.groups")}
+          </TabsTrigger>
+          <TabsTrigger value="shares">
+            <Share2 aria-hidden="true" /> {t("shell.myShares")}
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="members">
           <DirectoryFilters name={name} group={group} onChange={changeFilter} />
@@ -110,7 +118,7 @@ export function CircleDirectory({ manager }: { manager: boolean }) {
                         setPerson(member);
                       }}
                     >
-                      {t("shell.viewMember")}
+                      {t("shell.viewMember")} <ArrowUpRight aria-hidden="true" />
                     </Button>
                   </div>
                 </article>

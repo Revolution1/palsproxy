@@ -1,4 +1,5 @@
 import {sourceAliasSchema} from "./subscriptions.ts";
+import { nodeTagSchema, upstreamGroupNameSchema } from "./node-metadata.ts";
 import { z } from "zod";
 import { recipePlanSchema, recipePolicySchema } from "./recipe.ts";
 const parameter = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,47}$/);
@@ -26,6 +27,7 @@ export const recipeTemplateSchema = z
     groups: z
       .array(
         recipePlanSchema.shape.groups.element.omit({ members: true }).extend({
+          on_empty: z.literal("reject").optional(),
           members: z
             .array(
               z.union([
@@ -35,13 +37,18 @@ export const recipeTemplateSchema = z
                     kind: z.literal("nodes"),
                     source_id: z.uuid().optional(),
                     source_alias: sourceAliasSchema.optional(),
+                    upstream_group: upstreamGroupNameSchema.optional(),
+                    tag: nodeTagSchema.optional(),
                   })
                   .strict(),
               ]),
             )
             .min(1)
             .max(1000),
-        }),
+        }).refine((group) => group.on_empty !== "reject" || group.members.every((member) =>
+          member.kind === "node" ||
+          (member.kind === "nodes" && !!(member.source_id || member.source_alias || member.upstream_group || member.tag))
+        ), { path: ["members"], message: "restricted_group_requires_explicit_candidates" }),
       )
       .min(1)
       .max(100),

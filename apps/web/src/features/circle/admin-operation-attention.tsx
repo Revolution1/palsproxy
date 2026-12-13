@@ -1,3 +1,4 @@
+import { ListChecks } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { adminOverviewSchema, z } from "@palsproxy/contracts";
@@ -15,7 +16,10 @@ export function AdminOperationAttention({ summary }: { summary: Summary }) {
       className="panel space-y-4"
       aria-label={t("adminOperationAttention.title")}
     >
-      <h2>{t("adminOperationAttention.title")}</h2>
+      <h2 className="flex items-center gap-2">
+        <ListChecks className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        {t("adminOperationAttention.title")}
+      </h2>
       <p className="text-sm text-muted-foreground">
         {t("adminOperationAttention.window")}
       </p>
@@ -24,7 +28,9 @@ export function AdminOperationAttention({ summary }: { summary: Summary }) {
           <Button key={kind} variant="outline" size="sm" asChild>
             <Link to={"/admin/operations?kind=" + kind + "&state=attention"}>
               {t("operations.kinds." + kind)} ·{" "}
-              {formatNumber(summary.counts[kind])}
+              <span className={summary.counts[kind] > 0 ? "font-semibold text-warning" : undefined}>
+                {formatNumber(summary.counts[kind])}
+              </span>
             </Link>
           </Button>
         ))}

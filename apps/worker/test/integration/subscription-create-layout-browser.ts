@@ -104,7 +104,7 @@ test("subscription creation uses a responsive summary and reveals invalid folded
     });
     assert.ok(
       (await summary.innerText()).includes(
-        en ? "1 sources selected" : "已选 1 个来源",
+        en ? "1 source selected" : "已选 1 个来源",
       ),
     );
     const formRect = await page.locator("form.subscription-form").boundingBox();

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { certificateRenewalResponseSchema } from "@palsproxy/contracts";
 import { useCircleQuery, useCircleCommand } from "../circle/hooks";
@@ -19,11 +19,13 @@ export function CertificateRenewal({
   nodeId,
   requestId,
   canEnable,
+  canResume,
 }: {
   machineId: string;
   nodeId: string;
   requestId: string;
   canEnable: boolean;
+  canResume: boolean;
 }) {
   const { t, i18n } = useTranslation(),
     [open, setOpen] = useState(false),
@@ -37,6 +39,11 @@ export function CertificateRenewal({
     command = useCircleCommand(certificateRenewalResponseSchema),
     policy = query.data?.policy;
   const enabled = policy?.state === "active";
+  const enableRequest = canEnable ? requestId : canResume ? policy?.base_request_id : undefined;
+  const { refetch } = query;
+  useEffect(() => {
+    if (canEnable) void refetch();
+  }, [canEnable, refetch]);
   return (
     <section
       aria-label={t("certificateRenewal.title")}
@@ -71,7 +78,7 @@ export function CertificateRenewal({
               {t("certificateRenewal.errors." + policy.last_error)}
             </p>
           )}
-          {!canEnable && !enabled && !policy && (
+          {!enableRequest && !enabled && !policy && (
             <p className="text-sm text-muted-foreground">
               {t("certificateRenewal.requiresLoaded")}
             </p>
@@ -79,7 +86,7 @@ export function CertificateRenewal({
           {query.data && (
             <Button
               variant="outline"
-              disabled={!enabled && !canEnable && !policy}
+              disabled={!enabled && !enableRequest}
               onClick={() => setOpen(true)}
             >
               {t(
@@ -124,7 +131,7 @@ export function CertificateRenewal({
               {t("siteSettings.cancel")}
             </Button>
             <Button
-              disabled={command.isPending}
+              disabled={command.isPending || (!enabled && !enableRequest)}
               onClick={() =>
                 command.mutate(
                   {
@@ -132,7 +139,7 @@ export function CertificateRenewal({
                     method: "PUT",
                     input: {
                       enabled: !enabled,
-                      request_id: policy?.base_request_id ?? requestId,
+                      request_id: enabled ? policy.base_request_id : enableRequest,
                       revision: policy?.revision ?? 0,
                     },
                   },

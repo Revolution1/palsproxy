@@ -264,11 +264,8 @@ export async function subscriptionGenerationRequestContract(
   const credentials = new CredentialService(env, alice);
   const ki = keyCreateSchema.parse({
     name: "Activity only",
-    scopes: ["activity:read"],
-    resource_policy: {
-      groups: { existing_ids: [], allow_create: false },
-      members: { existing_ids: [] },
-    },
+
+
     expires_in_days: 1,
   });
   const activityKey = await credentials.createKey(ki, "activity-reader-key");
@@ -277,16 +274,14 @@ export async function subscriptionGenerationRequestContract(
     kind: "key",
     key_id: activityKey.key.id,
     hash: await digest(activityKey.token),
-    scopes: ki.scopes,
-    policy: ki.resource_policy,
+
+
   };
-  const restricted = await new ActivityService(env, kp).list({});
-  assert(restricted.items.some((e) => e.resource_id === asset.id));
-  assert(
-    restricted.items
-      .filter((e) => [asset.id, sub.id, link.link.id].includes(e.resource_id))
-      .every((e) => e.target === null),
-  );
+  const memberActivity = await new ActivityService(env, kp).list({});
+  for (const id of [asset.id, sub.id, link.link.id]) {
+    assert.deepEqual(memberActivity.items.filter((event) => event.resource_id === id).map((event) => event.target),
+      latest.items.filter((event) => event.resource_id === id).map((event) => event.target));
+  }
   await credentials.revokeKey(activityKey.key.id);
   await assert.rejects(() => new ActivityService(env, kp).list({}));
 }

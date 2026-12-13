@@ -7,7 +7,7 @@ export const zhCN = {
  tuic:{"relay":"UDP 转发方式","relayHint":"native 使用 QUIC 数据报；quic 使用可靠 QUIC 流转发 UDP，会增加开销。这是订阅客户端的连接参数，不改变节点的分享名额或流量额度。","native":"native · 数据报（默认）","quic":"quic · 可靠流","alpnHint":"多个值用逗号分隔，顺序保留；留空使用 h3。自建节点会同时应用到服务端和订阅，外部来源须与上游一致。"},
  chachaPorts:{"hint":"每位成员使用独立密钥和端口段中的一个专属端口，无需 TLS 证书。订阅会自动使用自己的实际端口。","rangeHint":"留空仅供一位成员使用。监听段和公布段长度须相同，最多支持 64 位成员；请为完整端口段配置 TCP/UDP 防火墙或端口映射。","draftCapacity":"保存并由 Agent 应用后，最多可供 {{count}} 位成员使用。","draftWaiting":"按此容量，{{count}} 位成员将等待可用端口。扩展端口段后即可为他们分配。","title":"成员端口容量","capacity":"端口容量","assigned":"已分配成员","waiting":"等待成员","waitingHint":"等待成员暂时无法取得此节点。编辑节点可扩展端口段，成员可继续使用原订阅链接。","sharingHint":"部分自建协议需要每位成员独占一个端口。容量不足时保留已有分配，新成员等待空位；服务器所有者可在节点设置中扩容。"},
  multiplex:{"enable":"启用连接复用","hint":"让多条流共享同一条认证连接，需要兼容的服务端及 Mihomo 或 sing-box。确认服务器支持后再启用；Surge 不支持此项。","protocol":"复用协议","connections":"最多连接数（可选）","padding":"启用填充","brutal":"启用 TCP Brutal","brutalHint":"需要 Linux 及 tcp-brutal 内核模块。这是传输带宽参数，不是流量配额；启用前请先确认服务器支持。","up_mbps":"上传（Mbps）","down_mbps":"下载（Mbps）","invalid":"请填写整数：连接数 1–32，带宽 1–1,000,000 Mbps。"},
- ech:{"enable":"启用 ECH","publicName":"ECH 外层域名","client":"ECH 公开配置","serverHint":"加密 TLS 握手中的服务器名称，需要支持 ECH 的客户端。密钥由面板生成并私密保存；更改外层域名或关闭后重新开启会换钥，普通编辑会保留。","clientHint":"填写上游提供的 Base64 ECHConfigList。此处仅接收公开客户端配置，不接收 ECH 服务端私钥；清空后保存会移除 ECH。"},
+ ech:{"dns":"通过 DNS 获取 ECH 配置","queryName":"ECH 查询域名（可选）","dnsHint":"留空时，客户端使用节点的 TLS 服务器名称查询。","enable":"启用 ECH","publicName":"ECH 外层域名","client":"ECH 公开配置","serverHint":"加密 TLS 握手中的服务器名称，需要支持 ECH 的客户端。密钥由面板生成并私密保存；更改外层域名或关闭后重新开启会换钥，普通编辑会保留。","clientHint":"填写上游提供的 Base64 ECHConfigList。此处仅接收公开客户端配置，不接收 ECH 服务端私钥；清空后保存会移除 ECH。"},
 xhttpExtra:{"title":"XHTTP 高级参数","configured":"已配置","hint":"可选的 Xray extra JSON，最多 32 KiB。导入本地文件或通过节点 API 上传。参数会校验并分别投影到服务端和客户端；已有保存内容不回显。","file":"导入 extra JSON","keepHint":"高级参数已加密保存，普通编辑会保留。上传文件可替换，选择清除后保存可移除。","invalidFile":"请导入 32 KiB 内的合法 extra JSON 对象。不接受未知字段、不安全 TLS 设置或无效范围。","invalidMode":"这些参数与当前 XHTTP 模式不匹配，请调整文件或模式后保存。","replaceHint":"这里仅预览本次导入的本地内容，保存节点后才会替换已有参数。","preview":"已导入 extra JSON 预览","clearing":"保存时将清除高级参数，取消不会改变已有配置。","clear":"清除高级参数","keep":"保留已保存参数","reset":"丢弃本次导入"},
 
 vlessEncryption:{"client":"客户端加密配置（可选）","sourceHint":"粘贴上游提供的公开 encryption 值。留空或填写 none 表示关闭，请勿粘贴服务器 decryption 私密配置。","enabled":"启用 VLESS 额外加密","mode":"加密模式","rtt":"握手模式","authentications":"认证链（按顺序）","authentication":"第 {{index}} 项认证","removeAuthentication":"删除第 {{index}} 项认证","addAuthentication":"添加认证","managedHint":"服务端自动生成并加密保存私钥。普通编辑保留密钥；修改认证链或关闭后重新启用会生成新密钥。修改后请刷新客户端订阅。","advanced":"会话与填充设置","reuse_seconds":"最短会话复用时间（秒）","reuse_seconds_max":"最长会话复用时间（可选）","client_padding":"客户端填充（可选）","server_padding":"服务器填充（可选）","advancedHint":"最长时间须不小于最短时间，最多 86400 秒。填充留空使用内核默认值；格式为以点分隔的「概率-最小值-最大值」，交替指定长度与延迟。","compatibility":"需要兼容的 Mihomo 客户端，暂不支持 sing-box。此项独立于 TLS/Reality，不能替代它们。默认使用 1-RTT。使用 0-RTT 时，服务端重载后首次请求可能因会话票据失效而失败，客户端需在下次连接重新握手。","summary":"VLESS 额外加密"},
@@ -24,14 +24,14 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
  socksNode:{connectionHint:"SOCKS5 使用独立成员账号，支持 TCP 和 UDP。启用 TLS 时，证书域名须与连接地址一致。"},
  httpNode:{authentication:"使用用户名和密码认证",plainHint:"HTTP 使用独立代理账号。启用 TLS 可加密客户端到服务器的连接。",username:"代理用户名",tls:"启用 TLS"},
  certificateRenewal:{"title":"自动续期","active":"已启用","disabled":"未启用","attention":"需要处理","hint":"沿用原证书的 CA 环境，按证书实际寿命安排续期，新证书确认加载前保留旧证书。","next":"下次续期：{{time}}","running":"已有续期任务，具体进度见上方证书任务。","requiresLoaded":"先完成一次自动证书部署，再启用持续续期。","enable":"启用自动续期","disable":"关闭自动续期","confirm":"确认","enableHint":"授权此节点配置、DNS 授权和签发实例执行后续续期，每次会创建独立任务。权限或配置变化会停止自动推进。","disableHint":"停止后续续期及当前续期任务的新操作，保留已加载证书。未决任务可能仍需取消和清理。","errors":{"authorization_changed":"配置或权限发生变化，请检查原设置后重新授权续期。","execution_unavailable":"原签发实例不可用，请检查配置。","renewal_failed":"续期需要处理，请检查原任务；此前证书不会被自动撤下。"}},
- certificateWorkflow:{applyProduction:"申请并部署正式证书",productionWarning:"站点已配置正式 CA，将为此精确 TLS 域名申请公开受信任的证书。申请期间保留当前证书。",environments:{staging:"测试 CA",production:"正式 CA"},completedHint:"本次任务已按要求确认 Agent 接收和加载；当前证书健康状态见下方。",cancelledHint:"任务已停止，原请求结果与验证记录已核对完成，可重新申请证书。","cancel":"停止证书任务","confirmCancel":"确认停止并清理","cancelHint":"停止后续签发和部署，核对原请求结果并清理原验证记录。外部结果未知时继续保留任务占用。已选择部署的证书不能在这里停止，此操作不会回滚已加载证书。","stoppingHint":"已停止新操作，正在核对原结果；验证记录和在途结果确认前保留任务占用。","title":"自动证书任务","apply":"申请并部署测试证书","confirm":"确认申请并自动部署","warning":"本站当前使用测试 CA，普通客户端可能不信任该证书。提交后后台继续执行，申请期间保留当前证书。","connection":"精确域名的 DNS 授权","noConnection":"本页没有匹配授权。可浏览下一页，或在下方 DNS 授权区域添加该 TLS 域名的授权。","more":"下一页授权","first":"返回第一页","resume":"修复问题后继续原任务","states":{"active":"进行中","attention":"需要处理","cancel_requested":"正在停止","completed":"已完成","cancelled":"已取消","failed":"失败"},"stages":{"preparing":"等待 Agent 准备证书请求","order":"准备原证书订单","dns":"配置域名验证记录","challenge":"等待域名验证","cleanup":"清理验证记录","issuance":"等待签发结果","delivery":"等待 Agent 接收证书","loading":"核对 Agent 当前加载结果"},"errors":{"authorization_changed":"授权、节点配置或期限已变化，请先核对原任务。","stage_budget_exhausted":"本阶段已达到重试上限，修复问题后可继续原任务。","authorization_failed":"域名验证失败，请检查 DNS 和验证记录。","execution_unavailable":"执行暂不可用，请先核对原任务结果。"}},
- operations:{unavailable:"暂不可用","showAll":"查看全部任务","title":"运行与任务","description":"查看后台执行记录，定位失败并处理可安全操作的任务。","kind":"任务类型","all":"全部类型","refresh":"刷新","components":"组件状态","fetcher":"来源抓取器","scripts":"隔离执行器","generation":"生成调度","agents":"已配对服务器","configured":"已配置","unconfigured":"未配置","scheduled":"定时调度","observation":"采样于 {{time}}。配置存在不代表服务健康；服务器数量不是在线数量。","kinds":{"sync":"来源同步","generation":"订阅生成","script":"脚本执行"},"states":{"unknown":"结束状态未知","queued":"排队中","running":"执行中","pending":"待执行","succeeded":"已成功","failed":"已失败","cancelled":"已取消"},"times":"开始：{{start}} · 完成：{{end}}","error":"错误代码","cancel":"取消任务","retry":"重新排队","empty":"没有符合条件的运行记录。","boundary":"来源同步按任务记录；订阅生成展示当前配置的最新状态。脚本只保留最近七天的执行元数据，无法直接重放或中止；运行中但未记录结束不代表仍在执行。","cancelImpact":"取消会阻止这次来源同步提交结果。已经发出的上游请求无法收回；取消不会暂停以后自动刷新。","retryImpact":"按当前订阅配置重新排队，仍需通过来源权限和用量预算检查。不会重放旧配置或绕过隔离。","confirm":"确认操作","back":"返回"},
- governance:{"title":"资源治理","hint":"查看来源的共享状态与异常，隔离有问题的来源并通知所有者处理。","search":"搜索来源或所有者","state":"治理状态","all":"全部状态","searchButton":"搜索","source":"节点源","owner":"所有者","sharing":"分享范围","actions":"操作","empty":"没有符合条件的来源。","quarantine":"隔离来源","release":"解除隔离","states":{"quarantined":"已隔离","review":"待所有者检查","clear":"未隔离"},"boundary":"这里只展示治理所需的来源信息，不展示私人订阅地址、节点凭证或配置。隔离无法收回已经下载的第三方节点凭证；自建节点权限在 Agent 同步后生效。","target":"来源：{{name}}","quarantineImpact":"隔离会暂停刷新与分发、取消待执行同步，并使依赖此来源的订阅重新检查。所有者仍可检查和修复来源。","releaseImpact":"解除后仍保持暂停，由所有者检查后恢复；不会自动恢复分享或旧凭证的可用性。","changed":"来源状态已变化，请关闭后重新选择操作。","reason":"处理原因","reasonHint":"请说明原因与需要采取的行动。该说明对来源所有者可见，最多 500 字。","confirm":"确认操作","ownerQuarantined":"管理员已暂停此来源的刷新和分发。请根据原因修复，并联系管理员解除隔离。","ownerURLReview":"隔离已解除。请先恢复刷新并完成一次新的同步，检查内容后再恢复分发。","ownerReview":"隔离已解除，但分发仍暂停。请检查节点及分享范围，再确认恢复分发。"},
- usageSettings:{"title":"用量与限制","description":"查看 PalsProxy 的实际用量，管理资源数量和执行预算。","refresh":"刷新用量","day":"每日预算按 UTC 00:00 重置；失败执行也计次。","sampled":"采样时间：{{time}}","current":"来源 {{sources}} · 订阅 {{subscriptions}} · 有效构建任务 {{builds}} · 内容存储 {{bytes}} 字节","observation":"这些是本实例记录的用量，不是 Cloudflare 账单、上游流量或在线设备数。","groups":{"resources":"资源与刷新","execution":"执行与请求预算","storage":"内容存储"},"metrics":{"builds":"今日构建","fetches":"今日抓取","scripts":"今日脚本","requests":"今日业务请求"},"fields":{"sources_per_member":"每人来源上限","subscriptions_per_member":"每人订阅上限","refresh_minutes":"最小刷新间隔（分钟）","concurrent_builds":"并发构建任务上限","daily_builds":"每日构建次数","daily_fetches":"每日抓取次数","daily_scripts":"每日脚本次数","daily_requests":"每日业务请求次数","content_bytes":"内容存储上限（MiB）"},"notes":{"sources_per_member":"未删除的手动及URL来源，归档仍占用；托管节点来源不计入。","subscriptions_per_member":"所有保存的订阅，暂停仍占用；删除才释放数量。","refresh_minutes":"同一来源的手动、自动刷新及重试共用。失败也占间隔；等待任务会保留排队。","concurrent_builds":"当前有效任务租约的上限，不是所有 Worker 实例的总并发。降低不取消已领取任务。","daily_builds":"成功领取后台生成任务才计次，失败不退回额度。","daily_fetches":"准备发起一次上游抓取计一次，失败也计入。","daily_scripts":"所有预览、生成、下载中的隔离脚本调用；纯模板不计入。","daily_requests":"通过身份和scope检查的业务API与有效订阅下载。预算拒绝不计次，后续执行失败不退款。","content_bytes":"1 MiB = 1,048,576 字节。统计加密快照、资产版本和生成内容，包括保留历史，不含元数据和索引开销。"},"reduced":"正在降低限制，请确认影响","impactTitle":"保存后的影响","impact":"降低预算不会删除已有资源或中断已领取的任务。已用量超过新额度时，后续新增或执行会受限；归档、暂停和失败不会退回额度。","recovery":"每日次数于 UTC 次日重置。可提高预算恢复准入；登录与管理入口不受业务请求预算阻断。"},
+ certificateWorkflow:{applyProduction:"自动管理正式证书",productionWarning:"站点已配置正式 CA，将为此精确 TLS 域名申请公开受信任的证书。加载后自动续期，签发期间保留当前证书。",environments:{staging:"测试 CA",production:"正式 CA"},completedHint:"本次任务已按要求确认 Agent 接收和加载；当前证书健康状态见下方。",cancelledHint:"任务已停止，原请求结果与验证记录已核对完成，可重新申请证书。","cancel":"停止证书任务","confirmCancel":"确认停止并清理","cancelHint":"停止后续签发和部署，核对原请求结果并清理原验证记录。外部结果未知时继续保留任务占用。已选择部署的证书不能在这里停止，此操作不会回滚已加载证书。","stoppingHint":"已停止新操作，正在核对原结果；验证记录和在途结果确认前保留任务占用。","title":"自动证书任务","apply":"自动管理测试证书","confirm":"确认自动管理证书","warning":"本站当前使用测试 CA，普通客户端可能不信任该证书。后台完成签发、安装及续期。签发期间保留当前证书。","connection":"精确域名的 DNS 授权","noConnection":"本页没有匹配授权。可浏览下一页，或在下方 DNS 授权区域添加该 TLS 域名的授权。","more":"下一页授权","first":"返回第一页","resume":"修复问题后继续原任务","states":{"active":"进行中","attention":"需要处理","cancel_requested":"正在停止","completed":"已完成","cancelled":"已取消","failed":"失败"},"stages":{"preparing":"等待 Agent 准备证书请求","order":"准备原证书订单","dns":"配置域名验证记录","challenge":"等待域名验证","cleanup":"清理验证记录","issuance":"等待签发结果","delivery":"等待 Agent 接收证书","loading":"核对 Agent 当前加载结果"},"errors":{"authorization_changed":"授权、节点配置或期限已变化，请先核对原任务。","stage_budget_exhausted":"本阶段已达到重试上限，修复问题后可继续原任务。","authorization_failed":"域名验证失败，请检查 DNS 和验证记录。","execution_unavailable":"执行暂不可用，请先核对原任务结果。"}},
+ operations:{"onDemand": "按需执行", "guidance": {"queued": "等待后台执行，可稍后刷新查看结果。", "running": "已开始执行，可稍后刷新查看结果。", "pending": "等待检查当前保存的配置。", "unknown": "尚未确认结束结果。请先查看操作审计，再决定下一步。"},unavailable:"暂不可用","showAll":"查看全部任务","title":"运行与任务","description":"查看后台执行记录，定位失败并处理可安全操作的任务。","kind":"任务类型","all":"全部类型","refresh":"刷新","components":"组件状态","fetcher":"来源抓取器","scripts":"隔离执行器","generation":"生成调度","agents":"已配对服务器","configured":"已配置","unconfigured":"未配置","scheduled":"定时调度","observation":"采样于 {{time}}。配置存在不代表服务健康；服务器数量不是在线数量。","kinds":{"sync":"来源同步","generation":"订阅生成","script":"脚本执行"},"states":{"unknown":"结束状态未知","queued":"排队中","running":"执行中","pending":"待执行","succeeded":"已成功","failed":"已失败","cancelled":"已取消"},"times":"开始：{{start}} · 完成：{{end}}","error":"错误代码","cancel":"取消任务","retry":"重新排队","empty":"没有符合条件的运行记录。","boundary":"来源同步按任务记录；订阅生成展示当前配置的最新状态。脚本只保留最近七天的执行元数据，无法直接重放或中止；运行中但未记录结束不代表仍在执行。","cancelImpact":"取消会阻止这次来源同步提交结果。已经发出的上游请求无法收回；取消不会暂停以后自动刷新。","retryImpact":"按当前订阅配置重新排队，仍需通过来源权限和用量预算检查。不会重放旧配置或绕过隔离。","back":"返回"},
+ governance:{"adminReleaseNext": "管理员可解除隔离，随后由来源所有者检查并恢复提供。", "ownerReviewNext": "等待来源所有者检查内容并恢复提供。", "recordState": "来源记录：{{state}}","title":"资源治理","hint":"查看来源的共享状态与异常，隔离有问题的来源并通知所有者处理。","search":"搜索来源或所有者","state":"治理状态","all":"全部状态","searchButton":"搜索","source":"节点源","owner":"所有者","sharing":"分享范围","actions":"操作","empty":"没有符合条件的来源。","quarantine":"隔离来源","release":"解除隔离","states":{"quarantined":"已隔离","review":"待所有者检查","clear":"未隔离"},"boundary":"这里只展示治理所需的来源信息，不展示私人订阅地址、节点凭证或配置。隔离无法收回已经下载的第三方节点凭证；自建节点权限在 Agent 同步后生效。","target":"来源：{{name}}","quarantineImpact":"隔离会暂停刷新与分发、取消待执行同步，并使依赖此来源的订阅重新检查。所有者仍可检查和修复来源。","releaseImpact":"解除后仍保持暂停，由所有者检查后恢复；不会自动恢复分享或旧凭证的可用性。","changed":"来源状态已变化，请关闭后重新选择操作。","reason":"处理原因","reasonHint":"请说明原因与需要采取的行动。该说明对来源所有者可见，最多 500 字。","ownerQuarantined":"管理员已暂停此来源的刷新和分发。请根据原因修复，并联系管理员解除隔离。","ownerURLReview":"隔离已解除。请先恢复刷新并完成一次新的同步，检查内容后再恢复分发。","ownerReview":"隔离已解除，但分发仍暂停。请检查节点及分享范围，再确认恢复分发。"},
+ usageSettings:{"title":"用量与限制","description":"查看 PalsProxy 的实际用量，管理资源数量和执行预算。","refresh":"刷新用量","day":"每日预算按 UTC 00:00 重置；失败执行也计次。","sampled":"采样时间：{{time}}","current":"来源 {{sources}} · 订阅 {{subscriptions}} · 有效构建任务 {{builds}} · 内容存储 {{bytes}} 字节","observation":"这些是本实例记录的用量，不是 Cloudflare 账单、上游流量或在线设备数。","groups":{"resources":"资源与刷新","execution":"执行与请求预算","storage":"内容存储"},"metrics":{"builds":"今日构建","fetches":"今日抓取","scripts":"今日脚本","requests":"今日业务请求"},"fields":{"sources_per_member":"每人来源上限","subscriptions_per_member":"每人订阅上限","refresh_minutes":"自动刷新最短间隔（分钟）","concurrent_builds":"并发构建任务上限","daily_builds":"每日构建次数","daily_fetches":"每日抓取次数","daily_scripts":"每日脚本次数","daily_requests":"每日业务请求次数","content_bytes":"内容存储上限（MiB）"},"notes":{"sources_per_member":"未删除的手动及URL来源，归档仍占用；托管节点来源不计入。","subscriptions_per_member":"所有保存的订阅，暂停仍占用；删除才释放数量。","refresh_minutes":"同一来源的自动任务从最近一次抓取开始计时。手动刷新可以立即发起。","concurrent_builds":"当前有效任务租约的上限，不是所有 Worker 实例的总并发。降低不取消已领取任务。","daily_builds":"成功领取后台生成任务才计次，失败不退回额度。","daily_fetches":"准备发起一次上游抓取计一次，失败也计入。","daily_scripts":"所有预览、生成、下载中的隔离脚本调用；纯模板不计入。","daily_requests":"通过身份和scope检查的业务API与有效订阅下载。预算拒绝不计次，后续执行失败不退款。","content_bytes":"1 MiB = 1,048,576 字节。统计加密快照、资产版本和生成内容，包括保留历史，不含元数据和索引开销。"},"reduced":"正在降低限制，请确认影响","impactTitle":"保存后的影响","impact":"降低预算不会删除已有资源或中断已领取的任务。已用量超过新额度时，后续新增或执行会受限；归档、暂停和失败不会退回额度。","recovery":"每日次数于 UTC 次日重置。可提高预算恢复准入；登录与管理入口不受业务请求预算阻断。"},
  notices:{"adminTitle":"通知与公告","title":"圈内公告","adminHint":"准备草稿、选择受众，再发布到站内。","readerHint":"仅显示当前可见的已发布公告，每两秒刷新；撤下后下次刷新移除。","refresh":"刷新公告","create":"新建公告","edit":"编辑草稿","editorHint":"仅保存草稿，不自动发布。正文按纯文本显示，最多3000字。","titleField":"公告标题","bodyField":"公告正文","audience":"受众","all":"全体成员","groups":"指定分组","selected":"已选 {{count}} 个分组","saveDraft":"保存草稿","draft":"草稿","published":"已发布","withdrawn":"已撤下","neverPublished":"尚未发布","publishedAt":"发布时间：{{time}}","withdrawToEdit":"先撤下，再编辑；保存后需再次发布。","withdraw":"撤下","publish":"发布","withdrawHint":"撤下后，成员的新请求将看不到这则公告。已读取内容无法收回。","publishHint":"发布后所选受众即可在站内查看完整正文。请确认内容和受众。","empty":"当前没有可显示的公告。"},
  accessSettings:{"title":"注册与访问","description":"管理朋友如何加入，以及新会话和密钥的有效期。","inviteOnly":"公开注册关闭，仅限邀请加入。","members":"当前成员 {{count}} 人。","readOnly":"只有站点所有者可以修改这些策略。","invitation_days":"新邀请有效期（天）","member_limit":"成员上限","session_days":"新会话有效期（天）","key_days":"新 API Key 最长有效期（天）","invitations_enabled":"接受邀请加入","member_invitations":"允许普通成员创建自己的邀请","password_allowed":"允许邮箱密码登录","github_allowed":"允许 GitHub 登录","environmentBlocked":"部署配置已关闭或尚未配置此登录方式，面板不能覆盖。","impactTitle":"保存后的影响","impact":"期限只影响新建邀请、会话和 Key；不会延长旧凭证。降低成员上限不移除现有成员，满额后停止接受加入。关闭登录方式会使对应旧会话失效。","recovery":"不能关闭当前会话使用的登录方式或最后一个所有者可用的登录方式；请先通过另一方式登录。部署错误需由部署管理员恢复。","invitesDisabled":"当前策略不允许你创建邀请。已有邀请仍可查看和撤销。"},
- adminAudit: {task:"关联任务",revision:"资源版本",filter:"筛选","title":"操作审计","description":"查看朋友圈内的操作记录，追踪操作人和对象。事件结果不代表任务当前状态。","actor":"操作人 ID","system":"系统或历史账号","onlyActor":"只看此操作人","allResults":"全部结果","details":"查看详情","safeDetails":"只读脱敏记录，不包含凭证、原始配置或私人订阅内容。未记录的请求编号不会由事件编号推测。","event":"事件编号","object":"对象编号","action":"操作","request":"关联请求编号","error":"错误代码","unrecorded":"未记录"},
- adminOverview: {"recentFailures":"最近同步失败","failureWindow":"最近 24 小时内的五条最新失败记录；数量按任务计算，不代表不同来源。","noFailures":"最近 24 小时没有记录到同步失败。","inspectTask":"查看任务","title":"管理概览","hint":"查看当前站点规模与同步任务记录。配对状态不代表节点健康。","refresh":"刷新统计","sampled":"采样时间：{{time}}","manage":"管理入口","active_members":"有效成员","suspended_members":"已停用成员","active_invitations":"可用邀请","sources":"节点源","subscriptions":"订阅","machines":"服务器记录","paired_machines":"已配对服务器","sync_pending":"待处理同步","sync_failed_24h":"24 小时同步失败","notes":{"active_members":"当前状态为有效的成员，不代表在线人数。","suspended_members":"当前已停用的成员。","active_invitations":"未使用、未撤销、未过期；管理员仅统计自己创建的邀请，所有者统计全部。","sources":"未删除的来源，包括暂停或归档记录。","subscriptions":"当前保存的订阅，包括暂停状态。","machines":"全部服务器记录，包括未配对与已撤销。","paired_machines":"仅表示凭证配对完成，不证明心跳、监听或协议健康。","sync_pending":"当前排队或运行中的来源同步任务。","sync_failed_24h":"最近24小时结束且状态失败的同步任务数，不是失败来源数。"}},
+ adminAudit: {"chooseMember":"按成员筛选","chooseMemberHint":"搜索昵称，选择要查看操作记录的成员。","selectedMember":"已选择成员","clearMember":"清除成员筛选",task:"关联任务",revision:"资源版本",filter:"筛选","title":"操作审计","description":"查看朋友圈内的操作记录，追踪操作人和对象。事件结果不代表任务当前状态。","actor":"操作人 ID","system":"系统或历史账号","onlyActor":"只看此操作人","allResults":"全部结果","details":"查看详情","safeDetails":"只读脱敏记录，不包含凭证、原始配置或私人订阅内容。未记录的请求编号不会由事件编号推测。","event":"事件编号","object":"对象编号","action":"操作","request":"关联请求编号","error":"错误代码","unrecorded":"未记录"},
+ adminOverview: {"inventory":"站点统计","recentFailures":"最近同步失败","failureWindow":"最近 24 小时内的五条最新失败记录；数量按任务计算，不代表不同来源。","noFailures":"最近 24 小时没有记录到同步失败。","inspectTask":"查看任务","title":"管理概览","hint":"查看需要处理的来源、服务器与任务。","refresh":"刷新统计","sampled":"采样时间：{{time}}","manage":"管理入口","active_members":"有效成员","suspended_members":"已停用成员","active_invitations":"可用邀请","sources":"节点源","subscriptions":"订阅","machines":"服务器记录","paired_machines":"已配对服务器","sync_pending":"待处理同步","sync_failed_24h":"24 小时同步失败","notes":{"active_members":"当前状态为有效的成员，不代表在线人数。","suspended_members":"当前已停用的成员。","active_invitations":"未使用、未撤销、未过期；管理员仅统计自己创建的邀请，所有者统计全部。","sources":"未删除的来源，包括暂停或归档记录。","subscriptions":"当前保存的订阅，包括暂停状态。","machines":"全部服务器记录，包括未配对与已撤销。","paired_machines":"仅表示凭证配对完成，不证明心跳、监听或协议健康。","sync_pending":"当前排队或运行中的来源同步任务。","sync_failed_24h":"最近24小时结束且状态失败的同步任务数，不是失败来源数。"}},
 
  siteSettings: {basic:"基本信息",intro:"让这个空间拥有你们自己的名字。",cancel:"取消",helpLink:"帮助与支持","site_name":"站点名称","description":"站点介绍","help_url":"帮助链接（HTTPS，可留空）","timezone":"默认时区（例如 Asia/Shanghai）","default_language":"默认语言","preview":"保存前预览","defaultsHint":"站点默认语言不覆盖用户已选择的语言；时间使用站点时区显示。"},
 
@@ -46,33 +46,48 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     unused: "尚未使用",
   },
 
-  memberAdmin: {"details":"{{name}} · 用户详情","viewDetails":"详情","metadataOnly":"仅展示账户元数据；管理权限不提供私人节点或订阅内容。","accountId":"账户编号","sessions":"有效会话","keys":"有效 API Key","credentialsHint":"只统计当前可用且未过期的凭证，不显示设备、令牌或私人配置。","readOnly":"此账号只能查看；未完成绑定的账号须先完成登录流程，管理角色仅由所有者调整。","lastOwner":"这是最后一位有效所有者，不能停用或降级。请先将其他成员设为所有者。","publicProfile":"查看公开资料","close":"关闭",joined:"加入时间",suspendImpact:"停用会阻止成员继续访问，相关会话、密钥与资源授权按服务端规则失效。",restoreImpact:"恢复允许重新登录，不恢复已撤销的凭证。",roleImpact:"角色调整改变管理权限；最后一位有效所有者受服务端保护。", allRoles: "全部角色", allStates: "全部状态" },
+  memberAdmin: {"details":"{{name}} · 用户详情","viewDetails":"详情","metadataOnly":"仅展示账户元数据；管理权限不提供私人节点或订阅内容。","accountId":"账户编号","sessions":"有效会话","keys":"有效 API Key","credentialsHint":"只统计当前可用且未过期的凭证，不显示设备、令牌或私人配置。","readOnly":"此账号只能查看；未完成绑定的账号须先完成登录流程，管理角色仅由所有者调整。","lastOwner":"这是最后一位有效所有者，不能停用或降级。请先将其他成员设为所有者。","publicProfile":"查看公开资料","close":"关闭",joined:"加入时间",
+    currentState: "当前：{{status}}",
+    afterSave: "保存后：{{status}}",
+    memberAffected: "{{name}}本人",
+    otherMembers: "其他成员",
+    suspendImpact: "将无法登录，现有会话、API Key 和订阅链接立即失效。",
+    suspendShares: "将失去对{{name}}分享来源的访问。其他有效成员分享的来源仍可使用。",
+    restoreImpact: "可以重新登录。旧会话、API Key 和订阅链接继续失效。",
+    restoreShares: "可按当前分享设置重新使用{{name}}的来源。",
+    roleImpact: "角色将由「{{from}}」改为「{{to}}」。",
+    suspendMember: "停用{{name}}",
+    restoreMember: "恢复{{name}}",
+    accountInformation: "账户信息",
+    allRoles: "全部角色", allStates: "全部状态" },
 
   automationTasks: {
     title: "可以交给 agent 的任务",
     sources: {
+    dynamicGroupsHint: "分享覆盖选中分组当前及以后加入的成员，排除成员优先。",
       title: "添加来源",
-      permissions: "来源读写权限；新建时单独开启允许创建。分享需要额外授权。",
+      permissions: "密钥可以添加、维护自己的来源，并管理分享范围。",
       prompt:
         "先读取本实例 capabilities 和 OpenAPI。把我在本地提供的订阅地址添加为仅自己可用的节点源；检查同步结果，失败时保留来源并说明原因。不要把地址或节点凭证写入日志。",
     },
     subscriptions: {
+    revoked: "已撤销",
       title: "创建订阅",
-      permissions: "所选来源读取、订阅读写和链接权限；新建订阅需开启创建授权。",
+      permissions: "使用当前可见的来源创建自己的订阅、领取默认链接。",
       prompt:
         "从我指定的来源创建一份订阅。先确认当前可用客户端格式和来源权限，普通路径一次提交并生成默认链接。已有订阅先展示来源变更影响，等我确认再保存。链接通过安全方式交付。",
     },
     assets: {
-      title: "测试资产",
+      title: "模板与脚本",
       permissions:
-        "资产读写及创建授权；真实数据试运行另需所选来源读取权限，应用另需目标订阅写权限。",
+        "你可以用密钥上传个人脚本，用当前可用的来源试运行。检查结果后，可将脚本应用到自己的订阅。",
       prompt:
         "读取 skill 和实例能力，在本地检查我提供的模板或脚本，上传不可变版本并用指定来源试运行。展示结果与省略原因，不自动应用。确认后绑定到我指定的订阅，保留原链接。",
     },
     machines: {
       title: "管理节点",
       permissions:
-        "只读检查使用服务器读取权限与指定服务器范围；修改另需写权限，DNS 操作另需指定 DNS 连接授权。",
+        "密钥可以管理你自己的服务器和 DNS 连接。",
       prompt:
         "检查指定服务器的心跳、配置应用状态、节点流量与证书观测，区分过期数据和零值。需要修改时先说明影响，再按我授权的动作执行并检查 Agent ACK。不要把配置已保存称为节点已生效，也不要宣称未开放的签发或续期流程可用。",
     },
@@ -87,7 +102,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     namesLoading: "正在读取名称…",
     selected: "已选 {{count}} 项",
     inspect: "查看资源 ID",
-    noExisting: "未授权任何已有资源。",
+    noExisting: "未选择已有资源。",
     createHint: "操作权限允许时可创建资源；仅由此 Key 创建的资源会自动加入范围。",
     idHint: "以下是精确授权的资源 ID；保存的授权不会恢复已删除资源，也不能覆盖当前访问限制。",
     account: "个人账户",
@@ -101,7 +116,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     dns_connections: "DNS 连接",
     createAllowed: "允许创建",
     scopeHint:
-      "资源范围与上方操作权限共同生效；资源数量不代表全部操作均获授权。",
+      "已选资源限定此密钥的额外权限。",
   },
 
   automationGuide: {
@@ -111,11 +126,11 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     lastUsed: "最近通过身份与操作权限校验：{{date}}；不代表业务操作成功",
     title: "连接你的 coding agent",
     description:
-      "网页和自动化使用同一套业务 API。先查看本实例能力，再授予任务所需权限。",
+      "网页和自动化使用同一套业务 API。接入前可以查看本实例支持的操作。",
     capabilities: "查看实例能力",
     install:
       "下载并解压 skill 包，将完整 palsproxy 文件夹放入你的 agent 支持的技能目录；保留 SKILL.md 旁的 references 目录，按需重新加载技能。",
-    configure: "配置实例地址，并在下方创建仅包含所需资源和操作的 Key。",
+    configure: "配置实例地址并创建密钥。密钥使用你当前的账户权限。",
     discover:
       "让 agent 先读取 capabilities 和 OpenAPI，确认当前支持的操作、参数与版本要求。",
     review:
@@ -126,16 +141,13 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   },
 
   keyPresets: {
-    recipePreview: "上传并测试资产",
-    recipeApply: "测试资产并应用到订阅",
     machineManage: "维护服务器节点",
     label: "按任务选择权限",
     custom: "自定义权限",
     sources: "维护节点源",
-    subscriptions: "编排订阅与链接",
-    recipes: "上传和维护模板 / 脚本",
+    subscriptions: "订阅历史与额外链接",
     machines: "查看服务器状态",
-    hint: "选择预设会清空原有资源选择和创建授权。请继续勾选需要访问的资源；新建权限需单独开启，不会自动授权未来资源。",
+    hint: "切换预设会清空已选资源和创建授权。",
   },
 
   dnsMutation: {
@@ -201,6 +213,8 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     changed: "节点配置已变化，此绑定快照对应旧版本，请核对连接设置。",
   },
   nodeArchiveImpact: {
+    affectedMembers_one: "可能影响 {{count}} 位成员。",
+    affectedMembers_other: "可能影响 {{count}} 位成员。",
     changed: "节点或服务器已变化，请关闭并刷新后重新检查。",
     pending:
       "此节点仍有未完成的 DNS 操作。请先取消尚未提交的操作，或核对已提交结果，再归档。",
@@ -359,6 +373,13 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "只复制此固定版本的代码和参数定义，不复制作者的订阅、来源绑定或连接凭证。副本默认私有，复制后仍需试运行并明确应用。",
     copyName: "副本名称",
   },
+  recipeApplication: {
+    uncertain: "暂时无法确认应用结果，请核对刷新后的列表再决定是否重试。",
+    open: "更新正在使用此编排的订阅",
+    description: "请核对受影响的订阅。任一订阅校验失败，所有订阅都保留当前设置。",
+    empty: "没有需要更新的订阅。",
+    apply: "更新列表中的订阅",
+  },
   assetApply: {
     before: "当前绑定",
     after: "应用后绑定",
@@ -482,9 +503,9 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     viewHistory: "查看检查记录",
     requiredSource:
       "必选来源或所选节点当前不可用，请检查来源状态、分享范围和节点选择。",
-    title: "自动生成检查",
-    hint: "系统定期用当前来源和已保存的处理设置生成并校验。自动检查仅记录变化，主动重检保留本次结果；成功不代表客户端已更新，下载时仍会检查来源权限和 IP 限制。",
-    pending: "等待检查当前配置",
+    title: "配置检查",
+    hint: "可发起检查，用当前来源快照验证已保存的设置。每次主动检查会保留结果。客户端下载会另行校验来源权限和 IP 限制。",
+    pending: "尚未检查当前配置",
     paused: "订阅已暂停",
     succeeded: "生成检查通过",
     failed: "生成检查失败",
@@ -522,6 +543,17 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     emptyPage: "此页没有更早的记录。",
   },
   configurationPreview: {
+    routing: "{{nodes}} 个节点 · {{groups}} 个策略组",
+    specificRules: "{{count}} 条目的地分流规则",
+    fallbackOnly: "仅兜底规则。需要分流时，可在来源中声明目标，或使用包含可识别分流规则的上游配置。",
+
+    compatibilityCheck: "格式兼容性",
+    allFormatBlocked: "已选节点均不支持此格式。请切换输出格式。",
+    requiredFormatBlocked: "必选来源的已选节点均不支持此格式。请切换输出格式。",
+    incompatible_one: "当前格式不支持以下 {{count}} 个节点的协议或连接设置",
+    incompatible_other: "当前格式不支持以下 {{count}} 个节点的协议或连接设置",
+    outputFormat: "输出格式",
+    clashFormatHint: "使用 Clash Verge Rev 可以选这一项。其他 Clash 客户端可在「关于」里查看内核，显示 Mihomo 或 Clash.Meta 即可选用。",
     reveal: "查看完整配置",
     download: "下载完整配置",
     hide: "隐藏完整配置",
@@ -556,7 +588,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     versionBound:
       "仍有订阅使用这个版本（包括暂停的订阅）。请先更换或移除下列绑定。",
     versionShared: "这个版本正在共享。请先停止共享或明确改为共享其他版本。",
-    lastVersion: "这是最后一个版本。请关闭此窗口，在说明页使用“删除整个资产”。",
+    lastVersion: "这是最后一个版本。关闭此窗口后，可在“修订详情”检查整个资产的删除影响。",
     title: "删除整个资产",
     review: "检查删除影响",
     hint: "删除该模板或脚本的全部版本。仅删除自己的资产，不影响他人已复制的副本。",
@@ -594,6 +626,11 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "部分已保存参数不属于当前版本。可移除失效参数或切回原版本，其他值会保留。",
   },
   previewDiagnostics: {
+    routeIssues: "分流提示",
+    conflicting_source_purposes: "多个来源为此目标指定了不同用途。已阻断该目标，可用个人规则明确选择线路。",
+    conflicting_purposes: "来源建议的用途不同。可用个人规则指定线路。",
+    no_eligible_candidate: "当前没有可用于此目标的节点，访问将被阻断。",
+    incompatible_protocol: "所选格式已排除以下不兼容节点。",
     title: "本次处理结果",
     hint: "对比通过来源授权和节点筛选后的候选清单与本次处理结果，不是与已保存订阅比较。分发限制尚未检查。",
     candidate_count: "候选 · {{count}}",
@@ -652,6 +689,11 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "恢复“{{name}}”及其已启用的链接，独立停用的链接继续停用。每次下载会重新检查当前来源、权限和 IP 名额。",
   },
   subscriptionList: {
+    firstTitle: "创建第一份订阅",
+    readyHint: "选择想用的线路，复制订阅链接时再选客户端格式。",
+    noSourcesHint: "可以先添加上游订阅链接，也可以使用朋友分享的线路。",
+    firstHint: "创建订阅时可选择已有线路，也可以直接添加来源。",
+
     baseNodes: "基础配置节点",
     baseNodesHint:
       "上次保存订阅配置时，经过节点选择与处理后生成的节点数量。每次下载仍会重新检查当前权限和 IP 名额。横线表示尚无保存记录。",
@@ -744,15 +786,28 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     next: "预计检查时间 {{date}}",
     last: "最近尝试 {{date}} · 连续失败 {{count}} 次",
   },
+  upstreamUsage: {
+    title: "上游账户流量",
+    unknown: "上游未提供",
+    amount: "已用 {{used}} / {{total}}",
+    remaining: "剩余 {{value}}",
+    expiry: "到期 {{value}}",
+    readAt: "最后读取于 {{value}}",
+    stale: "用量可能已过时。",
+    exhausted: "上游报告额度已用尽。",
+    expired: "上游报告订阅已到期。",
+  },
   sourceImport: {
+    saveAndRefresh: "保存并刷新",
     title: "导入设置",
     format: "输入格式",
     formatHelp: "如何选择输入格式",
     formatHint:
-      "默认自动识别。指定格式后不再回退到其他格式；内容不匹配时同步失败，并保留上次有效节点。Clash 只导入支持的 proxies，不执行其规则或脚本。",
+      "自动识别时优先请求 Clash 配置，可导入支持的节点、分组和域名规则。若上游返回纯节点，请使用上游提供的 Clash/Mihomo 专用链接来保留分流信息。指定格式后若内容不匹配，将保留上次有效节点。",
     saveHint:
-      "只保存下次同步使用的设置，不立即抓取，也不修改当前节点或上游链接。保存会取消旧的排队或在途同步，并按保存后的周期重新计时；也可手动刷新。",
+      "修改输入格式或请求头后会安排一次刷新。只修改刷新周期时保存计划。刷新失败时保留上次可用节点。",
     save: "保存导入设置",
+    requested: "输入格式：{{requested}}",
     summary: "指定格式：{{requested}}；最近实际识别：{{detected}}",
     formats: {
       auto: "自动识别",
@@ -783,7 +838,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     later: "稍后选择，保留已保存来源",
   },
   sourceCreate: {
-    syncHint: "保存后自动同步节点，同步成功后可用于订阅。失败可在详情重试。",
+    syncHint: "保存后立即抓取节点。成功后即可用于订阅。",
     urlHint: "填写公网 HTTPS 订阅链接，链接加密保存。",
     advanced: "高级同步设置",
     uncertain:
@@ -870,8 +925,8 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       distribution_paused: "来源已暂停分发；已有分享范围保留。",
       excluded: "该成员已在排除名单中，优先于所有分组和全圈分享。",
       private: "当前仅来源所有者可用。",
-      group_not_approved:
-        "没有当前有效的已批准分组路径；可能已移组、组归档或尚待确认。",
+      not_in_shared_group:
+        "该成员不在此来源分享的有效分组中。",
     },
     columns: {
       member: "成员",
@@ -914,9 +969,8 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     stopHint:
       "将此成员加入来源的排除名单，保留其他分享设置。确认前请检查受众变化。",
     retryPreview: "重新预览当前影响",
-    metadataHint:
-      "这里修改来源名称。分享范围与 IP 策略在“分享与限制”中统一预览并保存。",
-    hint: "先选择谁能使用，再设置 IP 分发名额。预览不会保存；确认后，分享与限制一起生效。",
+    metadataHint: "在这里维护来源名称和分流用途。使用范围可在分享设置中调整。",
+    hint: "选择可以使用此来源的成员。更改共同的订阅下载限制时，先查看影响。",
     audience: "谁可以使用",
     preview: "预览分享变化",
     review: "确认分享与限制",
@@ -927,8 +981,6 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     added: "新增 {{count}} 位成员",
     removed: "移除 {{count}} 位成员",
     first50: "仅列出前 50 位成员，人数包含全部变更。",
-    adjusted:
-      "分组名单已变化：保留当前仍适用的已确认成员，移除不再适用的批准，没有自动批准新增成员。仍保留原批准的成员重新入组可恢复访问；要持续阻止某人，请加入排除名单。",
     unavailable: "此来源当前已归档或暂停分发。保存分享设置不会自动恢复分发。",
     affected: "IP 策略同时影响这些来源：{{names}}",
     revokeHint:
@@ -938,6 +990,10 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   },
 
   sourceLibrary: {
+    managedOpenServer: "打开服务器",
+    managedOwnerHint: "请检查 Agent 是否在线，并确认它已应用最新的节点配置。",
+    managedMemberHint: "请等来源所有者让节点上线并应用配置。",
+    managedNotReady: "节点尚未就绪",
     addExisting: "加入已有订阅",
     typeOwner: "类型 / 所有者",
     sync: "同步状态",
@@ -951,7 +1007,8 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     search: "搜索来源名称",
     allKinds: "全部类型",
     allStates: "全部状态",
-    selected: "已选 {{count}} 个来源",
+    selected_one: "已选 {{count}} 个来源",
+    selected_other: "已选 {{count}} 个来源",
     clearSelection: "清空选择",
     select: "选择来源",
     selectNamed: "选择来源 {{name}}",
@@ -984,7 +1041,6 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     unsavedHint: "离开后将丢弃当前修改，已保存的资源和订阅链接保持不变。",
     keepEditing: "继续编辑",
     discard: "放弃修改并离开",
-    confirm: "确认操作",
     cancel: "取消",
     cancelChanges: "取消修改",
     clearDraft: "清空记录",
@@ -1081,12 +1137,17 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     binding: "{{kind}} · 版本 {{version}}",
   },
   assetLibrary: {
+    draft: "当前草稿",
+    currentDraft: "查看当前草稿",
+    revisionDetails: "修订详情",
+    draftHint: "上传内容保存为草稿。可以先试运行，再将内容应用到订阅。",
+
     typeNames: { template: "配置模板", script: "处理脚本" },
     all: "全部类型",
     mine: "我的上传",
     usage: "订阅使用情况",
     usageHint:
-      "统计绑定该资产任意版本的已保存订阅，包含暂停的订阅。API Key 仅统计读取范围内的订阅。绑定不代表执行成功。",
+      "统计你使用此模板或脚本任意版本的订阅，包含已暂停的订阅。",
     usageUnknown: "无法读取订阅使用数量",
     usageCount: "用于 {{count}} 个订阅",
     view: "查看",
@@ -1133,7 +1194,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     version: "版本 {{version}}",
     uploadTitle: "从本地工具上传",
     uploadHint:
-      "使用受限 API Key 调用 createRecipe 或 appendRecipeVersion。本地编辑后上传新的不可变版本，网页不提供代码编辑器。",
+      "使用自己的 API Key 调用 createRecipe 或 appendRecipeVersion。本地编辑并上传新版本后，可在这里试运行。",
     unavailable: "模板与脚本均可试运行和绑定订阅。脚本需要站点启用执行开关。",
     readOnly: "资产版本只读展示，可在试运行页签使用真实来源测试。",
     previous: "上一版本",
@@ -1246,6 +1307,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     unknown: "未知",
   },
   machineTraffic: {
+    refreshChart: "刷新图表",
     brush: "使用左右方向键调整时间区间",
     upload: "上传",
     download: "下载",
@@ -1336,6 +1398,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     stopped: "Agent 已确认暂停",
   },
   nodeDetail: {
+    ownerAction: "由服务器所有者处理",
     archivedEmpty: "暂无已归档节点。",
     archivedHint:
       "节点已归档。这里保留历史配置和用量，不代表远端进程已确认停止。",
@@ -1358,6 +1421,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   adminMachineAttention: {"title":"需要关注的服务器","hint":"根据当前控制连接和运行上报，优先显示故障，最多五台。由服务器所有者处理。独立连通性验证及证书问题可在本人服务器详情查看。","inspect":"查看服务器","owner":"查看所有者","empty":"当前未记录接入或运行问题。"},
   adminOperationAttention: {"title":"需要关注的任务","window":"包含24小时内同步失败、最新生成结果，以及7天内脚本失败或未确认结果。最多显示五项。","empty":"当前没有需要关注的任务。","stateFilter":"任务状态","allStates":"全部任务状态"},
   machineAttention: {
+    refreshItems: "刷新待处理事项",
     summary: {"unknown_settings":"TLS 配置待核对 · {{count}}","unknown":"证书观察缺失或过期 · {{count}}","expired":"证书已过期 · {{count}}","expiring":"证书将在 7 天内过期 · {{count}}","retained":"换证失败，保留旧证书 · {{count}}","not_yet_valid":"证书尚未生效 · {{count}}"},
     checks: "节点与证书检查",
     inspect: "查看 {{name}} 的问题",
@@ -1401,6 +1465,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     unknown: "数量未知",
   },
   machineFilters: {
+    refreshList: "刷新列表",
     search: "搜索服务器名称",
     all: "全部连接状态",
     apply: "搜索",
@@ -1409,6 +1474,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     emptyHint: "请调整名称或连接状态筛选，其他服务器可能不在当前结果中。",
   },
   fleet: {
+    refreshSummary: "刷新概览",
     title: "服务器概览",
     hint: "汇总你可管理的全部服务器，不受列表筛选影响。控制连接不等于代理健康。已知在线成员按有效观测跨服务器去重，不含回环流量；缺少观测不按零人处理。",
     servers: "服务器",
@@ -1494,6 +1560,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "这里显示该服务器的面板操作记录，暂不包含 Agent 运行日志和逐节点事件。",
   },
   machineSetup: {
+    pendingHint: "在自己的服务器上准备好 Agent，然后生成配对令牌。",
     uncertain:
       "创建结果未确认，名称已保留。重试会核对同一请求，避免重复创建服务器。",
     title: "接入与托管运行",
@@ -1574,7 +1641,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     connected: "已连接",
     stale: "心跳超时",
     empty: "还没有自建服务器",
-    emptyHint: "先添加服务器，再配对 Agent 接收上报。",
+    emptyHint: "想提供自建线路时，添加服务器并配对 Agent。导入或使用朋友分享的线路无需接入服务器。",
     createHint:
       "取一个方便识别的名称。添加记录不会安装 Agent，也不会启动代理。",
   },
@@ -1632,6 +1699,9 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     discard: "放弃修改",
   },
   nodeMetadata: {
+    blockedHostnames: "禁止使用此节点的目标",
+    blockedHostnamesHint: "每行一个目标，最多 16 个。ai.example 只匹配该域名，.corp.example 包含本域和所有子域。网段可填 192.0.2.0/24 或 2001:db8::/32。",
+    blockedCount: "{{count}} 个受限目标",
     allRegions: "全部地区标注",
     edit: "编辑标注",
     editNamed: "编辑{{name}}的标注",
@@ -1639,7 +1709,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     region: "地区代码",
     regionHint: "填写两位地区代码，例如 JP。留空表示未知。",
     tags: "标签",
-    tagsHint: "每行一个标签，最多 10 个不重复标签，每个最多 32 字符。",
+    tagsHint: "每行一个标签，最多 10 个不重复标签，每个最多 32 字符。模板和脚本可按标签为不同用途选择线路。",
     impact:
       "保存后会影响按这些标注自动跟随的订阅，节点连接凭证与稳定身份继续保持关联。",
     unknown: "地区未知",
@@ -1686,6 +1756,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     next: "下一页",
   },
   subscriptions: {
+    historicalRecord: "历史成本与流量记录",
     recordHint:
       "仅自己可见的月度成本和流量备注。仅做记录，不限制流量，也不改变订阅链接或节点配置。",
     saveRecord: "保存记录",
@@ -1706,6 +1777,8 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     save: "保存修改",
     target: "Mihomo 输出 YAML，sing-box 输出 JSON，Surge 输出 .conf。现有模板和脚本的节点、分组与规则会转换为所选格式。不兼容的协议或传输会明确报错，请调整选择后保存。",
     chooseSources: "选择来源",
+    usagePrivacySummary: "来源所有者可看到你的昵称和下载记录。订阅详情保持私密。",
+    usagePrivacyDetails: "使用记录与隐私",
     usagePrivacy:
       "使用朋友分享的来源时，系统会记录关联成员和订阅获取时间、次数。来源所有者将可查看你的昵称、引用数量及获取记录，不会看到你的私人订阅名称、其他来源或浏览历史。获取记录归属订阅所有者，即使链接被转发，也不能据此判断谁实际在线。",
     sourcesHint:
@@ -1750,19 +1823,19 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   distribution: {
     indexPending:
       "来源索引升级尚未完成，当前暂停分发。已有来源的所有者需登录并保存一次来源，以完成升级。",
-    effective: "共同生效的限制：最多 {{max}} 个出口 IP／{{hours}} 小时。",
+    effective: "共同生效的限制：最多 {{max}} 个下载 IP／{{hours}} 小时。",
     effectiveOff: "当前没有启用共同 IP 限制。",
     accountHint:
       "相同账户的节点会跨成员共同计数，并采用更严格的设置。下方只列出你管理的来源，不展示朋友的私有来源。",
-    title: "分发 IP 名额",
-    hint: "限制一段时间内能获取这批节点的出口 IP 数量。同一来源的所有订阅共用名额。",
-    count: "当前窗口已记录 {{value}} 个出口 IP",
+    title: "订阅下载 IP 名额",
+    hint: "限制一段时间内能获取这批节点的下载 IP 数量。同一来源的所有订阅及格式共用名额。",
+    count: "当前窗口已记录 {{value}} 个下载 IP",
     boundary:
-      "这里记录成功获准获取节点的出口 IP，不是在线设备数，也不能保证不会触发上游限制。",
-    enabled: "启用分发 IP 限制",
+      "这里记录成功获准获取节点的下载 IP，不是在线设备数，也不能保证不会触发上游限制。",
+    enabled: "启用订阅下载 IP 限制",
     behavior:
       "达到上限时，新 IP 获取配置将省略本来源；窗口内已有 IP 可继续刷新。共享组内所有来源同时受此策略约束。",
-    max: "最多不同出口 IP 数",
+    max: "最多不同下载 IP 数",
     window: "滚动统计窗口",
     hours: "{{value}} 小时",
     days: "{{value}} 天",
@@ -1782,6 +1855,15 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     confirmMerge: "确认合并名额",
   },
   sourceDetail: {
+    statusPaused: "已暂停提供，自己和朋友后续下载的订阅不能再使用此来源。",
+    statusRefreshPaused: "已暂停更新，现有节点仍按分享范围用于订阅。",
+    statusArchived: "已归档，更新与提供均已停止。取消归档后会保留原先的暂停设置。",
+    purposes: "来源用途",
+    purposesHint: "可填写完整域名、域名后缀（如 .corp.example，含本域及子域）或网段（如 10.8.0.0/16）。标签留空时，本来源全部节点可参与。分享来源时，接收者也能看到这些规则。",
+    destinationKind: { hostname: "域名", suffix: "本域及子域", cidr: "IP 网段" },
+    purposeFields: { name: "用途名称", target: "分流目标", tag: "候选节点标签（可选）" },
+    addPurpose: "添加用途规则", removePurpose: "移除规则", allPurposeNodes: "本来源全部节点", purposeTag: "标签 · {{tag}}",
+    purposeInvalid: "请检查用途名称和分流目标。网段请填写网络起始地址，每个目标只能填写一次。",
     backToSource: "返回来源详情",
     overview: "概览",
     nodes: "节点",
@@ -1797,7 +1879,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "手动维护的节点快照。节点增改删保存后生效，不需要上游同步。",
     unavailableTab: "此详情分区不可用或你没有访问权限，请选择可见分区。",
     sharingHint:
-      "分享范围与分发 IP 名额独立生效。修改分享不会收回已下载的第三方凭证。",
+      "分享范围与订阅下载 IP 名额独立生效。修改分享不会收回已下载的第三方凭证。",
     refreshHistory: "刷新记录",
     historyHint:
       "来源配置操作及同步任务结果，只展示安全摘要，不含订阅 URL、节点密码或原始配置。",
@@ -1807,6 +1889,13 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     hint: "管理来源与节点。接收者只能查看授权摘要，连接设置仅所有者可编辑。",
   },
   sourceNodes: {
+    saveNode: "保存节点",
+    upstream: "上游建议",
+    upstreamFor: "查看 {{name}} 的上游建议",
+    upstreamDescription: "来自最近一次成功导入。订阅模板可调整最终分流规则。",
+    domainHints: "域名与建议用途",
+    importedGroups: "已记录的上游分组",
+    purposes: { ai: "AI", gaming: "游戏", streaming: "流媒体" },
     keepPassword: "留空保留已保存的凭证，网站不读取或回显原密码或 UUID。",
     manualHint: "所有者维护节点；用于订阅时仍会重新检查分享与分发限制。",
     managedHint: "节点配置属于自建服务器，在对应服务器内维护。",
@@ -1837,6 +1926,11 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "保存后，新节点自动进入使用此来源全部节点的订阅，固定选择保持不变。",
   },
   sourceLifecycle: {
+    moreActions: "更多操作",
+    affectedMembers_one: "有 {{count}} 位成员的订阅使用此来源。",
+    affectedMembers_other: "有 {{count}} 位成员的订阅使用此来源。",
+    moreAffected_one: "另有 {{count}} 位成员",
+    moreAffected_other: "另有 {{count}} 位成员",
     title: "来源状态与维护",
     hint: "刷新决定是否抓取上游，分发决定是否把节点发给订阅。两者独立；恢复或取消归档不会重置另一项设置。",
     pause_refresh: "暂停刷新",
@@ -1872,17 +1966,22 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     refreshPaused: "刷新已暂停",
   },
   sourceSync: {
-    waiting: "等待刷新间隔",
-    waitUntil: "受站点刷新间隔限制，最早将在 {{date}} 尝试。无需重复提交。",
-    help: "保存与同步的区别",
-    hint: "先保存来源，再在后台同步节点。同步失败可在这里重试，不必重新添加。同步完成前无法用于订阅；保存成功不代表上游可用。",
-    queued: "已保存，等待同步",
+    httpStatus: "HTTP {{status}} · {{reason}}",
+    authenticationRequired: "上游需要认证。请核对订阅链接和服务商提供的认证信息。",
+    downloadForbidden: "服务商拒绝了 PalsProxy 的下载请求。若同一链接在客户端可用，请向服务商确认是否提供可供服务器同步的订阅地址。",
+    urlUnavailable: "请核对订阅链接是否完整、是否仍然有效。",
+    upstreamServerError: "上游服务返回错误，请稍后重试。",
+    waiting: "等待自动刷新",
+    waitUntil: "下次自动刷新最早在 {{date}} 开始。",
+    help: "刷新说明",
+    hint: "保存订阅链接后立即抓取节点。手动刷新会立即尝试，上游返回后这里会更新结果。",
+    queued: "等待开始刷新",
     running: "正在同步",
     failed: "同步失败",
     never: "尚未同步",
     succeeded: "同步成功",
     noSnapshot: "尚无有效节点快照。",
-    retryFirst: "来源已保留，请检查上游或更换链接后重试。",
+    lastAttempt: "上次刷新失败。{{reason}}",
     stale: "继续保留上次有效节点；节点可能已过期。",
     retry: "重试同步",
     cancelled: "同步已取消",
@@ -1901,7 +2000,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     manual: "手动填写节点",
     url: "上游订阅链接",
     urlHint:
-      "填写公网 HTTPS 订阅地址。链接仅加密保存，不回显；只导入节点，不导入规则或远程 provider。需要配置受控抓取服务。",
+      "粘贴服务商提供的完整 HTTPS 订阅链接。如有查询参数，请一并保留。",
     refresh: "刷新上游",
     changeURL: "更换上游链接",
     changeURLHint: "验证新链接并成功导入后才替换；失败保留原链接和节点。",
@@ -1931,9 +2030,6 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     trafficSummary: "每月流量",
     traffic: "月流量额度（GB）",
     notes: "备注",
-    approvalHint:
-      "勾选分组即确认向下面列出的当前成员分享。以后加入的成员需要你重新确认；排除名单始终优先。",
-    approveCurrent: "确认当前成员名单",
     exclusions: "排除成员（{{count}}）",
     exclusions_one: "排除成员（{{count}}）",
     exclusionHint:
@@ -1957,12 +2053,12 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     archived: "已归档",
     empty: "还没有可见来源。可以先添加自己的节点。",
     safeNodes: "这里只展示节点名称和协议，不显示地址或密码。",
-    edit: "编辑来源名称",
+    edit: "编辑名称和用途",
     replace: "替换节点列表",
     archive: "归档来源",
     restore: "恢复来源",
     createHint:
-      "默认仅自己可见。密码加密保存，列表不会返回；成本与额度只作记录。",
+      "新来源默认仅自己可见，可在分享范围中调整。",
     replaceHint:
       "提交后整体替换节点列表，请填写全部节点。只改名称保留节点身份；改连接或密码会产生新身份。",
   },
@@ -2141,7 +2237,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     rename: "保存名称",
     groupImpactCounts: "人数统计口径",
     groupImpactCountsHint:
-      "统计本次分组变更前后名单中的有效成员，不含来源所有者。仍有访问包括其他分组的有效批准。等待批准不包括显式排除的成员。",
+      "统计本次分组变更前后名单中的有效成员，不含来源所有者。通过其他共享分组可保留访问权。显式排除始终优先。",
     groupTargetStatus: "保存后为{{status}}",
     groupImpactSources: "关联来源影响",
     groupMoreImpact: "加载更多来源",
@@ -2158,10 +2254,9 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     groupVisibleImpact_other:
       "对你可见的关联分享 {{count}} 个。其他不可见来源也可能受影响。",
     groupImpactUnavailable: "此密钥没有来源读取权限，无法显示分享影响。",
-    groupImpact_gained: "恢复访问",
+    groupImpact_gained: "获得访问",
     groupImpact_lost: "失去访问",
     groupImpact_retained: "仍有访问",
-    groupImpact_pending: "等待贡献者批准",
     groupImpactLoaded: "显示 {{count}} / {{total}} 个可见来源。",
     groupImpactLoaded_one: "显示 {{count}} / {{total}} 个可见来源。",
     groupImpactLoaded_other: "显示 {{count}} / {{total}} 个可见来源。",
@@ -2178,9 +2273,11 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     nextPage: "下一页",
     createKey: "创建密钥",
     keyHint:
-      "让本地脚本或 coding agent 通过 API 操作；权限同时受所选操作、资源范围及你的当前角色限制。",
-    keyCreateHint:
-      "需要最近 10 分钟内登录。同一表单遇到网络失败可重试，不会重复创建；关闭页面后请先检查列表。",
+      "密钥拥有你当前的全部账户权限。请仅交给可信工具，并设置有效期。",
+    keyCreateHint: "密钥拥有你当前的账户权限，可以修改或删除你的资源。",
+    keyNameExample: "例如：我的助手",
+    keyPermissionsChanged: "已配置",
+    keyRetryHint: "保留原输入并重试即可。如果已关闭表单，请先查看密钥列表。",
     keyCopyFailed: "无法复制密钥。请选中上方密钥原文并手动复制。",
     keyOnce:
       "请现在保存密钥，列表不会显示原文。相同请求在 24 小时内可安全重试，过期或撤销后不可取回。",
@@ -2188,10 +2285,10 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     copyKey: "复制密钥",
     done: "完成",
     keyName: "密钥名称",
-    permissions: "允许的操作",
+    permissions: "额外权限",
     allowCreate: "允许创建新分组，并将其纳入此密钥范围",
     emptySelection:
-      "资源列表留空表示无权访问这些资源，不表示全部。成员目录读取只包含公开资料。",
+      "个人脚本和基础订阅管理已包含在内。若要编辑来源设置或管理服务器，可在这里选择相应操作和资源。",
     allowedGroups: "允许访问的分组",
     allowedMembers: "允许管理的成员",
     validity: "有效期",
@@ -2199,10 +2296,10 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     keyExpires: "有效期至 {{date}}",
     revoke: "撤销",
     revoked: "已撤销",
-    allowedSubscriptions: "允许操作的订阅",
-    allowSubscriptionCreate: "允许创建订阅",
+    allowedSubscriptions: "可执行上述高级操作的订阅",
+    allowSubscriptionCreate: "允许复制所选订阅",
     subscriptionKeyHint:
-      "保存订阅还需要勾选“读取指定来源”，并授权每个输入来源。领取私密链接需要单独的链接权限。",
+      "复制订阅时，还需选择原订阅的输入来源并授权读取。",
     scope: {
       "recipes:read": "读取选中编排的代码与版本",
       "recipes:write": "上传编排版本（不执行）",
@@ -2211,13 +2308,13 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "machines:read": "读取选定服务器",
       "machines:write": "创建服务器及修改名称",
       "machines:enroll": "管理配对与连接凭证",
-      "sources:read": "读取指定来源",
+      "sources:read": "读取所选来源的历史、节点详情或用于高级编排",
       "sources:write": "编辑自己的指定来源",
       "sources:policy": "管理自己的来源 IP 名额",
       "sharing:usage:read": "查看自己来源的使用成员和分发记录",
-      "subscriptions:read": "读取指定订阅",
-      "subscriptions:write": "创建和修改自己的订阅",
-      "subscriptions:links": "领取和重置自己的私密订阅链接",
+      "subscriptions:read": "查看所选订阅的历史、生成记录和额外链接",
+      "subscriptions:write": "恢复历史版本、重新生成或应用个人编排",
+      "subscriptions:links": "管理额外链接、预览完整配置",
       "sources:share": "修改自己的来源分享范围",
       "notices:read": "读取可见公告",
       "invitations:manage": "管理邀请",
@@ -2225,7 +2322,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
  "invitations:write": "创建和撤销自己的邀请",
       "activity:read": "读取自己的操作记录",
       "profile:write": "修改自己的公开资料",
-      "members:read": "读取公开成员目录",
+      "members:read": "读取分组管理所需的成员信息",
       "groups:read": "读取选定分组",
       "groups:manage": "管理选定分组",
       "members:manage": "管理选定成员",
@@ -2403,6 +2500,7 @@ reauthenticateGithubHint: "敏感操作需要最近登录。重新验证后可�
     inviteExpires: "邀请有效期至 {{date}}",
   },
   errors: {
+    subscription_link_reset_required: "此订阅链接已撤销。重置链接后可获取新地址。",
  agent_capacity_exceeded:"Agent 配对名额已满，请检查部署预算。",
     probe_not_configured: "站点尚未配置连接检查执行器。",
     probe_protocol_unsupported: "此协议尚未支持临时探测身份。",
@@ -2434,11 +2532,20 @@ reauthenticateGithubHint: "敏感操作需要最近登录。重新验证后可�
     subscription_inputs_unavailable: "所选来源或节点已不可用，请重新选择。",
     subscription_empty: "当前没有可用节点，无法生成配置。",
     mihomo_h2_vless_unavailable: "Mihomo 无法使用启用 UDP 或连接复用的 VLESS HTTP/2。请使用 sing-box 并开启 TLS，或选择其他传输；系统未静默移除节点。",
+    surge_unsupported_settings: "Surge 需要连续两个监听端口，且不支持 silent 或 error 日志级别。请检查模板设置。",
+    surge_unsupported_transport: "当前有节点的传输或连接选项无法转换为 Surge 配置。",
+    surge_unsupported_cipher: "当前有节点使用 Surge 不支持的加密方式。",
+    sing_box_unsupported_geoip: "sing-box 不支持 GEOIP 规则。请使用默认分流或将模板中的 GEOIP 改为域名或网段。",
+    sing_box_unsupported_transport: "当前有节点的传输或连接选项无法转换为 sing-box 配置。",
+    sing_box_unsupported_encryption: "当前有节点使用 sing-box 不支持的 VLESS 加密方式。",
+    owner_route_constraints_too_large: "节点用途限制超出配置容量，请减少订阅所含线路后重试。",
     subscription_render_failed: "当前节点无法生成有效配置，请检查所选来源。",
     source_url_blocked: "订阅地址必须指向公网 HTTPS，禁止内网目标。",
     source_fetch_failed: "无法获取订阅，请稍后重试。",
     source_fetch_timeout: "获取订阅超时，请稍后重试。",
     source_http_error: "上游订阅服务拒绝请求或暂不可用。",
+    source_upstream_auth_error: "上游拒绝访问，请检查订阅链接、凭据和请求头。",
+    source_upstream_rate_limited: "上游限制了请求频率，请稍后重试。",
     source_redirect_limit: "上游重定向无效或次数过多。",
     source_response_too_large: "上游订阅超过允许的大小。",
     source_invalid_content: "上游内容不是有效的受支持订阅。",

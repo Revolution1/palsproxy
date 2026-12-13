@@ -14,15 +14,6 @@ export type SourceRefreshActor = {
   kind: "source_refresh";
   id: string;
   authority: SourceRefreshAuthority;
-  key?: Pick<Principal, "key_id" | "hash" | "scopes" | "policy">;
 };
 export type SourceActor = Principal | SourceRefreshActor;
 export type SourceReadActor = ReadPrincipal | SourceRefreshActor;
-
-export function sourceActorKey(actor: SourceActor) {
-  return actor.kind === "key"
-    ? actor
-    : actor.kind === "source_refresh"
-      ? actor.key
-      : undefined;
-}

@@ -48,7 +48,7 @@ function bridge(t: any, f: Fixture) {
           return value &&
             value !== "PalsProxy/0.1" &&
             value !==
-              "application/yaml, text/yaml, text/plain, application/json"
+              "application/yaml, text/yaml, text/plain;q=0.8, application/json;q=0.5"
             ? [[name, value]]
             : [];
         }),
@@ -220,7 +220,7 @@ test("creation seals upstream values and only sends explicit settings to the tru
   );
 });
 
-test("settings omission keeps values, replace overwrites the whole set and empty headers clear without fetching or changing nodes", async (t) => {
+test("settings omission keeps values, replace overwrites the whole set and empty headers clear with a queued refresh and without changing nodes prematurely", async (t) => {
   const f = await circleFixture(t),
     state = bridge(t, f);
   let s = await sync(f, await create(f));
@@ -243,7 +243,8 @@ test("settings omission keeps values, replace overwrites the whole set and empty
   });
   assert.equal(state.calls.length, 1);
   assert.equal(s.snapshot_id, snapshot);
-  assert.equal((await refresh(f, s)).status, 200);
+  assert.equal(s.remote!.sync!.state, "queued");
+  await runSyncAfterInterval(f.env, s.remote!.sync!.id);
   s = await current(f, s.id);
   assert.deepEqual(state.calls.at(-1).upstream_headers, {
     Authorization: "Bearer synthetic-next",
@@ -252,7 +253,8 @@ test("settings omission keeps values, replace overwrites the whole set and empty
   s = await current(f, s.id);
   assert.deepEqual(s.remote!.header_names, []);
   assert.deepEqual((await stored(f, s.id)).headers, {});
-  assert.equal((await refresh(f, s)).status, 200);
+  assert.equal(s.remote!.sync!.state, "queued");
+  await runSyncAfterInterval(f.env, s.remote!.sync!.id);
   assert.equal("upstream_headers" in state.calls.at(-1), false);
 });
 
@@ -372,29 +374,15 @@ test("HTTP account credentials share strict historical IP budgets across URL pat
   );
 });
 
-test("a scoped key cannot attach another local HTTP account without policy scope and all affected IDs", async (t) => {
+test("a member key can attach owned HTTP accounts while other members cannot edit them", async (t) => {
   const f = await circleFixture(t),
     a = await create(f),
     b = await create(f, { ...input, url: url + "-separate" });
-  const keys = await Promise.all(
-    [
-      ["sources:write"],
-      ["sources:write"],
-      ["sources:write", "sources:policy"],
-    ].map((scopes, i) =>
-      f.createKey("alice", scopes, {
-        ...f.policy,
-        sources: {
-          existing_ids: i === 0 ? [b.id] : [a.id, b.id],
-          allow_create: false,
-        },
-      }),
-    ),
-  );
+  const keys = await Promise.all(["bob", "owner", "alice"].map(who => f.createKey(who)));
   for (const key of keys.slice(0, 2))
     assert.equal(
       (await save(f, b, { upstream_headers: headers }, key.token)).status,
-      403,
+      404,
     );
   assert.deepEqual((await stored(f, b.id)).headers, {});
   assert.equal((await current(f, b.id)).revision, 1);
@@ -426,14 +414,16 @@ test("header changes cancel in-flight URL/header replacements, discard task secr
   const before = await stored(f, s.id),
     snapshot = s.snapshot_id;
   const fetcher = new SourceFetcher(f.env);
+  let previousJobId: string | undefined;
   fetcher.fetch = async (_url, sent) => {
     assert.equal(sent!.Authorization, "Bearer synthetic-inflight");
     const job = await f.db
       .prepare(
-        "SELECT replacement_headers_sealed FROM source_sync_jobs WHERE source_id=? AND state='running'",
+        "SELECT id, replacement_headers_sealed FROM source_sync_jobs WHERE source_id=? AND state='running'",
       )
       .bind(s.id)
       .first<any>();
+    previousJobId = job.id;
     assert.ok(
       job.replacement_headers_sealed &&
         !job.replacement_headers_sealed.includes("synthetic-inflight"),
@@ -468,8 +458,9 @@ test("header changes cancel in-flight URL/header replacements, discard task secr
   );
   const job = await f.db
     .prepare("SELECT * FROM source_sync_jobs WHERE id=?")
-    .bind(after.remote!.sync!.id)
+    .bind(previousJobId!)
     .first<any>();
+  assert.equal(after.remote!.sync!.state, "queued");
   assert.equal(job.state, "cancelled");
   assert.equal(job.replacement_headers_sealed, null);
 });
@@ -499,7 +490,7 @@ test("0040 preserves populated remote data and tasks while adding empty header m
   );
 });
 
-test("a policy scope or affected resource removed after header preparation cannot merge budgets or save credentials", async (t) => {
+test("key expiry or owner suspension after header preparation cannot merge budgets or save credentials", async (t) => {
   for (const change of ["scope", "resources"]) {
     const f = await circleFixture(t),
       a = await create(f),
@@ -510,8 +501,6 @@ test("a policy scope or affected resource removed after header preparation canno
       },
       key = await f.createKey(
         "alice",
-        ["sources:write", "sources:policy"],
-        policy,
       );
     const p: Principal = {
       id: f.ids.alice,
@@ -520,13 +509,8 @@ test("a policy scope or affected resource removed after header preparation canno
       hash: await digest(key.token),
       key_id: key.key.id,
       created_at: 0,
-      scopes: ["sources:write", "sources:policy"],
-      policy: {
-        ...policy,
-        subscriptions: { existing_ids: [], allow_create: false },
-        machines: { existing_ids: [], allow_create: false },
-        recipes: { existing_ids: [], allow_create: false },
-      },
+
+
     };
     const service = new SourceService(f.env, p),
       original = service.repo.importSettings.bind(service.repo);
@@ -534,16 +518,16 @@ test("a policy scope or affected resource removed after header preparation canno
       if (change === "scope")
         await f.db
           .prepare(
-            "UPDATE api_keys SET scopes='[\"sources:write\"]' WHERE id=?",
+            "UPDATE api_keys SET expires_at=0 WHERE id=?",
           )
           .bind(key.key.id)
           .run();
       else
         await f.db
           .prepare(
-            "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.sources.existing_ids',json(?)) WHERE id=?",
+            "UPDATE members SET status='suspended' WHERE id=?",
           )
-          .bind(JSON.stringify([b.id]), key.key.id)
+          .bind(f.ids.alice)
           .run();
       return original(...args);
     };
@@ -555,7 +539,7 @@ test("a policy scope or affected resource removed after header preparation canno
         }),
       { code: "revision_conflict" },
     );
-    assert.equal((await current(f, b.id)).revision, b.revision);
+    assert.equal(await f.db.prepare("SELECT revision FROM sources WHERE id=?").bind(b.id).first("revision"), b.revision);
     assert.deepEqual((await stored(f, b.id)).headers, {});
     assert.equal(
       await f.db

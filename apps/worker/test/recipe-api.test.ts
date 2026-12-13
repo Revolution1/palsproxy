@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
-import { digest } from "../src/services/setup.ts";
 const bundle = {
   sdk_version: "1",
   target: "clash-meta",
@@ -11,12 +10,9 @@ const bundle = {
     source: "export default ()=>({})",
   },
 };
-test("recipe HTTP API supports scoped upload/list/version reads, rejects cross-owner access and documents required headers", async (t) => {
+test("recipe HTTP API supports member upload/list/version reads, rejects cross-owner access and documents required headers", async (t) => {
   const f = await circleFixture(t, { runtime: true });
-  const key = await f.createKey("alice", ["recipes:read", "recipes:write"], {
-    ...f.policy,
-    recipes: { existing_ids: [], allow_create: true },
-  } as Parameters<typeof f.createKey>[2]);
+  const key = await f.createKey("alice");
   const created = await f.request("/recipes", key.token, "POST", {
     name: "Private recipe",
     bundle,
@@ -33,15 +29,9 @@ test("recipe HTTP API supports scoped upload/list/version reads, rejects cross-o
   assert.deepEqual((await read.json()).bundle, bundle);
   for (const user of ["bob", "owner"])
     assert.equal((await f.request(path, user)).status, 404);
-  const other = await f.createKey("alice", ["recipes:read"], {
-    ...f.policy,
-    recipes: { existing_ids: [], allow_create: false },
-  } as Parameters<typeof f.createKey>[2]);
+  const other = await f.createKey("bob");
   assert.equal((await f.request(path, other.token)).status, 404);
-  assert.deepEqual(
-    (await (await f.request("/recipes", other.token)).json()).items,
-    [],
-  );
+  assert.deepEqual((await (await f.request("/recipes", other.token)).json()).items, []);
   const versionPath = "/recipes/" + recipe.id + "/versions";
   assert.equal(
     (await f.request(versionPath, key.token, "POST", bundle)).status,
@@ -73,24 +63,16 @@ test("recipe HTTP API supports scoped upload/list/version reads, rejects cross-o
       .status,
     400,
   );
-  await f.db
-    .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.recipes.existing_ids',json('[]')) WHERE token_hash=?",
-    )
-    .bind(await digest(key.token))
-    .run();
-  assert.equal((await f.request(path, key.token)).status, 404);
-  assert.equal(
-    (await f.request(versionPath, key.token, "POST", bundle, headers)).status,
-    409,
-  );
+  await f.request("/api-keys/" + key.key.id + "/revoke", "alice", "POST", {});
+  assert.equal((await f.request(path, key.token)).status, 401);
+  assert.equal((await f.request(versionPath, key.token, "POST", bundle, headers)).status, 401);
   const api = await (await f.request("/openapi.json")).json();
   for (const [path, method] of [
     ["/api/v1/recipes", "post"],
     ["/api/v1/recipes/{id}/versions", "post"],
   ]) {
     const op = api.paths[path][method];
-    assert.equal(op["x-required-scope"], "recipes:write");
+    assert.equal(op["x-required-scope"], undefined);
     assert(
       op.parameters.some((v: { name: string }) => v.name === "Idempotency-Key"),
     );

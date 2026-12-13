@@ -12,7 +12,6 @@ import {
   type CertificateRequestIntent,
 } from "@palsproxy/contracts";
 import { CircleRepository } from "./circle.ts";
-import { machineDNSAccess } from "./machine-dns-access.ts";
 import type { Principal } from "../services/principal.ts";
 import { AppError } from "../services/errors.ts";
 export type TaskPins = CertificateRequestIntent & {
@@ -47,7 +46,6 @@ export class CertificateTasksRepository extends CircleRepository {
         machine,
         node,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0];
@@ -59,11 +57,10 @@ export class CertificateTasksRepository extends CircleRepository {
     const rows = await this.db.batch([
       ...this.principalGuard(p),
       this.statement(
-        `SELECT ${fields} ${joins} WHERE c.machine_id=? AND c.node_id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, false)} ORDER BY (c.state<>'cancelled') DESC,c.created_at DESC,c.id DESC LIMIT 1`,
+        `SELECT ${fields} ${joins} WHERE c.machine_id=? AND c.node_id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ORDER BY (c.state<>'cancelled') DESC,c.created_at DESC,c.id DESC LIMIT 1`,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0];
@@ -93,7 +90,7 @@ export class CertificateTasksRepository extends CircleRepository {
    FROM machines m JOIN node_instances n ON n.machine_id=m.id JOIN dns_connections d ON d.owner_id=m.owner_id
    WHERE m.id=? AND n.id=? AND m.owner_id=? AND m.enrollment_state='paired' AND n.archived_at IS NULL AND n.paused=0
    AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)=?
-   AND (d.site_node_id IS NULL OR (d.site_node_id=n.id AND EXISTS(SELECT 1 FROM site_node_dns sd WHERE sd.node_id=n.id AND sd.binding_id=d.id AND sd.name=? AND sd.state='configured'))) AND d.id=? AND d.revision=? AND d.status='active' AND EXISTS(SELECT 1 FROM json_each(d.names) WHERE value=?) ${machineDNSAccess(p, true)}
+   AND (d.site_node_id IS NULL OR (d.site_node_id=n.id AND EXISTS(SELECT 1 FROM site_node_dns sd WHERE sd.node_id=n.id AND sd.binding_id=d.id AND sd.name=? AND sd.state='configured'))) AND d.id=? AND d.revision=? AND d.status='active' AND EXISTS(SELECT 1 FROM json_each(d.names) WHERE value=?)
    ON CONFLICT(id) DO UPDATE SET id=excluded.id WHERE certificate_tasks.owner_id=excluded.owner_id AND certificate_tasks.machine_id=excluded.machine_id AND certificate_tasks.node_id=excluded.node_id AND certificate_tasks.node_revision=excluded.node_revision AND certificate_tasks.connection_id=excluded.connection_id AND certificate_tasks.connection_revision=excluded.connection_revision AND certificate_tasks.server_name=excluded.server_name AND certificate_tasks.environment=excluded.environment AND certificate_tasks.creator_key_hash IS excluded.creator_key_hash AND certificate_tasks.state<>'cancelled' AND certificate_tasks.expires_at>unixepoch()`,
         input.request_id,
         p.id,
@@ -112,7 +109,6 @@ export class CertificateTasksRepository extends CircleRepository {
         input.connection_id,
         input.connection_revision,
         input.server_name,
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ];
@@ -128,12 +124,11 @@ export class CertificateTasksRepository extends CircleRepository {
     // Expiry alone never releases an unknown external operation.
     await this.write(p, "node.certificate_cancelled", node, [
       this.statement(
-        `UPDATE certificate_tasks SET revision=revision+CASE WHEN state='cancelled' THEN 0 ELSE 1 END,updated_at=CASE WHEN state='cancelled' THEN updated_at ELSE unixepoch() END,state='cancelled' WHERE id IN (SELECT c.id ${joins} WHERE c.id=? AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, true)}) AND (NOT EXISTS(SELECT 1 FROM certificate_orders o WHERE o.request_id=certificate_tasks.id AND o.state<>'prepared') OR EXISTS(SELECT 1 FROM certificate_orders o JOIN certificate_challenge_operations h ON h.request_id=o.request_id JOIN certificate_txt_operations x ON x.request_id=o.request_id WHERE o.request_id=certificate_tasks.id AND o.state='order_known' AND h.state='authorization_failed' AND h.failure_receipt_json IS NOT NULL AND x.state IN ('cleaned','not_required') AND NOT EXISTS(SELECT 1 FROM certificate_issuance_operations i WHERE i.request_id=o.request_id))) AND ((revision=? AND state IN ('awaiting_csr','csr_ready')) OR (revision=? AND state='cancelled'))`,
+        `UPDATE certificate_tasks SET revision=revision+CASE WHEN state='cancelled' THEN 0 ELSE 1 END,updated_at=CASE WHEN state='cancelled' THEN updated_at ELSE unixepoch() END,state='cancelled' WHERE id IN (SELECT c.id ${joins} WHERE c.id=? AND c.machine_id=? AND c.node_id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id) AND (NOT EXISTS(SELECT 1 FROM certificate_orders o WHERE o.request_id=certificate_tasks.id AND o.state<>'prepared') OR EXISTS(SELECT 1 FROM certificate_orders o JOIN certificate_challenge_operations h ON h.request_id=o.request_id JOIN certificate_txt_operations x ON x.request_id=o.request_id WHERE o.request_id=certificate_tasks.id AND o.state='order_known' AND h.state='authorization_failed' AND h.failure_receipt_json IS NOT NULL AND x.state IN ('cleaned','not_required') AND NOT EXISTS(SELECT 1 FROM certificate_issuance_operations i WHERE i.request_id=o.request_id))) AND ((revision=? AND state IN ('awaiting_csr','csr_ready')) OR (revision=? AND state='cancelled'))`,
         id,
         machine,
         node,
         p.id,
-        ...(p.kind === "key" ? [p.hash] : []),
         revision,
         revision + 1,
       ),

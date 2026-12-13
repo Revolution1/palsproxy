@@ -35,15 +35,9 @@ test("group edits atomically save name and members while preserving legacy write
     member_ids: [f.ids.alice, f.ids.bob],
   };
   assert.equal((await edit(1, combined, "alice")).status, 403);
-  const outside = await f.createKey("owner", ["groups:manage"], {
-    ...f.policy,
-    groups: { existing_ids: [], allow_create: false },
-  });
+  const outside = await f.createKey("alice");
   assert.equal((await edit(1, combined, "", outside.token)).status, 403);
-  const allowed = await f.createKey("owner", ["groups:manage"], {
-    ...f.policy,
-    groups: { existing_ids: [group.id], allow_create: false },
-  });
+  const allowed = await f.createKey("owner");
   assert.equal((await edit(1, combined, "", allowed.token)).status, 200);
   let stored = await read();
   assert.equal(stored.name, "After");

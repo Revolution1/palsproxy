@@ -2,7 +2,7 @@ import {
   subscriptionGenerationStore,
   type SubscriptionGenerationStore,
 } from "../repositories/subscription-generation-store.ts";
-import { SubscriptionOutput } from "./subscription-output.ts";
+import { compatibleSubscriptionNodes, SubscriptionOutput } from "./subscription-output.ts";
 import { readSubscriptionTemplate } from "./subscription-template.ts";
 import { subscriptionBinding } from "./subscription-binding.ts";
 import { compileStoredRecipe } from "./recipe-compiler.ts";
@@ -11,7 +11,7 @@ import {
   outputNodeSnapshot,
   outputNodesSchema,
 } from "./subscription-output-history.ts";
-import { prepareRecipe } from "@palsproxy/subscriptions/recipe";
+import { filteredBuiltinRecipe, prepareRecipe } from "@palsproxy/subscriptions/recipe";
 import { renderSubscription } from "@palsproxy/subscriptions/output";
 import { outputInputsSchema } from "@palsproxy/contracts";
 import { secretDigest, seal, unseal } from "../crypto/secrets.ts";
@@ -52,6 +52,7 @@ export class SubscriptionGenerationService {
       const prepared = await new SubscriptionOutput(this.env, p).prepare(
         outputInputsSchema.parse(JSON.parse(row.inputs)),
       );
+      const { nodes } = compatibleSubscriptionNodes(prepared.inputs, prepared.nodes, row.target);
       const template = await readSubscriptionTemplate(this.env, p, row);
       const script = await readSubscriptionTemplate(this.env, p, row, "script");
       const compiled =
@@ -59,7 +60,7 @@ export class SubscriptionGenerationService {
           ? await compileStoredRecipe(
               this.env,
               (template ?? script)!,
-              prepared.nodes,
+              nodes,
               template ? script : undefined,
               subscriptionBinding(row, template ? "template" : "script")
                 ?.params,
@@ -68,14 +69,14 @@ export class SubscriptionGenerationService {
           : undefined;
       const text = renderSubscription(
         row.target,
-        prepared.nodes,
-        compiled?.plan,
+        nodes,
+        compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, row.target),
         compiled?.settings,
       );
       const output = outputNodeSnapshot(
         compiled
-          ? prepareRecipe(prepared.nodes, compiled.plan).nodes
-          : prepared.nodes,
+          ? prepareRecipe(nodes, compiled.plan).nodes
+          : nodes,
       );
       const fingerprint = await secretDigest(
         this.env.DATA_ENCRYPTION_KEY,
@@ -107,7 +108,7 @@ export class SubscriptionGenerationService {
           ),
           node_changes: before ? compareOutputNodes(before, output) : null,
         },
-        { sources: prepared.candidates, managed: prepared.managed },
+        { sources: prepared.checkedSources, managed: prepared.managed },
       );
     } catch (error) {
       // Only stable application codes are stored, never messages, source code or connection details.
@@ -130,9 +131,9 @@ export class SubscriptionGenerationService {
     const [claim] = await this.repo.claim(1, id);
     return claim ? this.execute(claim) : false;
   }
-  async runPending(limit = 5) {
-    await this.repo.initialize();
-    const claims = await this.repo.claim(limit);
+  async runPending(limit = 5, { requestedOnly = false } = {}) {
+    if (!requestedOnly) await this.repo.initialize();
+    const claims = await this.repo.claim(limit, undefined, requestedOnly);
     for (const claim of claims) await this.execute(claim);
     return { attempted: claims.length };
   }

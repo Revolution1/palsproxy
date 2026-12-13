@@ -40,15 +40,13 @@ const integer = z.number().int().safe();
 const keyRow = z.object({
   id: z.string(),
   name: z.string(),
-  scopes: z.string(),
-  resource_policy: z.string(),
   created_at: integer,
   expires_at: integer,
   revoked_at: integer.nullable(),
   last_used_at: integer.nullable(),
 });
 const foundKey = keyRow
-  .pick({ id: true, scopes: true, resource_policy: true, created_at: true })
+  .pick({ id: true, created_at: true })
   .extend({
     member_id: z.string(),
     role: z.enum(["owner", "admin", "member"]),
@@ -231,7 +229,7 @@ class D1Credentials extends CircleRepository {
       .batch([
         ...this.principalGuard(this.principal),
         this.statement(
-          "SELECT id,name,scopes,resource_policy,created_at,expires_at,revoked_at,last_used_at FROM api_keys WHERE member_id=? AND id>? ORDER BY id LIMIT 51",
+          "SELECT id,name,created_at,expires_at,revoked_at,last_used_at FROM api_keys WHERE member_id=? AND id>? ORDER BY id LIMIT 51",
           memberId,
           cursor,
         ),

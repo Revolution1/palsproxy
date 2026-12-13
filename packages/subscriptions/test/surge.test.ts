@@ -54,6 +54,14 @@ test("Surge projects the Xboard protocol set, quoted values, verified TLS and st
     assert(output.includes(`[${section}]`));
   assert.equal(output.split("[Rule]").length, 2);
   assert.match(output, /FINAL,G-default PalsProxy/);
+  const label = "🇭🇰 香港专线 · Streaming / Gaming 03";
+  const named = make({ ...supported[0], name: label });
+  const prefix = `N- ${label} `;
+  const line = (input: RenderNode[]) => renderSubscription("surge", input)
+    .split("\n").find((item) => item.startsWith(prefix));
+  assert.ok(line([named]));
+  assert.equal(line([nodes[0], named]), line([named, nodes[0]]));
+  assert.equal(line([nodes[0], named]), line([named]));
   assert.match(output, /ws-path="\/friends\?a=1,b=2"/);
   assert.match(output, /encrypt-method=chacha20-ietf-poly1305/);
   assert.match(output, /alpn="h2,http\/1.1"/);

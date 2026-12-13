@@ -92,6 +92,16 @@ test("public managed source sharing drives member-specific subscription download
         core_state: "running",
         applied_revision: config.revision,
       }),new Date().toISOString());
+  const memberKey = await f.createKey("bob");
+  const trialInput = { inputs: [{ source_id: machine, required: true, selector: { mode: "all" } }] };
+  const preview = await f.request("/subscriptions/preview", memberKey.token, "POST", trialInput);
+  assert.equal(preview.status, 200);
+  const redacted = await preview.json();
+  assert.equal(redacted.distribution_checked, false);
+  assert.equal(redacted.nodes.length, 1);
+  assert.equal(redacted.nodes[0].protocol, "trojan");
+  assert(!JSON.stringify(redacted).includes("example.invalid"));
+  assert.equal(await f.db.prepare("SELECT count(*) FROM source_ip_issues").first("count(*)"), 0);
   const paths: Record<string, string> = {};
   for (const name of ["alice", "bob"]) {
     const subResponse = await f.request("/subscriptions", name, "POST", {
@@ -133,6 +143,33 @@ test("public managed source sharing drives member-specific subscription download
         .every((m) => !text.includes(m.password)),
     );
   }
+  const beforeRestriction = await (await get()).json();
+  const restricted = await f.request(
+    `/sources/${machine}/nodes/${source.nodes[0].id}/metadata`,
+    "alice",
+    "PUT",
+    { region: "JP", tags: ["managed"], blocked_hostnames: ["ai.example", ".corp.example", "192.0.2.0/24", "2001:db8::/32"] },
+    { "If-Match": '"' + beforeRestriction.revision + '"' },
+  );
+  assert.equal(restricted.status, 200, await restricted.clone().text());
+  for (const target of ["clash-meta", "surge", "sing-box"]) {
+    const download = await f.request(paths.bob + "?target=" + target, "unknown");
+    assert.equal(download.status, 200, await download.clone().text());
+    if (target === "sing-box") {
+      const { route } = await download.json();
+      for (const [field, value] of [["domain", "ai.example"], ["domain_suffix", "corp.example"],
+        ["ip_cidr", "192.0.2.0/24"], ["ip_cidr", "2001:db8::/32"]]) {
+        assert.ok(route.rules.some((r: Record<string, unknown>) =>
+          r.action === "reject" && Array.isArray(r[field]) && r[field].includes(value)));
+      }
+    } else {
+      const text = await download.text();
+      assert.match(text, /DOMAIN,ai\.example,REJECT/);
+      assert.match(text, /DOMAIN-SUFFIX,corp\.example,REJECT/);
+      assert.match(text, /IP-CIDR,192\.0\.2\.0\/24,REJECT,no-resolve/);
+      assert.match(text, /IP-CIDR6,2001:db8::\/32,REJECT,no-resolve/);
+    }
+  }
   const current = await (await get()).json();
   assert.equal(
     (
@@ -154,6 +191,7 @@ test("public managed source sharing drives member-specific subscription download
     200,
   );
   assert.equal((await f.request(paths.bob, "unknown")).status, 409);
+  assert.equal((await f.request("/subscriptions/preview", memberKey.token, "POST", trialInput)).status, 409);
   const usage = await (
     await f.request("/sources/" + machine + "/usage", "alice")
   ).json();

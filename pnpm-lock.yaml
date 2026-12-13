@@ -32,6 +32,9 @@ importers:
       opentype.js:
         specifier: ^2.0.0
         version: 2.0.0
+      playwright:
+        specifier: 1.65.1
+        version: 1.65.1
       png-to-ico:
         specifier: ^3.0.2
         version: 3.0.2
@@ -193,6 +196,9 @@ importers:
       '@bufbuild/protobuf':
         specifier: 2.11.0
         version: 2.11.0
+      ipaddr.js:
+        specifier: ^2.5.0
+        version: 2.5.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -2518,6 +2524,16 @@ packages:
     peerDependencies:
       asn1js: ^4.0.0
 
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.65.1:
+    resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   png-to-ico@3.0.2:
     resolution: {integrity: sha512-36vvp3/YF7LPYkUEOj08/WgB1wI63qW391YfOhOWckgOtGkarr9+EhPBimcCmRP7fJaG4EaXQhTTaQ8qqdj8aA==}
     engines: {node: '>=20'}
@@ -4799,6 +4815,12 @@ snapshots:
       '@peculiar/utils': 4.1.0
       asn1js: 4.0.0
       bytestreamjs: 3.0.0
+
+  playwright-core@1.65.1: {}
+
+  playwright@1.65.1:
+    dependencies:
+      playwright-core: 1.65.1
 
   png-to-ico@3.0.2:
     dependencies:

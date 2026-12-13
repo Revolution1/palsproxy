@@ -15,6 +15,8 @@ export async function sourceIdentities(
     if (n.protocol === "naive") return [JSON.stringify(["source-account-naive-v1",host(n.server),n.username,n.password])];
     if (n.protocol === "mieru") return [JSON.stringify(["source-account-mieru-v1",host(n.server),n.username,n.password])];
     const connection = [n.protocol, host(n.server), n.port, n.password];
+    if ((n.protocol === "http" || n.protocol === "socks") && n.username)
+      connection.push(n.username);
     return [
       JSON.stringify(["source-account-v2", ...connection]),
     ];

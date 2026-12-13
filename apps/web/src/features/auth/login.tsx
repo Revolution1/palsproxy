@@ -1,3 +1,4 @@
+import { KeyRound, LogIn } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useGithubLogin, usePasswordLogin } from "./hooks";
@@ -56,7 +57,7 @@ export function Login({
       {methods.github.enabled && (
         <div className="auth-action">
           <Button
-            variant="outline"
+            variant={methods.github.ready ? "default" : "outline"}
             disabled={busy || !methods.github.ready}
             onClick={() =>
               github.mutate({
@@ -67,6 +68,7 @@ export function Login({
               })
             }
           >
+            <LogIn aria-hidden="true" />
             {t("auth.github")}
           </Button>
           {!methods.github.ready && (
@@ -120,7 +122,8 @@ export function Login({
             disabled={busy}
           />
           {password.error && <p role="alert">{t(errorKey(password.error))}</p>}
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" variant={methods.github.ready ? "outline" : "default"} disabled={busy}>
+            <KeyRound aria-hidden="true" />
             {t(
               busy
                 ? "common.working"

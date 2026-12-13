@@ -6,7 +6,6 @@ import type {
   DistributionStatus,
 } from "@palsproxy/contracts";
 import { nowSeconds } from "../services/auth.ts";
-import type { KeyScope } from "@palsproxy/contracts";
 export type LimitGroup = DistributionPolicy & {
   id: string;
   owner_id: string;
@@ -21,48 +20,13 @@ export type AccountObservation = {
   observed_at: number;
 };
 export class DistributionRepository extends SourceRepository {
-  scopeGuard(p: Principal, ids: string[], scope: KeyScope) {
-    if (p.kind !== "key") return [];
-    const guard = crypto.randomUUID();
-    return [
-      this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM api_keys k WHERE k.id=? AND k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value=?) AND NOT EXISTS(SELECT 1 FROM json_each(?) target WHERE target.value NOT IN (SELECT value FROM json_each(k.resource_policy,'$.sources.existing_ids')))) THEN 1 ELSE 0 END`,
-        guard,
-        p.key_id!,
-        p.hash,
-        scope,
-        JSON.stringify(ids),
-      ),
-      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
-    ];
-  }
-  // Resolve all bound IDs in the final transaction: a policy affects more than the URL's source.
-  policyGuard(
-    p: Principal,
-    groups: LimitGroup[],
-    scope: KeyScope = "sources:policy",
-  ) {
-    if (p.kind !== "key") return [];
-    const guard = crypto.randomUUID();
-    return [
-      this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM api_keys k WHERE k.id=? AND k.token_hash=? AND EXISTS(SELECT 1 FROM json_each(k.scopes) WHERE value=?) AND NOT EXISTS(SELECT 1 FROM source_limit_bindings b WHERE b.group_id IN (SELECT value FROM json_each(?)) AND b.source_id NOT IN (SELECT value FROM json_each(k.resource_policy,'$.sources.existing_ids')))) THEN 1 ELSE 0 END`,
-        guard,
-        p.key_id!,
-        p.hash,
-        scope,
-        JSON.stringify(groups.map((g) => g.id)),
-      ),
-      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
-    ];
-  }
+
   async assertPolicyAccess(p: Principal, group: LimitGroup) {
     try {
       await this.db.batch([
         ...this.principalGuard(p),
         ...this.groupGuard(group),
-        ...this.policyGuard(p, [group], "sources:read"),
-      ]);
+        ]);
     } catch (error) {
       if (String(error).includes("CHECK constraint failed"))
         throw new AppError(
@@ -271,7 +235,6 @@ export class DistributionRepository extends SourceRepository {
   }
   set(p: Principal, g: LimitGroup, input: DistributionPolicy) {
     return this.write(p, "source.distribution_updated", g.id, [
-      ...this.policyGuard(p, [g]),
       ...this.groupGuard(g),
       this.statement(
         "UPDATE source_limit_groups SET enabled=?,max_unique_ips=?,window_seconds=?,revision=revision+1 WHERE id=?",
@@ -293,7 +256,6 @@ export class DistributionRepository extends SourceRepository {
           : to.max_unique_ips;
     const window = Math.max(from.window_seconds, to.window_seconds);
     return this.write(p, "source.distribution_merged", to.id, [
-      ...this.policyGuard(p, [from, to]),
       ...this.groupGuard(from),
       ...this.groupGuard(to),
       this.statement(

@@ -4,14 +4,14 @@ import { secretDigest } from "../crypto/secrets.ts";
 import { RecipeService } from "./recipes.ts";
 import { compileStoredRecipe } from "./recipe-compiler.ts";
 import { renderSubscription } from "@palsproxy/subscriptions/output";
-import { prepareRecipe, RecipeError } from "@palsproxy/subscriptions/recipe";
+import { filteredBuiltinRecipe, prepareRecipe, RecipeError } from "@palsproxy/subscriptions/recipe";
 import { RenderError } from "@palsproxy/subscriptions/render";
 import {
   subscriptionInputSchema,
-  subscriptionRecordSchema,
+  subscriptionTargetSchema,
+  validationIssues,
   type SubscriptionInput,
   type SubscriptionListFilters,
-  type KeyScope,
 } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
 import { type SubscriptionRow } from "../repositories/subscriptions.ts";
@@ -19,8 +19,8 @@ import {
   subscriptionStore,
   type SubscriptionStore,
 } from "../repositories/subscription-store.ts";
-import { SubscriptionOutput } from "./subscription-output.ts";
-import { resource, type Principal } from "./principal.ts";
+import { compatibleSubscriptionNodes, SubscriptionOutput } from "./subscription-output.ts";
+import { type Principal } from "./principal.ts";
 import type { SubscriptionChecks } from "../repositories/subscription-checks.ts";
 
 import type { PrepareReceipt } from "./idempotency.ts";
@@ -46,6 +46,7 @@ const view = (row: SubscriptionRow) => ({
   base_generated_at: row.base_generated_at ?? null,
   link_count: row.link_count ?? 1,
   default_link_status: row.default_link_status ?? "active",
+  default_link_requires_reset: row.sealed_token === "",
   target: row.target,
   template: subscriptionBinding(row, "template"),
   script: subscriptionBinding(row, "script"),
@@ -65,25 +66,15 @@ export class SubscriptionService {
     this.repo = subscriptionStore(env, p);
     this.output = new SubscriptionOutput(env, p);
   }
-  scope(scope: KeyScope) {
-    if (this.p.kind === "key" && !this.p.scopes?.includes(scope))
-      throw new AppError("forbidden", 403, "密钥没有所需权限。");
-  }
   async owned(id: string) {
-    resource(this.p, "subscriptions", id);
-    const row = await this.repo.getOwned(this.p.id, id);
+    const [row] = await this.repo.readOwned(this.p, "", id);
     if (!row) throw new AppError("not_found", 404, "订阅不存在。");
     return row;
   }
   async get(id: string) {
-    this.scope("subscriptions:read");
-    resource(this.p, "subscriptions", id);
-    const [row] = await this.repo.readOwned(this.p, "", id);
-    if (!row) throw new AppError("not_found", 404, "订阅不存在。");
-    return view(row);
+    return view(await this.owned(id));
   }
   async list(cursor: string, filters: SubscriptionListFilters = {}) {
-    this.scope("subscriptions:read");
     const { rows, total } = await this.repo.listFiltered(
       this.p,
       cursor,
@@ -102,8 +93,7 @@ export class SubscriptionService {
     const result = subscriptionInputSchema.safeParse(raw);
     if (!result.success)
       throw new AppError("invalid_input", 400, "订阅配置无效。");
-    this.scope("sources:read");
-    const prepared = await this.output.prepare(result.data.inputs);
+    const prepared = await this.output.prepare(result.data.inputs, { requireAllFixed: true });
     // At save time every selected source/node must be accessible; optionality applies to later delivery.
     if (prepared.omitted.length)
       throw new AppError(
@@ -112,13 +102,10 @@ export class SubscriptionService {
         "选中的来源或节点已不可用。",
       );
     const checks: SubscriptionChecks = {
-      sources: prepared.candidates,
+      sources: prepared.checkedSources,
       managed: prepared.managed,
       recipes: [],
     };
-    let outputNodes = prepared.nodes;
-    let nodeCount = outputNodes.length;
-    let processing: unknown = null;
     const template = result.data.template
       ? await new RecipeService(this.env, this.p).read(
           result.data.template.recipe_id,
@@ -138,69 +125,70 @@ export class SubscriptionService {
         "处理脚本必须绑定脚本资产。",
       );
     const primary = template ?? script;
-    if (primary) {
+    for (const binding of [result.data.template, result.data.script]) {
+      if (binding) checks.recipes.push({ recipe_id: binding.recipe_id, version: binding.version });
+    }
+    const targets = result.data.target ? [result.data.target] : subscriptionTargetSchema.options;
+    let validated: { target: (typeof targets)[number]; nodes: typeof prepared.nodes; processing: unknown } | undefined;
+    let firstFailure: unknown;
+    for (const target of targets) {
       try {
-        const compiled = await compileStoredRecipe(
-          this.env,
-          primary.bundle.payload,
+        const { nodes } = compatibleSubscriptionNodes(
+          result.data.inputs,
           prepared.nodes,
-          template ? script?.bundle.payload : undefined,
-          (result.data.template ?? result.data.script)?.params,
-          result.data.script?.params,
+          target,
         );
-        renderSubscription(
-          result.data.target,
-          prepared.nodes,
-          compiled.plan,
-          compiled.settings,
-        );
-        outputNodes = prepareRecipe(prepared.nodes, compiled.plan).nodes;
-        nodeCount = outputNodes.length;
-        processing = compiled;
+        const compiled = primary
+          ? await compileStoredRecipe(
+              this.env,
+              primary.bundle.payload,
+              nodes,
+              template ? script?.bundle.payload : undefined,
+              (result.data.template ?? result.data.script)?.params,
+              result.data.script?.params,
+            )
+          : undefined;
+        renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target), compiled?.settings);
+        validated = {
+          target,
+          nodes: compiled ? prepareRecipe(nodes, compiled.plan).nodes : nodes,
+          processing: compiled ?? null,
+        };
+        break;
       } catch (error) {
-        const compatibility = clientCompatibilityError(error);
-        if (compatibility) throw compatibility;
-        if (error instanceof RecipeError || error instanceof RenderError)
-          throw new AppError(
-            "invalid_recipe_template",
-            400,
-            "模板或节点引用无效。",
-          );
-        throw error;
-      }
-      for (const binding of [result.data.template, result.data.script]) {
-        if (binding)
-          checks.recipes.push({
-            recipe_id: binding.recipe_id,
-            version: binding.version,
-          });
+        const unavailable = error instanceof AppError &&
+          (error.code === "subscription_required_source" || error.code === "subscription_empty");
+        if (!(error instanceof RenderError || error instanceof RecipeError || unavailable)) throw error;
+        firstFailure ??= error;
       }
     }
-    if (!primary) {
-      try {
-        renderSubscription(result.data.target, prepared.nodes);
-      } catch (error) {
-        const compatibility = clientCompatibilityError(error);
-        if (compatibility) throw compatibility;
-        if (error instanceof RenderError)
-          throw new AppError(
-            "subscription_render_failed",
-            409,
-            "当前节点无法用于所选客户端。",
-          );
-        throw error;
-      }
+    if (!validated) {
+      const compatibility = clientCompatibilityError(firstFailure);
+      if (compatibility) throw compatibility;
+      if (firstFailure instanceof AppError) throw firstFailure;
+      if (primary)
+        throw new AppError(
+          "invalid_recipe_template",
+          400,
+          "模板或节点引用无效。",
+          false,
+          firstFailure instanceof RecipeError && firstFailure.path.length
+            ? validationIssues([firstFailure])
+            : undefined,
+        );
+      throw new AppError("subscription_render_failed", 409, "当前节点无法生成有效配置。");
     }
+    const { target, nodes: outputNodes, processing } = validated;
     return {
-      input: result.data,
+      input: { ...result.data, target },
       output: outputNodeSnapshot(outputNodes),
       checks,
-      summary: { nodeCount, generatedAt: new Date().toISOString() },
+      summary: { nodeCount: outputNodes.length, generatedAt: new Date().toISOString() },
       fingerprint: await secretDigest(
         this.env.DATA_ENCRYPTION_KEY,
         JSON.stringify({
-          input: result.data,
-          candidates: prepared.candidates,
+          input: { ...result.data, target },
+          candidates: prepared.checkedSources,
           managed: prepared.managed,
           nodes: prepared.nodes,
           processing,
@@ -212,9 +200,6 @@ export class SubscriptionService {
     return createSubscriptionToken(this.env, id);
   }
   async create(input: SubscriptionInput, key?: string) {
-    this.scope("subscriptions:write");
-    if (this.p.kind === "key" && !this.p.policy!.subscriptions.allow_create)
-      throw new AppError("forbidden", 403, "密钥不能创建订阅。");
     return idempotent(
       this.env,
       this.repo,
@@ -286,10 +271,7 @@ export class SubscriptionService {
     return response;
   }
   async clone(id: string, revision: number, name: string, key?: string) {
-    this.scope("subscriptions:write");
     const original = await this.get(id);
-    if (this.p.kind === "key" && !this.p.policy!.subscriptions.allow_create)
-      throw new AppError("forbidden", 403, "密钥不能创建订阅。");
     return idempotent(
       this.env,
       this.repo,
@@ -319,12 +301,10 @@ export class SubscriptionService {
     );
   }
   async remove(id: string, revision: number) {
-    this.scope("subscriptions:write");
     await this.owned(id);
     await this.repo.remove(this.p, id, revision);
   }
   async update(id: string, revision: number, input: SubscriptionInput) {
-    this.scope("subscriptions:write");
     const existing = await this.owned(id);
     try {
       const validated = await this.validate({
@@ -350,6 +330,15 @@ export class SubscriptionService {
     validated: Awaited<ReturnType<SubscriptionService["validate"]>>,
     restoredFrom?: string,
   ) {
+    const { id, input, checks, summary, history } = await this.prepareUpdate(existing, revision, validated, restoredFrom);
+    await this.repo.update(this.p, id, revision, input, checks, summary, history);
+  }
+  async prepareUpdate(
+    existing: SubscriptionRow,
+    revision: number,
+    validated: Awaited<ReturnType<SubscriptionService["validate"]>>,
+    restoredFrom?: string,
+  ) {
     const id = existing.id;
     const previousHistory = await this.repo.latestHistory(this.p.id, id);
     let previousOutput;
@@ -364,14 +353,13 @@ export class SubscriptionService {
         "历史生成结果无法读取。",
       );
     }
-    await this.repo.update(
-      this.p,
+    return {
       id,
       revision,
-      validated.input,
-      validated.checks,
-      validated.summary,
-      [
+      input: validated.input,
+      checks: validated.checks,
+      summary: validated.summary,
+      history: [
         await sealSubscriptionHistory(
           this.env,
           {
@@ -409,34 +397,18 @@ export class SubscriptionService {
           previousOutput,
         ),
       ],
-    );
-  }
-  async setRecord(id: string, revision: number, input: unknown) {
-    this.scope("subscriptions:write");
-    await this.owned(id);
-    const parsed = subscriptionRecordSchema.safeParse(input);
-    if (!parsed.success)
-      throw new AppError("invalid_input", 400, "记录格式无效。");
-    await this.repo.setRecord(
-      this.p,
-      id,
-      revision,
-      parsed.data === null ? null : JSON.stringify(parsed.data),
-    );
+    };
   }
   async status(id: string, revision: number, status: "active" | "paused") {
-    this.scope("subscriptions:write");
     await this.owned(id);
     await this.repo.setStatus(this.p, id, revision, status);
   }
   async rotate(id: string, revision: number) {
-    this.scope("subscriptions:links");
     await this.owned(id);
     const token = await this.token(id);
     await this.repo.rotate(this.p, id, revision, token.hash, token.sealed);
   }
   async link(id: string) {
-    this.scope("subscriptions:links");
     const row = await this.owned(id);
     const token = await readSubscriptionToken(this.env, id, "default", row);
     await this.repo.assertLink(this.p, id, row.revision);

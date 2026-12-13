@@ -212,7 +212,7 @@ test("DNS connections encrypt version-bound tokens, preserve receipts and revoke
   const api = await (await f.request("/openapi.json", "alice")).json();
   const createOperation = api.paths["/api/v1/dns-connections"].post;
   assert(createOperation.responses["201"]);
-  assert.equal(createOperation["x-required-scope"], "dns:write");
+  assert.equal(createOperation["x-required-scope"], undefined);
   assert.equal(
     createOperation.requestBody.content["application/json"].schema.properties
       .token.writeOnly,
@@ -241,12 +241,9 @@ test("DNS connections encrypt version-bound tokens, preserve receipts and revoke
       new DNSConnectionsService(f.env, { ...p, kind: "subscription" } as any),
   );
 });
-test("DNS API keys require current explicit grants and creation extends only the issuing key", async (t) => {
+test("member DNS keys preserve ownership, atomic rotation and current credential checks", async (t) => {
   const f = await circleFixture(t, { runtime: true });
-  const key = await f.createKey("alice", ["dns:read", "dns:write"], {
-    ...f.policy,
-    dns_connections: { existing_ids: [], allow_create: true },
-  });
+  const key = await f.createKey("alice");
   const headers = { Authorization: "Bearer " + key.token };
   const response = await f.request(
     "/dns-connections",
@@ -262,10 +259,7 @@ test("DNS API keys require current explicit grants and creation extends only the
     (await f.request(path, "unknown", "GET", undefined, headers)).status,
     200,
   );
-  const limited = await f.createKey("alice", ["dns:read", "dns:write"], {
-    ...f.policy,
-    dns_connections: { existing_ids: [], allow_create: false },
-  });
+  const limited = await f.createKey("bob");
   assert.equal(
     (
       await f.request(path, "unknown", "GET", undefined, {
@@ -280,7 +274,7 @@ test("DNS API keys require current explicit grants and creation extends only the
         Authorization: "Bearer " + limited.token,
       })
     ).status,
-    409,
+    201,
   );
   const p = {
     id: f.ids.alice,
@@ -308,8 +302,8 @@ test("DNS API keys require current explicit grants and creation extends only the
   );
   assert.deepEqual(requests.sort(), [200, 409]);
   await f.db
-    .prepare("UPDATE api_keys SET scopes=? WHERE token_hash=?")
-    .bind('["dns:read"]', p.hash)
+    .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?")
+    .bind(p.hash)
     .run();
   await assert.rejects(() => service.providerGrant(id, 2));
   await assert.rejects(() =>
@@ -317,13 +311,13 @@ test("DNS API keys require current explicit grants and creation extends only the
   );
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.dns_connections.existing_ids',json('[]')) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
     .bind(p.hash)
     .run();
   await assert.rejects(() => service.read(id));
   assert.equal(
     (await f.request(path, "unknown", "GET", undefined, headers)).status,
-    404,
+    401,
   );
 });

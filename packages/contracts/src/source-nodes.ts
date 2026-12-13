@@ -1,3 +1,4 @@
+import {validClientECH} from "./ech.ts";
 import {validSSPluginPassword} from "./shadowsocks-plugin.ts";
 import {validMieruPort} from "./mieru.ts";
 import {validRealityClient} from "./reality.ts";
@@ -23,7 +24,7 @@ export const manualNodeEditSchema = z.discriminatedUnion("protocol", [
  manualNodeSchema.options[4].extend({password:manualNodeSchema.options[4].shape.password.removeDefault().optional()}).strict(),
  manualNodeSchema.options[6].extend({password}).strict(),
  manualNodeSchema.options[5].extend({password:manualNodeSchema.options[5].shape.password.removeDefault().optional()}).strict(),
-]).refine(value=>validSSPluginPassword(value,false)).refine(validUUIDTransportSecurity).refine(validMieruPort).refine(validRealityClient).refine(validHysteriaHopInterval).refine(value=>value.protocol==="naive"||value.protocol==="mieru"||value.protocol==="hysteria"||value.protocol==="hysteria2"||value.protocol==="tuic"||value.protocol==="anytls"?true:value.protocol==="socks"?true:value.protocol==="http" ? value.tls || value.sni===undefined : value.protocol==="ss"?(value.password===undefined||validShadowsocksPassword(value.cipher,value.password)):validTLSTransport(value));
+]).refine(value=>validSSPluginPassword(value,false)).refine(validClientECH).refine(validUUIDTransportSecurity).refine(validMieruPort).refine(validRealityClient).refine(validHysteriaHopInterval).refine(value=>value.protocol==="naive"||value.protocol==="mieru"||value.protocol==="hysteria"||value.protocol==="hysteria2"||value.protocol==="tuic"||value.protocol==="anytls"?true:value.protocol==="socks"?true:value.protocol==="http" ? value.tls || value.sni===undefined : value.protocol==="ss"?(value.password===undefined||validShadowsocksPassword(value.cipher,value.password)):validTLSTransport(value));
 export const manualNodeSettingsSchema = z.discriminatedUnion("protocol", [
  manualNodeSchema.options[11].omit({password:true}).strict(),
  manualNodeSchema.options[10].omit({password:true}).strict(),
@@ -35,7 +36,7 @@ export const manualNodeSettingsSchema = z.discriminatedUnion("protocol", [
 manualNodeSchema.options[4].omit({password:true}).strict(),
  manualNodeSchema.options[6].omit({password:true}).strict(),
  manualNodeSchema.options[5].omit({password:true}).strict(),
-]).refine(validUUIDTransportSecurity).refine(validMieruPort).refine(validRealityClient).refine(validHysteriaHopInterval).refine(value=>value.protocol==="naive"||value.protocol==="mieru"||value.protocol==="hysteria"||value.protocol==="hysteria2"||value.protocol==="tuic"||value.protocol==="anytls"?true:value.protocol==="socks"?true:value.protocol==="http" ? value.tls || value.sni===undefined : value.protocol==="ss"||validTLSTransport(value));
+]).refine(validClientECH).refine(validUUIDTransportSecurity).refine(validMieruPort).refine(validRealityClient).refine(validHysteriaHopInterval).refine(value=>value.protocol==="naive"||value.protocol==="mieru"||value.protocol==="hysteria"||value.protocol==="hysteria2"||value.protocol==="tuic"||value.protocol==="anytls"?true:value.protocol==="socks"?true:value.protocol==="http" ? value.tls || value.sni===undefined : value.protocol==="ss"||validTLSTransport(value));
 export const sourceNodeResponseSchema = z
   .object({
     plugin_password_configured:z.literal(true).optional(),
@@ -127,11 +128,3 @@ export const sourceNodeResponseNames = {
   updateSourceNode: "SourceNodeChanged",
   deleteSourceNode: "Ok",
 };
-export const sourceNodeScopes = {
-  updateSourceNodeMetadata: "sources:write",
-  getSourceNode: "sources:read",
-  getSourceNodeImpact: "sources:read",
-  createSourceNode: "sources:write",
-  updateSourceNode: "sources:write",
-  deleteSourceNode: "sources:write",
-} as const;

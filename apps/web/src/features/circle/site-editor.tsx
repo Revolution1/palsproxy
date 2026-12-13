@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { ChevronDown, Eye } from "lucide-react";
 import {
   siteInputSchema,
   siteSchema,
@@ -11,6 +12,11 @@ import { Input } from "../../components/ui/input";
 import { Textarea } from "../../components/ui/textarea";
 import { Label } from "../../components/ui/label";
 import { Button } from "../../components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../../components/ui/collapsible";
 import { SelectField } from "../../components/fields";
 import { useCircleCommand } from "./hooks";
 import { Feedback } from "./common";
@@ -56,14 +62,26 @@ export function SiteEditor({ site }: { site: z.infer<typeof siteSchema> }) {
                 </Label>
                 {field === "description" ? (
                   <Textarea
-                    id={"site-" + field} aria-invalid={!!state.form.formState.errors[field]} aria-describedby={state.form.formState.errors[field] ? "site-" + field + "-error" : undefined}
+                    id={"site-" + field}
+                    aria-invalid={!!state.form.formState.errors[field]}
+                    aria-describedby={
+                      state.form.formState.errors[field]
+                        ? "site-" + field + "-error"
+                        : undefined
+                    }
                     {...state.form.register(field)}
                     maxLength={500}
                     disabled={command.isPending}
                   />
                 ) : (
                   <Input
-                    id={"site-" + field} aria-invalid={!!state.form.formState.errors[field]} aria-describedby={state.form.formState.errors[field] ? "site-" + field + "-error" : undefined}
+                    id={"site-" + field}
+                    aria-invalid={!!state.form.formState.errors[field]}
+                    aria-describedby={
+                      state.form.formState.errors[field]
+                        ? "site-" + field + "-error"
+                        : undefined
+                    }
                     {...state.form.register(field)}
                     maxLength={
                       field === "help_url"
@@ -103,53 +121,65 @@ export function SiteEditor({ site }: { site: z.infer<typeof siteSchema> }) {
             </SelectField>
           </div>
           <p className="hint">{t("siteSettings.defaultsHint")}</p>
-        </section>
-        <section
-          className="rounded-xl border bg-muted/40 p-6 space-y-6 min-w-0 lg:sticky lg:top-6"
-          aria-label={t("siteSettings.preview")}
-        >
-          <p className="text-sm text-muted-foreground">
-            {t("siteSettings.preview")}
-          </p>
-          <div className="flex! flex-col items-center gap-5 py-6 text-center">
-            <img
-              src="/brand/palsproxy-icon.svg"
-              width="72"
-              height="72"
-              alt=""
-              aria-hidden="true"
-              className="rounded-2xl"
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+            <Feedback
+              error={command.error}
+              success={command.isSuccess && !state.dirty}
             />
-            <strong className="text-xl break-words max-w-full">
-              {draft.site_name}
-            </strong>
-            <p className="whitespace-pre-wrap break-words">
-              {draft.description}
-            </p>
-            <p className="break-all text-sm text-muted-foreground">
-              {draft.help_url}
-            </p>
+            <div className="ml-auto flex gap-2">
+              <Button
+                disabled={!state.dirty || state.stale || command.isPending}
+              >
+                {t("common.submit")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={command.isPending || !state.dirty}
+                onClick={state.loadLatest}
+              >
+                {t("siteSettings.cancel")}
+              </Button>
+            </div>
           </div>
         </section>
-      </div>
-      <div className="rounded-xl border bg-card p-5 flex! flex-wrap items-center justify-end gap-3">
-        <Feedback
-          error={command.error}
-          success={command.isSuccess && !state.dirty}
-        />
-        <div className="flex gap-2">
-          <Button disabled={!state.dirty || state.stale || command.isPending}>
-            {t("common.submit")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={command.isPending || !state.dirty}
-            onClick={state.loadLatest}
-          >
-            {t("siteSettings.cancel")}
-          </Button>
-        </div>
+        <Collapsible className="min-w-0 rounded-xl border bg-muted/40 p-4 lg:sticky lg:top-6">
+          <CollapsibleTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              className="group w-full justify-start text-muted-foreground"
+            >
+              <Eye aria-hidden="true" />
+              {t("siteSettings.preview")}
+              <ChevronDown
+                aria-hidden="true"
+                className="ml-auto group-data-[state=open]:rotate-180"
+              />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="flex! flex-col items-center gap-5 py-6 text-center">
+              <img
+                src="/brand/palsproxy-icon.svg"
+                width="72"
+                height="72"
+                alt=""
+                aria-hidden="true"
+                className="rounded-2xl"
+              />
+              <strong className="text-xl break-words max-w-full">
+                {draft.site_name}
+              </strong>
+              <p className="whitespace-pre-wrap break-words">
+                {draft.description}
+              </p>
+              <p className="break-all text-sm text-muted-foreground">
+                {draft.help_url}
+              </p>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       </div>
     </form>
   );

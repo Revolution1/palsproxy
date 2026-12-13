@@ -91,24 +91,21 @@ test("resource history stores only accepted heartbeats and enforces current mach
   assert.equal(history.points[2].resources, null);
   assert.equal((await f.request(path, "bob")).status, 404);
   assert.equal((await f.request(path, "owner")).status, 404);
-  const key = await f.createKey("alice", ["machines:read"], {
-    ...f.policy,
-    machines: { existing_ids: [id], allow_create: false },
-  });
+  const key = await f.createKey("alice");
   assert.equal((await f.request(path, key.token)).status, 200);
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.machines.existing_ids',json('[]')) WHERE id=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE id=?",
     )
     .bind(key.key.id)
     .run();
-  assert.equal((await f.request(path, key.token)).status, 404);
+  assert.equal((await f.request(path, key.token)).status, 401);
   const openapi = (await (await f.request("/openapi.json")).json()) as any;
   assert.equal(
     openapi.paths["/api/v1/machines/{id}/resources/history"].get[
       "x-required-scope"
     ],
-    "machines:read",
+    undefined,
   );
   assert.deepEqual(await new ResourceHistoryRepository(f.db).prune(now+172800000), {deleted:2});
   assert.equal(await f.db.prepare("SELECT count(*) n FROM machine_resource_observations").first("n"),1);

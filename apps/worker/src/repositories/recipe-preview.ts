@@ -1,6 +1,4 @@
 import { sourceReadGuards } from "./source-read-guards.ts";
-import { DistributionRepository } from "./distribution.ts";
-
 import { RecipeRepository } from "./recipes.ts";
 import { SourceRepository } from "./sources.ts";
 import {
@@ -22,6 +20,7 @@ export class RecipePreviewRepository extends RecipeRepository {
       new SourceRepository(this.db),
       p,
       candidates,
+      "member_catalog",
     );
     try {
       await this.db.batch([
@@ -29,14 +28,9 @@ export class RecipePreviewRepository extends RecipeRepository {
           ? this.readGuards(p, id, version)
           : this.principalGuard(p)),
         ...(script ? this.readGuards(p, script.recipe_id, script.version) : []),
-        ...new DistributionRepository(this.db).scopeGuard(
-          p,
-          [],
-          "sources:read",
-        ),
         ...sourceGuards,
         ...managed.flatMap((guard) =>
-          new ManagedSourceRepository(this.db).currentGuard(p, guard),
+          new ManagedSourceRepository(this.db).currentGuard(p, guard, undefined, "member_catalog"),
         ),
       ]);
     } catch (error) {

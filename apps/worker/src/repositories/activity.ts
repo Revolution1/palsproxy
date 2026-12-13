@@ -19,27 +19,12 @@ export class ActivityRepository extends CircleRepository {
     const filtered = activityConditions(filters);
     conditions.push(...filtered.conditions);
     bindings.push(...filtered.bindings);
-    const scopeGuardId = crypto.randomUUID();
     const targets = activityTargets(p);
     const results = await this.db
       .batch([
         ...this.principalGuard(p),
-        ...(p.kind === "key"
-          ? [
-              this.statement(
-                "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM api_keys k,json_each(k.scopes) s WHERE k.token_hash=? AND s.value='activity:read') THEN 1 ELSE 0 END",
-                scopeGuardId,
-                p.hash,
-              ),
-              this.statement(
-                "DELETE FROM auth_transaction_guards WHERE id=?",
-                scopeGuardId,
-              ),
-            ]
-          : []),
         this.statement(
           `WITH viewer AS (SELECT ? AS id,? AS hash,? AS role),
-           actor_key AS (SELECT k.* FROM api_keys k JOIN viewer v ON k.token_hash=v.hash),
            events AS (SELECT id,action,resource_id,created_at,error_code FROM audit_events WHERE ${conditions.join(" AND ")} ORDER BY created_at DESC,id DESC LIMIT 51),
            resource_targets AS MATERIALIZED (${targets.resources}),
            content_targets AS MATERIALIZED (${targets.content}),

@@ -23,7 +23,7 @@ subscriptionLinkRoutes.get("/subscriptions/:id/links", async (c) =>
   c.json(
     await new SubscriptionLinksService(
       c.env,
-      await businessPrincipal(c, "subscriptions:read"),
+      await businessPrincipal(c, "authenticated"),
     ).list(id(c)),
   ),
 );
@@ -31,7 +31,7 @@ subscriptionLinkRoutes.post("/subscriptions/:id/links", async (c) =>
   c.json(
     await new SubscriptionLinksService(
       c.env,
-      await businessPrincipal(c, "subscriptions:links"),
+      await businessPrincipal(c, "authenticated"),
     ).create(
       id(c),
       revision(c),
@@ -44,7 +44,7 @@ subscriptionLinkRoutes.post("/subscriptions/:id/links", async (c) =>
 subscriptionLinkRoutes.patch("/subscriptions/:id/links/:linkId", async (c) => {
   await new SubscriptionLinksService(
     c.env,
-    await businessPrincipal(c, "subscriptions:links"),
+    await businessPrincipal(c, "authenticated"),
   ).rename(
     id(c),
     linkId(c),
@@ -58,7 +58,7 @@ subscriptionLinkRoutes.put(
   async (c) => {
     await new SubscriptionLinksService(
       c.env,
-      await businessPrincipal(c, "subscriptions:links"),
+      await businessPrincipal(c, "authenticated"),
     ).status(
       id(c),
       linkId(c),
@@ -73,7 +73,7 @@ subscriptionLinkRoutes.post(
   async (c) => {
     const service = new SubscriptionLinksService(
       c.env,
-      await businessPrincipal(c, "subscriptions:links"),
+      await businessPrincipal(c, "authenticated"),
     );
     await body(c, z.object({}).strict());
     await service.rotate(id(c), linkId(c), revision(c));
@@ -85,7 +85,7 @@ subscriptionLinkRoutes.get(
   async (c) => {
     const result = await new SubscriptionLinksService(
       c.env,
-      await businessPrincipal(c, "subscriptions:links"),
+      await businessPrincipal(c, "authenticated"),
     ).secret(id(c), linkId(c));
     return c.json({
       url:

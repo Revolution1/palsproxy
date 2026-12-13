@@ -11,7 +11,7 @@ dnsBindingRoutes.get("/machines/:id/nodes/:nodeId/dns-binding", async (c) =>
   c.json(
     await new DNSBindingsService(
       c.env,
-      await businessPrincipal(c, "machines:read"),
+      await businessPrincipal(c, "authenticated"),
     ).read(id(c), id(c, "nodeId")),
   ),
 );
@@ -28,7 +28,7 @@ dnsBindingRoutes.post(
     c.json(
       await new DNSBindingsService(
         c.env,
-        await businessPrincipal(c, "machines:write"),
+        await businessPrincipal(c, "authenticated"),
       ).detach(
         id(c),
         id(c, "nodeId"),

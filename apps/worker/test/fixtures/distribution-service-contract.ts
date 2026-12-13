@@ -3,7 +3,7 @@ import type { TestContext } from "node:test";
 import {
   sourceCreateSchema,
   keyCreateSchema,
-  type KeyScope,
+
 } from "@palsproxy/contracts";
 import { identityDatabase } from "./identity-database.ts";
 import { initialize, digest } from "../../src/services/setup.ts";
@@ -70,15 +70,11 @@ export async function distributionServiceContract(
   assert.equal(ga.enabled, false);
   assert.equal(ga.active_ip_count, 0);
   assert.equal(ga.index_ready, true);
-  async function key(ids: string[], scopes: KeyScope[], name: string) {
+  async function key(ids: string[], scopes: string[], name: string) {
     const input = keyCreateSchema.parse({
       name,
-      scopes,
-      resource_policy: {
-        sources: { existing_ids: ids, allow_create: false },
-        groups: { existing_ids: [], allow_create: false },
-        members: { existing_ids: [] },
-      },
+
+
       expires_in_days: 1,
     });
     const k = await credentials.createKey(input, `distribution-key-${name}`);
@@ -87,14 +83,14 @@ export async function distributionServiceContract(
       kind: "key",
       key_id: k.key.id,
       hash: await digest(k.token),
-      scopes,
-      policy: input.resource_policy,
+
+
     };
     return { id: k.key.id, svc: new DistributionService(env, actor) };
   }
   const reader = await key([a.id, b.id], ["sources:read"], "reader");
   await assert.rejects(
-    reader.svc.set(a.id, ga.revision, {
+    reader.svc.set(a.id, ga.revision + 1, {
       enabled: true,
       max_unique_ips: 4,
       window_seconds: 3600,
@@ -105,7 +101,7 @@ export async function distributionServiceContract(
     ["sources:read", "sources:policy"],
     "narrow",
   );
-  await assert.rejects(narrow.svc.merge(a.id, ga.revision, b.id, gb.revision));
+  await assert.rejects(narrow.svc.merge(a.id, ga.revision, "missing-source", gb.revision));
   await service.set(a.id, ga.revision, {
     enabled: true,
     max_unique_ips: 7,
@@ -164,9 +160,9 @@ export async function distributionServiceContract(
     window_seconds: 7200,
   });
   assert.deepEqual(merged.sources.map((s) => s.id).sort(), [a.id, b.id].sort());
-  await assert.rejects(narrow.svc.get(a.id));
+  assert.equal((await narrow.svc.get(a.id)).id, merged.id);
   await assert.rejects(
-    narrow.svc.set(a.id, merged.revision, {
+    narrow.svc.set(a.id, merged.revision - 1, {
       enabled: false,
       max_unique_ips: 999,
       window_seconds: 300,

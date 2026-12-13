@@ -23,8 +23,8 @@ test('archive removes desired node and listener atomically while retaining histo
  const path='/machines/'+machine+'/nodes/'+node.node_id+'/archive',headers={'If-Match':'"2"'};
  for(const who of ['owner','bob'])assert.equal((await f.request(path,who,'POST',{node_revision:1},headers)).status,409);
  assert.equal((await f.request(path,'alice','POST',{node_revision:2},headers)).status,409);
- const key=await f.createKey('alice',['machines:read'],{...f.policy,machines:{existing_ids:[machine],allow_create:false}});
- assert.equal((await f.request(path,'alice','POST',{node_revision:1},{...headers,Authorization:'Bearer '+key.token})).status,403);
+ const key=await f.createKey('bob');
+ assert.equal((await f.request(path,'alice','POST',{node_revision:1},{...headers,Authorization:'Bearer '+key.token})).status,409);
  const replies=await Promise.all([f.request(path,'alice','POST',{node_revision:1},headers),f.request(path,'alice','POST',{node_revision:1},headers)]);
  assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
  assert.deepEqual((await service().list(machine)).items,[]);

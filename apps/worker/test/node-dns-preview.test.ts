@@ -126,11 +126,7 @@ test("initial DNS preview stores safe intent, reads through HTTP, never writes p
   // Public discovery and contracts must expose the safe preview, not execution.
   const op = doc.paths?.["/api/v1/machines/{id}/nodes/{nodeId}/dns-preview"];
   assert(op.post.responses["200"]);
-  assert.deepEqual(op.post["x-required-scopes"], [
-    "machines:read",
-    "machines:write",
-    "dns:write",
-  ]);
+  assert.deepEqual(op.post["x-required-scopes"], undefined);
   assert.equal(
     op.post.requestBody.content["application/json"].schema.additionalProperties,
     false,
@@ -151,23 +147,14 @@ test("preview rechecks authority after external reads and rejects stale node, gr
   const { f, machine, node, p, input, provider, path } = await fixture(t);
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:read", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [machine], allow_create: false },
-      dns_connections: {
-        existing_ids: [input.connection_id],
-        allow_create: false,
-      },
-    },
   );
   const kp = { ...p, kind: "key" as const, hash: await digest(key.token) };
   const service = new NodeDNSPreviewsService(f.env, kp, () => ({
     ...provider,
     records: async () => {
       await f.db
-        .prepare("UPDATE api_keys SET scopes=? WHERE token_hash=?")
-        .bind('["machines:read","dns:read"]', kp.hash)
+        .prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?")
+        .bind(kp.hash)
         .run();
       return [];
     },
@@ -238,7 +225,7 @@ test("preview exposes record conflicts without adopting existing addresses or re
   assert.equal((await blocked.read(machine, node.node_id)).id, second.id);
 });
 
-test("actual Worker preview HTTP reads provider and enforces machine plus DNS grants", async (t) => {
+test("actual Worker preview HTTP uses owned machine and DNS resources with current key credentials", async (t) => {
   const { f, machine, node, input, path, p } = await fixture(t);
   const response = await f.request(path, "alice", "POST", input);
   assert.equal(response.status, 200, await response.clone().text());
@@ -247,31 +234,25 @@ test("actual Worker preview HTTP reads provider and enforces machine plus DNS gr
   assert.deepEqual(await (await f.request(path, "alice")).json(), preview);
   const key = await f.createKey(
     "alice",
-    ["machines:read", "machines:write", "dns:read", "dns:write"],
-    {
-      ...f.policy,
-      machines: { existing_ids: [machine], allow_create: false },
-      dns_connections: { existing_ids: [], allow_create: false },
-    },
   );
   const headers = { Authorization: "Bearer " + key.token };
   assert.equal(
     (await f.request(path, "unknown", "POST", input, headers)).status,
-    409,
+    200,
   );
   assert.equal(
     (await f.request(path, "unknown", "GET", undefined, headers)).status,
-    404,
+    200,
   );
   await f.db
     .prepare(
-      "UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.dns_connections.existing_ids',json(?)) WHERE token_hash=?",
+      "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",
     )
-    .bind(JSON.stringify([input.connection_id]), await digest(key.token))
+    .bind(await digest(key.token))
     .run();
   assert.equal(
     (await f.request(path, "unknown", "POST", input, headers)).status,
-    200,
+    401,
   );
   const nodes = new NodeConfigService(f.env, p);
   const current = await nodes.get(machine, node.node_id);

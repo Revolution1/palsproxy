@@ -1375,6 +1375,24 @@ Declared license: BSD-3-Clause
 Targets: installed-workspace-including-development
   LICENSE -> licenses/d27a2aa238102924ea75da808f79253484347d824b9b7b077837e4232f9493f5.txt
 
+playwright-core 1.65.1 (npm)
+Declared license: Apache-2.0
+Targets: installed-workspace-including-development
+  lib/serverRegistry.js.LICENSE -> licenses/3098a6efcbc11752cbdf6075fa65480f5470f78c8d981fab9c0796dc9a41cefe.txt
+  lib/utilsBundle.js.LICENSE -> licenses/0b85cf59012e8a11c869ed21b61724e934f10222dfb29e95412bf0b8a8d341b1.txt
+  lib/webp_codec.LICENSE -> licenses/995c7ee35aceb7666829b7a501ca89c0864e12b493c1174b155774ab1e03d831.txt
+  LICENSE -> licenses/45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb.txt
+  NOTICE -> licenses/6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d.txt
+
+playwright 1.65.1 (npm)
+Declared license: Apache-2.0
+Targets: installed-workspace-including-development
+  lib/matchers/expect.js.LICENSE -> licenses/1430642774a958cc1734cf56f0b05d3d4c03a17205e83b0f14bf172a1d9767ad.txt
+  lib/transform/babelBundle.js.LICENSE -> licenses/2018f402988d0cff56531005b77bce7c2816a34d0c157ecb510043abd41b1ad3.txt
+  lib/transform/esmLoader.js.LICENSE -> licenses/9b28b549421356a2f648b1c908c9d955f0a9e8d49af8da1a62c1516c3ad3658c.txt
+  LICENSE -> licenses/45873d00a0dd243596deb4aa23b2493b3d1f0671921bf2538ea431d7380220eb.txt
+  NOTICE -> licenses/6d602191187b35b9b01d2cffa01c8469c2c8d9de8a96f1bf868e0f264f51c81d.txt
+
 png-to-ico 3.0.2 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development

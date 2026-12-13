@@ -1,9 +1,17 @@
 import { SourceRefreshFields } from "./refresh-fields";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import {
+  ChevronDown,
+  NotebookPen,
+  Save,
+  ShieldCheck,
+  SlidersHorizontal,
+  UsersRound,
+  type LucideIcon,
+} from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  sourceSchema,
   defaultDistributionPolicy,
   type SourceInput,
   type Source,
@@ -23,7 +31,7 @@ import {
 import { HelpTip } from "../../components/help-tip";
 import { FieldError } from "../../components/form-feedback";
 import { ResourceRecordFields } from "../../components/resource-record-fields";
-import { useCircleCommand } from "../circle/hooks";
+import { useCreateSource } from "./commands";
 import { Feedback } from "../circle/common";
 import { SharingFields, NodeFields } from "./forms";
 import { PolicyFields } from "./policy-fields";
@@ -54,7 +62,7 @@ export function SourceCreateEditor({
       values: initial,
       schema: sourceCreateDraftSchema,
     }),
-    mutation = useCircleCommand(sourceSchema);
+    mutation = useCreateSource();
   const value = state.form.watch(),
     errors = state.form.formState.errors;
   const fieldsDisabled = mutation.isPending || uncertain !== null;
@@ -80,10 +88,7 @@ export function SourceCreateEditor({
           async (draft) => {
             const input = uncertain ?? sourceCreateInput(draft);
             try {
-              const saved = await mutation.mutateAsync({
-                path: "/sources",
-                input,
-              });
+              const saved = await mutation.save(input);
               state.accept(blankSourceDraft(), () =>
                 onCreated ? onCreated(saved) : navigate("/sources/" + saved.id),
               );
@@ -100,37 +105,39 @@ export function SourceCreateEditor({
           },
         )}
       >
-        <div className="grid min-h-0 gap-5 overflow-y-auto -mx-1 px-1 pb-4">
-          <div className="grid gap-2">
-            <Label htmlFor="source-create-name">{t("sources.name")}</Label>
-            <Input
-              {...state.form.register("name")}
-              id="source-create-name"
-              maxLength={80}
-              disabled={fieldsDisabled}
-              aria-invalid={!!errors.name}
-              aria-describedby="source-create-name-error"
-            />
-            <FieldError id="source-create-name-error" invalid={errors.name} />
-          </div>
-          <div className="grid gap-2">
-            <Label>{t("sources.kind")}</Label>
-            <SelectField
-              aria-label={t("sources.kind")}
-              value={value.kind}
-              disabled={fieldsDisabled}
-              onChange={(e) => {
-                state.form.setValue(
-                  "kind",
-                  e.target.value as typeof value.kind,
-                  setOptions,
-                );
-                mutation.reset();
-              }}
-            >
-              <option value="subscription_url">{t("sources.fromURL")}</option>
-              <option value="manual">{t("sources.manual")}</option>
-            </SelectField>
+        <div className="grid min-h-0 gap-4 overflow-y-auto -mx-1 px-1 pb-4">
+          <div className="grid items-start gap-4 sm:grid-cols-2">
+            <div className="grid gap-2">
+              <Label htmlFor="source-create-name">{t("sources.name")}</Label>
+              <Input
+                {...state.form.register("name")}
+                id="source-create-name"
+                maxLength={80}
+                disabled={fieldsDisabled}
+                aria-invalid={!!errors.name}
+                aria-describedby="source-create-name-error"
+              />
+              <FieldError id="source-create-name-error" invalid={errors.name} />
+            </div>
+            <div className="grid gap-2">
+              <Label>{t("sources.kind")}</Label>
+              <SelectField
+                aria-label={t("sources.kind")}
+                value={value.kind}
+                disabled={fieldsDisabled}
+                onChange={(e) => {
+                  state.form.setValue(
+                    "kind",
+                    e.target.value as typeof value.kind,
+                    setOptions,
+                  );
+                  mutation.reset();
+                }}
+              >
+                <option value="subscription_url">{t("sources.fromURL")}</option>
+                <option value="manual">{t("sources.manual")}</option>
+              </SelectField>
+            </div>
           </div>
           {value.kind === "subscription_url" ? (
             <div className="grid gap-3">
@@ -145,51 +152,28 @@ export function SourceCreateEditor({
                 invalid={errors.url}
                 disabled={fieldsDisabled}
               />
-              <SourceImportFields
-                value={value.input_format ?? "auto"}
-                onChange={(format) =>
-                  state.form.setValue("input_format", format, setOptions)
-                }
-                disabled={fieldsDisabled}
-                invalid={errors.input_format}
-              />
-              <Collapsible
-                open={advancedOpen}
-                onOpenChange={setAdvancedOpen}
-                className="rounded-lg border border-border p-3"
-              >
-                <CollapsibleTrigger asChild>
-                  <Button type="button" variant="ghost">
-                    {t("sourceCreate.advanced")}
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="grid gap-3 pt-3">
-                  <SourceRefreshFields
-                    value={value.refresh_interval_seconds}
-                    onChange={(interval) =>
-                      state.form.setValue(
-                        "refresh_interval_seconds",
-                        interval,
-                        setOptions,
-                      )
-                    }
-                    disabled={fieldsDisabled}
-                    invalid={errors.refresh_interval_seconds}
-                  />
-                  <SourceHeaderFields
-                    value={value.upstream_headers}
-                    onChange={(headers) =>
-                      state.form.setValue(
-                        "upstream_headers",
-                        headers,
-                        setOptions,
-                      )
-                    }
-                    disabled={fieldsDisabled}
-                    invalid={errors.upstream_headers}
-                  />
-                </CollapsibleContent>
-              </Collapsible>
+              <div className="grid items-start gap-4 sm:grid-cols-2">
+                <SourceImportFields
+                  value={value.input_format ?? "auto"}
+                  onChange={(format) =>
+                    state.form.setValue("input_format", format, setOptions)
+                  }
+                  disabled={fieldsDisabled}
+                  invalid={errors.input_format}
+                />
+                <SourceRefreshFields
+                  value={value.refresh_interval_seconds}
+                  onChange={(interval) =>
+                    state.form.setValue(
+                      "refresh_interval_seconds",
+                      interval,
+                      setOptions,
+                    )
+                  }
+                  disabled={fieldsDisabled}
+                  invalid={errors.refresh_interval_seconds}
+                />
+              </div>
             </div>
           ) : (
             <NodeFields
@@ -201,11 +185,14 @@ export function SourceCreateEditor({
               errors={Array.isArray(errors.nodes) ? errors.nodes : undefined}
             />
           )}
-          <section className="grid gap-3 rounded-lg border border-border p-4">
-            <h2 className="text-sm font-medium">
-              {t("sharingSettings.audience")}
-            </h2>
+          <section className="grid gap-2">
             <SharingFields
+              icon={
+                <UsersRound
+                  aria-hidden="true"
+                  className="size-4 text-purpose"
+                />
+              }
               sharing={value.sharing}
               onChange={(sharing) =>
                 state.form.setValue("sharing", sharing, setOptions)
@@ -214,17 +201,30 @@ export function SourceCreateEditor({
             />
             <FieldError invalid={errors.sharing} />
           </section>
-          <Collapsible
-            open={policyOpen}
-            onOpenChange={setPolicyOpen}
-            className="rounded-lg border border-border p-4"
-          >
-            <CollapsibleTrigger asChild>
-              <Button type="button" variant="ghost">
-                {t("sourceCreate.policy")}
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pt-3 grid gap-3">
+          <div className="divide-y divide-border rounded-lg border border-border">
+            {value.kind === "subscription_url" && (
+              <FormDisclosure
+                open={advancedOpen}
+                onOpenChange={setAdvancedOpen}
+                icon={SlidersHorizontal}
+                label={t("sourceCreate.advanced")}
+              >
+                <SourceHeaderFields
+                  value={value.upstream_headers}
+                  onChange={(headers) =>
+                    state.form.setValue("upstream_headers", headers, setOptions)
+                  }
+                  disabled={fieldsDisabled}
+                  invalid={errors.upstream_headers}
+                />
+              </FormDisclosure>
+            )}
+            <FormDisclosure
+              open={policyOpen}
+              onOpenChange={setPolicyOpen}
+              icon={ShieldCheck}
+              label={t("sourceCreate.policy")}
+            >
               <p className="hint">{t("sourceCreate.policyHint")}</p>
               <PolicyFields
                 value={value.distribution ?? defaultDistributionPolicy}
@@ -234,19 +234,13 @@ export function SourceCreateEditor({
                 invalid={errors.distribution}
                 disabled={fieldsDisabled}
               />
-            </CollapsibleContent>
-          </Collapsible>
-          <Collapsible
-            open={recordOpen}
-            onOpenChange={setRecordOpen}
-            className="rounded-lg border border-border p-4"
-          >
-            <CollapsibleTrigger asChild>
-              <Button type="button" variant="ghost">
-                {t("sources.record")}
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pt-3 grid gap-3">
+            </FormDisclosure>
+            <FormDisclosure
+              open={recordOpen}
+              onOpenChange={setRecordOpen}
+              icon={NotebookPen}
+              label={t("sources.record")}
+            >
               <p className="hint">{t("sources.recordHint")}</p>
               <ResourceRecordFields
                 value={value.record}
@@ -256,8 +250,8 @@ export function SourceCreateEditor({
                 errors={errors.record}
                 disabled={fieldsDisabled}
               />
-            </CollapsibleContent>
-          </Collapsible>
+            </FormDisclosure>
+          </div>
         </div>
         <div className="grid shrink-0 gap-3 border-t border-border bg-background pt-3">
           <Feedback
@@ -279,11 +273,48 @@ export function SourceCreateEditor({
               {t("interaction.cancel")}
             </Button>
             <Button disabled={mutation.isPending}>
+              <Save aria-hidden="true" />
               {t(uncertain ? "sourceCreate.retrySame" : "sourceCreate.save")}
             </Button>
           </div>
         </div>
       </form>
     </Modal>
+  );
+}
+
+function FormDisclosure({
+  open,
+  onOpenChange,
+  icon: Icon,
+  label,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  icon: LucideIcon;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <Collapsible open={open} onOpenChange={onOpenChange}>
+      <CollapsibleTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          className="group h-11 w-full justify-start px-4"
+        >
+          <Icon aria-hidden="true" className="text-info" />
+          {label}
+          <ChevronDown
+            aria-hidden="true"
+            className="ml-auto text-muted-foreground group-data-[state=open]:rotate-180"
+          />
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="grid gap-3 px-4 pb-4 data-[state=closed]:hidden">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

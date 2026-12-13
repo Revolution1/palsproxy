@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
 import { subscriptionsResponseSchema } from "@palsproxy/contracts";
 
-test("subscription filtering and totals apply before pagination and respect current Key grants", async (t) => {
+test("subscription filtering and totals apply before pagination and respect current ownership", async (t) => {
   const f = await circleFixture(t);
   const now = new Date().toISOString();
   const ids = Array.from({length: 61}, (_, n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`);
@@ -29,11 +29,10 @@ test("subscription filtering and totals apply before pagination and respect curr
   assert.equal((await read("", "bob")).total, 1);
   assert.equal((await read("", "owner")).total, 0);
   assert.equal((await read("?target=surge")).total, 0);
-  const key = await f.createKey("alice", ["subscriptions:read"], {...f.policy, subscriptions: {existing_ids: [ids[0], ids[59]], allow_create: false}});
-  assert.equal((await read("", key.token)).total, 2);
-  assert.equal((await read("?status=paused", key.token)).total, 1);
-  await f.db.prepare("UPDATE api_keys SET resource_policy=json_set(resource_policy,'$.subscriptions.existing_ids',json('[]')) WHERE id=?").bind(key.key.id).run();
-  assert.equal((await read("", key.token)).total, 0);
+  const key = await f.createKey("alice");
+  assert.deepEqual(await read("", key.token), first);
+  assert.equal((await read("?status=paused", key.token)).total, 30);
+  assert.deepEqual(await read("?cursor=" + first.next_cursor, key.token), second);
   for (const query of ["?status=invalid", "?target=unsupported-client", "?q=" + "a".repeat(81), "?unknown=true", "?cursor=invalid"])
     assert.equal((await f.request("/subscriptions" + query, "alice")).status, 400);
   const text = JSON.stringify(first);

@@ -29,7 +29,6 @@ export class CertificateOrdersRepository extends CertificateStageRepository {
         `SELECT ${fields} ${joins} JOIN certificate_orders o ON o.request_id=c.id WHERE c.id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id ${machineDNSAccess(p, write)}`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0];
@@ -58,7 +57,6 @@ export class CertificateOrdersRepository extends CertificateStageRepository {
         id,
         certificateOwner(p),
         certificateEnvironmentForURL(input.account_url),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);
@@ -74,7 +72,6 @@ export class CertificateOrdersRepository extends CertificateStageRepository {
         claimId,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
       ...this.guard(),
     ]);
@@ -85,7 +82,6 @@ export class CertificateOrdersRepository extends CertificateStageRepository {
         id,
         claimId,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0];
@@ -101,7 +97,6 @@ export class CertificateOrdersRepository extends CertificateStageRepository {
         `SELECT c.id AS request_id,c.machine_id,c.node_id,c.node_revision,c.server_name,c.csr_pem,c.csr_sha256,o.claim_id,o.issuer_origin,o.issuer_id,o.account_url,o.account_key_sha256 ${joins} JOIN certificate_orders o ON o.request_id=c.id WHERE c.id=? AND c.owner_id=? AND m.owner_id=c.owner_id AND d.owner_id=c.owner_id AND o.state<>'prepared' AND o.issuer_origin IS NOT NULL AND o.issuer_id IS NOT NULL ${write ? `AND c.state='csr_ready' AND ${live}` : ""} ${machineDNSAccess(p, write)}`,
         id,
         certificateOwner(p),
-        ...(p.kind === "key" ? [p.hash] : []),
       ),
     ]);
     const row = rows.at(-1)!.results[0];

@@ -20,7 +20,6 @@ export type DistributionAction =
   | "distribution_set"
   | "distribution_merge";
 export class PgDistribution implements DistributionStore {
-  protected readScope = "sources:read";
   readonly env: Bindings;
   readonly p: Principal;
   constructor(env: Bindings, p: Principal) {
@@ -33,7 +32,7 @@ export class PgDistribution implements DistributionStore {
     schema: z.ZodType<T>,
     p = this.p,
   ): Promise<T> {
-    const payload = { ...input, principal: p, read_scope: this.readScope };
+    const payload = { ...input, principal: p };
     let raw: unknown;
     if (this.env.PG_IDENTITY_RPC)
       raw = await this.env.PG_IDENTITY_RPC.call(

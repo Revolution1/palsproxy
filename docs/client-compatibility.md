@@ -18,9 +18,11 @@
 | Reality、ECH、VLESS额外加密、复用 | 按对应协议/传输投影 | 额外加密拒绝；其余按对应协议/传输投影 | 拒绝 | 不能做任意交叉积推断；Linux tcp-brutal真实内核运行待验 |
 | Hysteria 1/2 | 支持含已测混淆/跳端口 | 支持含对应参数投影 | 仅标准单端口Hysteria2 | v1/v2实际客户端、端口范围与恢复证据见下文；不把Surge输出当作连接验证 |
 | TUIC v5 | 支持 | 支持 | 拒绝 | 两UDP模式、ALPN、拥塞控制已有两客户端本地证据；不扩展TUIC旧版本 |
-| AnyTLS | 支持 | 要求UDP启用 | 要求UDP启用 | 不能表达禁用UDP时拒绝，不能偷偷忽略用户设置 |
+| AnyTLS | 支持 | 要求UDP启用 | 要求UDP启用 | 保留上游节点显式指定的证书校验设置，未指定时校验证书 |
 | SOCKS5、HTTP | 明文/TLS | SOCKS仅明文；HTTP含TLS | 明文/TLS | 凭证、信任及逐人用量按来源/自建证据；HTTP不是UDP代理 |
 | Naive、Mieru | 仅Mieru | 仅Naive | 拒绝 | Naive HTTP2/3与UoT、Mieru多端口/流量模式已有本地证据；公网转发待验 |
+
+2026-11-27 本地验收补充。外部 VLESS 来源明确设置的普通 TLS 客户端指纹及跳过节点证书校验选项可保留，默认仍校验证书。Mihomo XHTTP 相对路径按客户端规则规范化，DNS ECH 查询域名可保留。源链接的 HTTPS 校验独立于节点配置。[真实来源的 28 节点验收](records/2026-11-27-source-refresh.md#下载请求对照与导入修复本地)
 
 原范围以[计划A5](design-implementation-alignment-plan.md)正文和固定参考快照为准：Xboard e68fec50ef48d86f7666c5ff5e758f2a6e9fa313、Xboard-Node 0a29338e1f102a462363ce3527417029f89bab28。来源导出与自建运行分别判断：ClashMeta.php:307–319映射ShadowTLS/Restls，singbox/config.go:532–533则明确忽略SS inbound插件。原页面规格与自建设计未单列插件服务器功能，故不能仅由导出参数推导必须新增自建插件服务器。产品仍严格拒绝自建plugin，不复制参考的静默忽略。
 

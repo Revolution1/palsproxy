@@ -78,6 +78,14 @@ test("version deletion preserves bound versions, skips gaps and retries lost res
           animations: "disabled",
         });
     };
+    const waitForViewedVersion = async (version: number) => {
+      await page.waitForURL((url: URL) => url.hash.includes(`/versions/${version}?`));
+      // Each page lists every deletable version. Wait until the navigated page is on screen.
+      const row = page.getByRole("listitem").filter({
+        has: page.getByRole("link", { name: en ? `Version ${version}` : `版本 ${version}`, exact: true }),
+      });
+      await row.getByText(en ? "Currently viewing" : "正在查看", { exact: true }).waitFor();
+    };
     const open = async (version: number) => {
       await activateWithKeyboard(page
         .getByRole("button", {
@@ -89,11 +97,11 @@ test("version deletion preserves bound versions, skips gaps and retries lost res
       activateWithKeyboard(page
         .getByRole("alertdialog")
         .getByRole("button", { name: en ? "Cancel" : "取消", exact: true }));
-    const confirm = async () =>
+    const confirm = async (name: string) =>
       activateWithKeyboard(page
         .getByRole("alertdialog")
         .getByRole("button", {
-          name: en ? "Confirm action" : "确认操作",
+          name,
           exact: true,
         }));
     await page.goto(origin + `/#${path}/versions/3?tab=versions`);
@@ -113,7 +121,7 @@ test("version deletion preserves bound versions, skips gaps and retries lost res
       await page
         .getByRole("alertdialog")
         .getByRole("button", {
-          name: en ? "Confirm action" : "确认操作",
+          name: en ? "Delete version 1" : "删除版本 1",
           exact: true,
         })
         .isDisabled(),
@@ -190,7 +198,7 @@ test("version deletion preserves bound versions, skips gaps and retries lost res
         { exact: true },
       )
       .waitFor();
-    await confirm();
+    await confirm(en ? "Delete version 2" : "删除版本 2");
     if (en) {
       await page
         .getByText(
@@ -199,7 +207,7 @@ test("version deletion preserves bound versions, skips gaps and retries lost res
         )
         .waitFor();
       await shot("uncertain");
-      await confirm();
+      await confirm("Check again");
       assert.deepEqual(keys, [keys[0], keys[0]]);
     }
     await page.getByRole("alertdialog").waitFor({ state: "hidden" });
@@ -214,13 +222,13 @@ test("version deletion preserves bound versions, skips gaps and retries lost res
         name: en ? "Previous version" : "上一版本",
         exact: true,
       }));
-    await page.waitForURL((url: URL) => url.hash.includes("/versions/1?"));
+    await waitForViewedVersion(1);
     await activateWithKeyboard(page
       .getByRole("link", {
         name: en ? "Next version" : "下一版本",
         exact: true,
       }));
-    await page.waitForURL((url: URL) => url.hash.includes("/versions/3?"));
+    await waitForViewedVersion(3);
     await shot("gap");
     await open(3);
     await page
@@ -232,14 +240,14 @@ test("version deletion preserves bound versions, skips gaps and retries lost res
         { exact: true },
       )
       .waitFor();
-    await confirm();
-    await page.waitForURL((url: URL) => url.hash.includes("/versions/1?"));
+    await confirm(en ? "Delete version 3" : "删除版本 3");
+    await waitForViewedVersion(1);
     await open(1);
     await page
       .getByText(
         en
-          ? "This is the last version. Close this dialog and use “Delete entire asset” on the About tab."
-          : "这是最后一个版本。请关闭此窗口，在说明页使用“删除整个资产”。",
+          ? "This is the last version. Close this dialog and review the impact of deleting the entire asset in Revision details."
+          : "这是最后一个版本。关闭此窗口后，可在“修订详情”检查整个资产的删除影响。",
         { exact: true },
       )
       .waitFor();
@@ -263,7 +271,7 @@ test("version deletion preserves bound versions, skips gaps and retries lost res
         name: en ? "Next version" : "下一版本",
         exact: true,
       }));
-    await page.waitForURL((url: URL) => url.hash.includes("/versions/4?"));
+    await waitForViewedVersion(4);
     await shot("appended");
     await page.goto(origin+`/#/subscriptions/${subscription.id}?tab=advanced`);
     const nextBinding=page.getByRole('button',{name:en?'Next version':'下一版本',exact:true});await nextBinding.waitFor();

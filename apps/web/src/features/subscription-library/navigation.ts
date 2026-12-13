@@ -3,7 +3,6 @@ export const subscriptionTabs = [
   "inputs",
   "advanced",
   "history",
-  "settings",
 ] as const;
 
 export type SubscriptionTab = (typeof subscriptionTabs)[number];

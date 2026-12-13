@@ -16,6 +16,8 @@ export const sourceLifecycleInputSchema = z
   })
   .strict();
 export type SourceLifecycleAction = z.infer<typeof sourceLifecycleActionSchema>;
+export const affectedMemberSchema = z.object({ id: z.uuid(), display_name: z.string().max(80) }).strict();
+
 export const sourceImpactSchema = z
   .object({
     source_id: z.uuid(),
@@ -23,6 +25,7 @@ export const sourceImpactSchema = z
     active_subscriptions: z.number().int().nonnegative(),
     paused_subscriptions: z.number().int().nonnegative(),
     members: z.number().int().nonnegative(),
+    affected_members: z.array(affectedMemberSchema).max(50),
     other_subscriptions: z.number().int().nonnegative(),
     own_subscriptions: z
       .array(
