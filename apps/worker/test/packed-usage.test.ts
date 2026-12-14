@@ -1,3 +1,5 @@
+import {TrafficRepository} from "../src/repositories/traffic.ts";
+import {cycleStart,readTraffic} from "../src/services/traffic.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./fixtures/certificate-task.ts";
@@ -74,6 +76,11 @@ test("packed usage stores exact immutable deltas and replays receipts without ex
   );
   assert.equal(summary.day.upload_bytes, (BigInt(big) + 7n).toString());
   assert.equal(summary.day.batch_count, 2);
+  const traffic=await readTraffic(new TrafficRepository(db),x.p,{machine_id:x.machine});
+  assert.equal(traffic.items[0].day.up,summary.day.upload_bytes);
+  assert.equal(traffic.items[0].rows[0].lifetime?.down,"5");
+  assert.equal(traffic.items[0].active,1);
+  assert.equal(cycleStart(new Date("2024-03-01"),31),"2024-02-29T00:00:00.000Z");
   const plan = await db
     .prepare(
       `EXPLAIN QUERY PLAN SELECT j.value FROM node_usage_batches b INDEXED BY node_usage_received LEFT JOIN json_each(${batchDeltaJSON}) j ON true WHERE b.machine_id=? AND b.received_at>=? AND b.received_at<=?`,

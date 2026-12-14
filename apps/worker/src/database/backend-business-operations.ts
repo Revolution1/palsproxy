@@ -48,6 +48,7 @@ const operations = [
   "GET /api/v1/machines/{id}/presence/history",
   "GET /api/v1/machines/{id}/certificates",
   "POST /api/v1/machines/{id}/nodes/{nodeId}/dns-check",
+  "GET /api/v1/traffic",
   "GET /api/v1/machines/{id}/usage-summary",
   "GET /api/v1/machines/{id}/usage",
   "GET /api/v1/machines/{id}/nodes",

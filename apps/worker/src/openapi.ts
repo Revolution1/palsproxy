@@ -83,6 +83,7 @@ const responseNames: Record<string, string> = {
   getResourceHistory:"ResourceHistory",
   getMachineCertificates:"MachineCertificates",
   checkNodeDNS:"NodeDNSCheck",
+  getTraffic:"Traffic",
   getMachineUsageSummary:"MachineUsageSummary",
   getMachineUsage:"MachineUsage",
   getNode:"NodeDetail",
@@ -286,6 +287,7 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
           description:
             "私密订阅凭证，仅用于下载。不得记录完整 URL 或将链接当作 API Key。",
         });
+      if(op.id==="getTraffic") for(const name of ["machine_id","source_id","source_ids"]) parameters.push({name,in:"query",description:"Specify exactly one target. source_ids accepts up to 50 comma-separated UUIDs for summaries.",schema:{type:"string"}});
       if (op.id === "getMachineUsage" || op.id === "getMachinePresence") parameters.push({name:"node_id",in:"query",required:false,schema:{type:"string",format:"uuid"},description:"Restrict rows to one node within this authorized server, before pagination."});
       if (op.id === "getManagedSources" || op.id === "previewGroupChange" || (op.id.startsWith("list") && op.id !== "listSubscriptionLinks") || op.id === "getSourceUsage" || (op.id === "getMachineUsage" || op.id === "getMachinePresence"))
         parameters.push({

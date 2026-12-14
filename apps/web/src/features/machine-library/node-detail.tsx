@@ -37,13 +37,15 @@ export default function NodeDetail() {
     "/machines/" + id,
     machineSchema,
     "",
-    () => Date.now() < pollUntil,
+    () => Date.now() < pollUntil ? 2000 : 30_000,
+    {refetchOnWindowFocus:"always"},
   );
   const detail = useCircleQuery(
     "/machines/" + id + "/nodes/" + nodeId,
     nodeDetailSchema,
     "",
-    (data) => data?.node.site_dns && ["pending", "submitting", "unconfirmed", "cleaning"].includes(data.node.site_dns.state) ? 5000 : Date.now() < pollUntil,
+    (data) => data?.node.site_dns && ["pending", "submitting", "unconfirmed", "cleaning"].includes(data.node.site_dns.state) ? 5000 : Date.now() < pollUntil ? 2000 : 30_000,
+    {refetchOnWindowFocus:"always"},
   );
   const nodes = {
     ...detail,

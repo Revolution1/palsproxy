@@ -20,6 +20,7 @@ import { MachineNodeSummary } from "./node-summary";
 import { MachineResources } from "./resources";
 import { MachineCertificates } from "./certificates";
 import { MachinePresence } from "./presence";
+import { TrafficPanel } from "../traffic";
 import { MachineUsage } from "./usage";
 import { MachineNodes } from "./nodes";
 import { useTranslation } from "react-i18next";
@@ -62,12 +63,12 @@ export function MachineDetail({
         if (now < enrollmentUntil) return now < pollUntil ? 2000 : 15_000;
         return tab === "overview" && now < pollUntil ? 5000 : false;
       }
-      if (now >= pollUntil || (tab !== "overview" && tab !== "nodes")) return false;
+      if (now >= pollUntil || (tab !== "overview" && tab !== "nodes")) return 30_000;
       const state = machineSetupState(data, now);
       if (state === "reported") return 30_000;
       return state === "waiting" || state === "applying" ? 2000 : 15_000;
     },
-    { staleTime: 10_000 },
+    { staleTime: 10_000, refetchOnWindowFocus: "always" },
   );
   const denied = queryAccessDenied(query);
   const machine = denied ? undefined : query.data;
@@ -168,6 +169,7 @@ export function MachineDetail({
               </TabsContent>
               <TabsContent value="usage">
                 <section className="panel min-w-0 flex flex-col gap-6">
+                  <TrafficPanel target={"machine_id=" + machine.id} />
                   <MachinePresence machineId={machine.id} />
                   <MachineUsage machineId={machine.id} />
                 </section>

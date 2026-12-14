@@ -8,13 +8,17 @@ import type { Bindings } from "../../types.ts";
 import type { Principal } from "../../services/principal.ts";
 import type { MachineUsageRepository } from "../machine-usage.ts";
 import { AppError } from "../../services/errors.ts";
+import { trafficRows, type WindowInput } from "../traffic.ts";
 export class PgMachineUsage {
+  read(p: Principal, input: WindowInput) {
+    return this.call("traffic_read", p, input, trafficRows);
+  }
   readonly env: Bindings;
   constructor(env: Bindings) {
     this.env = env;
   }
   private async call<T>(
-    action: "machine_usage_list" | "machine_usage_summary",
+    action: "traffic_read" | "machine_usage_list" | "machine_usage_summary",
     principal: Principal,
     input: Record<string, unknown>,
     schema: z.ZodType<T>,
@@ -33,8 +37,12 @@ export class PgMachineUsage {
         async (tx) =>
           (
             await tx.first<{ result: unknown }>(
-              "SELECT machine_usage_v1($1,$2::jsonb) AS result",
-              [action, JSON.stringify(payload)],
+              action === "traffic_read"
+                ? "SELECT traffic_read_v1($1::jsonb) AS result"
+                : "SELECT machine_usage_v1($1,$2::jsonb) AS result",
+              action === "traffic_read"
+                ? [JSON.stringify(payload)]
+                : [action, JSON.stringify(payload)],
             )
           )?.result,
       );

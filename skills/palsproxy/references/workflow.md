@@ -295,3 +295,5 @@ Site DNS authority is internal and exact-node; it does not appear in member DNS 
 自动历史保留：getStorageRetention/updateStorageRetention使用GET/PATCH /api/v1/admin/storage-retention，需要当前管理身份，PATCH必须If-Match。读policy.revision后一次提交enabled、budget_bytes、high_percent、low_percent、minimum_days；预算受maximum_budget_bytes约束，实际生效为effective_budget_bytes，默认500MB/80%/60%/8天，low至少比high低5个百分点。只回收Agent旧用量明细，当前月、近8天和各epoch head受保护，紧凑原ID/哈希回执保留；保护数据超预算status=protected，不绕过限制或擅删其他业务。清理不可逆，增大预算不恢复历史。曲线history_truncated=true时应明确明细不完整，不能解释为0流量。后台执行，无公开强制清理端点。
 
 Any active member API key can read `GET /api/v1/me/access` to check the current invitation permission and site validity limits for its owner. Other endpoints still declare their required access in OpenAPI.
+
+自建来源用量使用 GET /api/v1/traffic（getTraffic）。三种查询参数任选其一。source_ids 为逗号分隔的最多 50 个 UUID，仅返回可见来源的摘要。source_id 返回该来源明细，machine_id 限服务器所有者。非所有者只能读取本人流量。day、month 按 UTC 接收去重增量，lifetime 为累计，摘要中为 null。up、down 为字节整数字符串，按成员汇总 rows 时先按节点筛选，再按 member 合并。active 为本月有正流量的可见成员数。reported 为 false 时注明本月暂无上报。所有者可用服务器记录中的 monthly_traffic_gb 和 reset_day（1–31，默认 1，短月取月末）设置参考额度，quota.partial 为 true 时不要推算余额。

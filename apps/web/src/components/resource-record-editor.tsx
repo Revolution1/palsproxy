@@ -93,7 +93,7 @@ export function ResourceRecordEditor({
         onKeep={state.keepDraft}
         disabled={mutation.isPending}
       />
-      <ResourceRecordFields
+      <ResourceRecordFields machine={path.startsWith("/machines/")}
         value={value ?? emptyRecord()}
         onChange={setValue}
         disabled={mutation.isPending}

@@ -37,7 +37,7 @@ export function useCircleQuery<T>(
   schema: ResponseSchema<T>,
   cursor = "",
   polling?: (data: T | undefined) => boolean | number,
-  options: { enabled?: boolean; staleTime?: number } = {},
+  options: { enabled?: boolean; staleTime?: number; refetchOnWindowFocus?: "always" } = {},
 ) {
   const actor = useContext(ActorContext);
   return useQuery({
@@ -46,6 +46,8 @@ export function useCircleQuery<T>(
     // Freshness only affects quick navigation. Recheck access after reconnect.
     refetchOnReconnect: options.staleTime ? "always" : true,
     refetchInterval: (query) => {
+      const error = query.state.error;
+      if (error instanceof ApiError && [401,403,404].includes(error.status ?? 0)) return false;
       const interval = polling?.(query.state.data);
       return typeof interval === "number" ? interval : interval ? 2000 : false;
     },
@@ -98,6 +100,7 @@ export function useCircleCommand<T>(
           predicate: ({ queryKey }) => {
             const path = String(queryKey[2]).split("?")[0];
             return (
+              path === "/traffic" ||
               path === "/activity" ||
               path.startsWith("/admin/") ||
               path === "/sources" ||

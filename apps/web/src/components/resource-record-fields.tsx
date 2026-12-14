@@ -8,11 +8,13 @@ import { SelectField } from "./fields";
 import { FieldError } from "./form-feedback";
 type RecordValue = z.infer<typeof sourceRecordSchema>;
 export function ResourceRecordFields({
+  machine,
   value,
   onChange,
   disabled = false,
   errors = {},
 }: {
+  machine?: boolean;
   value: RecordValue;
   onChange: (value: RecordValue) => void;
   disabled?: boolean;
@@ -22,6 +24,25 @@ export function ResourceRecordFields({
     prefix = useId();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      {machine && (
+        <div>
+          <Label>{t("traffic.reset")}</Label>
+          <SelectField
+            aria-label={t("traffic.reset")}
+            disabled={disabled}
+            value={String(value.reset_day ?? 1)}
+            onChange={(e) =>
+              onChange({ ...value, reset_day: Number(e.target.value) })
+            }
+          >
+            {Array.from({ length: 31 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                {i + 1}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+      )}
       <div>
         <Label htmlFor={prefix + "cost"}>{t("sources.cost")}</Label>
         <Input

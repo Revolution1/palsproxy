@@ -119,6 +119,7 @@ export const sourceRecordSchema = z
   .object({
     monthly_cost: z.number().finite().min(0).max(100000000).nullable(),
     currency: z.enum(["CNY", "USD", "EUR", "HKD", "JPY"]),
+    reset_day: z.number().int().min(1).max(31).optional(),
     monthly_traffic_gb: z.number().finite().min(0).max(1000000000).nullable(),
     notes: z.string().max(500),
   })

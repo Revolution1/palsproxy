@@ -84,7 +84,7 @@ export function MachineListMonitor({
   );
 }
 function SelectedMonitor({ id }: { id: string }) {
-  const query = useCircleQuery("/machines/" + id, machineSchema);
+  const query = useCircleQuery("/machines/" + id, machineSchema, "", () => 30_000, {refetchOnWindowFocus:"always"});
   return (
     <QueryView query={query}>
       {query.data && !query.isError && <Monitor machine={query.data} />}
