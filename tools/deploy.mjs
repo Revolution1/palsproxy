@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { experimental_readRawConfig } from "wrangler";
 
+import { inheritWorker } from "./worker-settings.mjs";
 import { parseArgs } from "node:util";
 const { values: args } = parseArgs({
   options: {
@@ -65,7 +66,11 @@ if (local) {
     throw new Error("Missing or conflicting Cloudflare account ID");
   config.account_id = settings.CLOUDFLARE_ACCOUNT_ID;
 }
-if (fork || local) {
+// A Deploy button clone already has a concrete database and site configuration.
+let activeRevision;
+if (!local && WORKERS_CI_BRANCH && !db.database_id) {
+  activeRevision = await inheritWorker(config, settings);
+} else if (fork || local) {
   if (!INSTANCE_NAME || !INSTANCE_ORIGIN || !INSTANCE_D1_ID)
     throw new Error(
       "Set INSTANCE_NAME, INSTANCE_ORIGIN and INSTANCE_D1_ID together",
@@ -75,6 +80,11 @@ if (fork || local) {
   db.database_id = INSTANCE_D1_ID;
   delete db.database_name;
 }
+const {
+  AUTH_GITHUB_ENABLED: previousGithub,
+  AUTH_EMAIL_PASSWORD_ENABLED: previousPassword,
+  AUTH_CONFIG_REVISION: previousRevision,
+} = config.vars;
 const mode = settings.INSTANCE_AUTH;
 if (mode !== undefined) {
   if (!["github", "password", "both"].includes(mode))
@@ -84,7 +94,11 @@ if (mode !== undefined) {
 }
 const revision = settings.INSTANCE_AUTH_REVISION;
 if (revision !== undefined) {
-  if (!/^[1-9]\d*$/.test(revision) || !Number.isSafeInteger(Number(revision)))
+  if (
+    !/^[1-9]\d*$/.test(revision) ||
+    !Number.isSafeInteger(Number(revision)) ||
+    Number(revision) < Number(previousRevision)
+  )
     throw new Error("Invalid INSTANCE_AUTH_REVISION");
   config.vars.AUTH_CONFIG_REVISION = String(revision);
 }
@@ -114,6 +128,20 @@ if (scripts !== undefined) {
     throw new Error("INSTANCE_SCRIPT_EXECUTION_ENABLED must be true or false");
   config.vars.SCRIPT_EXECUTION_ENABLED = scripts;
 }
+if (
+  activeRevision !== undefined &&
+  (config.vars.AUTH_GITHUB_ENABLED !== previousGithub ||
+    config.vars.AUTH_EMAIL_PASSWORD_ENABLED !== previousPassword) &&
+  Number(config.vars.AUTH_CONFIG_REVISION) <= Number(previousRevision)
+)
+  throw new Error(
+    "Changing login methods requires a higher INSTANCE_AUTH_REVISION",
+  );
+if (
+  settings.WRANGLER_CI_OVERRIDE_NAME &&
+  settings.WRANGLER_CI_OVERRIDE_NAME !== config.name
+)
+  throw new Error("Worker name differs from the connected Worker");
 const origin = new URL(config.vars.APP_ORIGIN);
 if (
   origin.protocol !== "https:" ||
