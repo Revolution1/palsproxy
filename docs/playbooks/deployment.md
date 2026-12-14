@@ -11,7 +11,7 @@
 
 ## Workers Builds 持续部署
 
-[自托管与升级](../self-hosting.md) 覆盖一键安装和 Fork。现有生产实例按 Fork 路径配置，使用原有 Worker 名称、APP_ORIGIN、DB 的 database_id 和原账号，保留原秘密。当前生产必须设置构建变量 `INSTANCE_SCRIPT_EXECUTION_ENABLED=true` 以保留已开启的个人脚本。核对当前域名、运行变量、资源档位、D1 迁移及可恢复点，先用 `pnpm run deploy --dry-run` 对照绑定。开启后每次生产分支更新都会尝试应用待执行迁移，再发布 Worker。下文私有配置路径仅用于手动操作。
+[自托管与升级](../self-hosting.md) 覆盖一键安装和 Fork。现有生产实例按 Fork 路径配置，使用原有 Worker 名称、APP_ORIGIN、DB 的 database_id 和原账号，保留原秘密。已有 Worker 接入标准仓库时先留空实例构建变量，自动读取 DB 和当前运行参数。确认目标为 palsproxy-production、域名正确且 SCRIPT_EXECUTION_ENABLED 继承为 true。无法定位时只补 INSTANCE_NAME；设置读取失败时检查令牌权限。核对当前域名、运行变量、资源档位、D1 迁移及可恢复点，先用 `pnpm run deploy --dry-run` 对照绑定。开启后每次生产分支更新都会尝试应用待执行迁移，再发布 Worker。下文私有配置路径仅用于手动操作。
 
 维护者新增 D1 迁移时先检查对旧 Worker 的兼容性、恢复方式及空库安装。只有可自动执行的迁移才能推进 tools/deploy.mjs 的 reviewed 上界。破坏性操作先单独安排维护和备份，不能靠推进上界放行。保持迁移文件按编号追加，不修改已发布的 SQL。
 

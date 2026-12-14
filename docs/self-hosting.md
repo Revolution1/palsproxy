@@ -30,19 +30,21 @@
 
 ## Fork 与已有实例
 
-希望跟随上游更新时优先 Fork。新实例先在 Cloudflare 创建 D1 和 Worker 并设置上述四个运行时 Secrets。已有实例使用原资源。进入 Worker → Settings → Builds → GitHub，连接自己的仓库。只启用生产分支，关闭其他分支构建。检查部署令牌有目标 Worker 发布、D1 迁移和所需域名权限。
+希望跟随上游更新时优先 Fork。新实例先在 Cloudflare 创建 D1 和 Worker 并设置上述四个运行时 Secrets。已有实例使用原资源。进入 Worker → Settings → Builds → GitHub，连接自己的仓库。只启用生产分支，关闭其他分支构建。检查构建令牌具备读取目标 Worker 设置、发布、D1 迁移和所需域名权限。
 
 | Workers Builds 设置 | 值 |
 |---|---|
 | 根目录 | 仓库根目录 |
-| Node / pnpm | NODE_VERSION=24，PNPM_VERSION=11.25.0 |
+| Node / pnpm | 由 .node-version 和 package.json 的 packageManager 指定，无需手填 |
 | 构建命令 | `pnpm build` |
 | 部署命令 | `pnpm run deploy`，首次核对可追加 `--dry-run` |
 | 生产分支 | 默认 main，另选分支时同步设置构建变量 INSTANCE_BRANCH |
 
-Fork 另外设置三个构建变量，无需修改仓库。INSTANCE_NAME 为 Worker 名，INSTANCE_ORIGIN 为实际 HTTPS 地址，INSTANCE_D1_ID 为 D1 UUID。三项一起设置。按钮创建的副本由 Cloudflare 填充根配置，无需这三项。运行时 Secrets 不放入构建变量。
+**已有 PalsProxy 实例**直接连接现有 Worker，先不填实例构建变量。根配置没有固定库 ID 时，脚本从 Workers Builds 提供的 Worker 名称或唯一匹配的脚本标签定位站点，并用构建凭据读取当前设置。若环境未提供名称且无法按标签定位，补填 `INSTANCE_NAME`。构建令牌无法列出脚本时也可填名称以改用单站点查询。仍无法读取该站点设置时应检查权限，切勿把运行时 Secrets 复制到构建环境。
 
-已启用个人脚本的实例需设置构建变量 `INSTANCE_SCRIPT_EXECUTION_ENABLED=true`，新安装默认关闭。部署前比对根 wrangler.jsonc 的 vars、Cron 和绑定。它们会随代码发布，控制台手改的同名普通变量可能被覆盖。使用其他额度或登录方式的实例需先核对差异。域名变更还要同步 OAuth 回调并核对旧域名解绑。
+- 自动使用名为 DB 的 D1 绑定、APP_ORIGIN、登录方式和版本、个人脚本开关、资源档位及预算等模板声明的普通变量。其他普通变量由 Wrangler keep_vars 保留。Worker Secrets 保持原样。自定义域名按 APP_ORIGIN 生成，额外路由、其他资源绑定和 Cron 不在自动继承范围，发布前核对。
+- `INSTANCE_ORIGIN`、`INSTANCE_SCRIPT_EXECUTION_ENABLED` 和 `INSTANCE_AUTH` 可显式覆盖。变更登录方式须同时提高 `INSTANCE_AUTH_REVISION`。已设置的构建变量会持续覆盖线上值，建议删除不再需要的覆盖项。若填写 `INSTANCE_D1_ID` 必须与 DB 一致，不能用它切库。目标不匹配、读取失败或已有站点缺少 DB 时在迁移前停止。
+- **新建空 Worker** 还没有可继承的值，设置 `INSTANCE_ORIGIN` 和 `INSTANCE_D1_ID`，必要时补 Worker 名。部署按钮已经写入具体库 ID 的副本沿用其仓库配置。本地 --instance 部署仍使用实例文件。
 
 ## 升级与恢复
 
@@ -50,6 +52,6 @@ Fork 另外设置三个构建变量，无需修改仓库。INSTANCE_NAME 为 Wor
 
 - 跟随开发版的 Fork 可在核对差异后 Sync fork。同步生产分支会直接触发发布。
 - 只跟稳定版时，在自己的 Fork 创建独立生产分支，例如 production。等上游发布 GitHub Release 后，将该分支快进到选定标签对应的提交再推送。不要将自动同步的 main 设为生产分支。
-- 按钮复制的仓库没有天然的 Fork 同步关系。后续可将自己的 Worker 改连 Fork，按原实例的三项构建变量复用资源。先停旧触发器，避免两处同时发布。
+- 按钮复制的仓库没有天然的 Fork 同步关系。后续可将自己的 Worker 改连 Fork，按上文核对继承的原实例配置。先停旧触发器，避免两处同时发布。
 
 参考 [Cloudflare 部署按钮](https://developers.cloudflare.com/workers/platform/deploy-buttons/) 和 [Workers Builds 配置](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)。
