@@ -12,7 +12,7 @@ import {
   SelectItem,
 } from "../../components/ui/select";
 import { machineInventoryState } from "./inventory-model";
-import { isUnconfirmedMutation } from "../../lib/api";
+import { ApiError, isUnconfirmedMutation } from "../../lib/api";
 import { Heading } from "../../components/ui/common";
 import {
   Link,
@@ -108,6 +108,10 @@ function MachineInventory() {
     () => heartbeatInterval,
     { staleTime: 10_000, refetchOnWindowFocus: "always" },
   );
+  const cached = query.isError && query.data && query.error instanceof ApiError &&
+    ![401,403,404].includes(query.error.status ?? 0) &&
+    (["network_error","database_write_budget_exceeded","database_budget_unavailable","usage_budget_exceeded"].includes(query.error.code) ||
+      (query.error.status ?? 0) >= 500);
   const check = useHeartbeatCheck(query, query.data?.items ?? [], now);
   const noServers = !!query.data && !query.data.items.length && !filtered && !cursor;
   const number = new Intl.NumberFormat(i18n.language);
@@ -211,8 +215,8 @@ function MachineInventory() {
           )}
         </form>}
         <QueryView query={query} layout="list">
-          {query.isError && query.data && <p role="status">{t("heartbeat.failed")}</p>}
-          {!query.isError &&
+          {cached && <p role="status">{t("heartbeat.cached", {time: date.format(query.dataUpdatedAt)})}</p>}
+          {(!query.isError || cached) &&
             (query.data?.items.length ? (
               <Table>
                 <TableHeader>

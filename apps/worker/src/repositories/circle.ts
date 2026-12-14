@@ -35,6 +35,16 @@ import { nowSeconds } from "../services/auth.ts";
 import { AppError, usageConstraintError, governanceConstraintError } from "../services/errors.ts";
 export class CircleRepository extends AuthRepository {
   receipt?: Receipt;
+  memberCredentialSQL(p: Principal) {
+    const credential =
+      p.kind === "key"
+        ? "EXISTS(SELECT 1 FROM api_keys k WHERE k.member_id=m.id AND k.token_hash=? AND k.revoked_at IS NULL AND k.expires_at>?)"
+        : "EXISTS(SELECT 1 FROM sessions s JOIN auth_policy a ON a.id=1 LEFT JOIN password_credentials pc ON pc.member_id=s.member_id WHERE s.member_id=m.id AND s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND ((s.method='password' AND a.password_enabled=1 AND s.policy_epoch=a.password_epoch AND s.credential_version=pc.version) OR (s.method='github' AND a.github_enabled=1 AND s.policy_epoch=a.github_epoch)))";
+    return `EXISTS(SELECT 1 FROM members m WHERE m.id=? AND m.role=? AND m.status='active' AND ${credential})`;
+  }
+  memberReadCheck(p: Principal) {
+    return this.statement(`SELECT ${this.memberCredentialSQL(p)} AS allowed`, p.id, p.role, p.hash, nowSeconds());
+  }
   // Recheck the authorizing credential and role inside each mutation transaction.
   principalGuard(p: ReadPrincipal) {
     const id = crypto.randomUUID(),
@@ -62,13 +72,9 @@ export class CircleRepository extends AuthRepository {
         this.statement("DELETE FROM auth_transaction_guards WHERE id=?", id),
       ];
     }
-    const credential =
-      p.kind === "key"
-        ? "EXISTS(SELECT 1 FROM api_keys k WHERE k.member_id=m.id AND k.token_hash=? AND k.revoked_at IS NULL AND k.expires_at>?)"
-        : "EXISTS(SELECT 1 FROM sessions s JOIN auth_policy a ON a.id=1 LEFT JOIN password_credentials pc ON pc.member_id=s.member_id WHERE s.member_id=m.id AND s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>? AND ((s.method='password' AND a.password_enabled=1 AND s.policy_epoch=a.password_epoch AND s.credential_version=pc.version) OR (s.method='github' AND a.github_enabled=1 AND s.policy_epoch=a.github_epoch)))";
     return [
       this.statement(
-        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM members m WHERE m.id=? AND m.role=? AND m.status='active' AND ${credential}) THEN 1 ELSE 0 END`,
+        `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN ${this.memberCredentialSQL(p)} THEN 1 ELSE 0 END`,
         id,
         p.id,
         p.role,

@@ -16,8 +16,10 @@
 | --- | ---: | --- |
 | daily_write_rows / daily_read_rows / daily_requests | 100000 / 5000000 / 100000 | 实例分配的每日参考额度；读行/请求用于容量估算，**本批实时保护仅针对D1写入** |
 | ledger_daily_write_rows / ledger_daily_requests | 100000 / 100000 | 预算DO自身的日额度，启用保护时一起限制Agent容量估算 |
-| headroom_percent | 20 | 不分配给三个预算池的安全余量 |
+| headroom_percent | 20 | 不分配给四个预算池的安全余量 |
 | retention_write_reserve / recovery_write_reserve | 24576 / 3000 | 清理与管理恢复的独立日写行预算 |
+| reads_write_reserve / reads_reservation_rows | 13824 / 16 | 服务器列表和详情的限流及每日请求计数，独立日预算与每次预占 |
+| agent_report_reservation_rows | 128 | 心跳和用量上报的普通池预占，最多为普通单次预占 |
 | ordinary_reservation_rows / recovery_reservation_rows / retention_reservation_rows | 1024 / 128 / 512 | 每次请求/任务执行前预占；成功后按meta.rows_written结算，不按SQL条数 |
 | reservation_seconds | 300 | 预占有效期，UTC边界提前到期；未知结果/到期不退还，迟到结果只补扣不退款 |
 | max_pending_reservations | 256 | 每个池每日未结算预占上限；含失联预占，限制扫描与存储；不能靠过期刷新无限重试 |
@@ -60,13 +62,13 @@ retention_interval_seconds仅是额外的持久防重复阈值，不创建新定
 
 ## 实时保护的语义
 
-默认普通池52424行、清理24576行、恢复3000行，另留20000行安全余量。HTTP请求与独立后台任务在第一次数据库执行前原子预占，所有查询/有序事务批次复用一次预占；结束再结算，所以通常每个触及DB的调用增加2次DO请求。无数据库的health、capabilities不访问账本。waitUntil来源刷新与订阅生成使用自己的预算作用域，不延用已结算请求。
+默认普通池38600行、读取计数13824行、清理24576行、恢复3000行，另留20000行安全余量。D1 单条 SELECT（不含分号）及全由这类语句组成的批次在首次写入前免预占。其他语句（含 WITH、混合批次）保守预占，同一作用域复用，结束按实际写入结算，每次预占和结算共两次 DO 调用。服务器列表和详情的会话权限在同一读取批次复核，限流和每日请求计数使用 reads，其他写入仍需普通池准入。其他 GET 可能包含写操作，不能假定全部免预占。读取计数耗尽仍会限流。自定义小额度部署须检查四池总量和单次预占，调整池分配宜在 UTC 日切时执行，避免已花费额度与新预留重叠。无数据库的health、capabilities不访问账本。waitUntil来源刷新与订阅生成使用自己的预算作用域，不延用已结算请求。
 
 普通请求与非清理后台用ordinary；admin/auth/setup与启动必需的system/status用recovery，仍完整鉴权；历史清理用retention。池之间不借用，普通业务满额返回429/database_write_budget_exceeded与UTC重置Retry-After，Agent沿用可靠队列重试，Cron保留原任务身份。池剩余不足一次预占就拒绝，即使该请求最后可能只写少量行；已确认的未用预占在结算后释放。DO缺失/故障返回503，不能降级绕过保护。恢复池也有限，不承诺无穷次管理操作。
 
 DO使用WITHOUT ROWID小表，正常预占/结算逻辑各2行写入，共4行/请求，不增加D1记账写入；DO自己的请求、SQL读写、存储与CPU也受Free额度约束。容量也预留request_reserve对应的DO开销：每请求参考4行写/2次DO调用。启用保护时默认建议由D1单独估算的4降为3Agent（(100000×80%-5000×4)/(5000×4)=3），前端显示DO成本；关闭保护时仍为原D1估算4。不是实际Agent写入升高，而是保护计账自身占用另一服务额度，不能藏掉这一成本。后台DO及其他应用共享的实际成本仍需云端量测。[官方DO额度](https://developers.cloudflare.com/durable-objects/platform/pricing/)核对日期2026-11-12：Free日100000请求、100000写行、500万读行。失联预占有界保留，当日到期全额计账，前一日记录保留用于跨UTC迟到结果；跨日结果按至少原预占量计入新日以避免低估，再清理更旧记录，不保留业务数据。
 
-管理页“用量与限制”显示三个池的已计账、预占、限额与熔断；GET `/api/v1/admin/database-budget`需管理身份及site:manage，仅返回安全计数。快照不含当前管理请求尚未结算的成本，不是Cloudflare账户余额。
+管理页“用量与限制”显示四个池的已计账、预占、限额与熔断；GET `/api/v1/admin/database-budget`需管理身份及site:manage，仅返回安全计数。快照不含当前管理请求尚未结算的成本，不是Cloudflare账户余额。
 
 ## 不能承诺的边界
 

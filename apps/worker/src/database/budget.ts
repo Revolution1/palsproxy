@@ -54,6 +54,7 @@ export async function withDatabaseBudget<T>(
   env: Bindings,
   pool: BudgetPool,
   task: (scoped: Bindings) => Promise<T>,
+  agentReport = false,
 ): Promise<T> {
   const config = databaseConfig(env);
   if (config.mode === "off" || !env.DB) return task(env);
@@ -70,7 +71,7 @@ export async function withDatabaseBudget<T>(
       throw denied();
     if (!pending)
       pending = (async () => {
-        const response = await call(env, { action: "reserve", id, pool });
+        const response = await call(env, { action: "reserve", id, pool, agentReport });
         if (response.status === 429) throw denied();
         if (!response.ok) throw unavailable();
         const receipt = (await response.json()) as {
@@ -84,8 +85,12 @@ export async function withDatabaseBudget<T>(
     if (closed || Date.now() >= expires || actual >= amount) throw denied();
   }
   let tail: Promise<unknown> = Promise.resolve();
-  function execute<R>(run: () => Promise<DatabaseResult<R>[]>) {
-    const result = tail.then(() => executeOne(run));
+  function execute<R>(readOnly: boolean, run: () => Promise<DatabaseResult<R>[]>) {
+    const result = tail.then(() => {
+      // SQLite single SELECT only. Preserve ordering and all guards after a write.
+      if (readOnly && !pending && !closed) return run();
+      return executeOne(run);
+    });
     tail = result.catch(() => {});
     return result;
   }
@@ -111,16 +116,17 @@ export async function withDatabaseBudget<T>(
     return results;
   }
   const underlying = new WeakMap<DatabaseStatement, DatabaseStatement>();
-  function wrap(statement: DatabaseStatement): DatabaseStatement {
+  const reads = new WeakSet<DatabaseStatement>();
+  function wrap(statement: DatabaseStatement, readOnly: boolean): DatabaseStatement {
     const result: DatabaseStatement = {
-      bind: (...values) => wrap(statement.bind(...values)),
+      bind: (...values) => wrap(statement.bind(...values), readOnly),
       all: async <T>() =>
-        (await execute(() => statement.all<T>().then((r) => [r])))[0],
+        (await execute(readOnly, () => statement.all<T>().then((r) => [r])))[0],
       run: async <T>() =>
-        (await execute(() => statement.run<T>().then((r) => [r])))[0],
+        (await execute(readOnly, () => statement.run<T>().then((r) => [r])))[0],
       first: async <T>(column?: string) => {
         const result = (
-          await execute(() =>
+          await execute(readOnly, () =>
             statement.all<Record<string, unknown>>().then((r) => [r]),
           )
         )[0].results[0];
@@ -132,13 +138,14 @@ export async function withDatabaseBudget<T>(
         return result as T;
       },
     };
+    if (readOnly) reads.add(result);
     underlying.set(result, statement);
     return result;
   }
   const database: Database = {
-    prepare: (sql) => wrap(base.prepare(sql)),
+    prepare: (sql) => wrap(base.prepare(sql), /^\s*SELECT\s/i.test(sql) && !sql.includes(";")),
     batch: async <T>(statements: DatabaseStatement[]) =>
-      execute(() =>
+      execute(statements.every(s => reads.has(s)), () =>
         base.batch<T>(
           statements.map((s) => {
             const original = underlying.get(s);

@@ -6,7 +6,8 @@ import { withDatabaseBudget } from "../src/database/budget.ts";
 import { agentSlotLimit } from "../src/domain/agent-capacity.ts";
 import { databaseBudgetSchema } from "@palsproxy/contracts";
 const limits = {
-  daily_write_rows: 4096,
+  reads_write_reserve: 256,
+  daily_write_rows: 4352,
   headroom_percent: 0,
   retention_write_reserve: 1024,
   recovery_write_reserve: 512,
@@ -16,7 +17,7 @@ const limits = {
 test("database deployment configuration is strict and capacity uses the same envelope", () => {
   const defaults = databaseConfig({});
   assert.equal(agentSlotLimit({ DEPLOYMENT_RESOURCE_PROFILE: "free" }), 4);
-  assert.equal(poolLimits(defaults.limits).ordinary, 52424);
+  assert.equal(poolLimits(defaults.limits).ordinary, 38600);
   assert.equal(
     agentSlotLimit({
       DEPLOYMENT_RESOURCE_PROFILE: "free",
@@ -59,6 +60,10 @@ test("SQLite DO isolates budget pools, serializes reservations and burns uncerta
       method: "POST",
       body: JSON.stringify(body),
     });
+  const reportId = crypto.randomUUID();
+  const report = await call({action:"reserve",id:reportId,pool:"ordinary",agentReport:true});
+  assert.equal((await report.json() as {amount:number}).amount,128);
+  await call({action:"settle",id:reportId,actual:0,uncertain:false});
   const ids = Array.from({ length: 8 }, () => crypto.randomUUID());
   const responses = await Promise.all(
     ids.map((id) => call({ action: "reserve", id, pool: "ordinary" })),
@@ -182,9 +187,15 @@ test("real D1 metadata is charged, refusal precedes SQL, admin recovery remains 
     await f.db.prepare("SELECT COUNT(*) n FROM budget_test").first("n"),
     1,
   );
-  response = await f.request("/sources", "owner");
-  assert.equal(response.status, 429);
-  assert.ok(Number(response.headers.get("Retry-After")) > 0);
+  assert.equal((await f.request("/machines", "owner")).status, 200);
+  const afterRead = databaseBudgetSchema.parse(await (await f.request("/admin/database-budget","owner")).json());
+  assert.equal(afterRead.pools.find(p => p.pool === "ordinary")!.spent, 1);
+  const counters = afterRead.pools.find(p => p.pool === "reads")!;
+  assert.ok(counters.spent >= 2 && counters.spent <= 16);
+  assert.equal(counters.held, 0);
+  await assert.rejects(withDatabaseBudget(f.env, "ordinary", async ({DB}) => {
+    await DB!.batch([DB!.prepare("SELECT 1"), DB!.prepare("DELETE FROM budget_test")]);
+  }), {code:"database_write_budget_exceeded"});
   assert.equal((await f.request("/system/status", "owner")).status, 200);
   response = await f.request("/admin/database-budget", "owner");
   assert.equal(response.status, 200);
@@ -208,13 +219,14 @@ test("missing ledger fails closed; SQL errors burn holds and oversized costs tri
       "ordinary",
       async (env) => {
         await env.DB!.prepare("SELECT 1").all();
+        await env.DB!.prepare("DELETE FROM missing_budget_table").run();
       },
     ),
     { code: "database_budget_unavailable" },
   );
   await assert.rejects(
     withDatabaseBudget(f.env, "ordinary", async (env) => {
-      await env.DB!.prepare("SELECT * FROM missing_budget_table").all();
+      await env.DB!.prepare("DELETE FROM missing_budget_table").all();
     }),
   );
   let status = databaseBudgetSchema.parse(

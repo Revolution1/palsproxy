@@ -154,8 +154,14 @@ export class AuthRepository {
       email,
     ).first<PasswordRow>();
   }
-  async limit(key: string, now: number, window: number, max: number) {
-    const row = await this.statement(
+  async limit(key: string, now: number, window: number, max: number, frequentRead = false) {
+    // Avoid rewriting the indexed window_start for each foreground refresh.
+    // The upsert still resolves concurrent window rollover atomically.
+    const current = frequentRead ? await this.statement(
+      "UPDATE auth_rate_limits SET attempts=attempts+1 WHERE key_hash=? AND window_start>? RETURNING attempts",
+      key, now - window,
+    ).first<{ attempts: number }>() : null;
+    const row = current ?? await this.statement(
       `INSERT INTO auth_rate_limits(key_hash,window_start,attempts) VALUES(?,?,1) ON CONFLICT(key_hash) DO UPDATE SET attempts=CASE WHEN window_start<=? THEN 1 ELSE attempts+1 END,window_start=CASE WHEN window_start<=? THEN excluded.window_start ELSE window_start END RETURNING attempts`,
       key,
       now,

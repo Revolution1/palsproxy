@@ -14,9 +14,12 @@ export const databaseLimitsSchema = z
     ledger_daily_requests: positive.default(100000),
     headroom_percent: z.number().int().min(0).max(90).default(20),
     retention_write_reserve: nonnegative.default(24576),
+    reads_write_reserve: positive.default(13824),
+    reads_reservation_rows: positive.max(100000).default(16),
     recovery_write_reserve: nonnegative.default(3000),
     read_reserve: nonnegative.default(500000),
     request_reserve: nonnegative.default(5000),
+    agent_report_reservation_rows: positive.max(100000).default(128),
     ordinary_reservation_rows: positive.max(100000).default(1024),
     recovery_reservation_rows: positive.max(100000).default(128),
     retention_reservation_rows: positive.max(100000).default(512),
@@ -50,9 +53,10 @@ export const databaseLimitsSchema = z
     for (const [pool, capacity, reservation] of [
       [
         "ordinary",
-        usable - v.retention_write_reserve - v.recovery_write_reserve,
+        usable - v.retention_write_reserve - v.recovery_write_reserve - v.reads_write_reserve,
         v.ordinary_reservation_rows,
       ],
+      ["reads", v.reads_write_reserve, v.reads_reservation_rows],
       ["recovery", v.recovery_write_reserve, v.recovery_reservation_rows],
       ["retention", v.retention_write_reserve, v.retention_reservation_rows],
     ] as const)
@@ -73,7 +77,7 @@ export const databaseLimitsSchema = z
       });
   });
 export type DatabaseLimits = z.infer<typeof databaseLimitsSchema>;
-export type BudgetPool = "ordinary" | "recovery" | "retention";
+export type BudgetPool = "reads" | "ordinary" | "recovery" | "retention";
 let cached:
   | {
       key: string;
@@ -121,7 +125,8 @@ export function poolLimits(limits: DatabaseLimits) {
         (limits.daily_write_rows * (100 - limits.headroom_percent)) / 100,
       ) -
       limits.retention_write_reserve -
-      limits.recovery_write_reserve,
+      limits.recovery_write_reserve - limits.reads_write_reserve,
+    reads: limits.reads_write_reserve,
     recovery: limits.recovery_write_reserve,
     retention: limits.retention_write_reserve,
   };

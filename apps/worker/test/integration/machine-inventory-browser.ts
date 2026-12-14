@@ -5,7 +5,7 @@ import { circleFixture } from "../fixtures/circle.ts";
 import { sharedManagedSource } from "../fixtures/managed-record.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 import { digest } from "../../src/services/setup.ts";
-test("server inventory separates control/configuration, links counts and hides cached errors", async (t) => {
+test("server inventory separates control/configuration, links counts and retains the last snapshot on transient errors", async (t) => {
   const origin = "http://127.0.0.1:18891",
     f = await circleFixture(t, { runtime: true, origin }),
     id = await sharedManagedSource(f);
@@ -243,16 +243,15 @@ test("server inventory separates control/configuration, links counts and hides c
       .getByRole("button", { name: en ? "Refresh list" : "刷新列表", exact: true })
       .click();
     await page.getByRole("alert").filter({hasText: en ? "The action could not be completed. Please try again." : "操作未完成，请稍后重试。"}).waitFor();
-    assert.equal(
-      await page
-        .getByRole("button", { name: "Travel server", exact: true })
-        .count(),
-      0,
-    );
-    assert.equal(
-      await page.getByRole("link", { name: count, exact: true }).count(),
-      0,
-    );
+    await page.getByText(en ? /Showing data from the last successful update/ : /正在显示上次成功更新/).waitFor();
+    assert.equal(await page.getByRole("button",{name:"Travel server",exact:true}).count(),1);
+    if(process.env.PALSPROXY_SCREENSHOT_DIR) await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"machine-cached-"+lang+".png"),fullPage:true});
+    await page.unroute(origin + "/api/v1/machines");
+    await page.route(origin + "/api/v1/machines", (route:any)=>route.fulfill({
+      status:403,json:{error:{code:"forbidden",message:"Forbidden"}}
+    }));
+    await page.getByRole("button",{name:en?"Refresh list":"刷新列表",exact:true}).click();
+    await page.getByRole("button",{name:"Travel server",exact:true}).waitFor({state:"hidden"});
     await page.unroute(origin + "/api/v1/machines");
     await page
       .getByRole("button", { name: en ? "Refresh list" : "刷新列表", exact: true })

@@ -11,7 +11,7 @@ export const databaseBudgetSchema = z
     pools: z.array(
       z
         .object({
-          pool: z.enum(["ordinary", "recovery", "retention"]),
+          pool: z.enum(["ordinary", "recovery", "retention", "reads"]),
           spent: z.number().int().nonnegative(),
           held: z.number().int().nonnegative(),
           tripped: z.boolean(),
