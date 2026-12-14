@@ -1,3 +1,4 @@
+import { formatBytes } from "../../lib/format-bytes";
 import {siteDateTimeFormat} from "../../i18n";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -78,11 +79,11 @@ export function MachineUsage({
                     )}
                   </TableCell>
                   <TableCell>{row.display_name}</TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">
-                    {number.format(BigInt(row.upload_bytes))} B
+                  <TableCell className="whitespace-nowrap tabular-nums" title={number.format(BigInt(row.upload_bytes)) + " B"}>
+                    {formatBytes(row.upload_bytes, i18n.language)}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums">
-                    {number.format(BigInt(row.download_bytes))} B
+                  <TableCell className="whitespace-nowrap tabular-nums" title={number.format(BigInt(row.download_bytes)) + " B"}>
+                    {formatBytes(row.download_bytes, i18n.language)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
                     {date.format(new Date(row.last_sampled_at))}

@@ -1,3 +1,4 @@
+import { formatBytes } from "../../lib/format-bytes";
 import { RefreshCw } from "lucide-react";
 import {siteDateTimeFormat} from "../../i18n";
 import { useTranslation } from "react-i18next";
@@ -88,7 +89,7 @@ export function MachineFleetSummary() {
                 </dt>
                 <dd className="mt-2 break-all text-2xl! font-semibold">
                   {data.usage.month.batch_count
-                    ? number.format(BigInt(data.usage.month.total_bytes)) + " B"
+                    ? formatBytes(data.usage.month.total_bytes, i18n.language)
                     : "—"}
                 </dd>
                 <dd className="mt-2 text-xs text-muted-foreground">

@@ -1,3 +1,4 @@
+import { formatBytes } from "../../lib/format-bytes";
 import { siteDateTimeFormat } from "../../i18n";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -176,12 +177,10 @@ export default function TrafficPlot({ data }: { data: Data }) {
                 <TableRow key={i}>
                   <TableCell>{date.format(new Date(p.sampled_at))}</TableCell>
                   {[p.upload_bytes, p.download_bytes].map((v, j) => (
-                    <TableCell key={j}>
+                    <TableCell key={j} title={v === null ? undefined : new Intl.NumberFormat(i18n.language).format(BigInt(v)) + " B"}>
                       {v === null
                         ? t("machineTraffic.missing")
-                        : new Intl.NumberFormat(i18n.language).format(
-                            BigInt(v),
-                          ) + " B"}
+                        : formatBytes(v, i18n.language)}
                     </TableCell>
                   ))}
                 </TableRow>

@@ -1597,7 +1597,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     day: "Received today · UTC",
     month: "Received this month · UTC",
     empty: "No usage reports received in this period.",
-    directions: "Upload {{upload}} B · Download {{download}} B",
+    directions: "Upload {{upload}} · Download {{download}}",
     asOf: "Updated {{date}} UTC",
   },
   machineInventory: {

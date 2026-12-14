@@ -77,16 +77,16 @@ test("server tasks have stable deep links, scoped events, records in settings an
       );
       if (tab === "overview") {
         const received=page.getByRole('region',{name:en?'Received usage':'已收到的用量',exact:true});
-        await received.getByText('3,145,728 B',{exact:true}).first().waitFor();
-        assert.equal(await received.getByText('3,145,728 B',{exact:true}).count(),2);
+        await received.getByText('3 MiB',{exact:true}).first().waitFor();
+        assert.equal(await received.getByText('3 MiB',{exact:true}).count(),2);
         const summaryPath=origin+'/api/v1/machines/'+m.id+'/usage-summary';
         await page.route(summaryPath,(route:any)=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'internal_error',message:'Unavailable'}})}));
         await received.getByRole('button',{name:en?'Refresh':'刷新',exact:true}).click();
         await received.getByRole('alert').waitFor();
-        assert.equal(await received.getByText('3,145,728 B',{exact:true}).count(),0);
+        assert.equal(await received.getByText('3 MiB',{exact:true}).count(),0);
         await page.unroute(summaryPath);
         await received.getByRole('button',{name:en?'Refresh':'刷新',exact:true}).click();
-        await received.getByText('3,145,728 B',{exact:true}).first().waitFor();
+        await received.getByText('3 MiB',{exact:true}).first().waitFor();
         const attention = page.getByRole("region", {
           name: en ? "Needs attention" : "需要关注",
           exact: true,
