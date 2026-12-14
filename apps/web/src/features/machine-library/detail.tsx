@@ -27,6 +27,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { RevokeMachine } from "./revoke";
 import { PairMachine } from "./pair";
+import { heartbeatInterval, useHeartbeatCheck } from "./heartbeat";
 import { useMachineClock } from "./clock";
 import { MachineRecord } from "./record";
 import { machineSchema, machineConnectionState } from "@palsproxy/contracts";
@@ -63,16 +64,18 @@ export function MachineDetail({
         if (now < enrollmentUntil) return now < pollUntil ? 2000 : 15_000;
         return tab === "overview" && now < pollUntil ? 5000 : false;
       }
-      if (now >= pollUntil || (tab !== "overview" && tab !== "nodes")) return 30_000;
+      if (now >= pollUntil || (tab !== "overview" && tab !== "nodes")) return heartbeatInterval;
       const state = machineSetupState(data, now);
-      if (state === "reported") return 30_000;
-      return state === "waiting" || state === "applying" ? 2000 : 15_000;
+      return state === "waiting" || state === "applying" ? 2000 : heartbeatInterval;
     },
     { staleTime: 10_000, refetchOnWindowFocus: "always" },
   );
   const denied = queryAccessDenied(query);
   const machine = denied ? undefined : query.data;
   const now = useMachineClock();
+  const check = useHeartbeatCheck(query, machine ? [machine] : [], now);
+  const notice = machine && check(machine);
+  const statusText = notice && t(notice);
   const [revoking, setRevoking] = useState(false);
   useEffect(() => {
     setRevoking(false);
@@ -93,7 +96,7 @@ export function MachineDetail({
           <div className="flex flex-wrap items-center gap-3">
             {(machine.enrollment_state !== "pending" || tab !== "overview") && (
               <Badge variant="outline">
-                {t("machines." + machineConnectionState(machine, now))}
+                {statusText ?? t("machines." + machineConnectionState(machine, now))}
               </Badge>
             )}
             <Button
@@ -132,6 +135,7 @@ export function MachineDetail({
                 className="min-w-0 flex flex-col gap-6"
               >
                 <MachineSetup
+                  statusText={statusText}
                   onIssued={trackEnrollment}
                   key={search.get("setup") ?? "default"}
                   machine={machine}
@@ -141,11 +145,12 @@ export function MachineDetail({
                 {machine.enrollment_state !== "pending" && (
                   <>
                     <MachineAttention
+                      statusText={statusText}
                       machine={machine}
                       now={now}
                       refreshMachine={query.refetch}
                     />
-                    <MachineNodeSummary machine={machine} now={now} />
+                    <MachineNodeSummary statusText={statusText} machine={machine} now={now} />
                     <MachineUsageSummary machineId={machine.id} />
                     <section className="panel">
                       <dl className="grid grid-cols-2 gap-3 text-sm mb-6">
@@ -161,7 +166,7 @@ export function MachineDetail({
                             t("machines.never")}
                         </dd>
                       </dl>
-                      <MachineResources machine={machine} now={now} />
+                      <MachineResources statusText={statusText} machine={machine} now={now} />
                     </section>
                     <MachineMonitoring machineId={machine.id} />
                   </>

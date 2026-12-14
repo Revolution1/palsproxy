@@ -45,6 +45,7 @@ import {
 } from "../../components/ui/table";
 import { HelpTip } from "../../components/help-tip";
 import { MachineDetail } from "./detail";
+import { heartbeatInterval, useHeartbeatCheck } from "./heartbeat";
 import { useMachineClock } from "./clock";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
 
@@ -104,9 +105,10 @@ function MachineInventory() {
     "/machines" + (filters.size ? "?" + filters.toString() : ""),
     machinesResponseSchema,
     cursor,
-    () => 30_000,
+    () => heartbeatInterval,
     { staleTime: 10_000, refetchOnWindowFocus: "always" },
   );
+  const check = useHeartbeatCheck(query, query.data?.items ?? [], now);
   const noServers = !!query.data && !query.data.items.length && !filtered && !cursor;
   const number = new Intl.NumberFormat(i18n.language);
   const date = siteDateTimeFormat(i18n.language, {
@@ -209,6 +211,7 @@ function MachineInventory() {
           )}
         </form>}
         <QueryView query={query} layout="list">
+          {query.isError && query.data && <p role="status">{t("heartbeat.failed")}</p>}
           {!query.isError &&
             (query.data?.items.length ? (
               <Table>
@@ -229,7 +232,9 @@ function MachineInventory() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {query.data.items.map((machine: Machine) => (
+                  {query.data.items.map((machine: Machine) => {
+                    const notice = check(machine);
+                    return (
                     <TableRow key={machine.id}>
                       <TableCell className="font-medium break-all"><div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                         <Button
@@ -254,7 +259,7 @@ function MachineInventory() {
                       <TableCell data-label={t("machines.connection")}>
                         <Badge variant="outline">
                           {t(
-                            "machines." + machineConnectionState(machine, now),
+                            notice ?? "machines." + machineConnectionState(machine, now),
                           )}
                         </Badge>
                       </TableCell>
@@ -303,10 +308,10 @@ function MachineInventory() {
                           className="max-w-full whitespace-normal! text-left"
                         >
                           {t(
-                            machineInventoryState(machine, now) === "idle"
+                            notice ?? (machineInventoryState(machine, now) === "idle"
                               ? "machineInventory.idle"
                               : "machineSetup.states." +
-                                  machineInventoryState(machine, now),
+                                  machineInventoryState(machine, now)),
                           )}
                         </Badge>
                         <p className="mt-1 text-xs text-muted-foreground">
@@ -320,7 +325,7 @@ function MachineInventory() {
                           })}
                         </p>
                       </TableCell>
-                      <TableCell className="max-md:col-span-2" data-label={t("machineAttention.title")}><MachineAttentionSummary machine={machine} now={now} refreshMachine={()=>query.refetch()}/></TableCell>
+                      <TableCell className="max-md:col-span-2" data-label={t("machineAttention.title")}><MachineAttentionSummary statusText={notice ? t(notice) : undefined} machine={machine} now={now} refreshMachine={()=>query.refetch()}/></TableCell>
                       <TableCell data-label={t("sources.record")}>
                         {machine.record.monthly_cost === null
                           ? "—"
@@ -336,7 +341,8 @@ function MachineInventory() {
                             " GB"}
                       </TableCell>
                     </TableRow>
-                  ))}
+                    );
+                  })}
                 </TableBody>
               </Table>
             ) : (

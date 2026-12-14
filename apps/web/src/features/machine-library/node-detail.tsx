@@ -25,6 +25,7 @@ import { MachineUsage } from "./usage";
 import { MachinePresence } from "./presence";
 import { TrafficWindow } from "./traffic";
 import { machineControlAttention } from "./attention-model";
+import { heartbeatInterval, useHeartbeatCheck } from "./heartbeat";
 import { useMachineClock } from "./clock";
 import { machineTabIcons } from "./navigation";
 
@@ -37,7 +38,7 @@ export default function NodeDetail() {
     "/machines/" + id,
     machineSchema,
     "",
-    () => Date.now() < pollUntil ? 2000 : 30_000,
+    () => Date.now() < pollUntil ? 2000 : heartbeatInterval,
     {refetchOnWindowFocus:"always"},
   );
   const detail = useCircleQuery(
@@ -73,7 +74,9 @@ export default function NodeDetail() {
   const denied = queryAccessDenied(machine) || queryAccessDenied(nodes);
   const valid = machine.data && nodes.data && !denied;
   const currentMachine = valid ? { ...machine.data, desired_revision: nodes.data!.desired_revision } : null;
-  const nextAction = currentMachine && machineControlAttention(currentMachine, now);
+  const check = useHeartbeatCheck(machine, currentMachine ? [currentMachine] : [], now);
+  const notice = currentMachine && check(currentMachine);
+  const nextAction = !notice && currentMachine && machineControlAttention(currentMachine, now);
   useEffect(() => { setAction(null); }, [denied, id, nodeId]);
   const number = new Intl.NumberFormat(i18n.language);
   return (
@@ -188,7 +191,7 @@ export default function NodeDetail() {
                     <section className="panel flex flex-col gap-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <h2>{t("machineDetail.nodeSummary")}</h2>
-                        <NodeStateBadge node={node} machine={currentMachine} now={now} />
+                        <NodeStateBadge statusText={notice ? t(notice) : undefined} node={node} machine={currentMachine} now={now} />
                       </div>
                       {nextAction && (
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/20 bg-warning-soft px-4 py-3">

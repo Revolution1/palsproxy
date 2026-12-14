@@ -16,10 +16,12 @@ import { machineControlAttention } from "./attention-model";
 
 /** Detailed queries mount only after opening the sheet, keeping list loading bounded. */
 export function MachineAttentionSummary({
+  statusText,
   machine,
   now,
   refreshMachine,
 }: {
+  statusText?: string;
   machine: Machine;
   now: number;
   refreshMachine: () => Promise<unknown>;
@@ -39,7 +41,7 @@ export function MachineAttentionSummary({
   ] as const;
   return (
     <div className="max-w-sm space-y-2 text-sm">
-      {issue ? (
+      {statusText ? <p>{statusText}</p> : issue ? (
         <Link
           to={issue.path}
           className="block text-foreground underline underline-offset-4"
@@ -83,6 +85,7 @@ export function MachineAttentionSummary({
           </SheetHeader>
           <div className="p-4">
             <MachineAttention
+              statusText={statusText}
               machine={machine}
               now={now}
               refreshMachine={refreshMachine}

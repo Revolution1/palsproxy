@@ -3,6 +3,7 @@ import { useSearchParams, useLocation, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { machineSchema, type Machine } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
+import { heartbeatInterval } from "./heartbeat";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { MachineMonitoring } from "./monitoring";
@@ -84,7 +85,7 @@ export function MachineListMonitor({
   );
 }
 function SelectedMonitor({ id }: { id: string }) {
-  const query = useCircleQuery("/machines/" + id, machineSchema, "", () => 30_000, {refetchOnWindowFocus:"always"});
+  const query = useCircleQuery("/machines/" + id, machineSchema, "", () => heartbeatInterval, {refetchOnWindowFocus:"always"});
   return (
     <QueryView query={query}>
       {query.data && !query.isError && <Monitor machine={query.data} />}
