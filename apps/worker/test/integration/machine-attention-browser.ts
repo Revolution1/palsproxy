@@ -48,7 +48,7 @@ test("inventory attention loads node details on demand and links verified issues
       let fail=true;
       const endpoint=origin+`/api/v1/machines/${id}/certificates`;
       await page.route(endpoint,(route:any)=>fail?route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({request_id:crypto.randomUUID(),error:{code:'internal_error',message:'Unavailable',retryable:true,next_action:'retry'}})}):route.fallback());
-      await sheet.getByRole('button',{name:en?'Refresh':'刷新',exact:true}).click();
+      await sheet.getByRole('button',{name:en?'Refresh issues':'刷新待处理事项',exact:true}).click();
       await sheet.getByRole('alert').waitFor();
       assert.equal(await issue.count(),0);
       fail=false;

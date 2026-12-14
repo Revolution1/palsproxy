@@ -5,13 +5,16 @@ import { useTranslation } from "react-i18next";
 import { nodesResponseSchema, type Machine } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { SetupStateBadge } from "./setup-state-badge";
 import { machineSetupState } from "./setup-model";
 export function MachineNodeSummary({
+  statusText,
   machine,
   now,
 }: {
+  statusText?: string;
   machine: Machine;
   now: number;
 }) {
@@ -42,9 +45,9 @@ export function MachineNodeSummary({
                 count: query.data.items.length,
               })}
             </p>
-            <SetupStateBadge state={machineSetupState({
+            {statusText ? <Badge variant="outline">{statusText}</Badge> : <SetupStateBadge state={machineSetupState({
               ...machine, desired_revision: query.data.desired_revision,
-            }, now)} />
+            }, now)} />}
             <p className="text-sm text-muted-foreground">
               {t("nodes.versions", {
                 desired: number.format(query.data.desired_revision),
@@ -70,6 +73,7 @@ export function MachineNodeSummary({
                         {node.name}
                       </Link>
                       <NodeStateBadge
+                        statusText={statusText}
                         node={node}
                         machine={{
                           ...machine,

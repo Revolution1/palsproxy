@@ -51,23 +51,53 @@ test("server tasks have stable deep links, scoped events, records in settings an
     await page.clock.install();
     const endpoint=origin+"/api/v1/machines/"+m.id;
     const snapshot=await (await f.request("/machines/"+m.id,"alice")).json();
+    let mode: "fresh" | "aging" | "blocked" = "fresh";
+    let reads=0;
+    let release!: () => void;
+    const blocked = new Promise<void>(resolve => {release=resolve});
+    page.on("request",(request:any)=>{if(request.url()===endpoint) reads++});
     await page.route(endpoint,async (route:any)=>{
-      const stamp=new Date(await page.evaluate(()=>Date.now())-1000).toISOString();
+      if(mode==="blocked") {
+        await blocked;
+        return route.abort("failed");
+      }
+      const age = mode==="aging" ? 85_000 : 1_000;
+      const stamp=new Date(await page.evaluate(()=>Date.now())-age).toISOString();
       await route.fulfill({json:{...snapshot,last_received_at:stamp,heartbeat:{...snapshot.heartbeat,sampled_at:stamp}}});
     });
     await page.goto(origin+"/#/machines/"+m.id);
     const connected=page.getByText("已连接",{exact:true}).first();
     await connected.waitFor();
-    for(let i=0;i<4;i++){
+    for(let i=0;i<7;i++){
       const polled=page.waitForResponse(endpoint,{timeout:8000});
-      await page.clock.fastForward(32000);
+      await page.clock.fastForward(16_000);
       await polled;
       await page.clock.runFor(500);
     }
     await connected.waitFor();
+    mode="aging";
     const focused=page.waitForResponse(endpoint,{timeout:8000});
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange",{bubbles:true})));
     await focused;
+    await page.clock.runFor(500);
+    mode="blocked";
+    const before=reads;
+    const confirmation=page.waitForRequest(endpoint,{timeout:5000});
+    await page.clock.fastForward(6500);
+    await page.getByText("正在更新",{exact:true}).first().waitFor({timeout:5000});
+    await confirmation;
+    assert.equal(reads,before+1,"confirm once before the next regular poll");
+    const stale = page.getByText(/^(心跳超时|上报已过期)$/);
+    assert.equal(await stale.count(),0);
+    if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"heartbeat-checking.png")});
+    release();
+    await page.getByText("状态更新失败",{exact:true}).first().waitFor({timeout:5000});
+    assert.equal(await stale.count(),0);
+    if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"heartbeat-failed.png")});
+    mode="fresh";
+    await page.clock.fastForward(16_000);
+    await connected.waitFor({timeout:5000});
+    assert.equal(await stale.count(),0);
     await context.close();
   }
   for (const lang of ["zh-CN", "en"]) {

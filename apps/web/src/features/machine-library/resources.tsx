@@ -3,15 +3,17 @@ import { machineResourcesState, type Machine } from "@palsproxy/contracts";
 import { HelpTip } from "../../components/help-tip";
 import { Badge } from "../../components/ui/badge";
 export function MachineResources({
+  statusText,
   machine,
   now,
 }: {
+  statusText?: string;
   machine: Machine;
   now: number;
 }) {
   const { t, i18n } = useTranslation();
   const state = machineResourcesState(machine, now);
-  const sample = state === "current" ? machine.heartbeat?.resources : undefined;
+  const sample = !statusText && state === "current" ? machine.heartbeat?.resources : undefined;
   const number = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 2,
   });
@@ -25,7 +27,7 @@ export function MachineResources({
           <h3>{t("resources.title")}</h3>
           <HelpTip label={t("resources.title")}>{t("resources.hint")}</HelpTip>
         </div>
-        <Badge variant="outline">{t("resources." + state)}</Badge>
+        <Badge variant="outline">{statusText ?? t("resources." + state)}</Badge>
       </div>
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>

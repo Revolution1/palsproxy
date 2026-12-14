@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { Machine } from "@palsproxy/contracts";
 import { SetupStateBadge } from "./setup-state-badge";
+import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
   Collapsible,
@@ -15,11 +16,13 @@ import { PairMachine } from "./pair";
 import { machineSetupState, managedSetupConfig } from "./setup-model";
 
 export function MachineSetup({
+  statusText,
   machine,
   onIssued,
   now,
   expanded = false,
 }: {
+  statusText?: string;
   machine: Machine;
   onIssued: (expires: number) => void;
   now: number;
@@ -36,10 +39,10 @@ export function MachineSetup({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2>{t("machineSetup.title")}</h2>
-        <SetupStateBadge state={state} />
+        {statusText ? <Badge variant="outline">{statusText}</Badge> : <SetupStateBadge state={state} />}
       </div>
       <p className="text-sm text-muted-foreground">
-        {t(
+        {statusText ? t("heartbeat.hint") : t(
           state === "pending"
             ? quick
               ? "machines.quickHint"

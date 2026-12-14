@@ -11,10 +11,12 @@ import { QueryView } from "../circle/common";
 import { Button } from "../../components/ui/button";
 import { machineAttention } from "./attention-model";
 export function MachineAttention({
+  statusText,
   machine,
   now,
   refreshMachine,
 }: {
+  statusText?: string;
   machine: Machine;
   now: number;
   refreshMachine: () => Promise<unknown>;
@@ -58,7 +60,7 @@ export function MachineAttention({
       </p>
       <QueryView query={nodes}>
         <QueryView query={certificates}>
-          {ready &&
+          {statusText ? <p className="hint">{statusText}</p> : ready &&
             (items.length ? (
               <ul className="m-0! list-none divide-y p-0!">
                 {items.map((item) => (
