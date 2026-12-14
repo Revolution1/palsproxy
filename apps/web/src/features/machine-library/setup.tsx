@@ -16,10 +16,12 @@ import { machineSetupState, managedSetupConfig } from "./setup-model";
 
 export function MachineSetup({
   machine,
+  onIssued,
   now,
   expanded = false,
 }: {
   machine: Machine;
+  onIssued: (expires: number) => void;
   now: number;
   expanded?: boolean;
 }) {
@@ -48,9 +50,9 @@ export function MachineSetup({
         )}
       </p>
       {pairing && (
-        <PairMachine machine={machine} close={() => setPairing(false)} />
+        <PairMachine onIssued={onIssued} machine={machine} close={() => setPairing(false)} />
       )}
-      <Collapsible
+      {state==="revoked" ? <Link className="underline" to={"/machines/"+machine.id+"?tab=settings"}>{t("machines.reset")}</Link> : <Collapsible
         defaultOpen={expanded}
         className="min-w-0 flex flex-col gap-4"
       >
@@ -160,7 +162,7 @@ export function MachineSetup({
             </ol>
           )}
         </CollapsibleContent>
-      </Collapsible>
+      </Collapsible>}
     </section>
   );
 }

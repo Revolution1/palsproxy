@@ -13,7 +13,8 @@ export function useInstanceStatus() {
     queryKey: statusKey,
     queryFn: ({ signal }) =>
       api("/api/v1/system/status", systemStatusSchema, { signal }),
-    staleTime: 0,
+    // The workspace observes the same status immediately after authentication.
+    refetchOnMount: false,
   });
   useEffect(() => {if(query.data) applySitePreferences(query.data.default_language, query.data.timezone);}, [query.data?.default_language, query.data?.timezone]);
   return query;

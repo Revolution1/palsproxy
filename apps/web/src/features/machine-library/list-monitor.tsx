@@ -1,22 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useLocation, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { machineSchema } from "@palsproxy/contracts";
+import { machineSchema, type Machine } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { MachineMonitoring } from "./monitoring";
 import { MachinePicker } from "./picker";
 export const monitorAnchor = "server-monitor";
-export function MachineListMonitor({ fallbackId, choose }: {
-  fallbackId?: string;
+export function MachineListMonitor({
+  machines,
+  loading,
+  choose,
+}: {
+  machines?: Machine[];
+  loading: boolean;
   choose: (id: string) => void;
 }) {
   const { t } = useTranslation(),
     [search] = useSearchParams(),
     location = useLocation(),
     [open, setOpen] = useState(false);
-  const id = search.get("monitor") || fallbackId;
+  const id = search.get("monitor") || machines?.[0]?.id;
+  const listed = machines?.find((machine) => machine.id === id);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (location.hash !== "#" + monitorAnchor || !heading.current) return;
@@ -25,7 +31,11 @@ export function MachineListMonitor({ fallbackId, choose }: {
     target.focus({ preventScroll: true });
     target.scrollIntoView({ block: "start" });
     return () => {
-      if (trigger instanceof HTMLButtonElement && trigger.isConnected && target === document.activeElement)
+      if (
+        trigger instanceof HTMLButtonElement &&
+        trigger.isConnected &&
+        target === document.activeElement
+      )
         trigger.focus();
     };
   }, [location.hash, location.key]);
@@ -36,7 +46,14 @@ export function MachineListMonitor({ fallbackId, choose }: {
     >
       <div className="panel flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 ref={heading} id={monitorAnchor} tabIndex={-1} className="scroll-mt-24">{t("machineListMonitor.title")}</h2>
+          <h2
+            ref={heading}
+            id={monitorAnchor}
+            tabIndex={-1}
+            className="scroll-mt-24"
+          >
+            {t("machineListMonitor.title")}
+          </h2>
           <Button variant="outline" onClick={() => setOpen(true)}>
             {t("machineListMonitor.choose")}
           </Button>
@@ -45,7 +62,9 @@ export function MachineListMonitor({ fallbackId, choose }: {
           {t("machineListMonitor.hint")}
         </p>
       </div>
-      {id ? (
+      {loading ? null : listed ? (
+        <Monitor key={listed.id} machine={listed} />
+      ) : id ? (
         <SelectedMonitor key={id} id={id} />
       ) : (
         <p className="text-sm text-muted-foreground">
@@ -65,23 +84,27 @@ export function MachineListMonitor({ fallbackId, choose }: {
   );
 }
 function SelectedMonitor({ id }: { id: string }) {
-  const { t } = useTranslation(),
-    query = useCircleQuery("/machines/" + id, machineSchema);
+  const query = useCircleQuery("/machines/" + id, machineSchema);
   return (
     <QueryView query={query}>
-      {query.data && !query.isError && (
-        <>
-          <div className="flex flex-wrap items-center justify-between gap-3 px-1">
-            <h3 className="break-words font-semibold">{query.data.name}</h3>
-            <Button asChild variant="link">
-              <Link to={"/machines/" + id}>
-                {t("machineListMonitor.details")}
-              </Link>
-            </Button>
-          </div>
-          <MachineMonitoring key={id} machineId={id} />
-        </>
-      )}
+      {query.data && !query.isError && <Monitor machine={query.data} />}
     </QueryView>
+  );
+}
+
+function Monitor({ machine }: { machine: Machine }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+        <h3 className="break-words font-semibold">{machine.name}</h3>
+        <Button asChild variant="link">
+          <Link to={"/machines/" + machine.id}>
+            {t("machineListMonitor.details")}
+          </Link>
+        </Button>
+      </div>
+      <MachineMonitoring machineId={machine.id} />
+    </>
   );
 }

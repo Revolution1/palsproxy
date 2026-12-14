@@ -14,13 +14,15 @@ import {
   type ResponseSchema,
 } from "@palsproxy/contracts";
 import { api, ApiError } from "../../lib/api";
-export function useAuthState() {
+export function useAuthState(enabled: boolean) {
   const methods = useQuery({
+    enabled,
     queryKey: ["auth", "methods"],
     queryFn: ({ signal }) =>
       api("/api/v1/auth/methods", authMethodsSchema, { signal }),
   });
   const session = useQuery({
+    enabled,
     queryKey: ["auth", "session"],
     queryFn: ({ signal }) =>
       api("/api/v1/auth/session", sessionResponseSchema, { signal }),

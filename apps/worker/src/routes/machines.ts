@@ -19,7 +19,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
   machineEnrollmentIssueSchema,
-  machineRevokeSchema,
+  machineRevokeSchema, machineDeleteSchema,
   machineRecordSchema,
   machineInputSchema,
 } from "@palsproxy/contracts";
@@ -66,6 +66,40 @@ machineRoutes.put(
       ).setRecord(id(c), revision(c), await body(c, machineRecordSchema)),
     ),
 );
+machineRoutes.get("/machines/:id/delete-impact", async (c) => {
+  c.header("Cache-Control", "no-store");
+  return c.json(
+    await new MachineService(
+      c.env,
+      await businessPrincipal(c, "authenticated"),
+    ).deleteImpact(id(c)),
+  );
+});
+for (const action of ["delete", "reset-pairing"] as const) {
+  machineRoutes.post(
+    "/machines/:id/" + action,
+    bodyLimit({
+      maxSize: 4096,
+      onError: () => {
+        throw new AppError("request_too_large", 413, "请求超过 4 KB。");
+      },
+    }),
+    async (c) => {
+      const service = new MachineService(
+        c.env,
+        await businessPrincipal(c, "authenticated"),
+      );
+      if (action === "delete") {
+        const input = await body(c, machineDeleteSchema);
+        return c.json(
+          await service.changeConnection(id(c), revision(c), input.impact),
+        );
+      }
+      await body(c, machineRevokeSchema);
+      return c.json(await service.changeConnection(id(c), revision(c)));
+    },
+  );
+}
 machineRoutes.post(
   "/machines/:id/revoke",
   bodyLimit({

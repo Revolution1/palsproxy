@@ -23,7 +23,7 @@ export function AccessSettings({ owner }: { owner: boolean }) {
         title={t("accessSettings.title")}
         description={t("accessSettings.description")}
       />
-      <QueryView query={query}>
+      <QueryView query={query} layout="form">
         {query.data && <AccessEditor data={query.data} owner={owner} />}
       </QueryView>
     </div>

@@ -6,6 +6,8 @@ export type MachineMutationStore = Pick<
   MachineRepository,
   | "rename"
   | "setRecord"
+  | "deleteImpact"
+  | "changeConnection"
   | "revokeMachine"
   | "create"
   | "issueEnrollment"

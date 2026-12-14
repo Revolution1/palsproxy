@@ -35,10 +35,14 @@ export function useCircleQuery<T>(
   schema: ResponseSchema<T>,
   cursor = "",
   polling?: (data: T | undefined) => boolean | number,
+  options: { enabled?: boolean; staleTime?: number } = {},
 ) {
   const actor = useContext(ActorContext);
   return useQuery({
     ...circleQueryOptions(actor, path, schema, cursor),
+    ...options,
+    // Freshness only affects quick navigation. Recheck access after reconnect.
+    refetchOnReconnect: options.staleTime ? "always" : true,
     refetchInterval: (query) => {
       const interval = polling?.(query.state.data);
       return typeof interval === "number" ? interval : interval ? 2000 : false;
@@ -79,7 +83,31 @@ export function useCircleCommand<T>(
     },
     onSuccess: (_result, variables) => {
       pending.current = null;
-      void client.invalidateQueries({ queryKey: ["circle"] });
+      // A metadata edit affects the item, its lists and activity. Keep broad
+      // invalidation for access changes, node changes and destructive writes.
+      const metadata =
+        variables.path.match(/^\/(machines|sources)\/([^/]+)\/record$/) ??
+        (variables.method === "PUT" &&
+          variables.path.match(/^\/(machines)\/([^/]+)$/));
+      if (metadata) {
+        const [, kind, id] = metadata;
+        void client.invalidateQueries({
+          queryKey: ["circle"],
+          predicate: ({ queryKey }) => {
+            const path = String(queryKey[2]).split("?")[0];
+            return (
+              path === "/activity" ||
+              path.startsWith("/admin/") ||
+              path === "/sources" ||
+              path === "/sources/" + id ||
+              (kind === "machines" &&
+                (path === "/machines" ||
+                  path === "/machines/" + id ||
+                  path === "/machines/summary"))
+            );
+          },
+        });
+      } else void client.invalidateQueries({ queryKey: ["circle"] });
       if (/^\/(?:me|admin\/(?:members|access))(?:\/|$)/.test(variables.path)) {
         void client.invalidateQueries({ queryKey: ["auth", "session"] });
       }

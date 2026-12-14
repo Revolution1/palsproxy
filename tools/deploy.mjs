@@ -162,7 +162,7 @@ if (!origin.hostname.endsWith(".workers.dev")) {
 }
 
 // Review new migrations before admitting them to unattended upgrades.
-const reviewed = "0142_smart_routing.sql";
+const reviewed = "0143_machine_lifecycle.sql";
 const files = readdirSync(db.migrations_dir)
   .filter((name) => name.endsWith(".sql"))
   .sort();

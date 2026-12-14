@@ -1258,7 +1258,7 @@ td strong {
   gap: 24px;
   padding: 30px;
 }
-.skeleton {
+.skeleton-page .skeleton {
   height: 130px;
   border-radius: 12px;
   background: #ebebeb;

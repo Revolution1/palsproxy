@@ -1,3 +1,5 @@
+import { machineSetupState } from "./setup-model";
+import { MachineLifecycle } from "./lifecycle";
 import { RefreshCw, Server, ShieldOff } from "lucide-react";
 import { siteDateTimeFormat } from "../../i18n";
 import { MachineUsageSummary } from "./usage-summary";
@@ -41,19 +43,36 @@ export function MachineDetail({
   close: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [pollUntil] = useState(() => Date.now() + 60_000);
-  const query = useCircleQuery("/machines/" + id, machineSchema, "", (data) =>
-    Boolean(
-      data && data.enrollment_state !== "revoked" && Date.now() < pollUntil,
-    ),
+  const [search, setSearch] = useSearchParams();
+  const tab = machineTab(search.get("tab"));
+  const [pairing, setPairing] = useState(false);
+  const [pollUntil, setPollUntil] = useState(() => Date.now() + 60_000);
+  const [enrollmentUntil, setEnrollmentUntil] = useState(0);
+  const trackEnrollment = (expires: number) => {
+    setPollUntil(Date.now() + 60_000);
+    setEnrollmentUntil(expires * 1000);
+  };
+  const query = useCircleQuery(
+    "/machines/" + id, machineSchema, "",
+    (data) => {
+      if (!data || data.enrollment_state === "revoked") return false;
+      const now = Date.now();
+      if (data.enrollment_state === "pending") {
+        if (tab !== "overview" && tab !== "settings") return false;
+        if (now < enrollmentUntil) return now < pollUntil ? 2000 : 15_000;
+        return tab === "overview" && now < pollUntil ? 5000 : false;
+      }
+      if (now >= pollUntil || (tab !== "overview" && tab !== "nodes")) return false;
+      const state = machineSetupState(data, now);
+      if (state === "reported") return 30_000;
+      return state === "waiting" || state === "applying" ? 2000 : 15_000;
+    },
+    { staleTime: 10_000 },
   );
   const denied = queryAccessDenied(query);
   const machine = denied ? undefined : query.data;
-  const [search, setSearch] = useSearchParams();
-  const tab = machineTab(search.get("tab"));
   const now = useMachineClock();
   const [revoking, setRevoking] = useState(false);
-  const [pairing, setPairing] = useState(false);
   useEffect(() => {
     setRevoking(false);
     setPairing(false);
@@ -88,7 +107,7 @@ export function MachineDetail({
         )
       }
     >
-      <QueryView query={query}>
+      <QueryView query={query} layout={tab === "settings" ? "form" : "detail"}>
         {machine && (
           <>
             <Tabs
@@ -112,6 +131,7 @@ export function MachineDetail({
                 className="min-w-0 flex flex-col gap-6"
               >
                 <MachineSetup
+                  onIssued={trackEnrollment}
                   key={search.get("setup") ?? "default"}
                   machine={machine}
                   now={now}
@@ -189,8 +209,9 @@ export function MachineDetail({
                       {t("machines.pair")}
                     </Button>
                   )}
-                  {pairing && (
+                  {pairing && machine.enrollment_state === "pending" && (
                     <PairMachine
+                      onIssued={trackEnrollment}
                       machine={machine}
                       close={() => setPairing(false)}
                     />
@@ -219,6 +240,7 @@ export function MachineDetail({
                       {t("machines.revoke")}
                     </Button>
                   )}
+                  <MachineLifecycle key={id} machine={machine} done={close} pair={() => setPairing(true)} />
                   {revoking && (
                     <RevokeMachine
                       machine={machine}

@@ -268,3 +268,60 @@ test("server tasks have stable deep links, scoped events, records in settings an
     await context.close();
   }
 });
+
+test("server settings reset pairing and confirm deletion on desktop and mobile", async (t) => {
+  const origin = "https://127.0.0.1:18888",
+    f = await circleFixture(t, { runtime: true, origin });
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  for (const lang of ["zh-CN", "en"]) {
+    const en = lang === "en",
+      id = await sharedManagedSource(f);
+    const context = await spaContext(browser, f, origin, lang),
+      page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    await page.goto(origin + `/#/machines/${id}?tab=settings`);
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    await button(en ? "Pair again" : "重新配对").click();
+    await button(en ? "Confirm pairing reset" : "确认重新配对").click();
+    await page
+      .getByRole("dialog")
+      .getByText(/^(Connect |接入).*Travel server/)
+      .first()
+      .waitFor();
+    await page.keyboard.press("Escape");
+    await button(en ? "Delete server" : "删除服务器").click();
+    const confirm = button(en ? "Confirm deletion" : "确认删除");
+    const ack = page.getByRole("checkbox");
+    await ack.waitFor();
+    const dialog = page.getByRole("dialog");
+    if (await dialog.locator("code").count())
+      assert(
+        (await dialog.locator("code").innerText()).includes(
+          "uninstall '" + id + "'",
+        ),
+      );
+    assert(
+      await dialog.evaluate(
+        (el: HTMLElement) => el.scrollWidth <= el.clientWidth + 1,
+      ),
+    );
+    assert(await confirm.isDisabled());
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: resolve(
+          process.env.PALSPROXY_SCREENSHOT_DIR,
+          "delete-" + lang + ".png",
+        ),
+      });
+    await ack.click();
+    await confirm.click();
+    await page.waitForURL("**/#/machines");
+    assert.equal(
+      (await f.request("/machines/" + id, "alice", "GET")).status,
+      404,
+    );
+    await context.close();
+  }
+});

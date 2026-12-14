@@ -77,8 +77,39 @@ systemctl is-active --quiet "$unit"
 echo "Started and enabled $unit. Check logs: journalctl -u $unit"
 }
 
+uninstall_agent() {
+  set -euo pipefail
+  umask 077
+  local name="palsproxy-agent-$1" user="pp-${1:0:24}"
+  local unit="$name.service" root="/var/lib/$name" service="/etc/systemd/system/$name.service" backup
+  [[ -f $service && ! -L $service && -d $root && ! -L $root &&
+     $(stat -c %u "$service") == 0 && $(stat -c %u "$root") == 0 &&
+     $(id -u "$user") != 0 && $(getent passwd "$user" | cut -d: -f6) == "$root" ]] &&
+    grep -Fxq "User=$user" "$service" &&
+    grep -Fxq "ExecStart=$root/palsproxy-agent managed --config $root/managed.json" "$service" ||
+    { echo "Cannot verify installed service $unit. No changes made." >&2; exit 1; }
+  command -v userdel >/dev/null
+  backup=$(mktemp -d "/var/lib/$name.backup.XXXXXXXX")
+  systemctl disable --now "$unit"
+  mv "$root" "$backup/data"
+  mv "$service" "$backup/$unit"
+  echo "Agent files backed up in $backup"
+  systemctl daemon-reload
+  userdel "$user"
+  echo "Removed $unit"
+}
+
 # Consume the full script before starting installation. Never pass the token to sudo argv.
 start_install() {
+  if [[ $# == 2 && $1 == uninstall && $2 =~ ^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$ ]]; then
+    [[ -d /run/systemd/system ]] || exit 1
+    if (( EUID == 0 )); then
+      uninstall_agent "$2"
+    else
+      { declare -f uninstall_agent; printf 'uninstall_agent %q\n' "$2"; } | sudo -- bash -s
+    fi
+    return
+  fi
   [[ $# == 3 && $1 =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ && $2 =~ ^[a-f0-9-]{36}$ && $3 =~ ^pe_[a-f0-9]{64}$ ]] || exit 2
   [[ -d /run/systemd/system ]] || { echo 'Requires Linux running systemd' >&2; exit 1; }
   if (( EUID == 0 )); then

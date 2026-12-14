@@ -22,7 +22,7 @@ export function UsageSettings(){
   const {t}=useTranslation(),query=useCircleQuery("/admin/limits",usagePolicySchema);
   return <div className="space-y-6">
     <Heading title={t("usageSettings.title")} description={t("usageSettings.description")} action={<Button variant="outline" disabled={query.isFetching} onClick={()=>void query.refetch()}><RefreshCw aria-hidden />{t("usageSettings.refresh")}</Button>}/>
-    <QueryView query={query}>{query.data&&<UsageEditor data={query.data}/>}</QueryView>
+    <QueryView query={query} layout="form">{query.data&&<UsageEditor data={query.data}/>}</QueryView>
     <DatabaseBudgetStatus/>
     <StorageRetentionSettings/>
   </div>;

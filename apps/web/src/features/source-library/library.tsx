@@ -24,6 +24,7 @@ export function SourceLibrary() {
   const { t } = useTranslation();
   const actor = useContext(ActorContext);
   const [search, setSearch] = useSearchParams();
+  const { id: selected } = useParams();
   const cursor = search.get("cursor") ?? "";
   const view = ["mine", "friends"].includes(search.get("view") ?? "")
     ? search.get("view")!
@@ -40,6 +41,7 @@ export function SourceLibrary() {
       const intervals = data?.items.map(syncPollInterval).filter((n): n is number => n !== false) ?? [];
       return intervals.length ? Math.min(...intervals) : false;
     },
+    { enabled: !selected || selected === "new" },
   );
   const [selection, setSelection] = useState<Map<string, Source>>(
     () => new Map(),
@@ -64,7 +66,6 @@ export function SourceLibrary() {
       else next.delete("cursor");
       return next;
     });
-  const { id: selected } = useParams();
   const navigate = useNavigate();
   const setSelected = (id: string | null) =>
     navigate(
@@ -168,7 +169,7 @@ export function SourceLibrary() {
         </div>
       )}
       <section>
-        <QueryView query={query}>
+        <QueryView query={query} layout="list">
           <div className="source-grid">
             {query.data?.items.map((source) => (
               <SourceCard
