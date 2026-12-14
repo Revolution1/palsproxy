@@ -6,7 +6,7 @@ import {
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { recipeVersionHref } from "../recipe-library/links";
 import { ParameterFields } from "../recipe-library/parameter-fields";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -16,13 +16,13 @@ import {
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { Button } from "../../components/ui/button";
-import { Skeleton } from "../../components/ui/skeleton";
+import { AssetCode } from "../recipe-library/asset-code";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "../../components/ui/collapsible";
-const HighlightedCode = lazy(() => import("../subscriptions/highlighted-code"));
+
 
 export function RecipeBinding({
   value,
@@ -102,18 +102,7 @@ export function RecipeBinding({
                   <TooltipContent>{t("recipes.next")}</TooltipContent>
                 </Tooltip>
               </div>
-              <Suspense fallback={<Skeleton className="h-24 w-full" />}>
-                <pre
-                  tabIndex={0}
-                  aria-label={t("recipes.code")}
-                  className="min-w-0 max-w-full max-h-[40dvh] overflow-auto rounded-md border bg-muted/30 p-3 text-xs"
-                >
-                  <HighlightedCode
-                    language={data.kind === "script" ? "javascript" : "json"}
-                    code={data.bundle.payload.source}
-                  />
-                </pre>
-              </Suspense>
+              <AssetCode payload={data.bundle.payload} />
             </CollapsibleContent>
           </Collapsible>
         </div>

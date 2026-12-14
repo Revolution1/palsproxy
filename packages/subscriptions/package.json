@@ -9,6 +9,7 @@
     "./render": "./src/render.ts",
     "./managed": "./src/managed.ts",
     "./recipe": "./src/recipe.ts",
+    "./template-source": "./src/template-source.ts",
     "./template": "./src/template.ts",
     "./changes": "./src/changes.ts",
     "./sing-box": "./src/sing-box.ts",

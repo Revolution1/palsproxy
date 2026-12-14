@@ -112,10 +112,7 @@ export function BuiltinRecipeDetail() {
                 definitions={data.bundle.payload.parameterDefinitions}
               />
             </section>
-            <AssetCode
-              source={data.bundle.payload.source}
-              kind={data.bundle.payload.kind}
-            />
+            <AssetCode payload={data.bundle.payload} />
             {copying && (
               <CopyRecipe
                 data={{ name: data.name[locale], version: data.version }}

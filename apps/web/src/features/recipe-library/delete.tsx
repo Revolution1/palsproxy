@@ -1,6 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { recipeDeletionSchema, z } from "@palsproxy/contracts";
 import { ConfirmAction } from "../../components/confirm-action";
@@ -8,21 +8,25 @@ import { Button } from "../../components/ui/button";
 import { isUnconfirmedMutation } from "../../lib/api";
 import { useCircleQuery, useCircleCommand } from "../circle/hooks";
 import { QueryView, Feedback } from "../circle/common";
+import { recipeListHref } from "./links";
 import { RecipeDependencyList } from "./dependencies";
-export function DeleteRecipe({ id }: { id: string }) {
-  const { t } = useTranslation(),
-    [open, setOpen] = useState(false);
+export function DeleteRecipe({ id, name }: { id: string; name: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <section className="rounded-lg border border-border p-4 flex flex-col gap-3">
-      <h3 className="font-medium">{t("assetDeletion.title")}</h3>
-      <p className="text-sm text-muted-foreground">{t("assetDeletion.hint")}</p>
-      <div>
-        <Button variant="outline" onClick={() => setOpen(true)}>
-          <Trash2 aria-hidden="true" /> {t("assetDeletion.review")}
-        </Button>
-      </div>
-      {open && <DeletionReview id={id} close={() => setOpen(false)} />}
-    </section>
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="text-muted-foreground hover:text-destructive"
+        aria-label={t("assetDeletion.named", { name })}
+        onClick={() => setOpen(true)}
+      >
+        <Trash2 aria-hidden="true" /> {t("assetDeletion.action")}
+      </Button>
+      {open && <DeletionReview id={id} name={name} close={() => setOpen(false)} />}
+    </>
   );
 }
 export function DeleteRecipeVersion({
@@ -51,15 +55,18 @@ export function DeleteRecipeVersion({
 }
 function DeletionReview({
   id,
+  name,
   close,
   version,
 }: {
   id: string;
+  name?: string;
   close: () => void;
   version?: number;
 }) {
   const { t, i18n } = useTranslation(),
     navigate = useNavigate();
+  const [search] = useSearchParams();
   const path = `/recipes/${id}` + (version ? `/versions/${version}` : "");
   const query = useCircleQuery(path + `/deletion`, recipeDeletionSchema),
     command = useCircleCommand(
@@ -88,9 +95,9 @@ function DeletionReview({
       title={
         version
           ? t("assetDeletion.versionTitle", { version })
-          : t("assetDeletion.title")
+          : t("assetDeletion.named", { name })
       }
-      confirmLabel={uncertain ? t("common.retry") : undefined}
+      confirmLabel={uncertain ? t("common.retry") : version ? undefined : t("assetDeletion.title")}
       description={t(
         version ? "assetDeletion.versionWarning" : "assetDeletion.warning",
       )}
@@ -183,7 +190,7 @@ function DeletionReview({
           navigate(
             version
               ? `/recipes/${id}/versions/${result.remaining_version}?tab=versions`
-              : "/recipes",
+              : recipeListHref(search),
             { replace: true },
           );
         } catch (error) {

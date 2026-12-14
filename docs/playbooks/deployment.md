@@ -53,6 +53,8 @@ pnpm exec wrangler deploy --config wrangler.deploy.jsonc
 
 认证环境开关变化须按 [认证文档](../authentication.md) 单调递增 `AUTH_CONFIG_REVISION`。Cron 修改有传播延迟，先查实际计划和任务，不频繁重新部署制造重复操作。部署失败时先查询当前线上版本，不能假设供应商操作没有生效。
 
+启用 Workers Builds 的实例手动发布后，核对后续发布是否覆盖本次改动。若线上页面和验收结果不一致，先对比最新 deployment、首页入口哈希和 OpenAPI，再判断是否是缓存。参见[模板发布复核](../records/2026-12-14-template-format.md#我的方案与发布复核)。
+
 ## 回退与结束
 
 发现回归先界定影响，按已授权范围回退到已记录的兼容 Worker 版本/配置。数据库迁移、外部写入、认证 epoch 和撤销记录不会随代码回退；先验证旧代码兼容当前 schema，不能盲目降库或降低认证版本。否则停止扩大变更，走 [备份与恢复](backup-and-recovery.md)。

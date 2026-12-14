@@ -12,7 +12,7 @@ const places: Record<string, string> = {
   HK: "香港|Hong Kong|HongKong|HKG",
   MO: "澳门|澳門|Macau",
   TW: "台湾|台灣|台北|臺灣|Taiwan|Taipei",
-  SG: "新加坡|狮城|Singapore|SIN",
+  SG: "新加坡|狮城|Singapore|SIN|SGP",
   JP: "日本|东京|東京|大阪|Japan|Tokyo|Osaka|NRT",
   KR: "韩国|韓國|首尔|Korea|Seoul",
   GB: "英国|英國|伦敦|UK|London|United Kingdom",

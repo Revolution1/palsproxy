@@ -1,0 +1,15 @@
+schema_version: 1
+# Use all selected nodes in the daily group.
+groups:
+  - id: daily
+    name: Daily
+    type: select
+    members:
+      - kind: nodes
+rules:
+  # Match local traffic before the default route.
+  - type: DOMAIN-SUFFIX
+    value: lan
+    policy: { kind: builtin, name: DIRECT }
+  - type: MATCH
+    policy: { kind: group, id: daily }

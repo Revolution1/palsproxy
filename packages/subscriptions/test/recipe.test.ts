@@ -335,6 +335,7 @@ test("smart routing resolves exit hints, isolates services and fails closed afte
   const jp = node("日本东京 01");
   const hk = { ...node("US 3"), region: "HK", upstream_routes: [{ hostname: "chat.openai.com", purpose: "ai" as const }] };
   const ambiguous = node("HK → SG");
+  assert.equal(recipeContext([node("GCP-Sgp Trj-ws-tls-2")]).nodes[0].region, "SG");
   const input = [us, second, jp, hk, ambiguous];
   assert.deepEqual(recipeContext(input).nodes.map(n => n.region), ["US","US","JP","HK",undefined]);
   const prefs = { netflix: "JP", disney: "HK" };

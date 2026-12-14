@@ -18,13 +18,13 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
         payload: {
           kind: "template",
           format: "json",
-          source: await readFile(
+          source: JSON.stringify(JSON.parse(await readFile(
             new URL(
               "../../../../packages/subscriptions/examples/template.json",
               import.meta.url,
             ),
             "utf8",
-          ),
+          ))),
         },
       },
     })
@@ -171,6 +171,15 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
       .getByRole("heading", { name: "Daily template", exact: true })
       .waitFor();
     assert(page.url().includes(`/recipes/${template.id}/versions/1`));
+    const code = page.locator("pre code");
+    await code.filter({ hasText: "schema_version: 1" }).waitFor();
+    assert.match(await code.innerText(), /groups:\n  - id: daily/);
+    assert(await page.locator("pre").evaluate((el: HTMLElement) => el.scrollWidth <= el.clientWidth));
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({ path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `template-yaml-${lang}.png`), animations: "disabled" });
+    await activateWithKeyboard(page.getByRole("button", { name: "JSON", exact: true }));
+    assert.match(await code.innerText(), /\n  "schema_version": 1/);
+
     assert.equal(
       await page.evaluate(
         () => document.documentElement.scrollWidth > innerWidth,

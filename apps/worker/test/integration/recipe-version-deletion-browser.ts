@@ -274,9 +274,18 @@ test("version deletion preserves bound versions, skips gaps and retries lost res
     await waitForViewedVersion(4);
     await shot("appended");
     await page.goto(origin+`/#/subscriptions/${subscription.id}?tab=advanced`);
-    const nextBinding=page.getByRole('button',{name:en?'Next version':'下一版本',exact:true});await nextBinding.waitFor();
-    await activateWithKeyboard(nextBinding);await page.locator('a[href*="version=4"]').waitFor();await shot('binding-gap');
-    await activateWithKeyboard(page.getByRole('button',{name:en?'Previous version':'上一版本',exact:true}));await page.locator('a[href*="version=1"]').waitFor();
+    await activateWithKeyboard(page.getByRole("button", {
+      name: en ? "Versions and source" : "版本与源码", exact: true,
+    }));
+    await activateWithKeyboard(page.getByRole("button", {
+      name: en ? "Next version" : "下一版本", exact: true,
+    }));
+    await page.locator(`a[href$="${path}/versions/4"]`).waitFor();
+    await shot("binding-gap");
+    await activateWithKeyboard(page.getByRole("button", {
+      name: en ? "Previous version" : "上一版本", exact: true,
+    }));
+    await page.locator(`a[href$="${path}/versions/1"]`).waitFor();
     assert.equal(
       (
         await (

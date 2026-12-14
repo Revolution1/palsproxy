@@ -389,7 +389,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
   assetSharing: {
     uncertain:
-      "The copy result is uncertain. Check the same request, or close and inspect My uploads before creating another copy. The name is locked for this retry.",
+      "The copy result is uncertain. Check the same request, or close and inspect My plans before creating another copy. The name is locked for this retry.",
     retry: "Check copy result",
     catalog: "Shared in circle",
     catalogHint:
@@ -653,16 +653,16 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "This version is shared. Stop sharing it or explicitly share another version first.",
     lastVersion:
       "This is the last version. Close this dialog and review the impact of deleting the entire asset in Revision details.",
-    title: "Delete entire asset",
-    review: "Review deletion",
-    hint: "Delete every version of your template or script. Other members’ independent copies are retained.",
+    title: "Delete plan and all versions",
+    action: "Delete",
+    named: "Delete plan “{{name}}”",
     warning:
       "Deleted code cannot be recovered. Older configuration history referencing these versions can no longer be restored. First remove all subscription bindings and stop sharing.",
-    versions: "This deletes {{count}} fixed versions.",
+    versions: "Versions to delete: {{count}}",
     bound:
-      "Subscriptions still bind this asset, including paused subscriptions. Replace or remove those bindings before deleting.",
+      "Subscriptions still use this plan, including paused subscriptions. Replace or remove those bindings before deleting.",
     shared:
-      "This asset is shared with the circle. Close this dialog and stop sharing on the asset page first.",
+      "This plan is shared with the circle. Close this dialog and stop sharing under About & parameters first.",
     ready:
       "No subscriptions currently bind this asset and it is not shared. Confirmation checks again for concurrent changes.",
     uncertain:
@@ -1248,7 +1248,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     list: "Saved versions",
     latest: "Latest available",
     viewing: "Currently viewing",
-    dependencies: "Subscriptions using this asset",
+    dependencies: "Subscriptions using this plan",
     versionDependencies:
       "Subscriptions you can read that bind version {{version}}. Paused subscriptions still hold their binding. Opening a subscription does not change it.",
     allDependencies:
@@ -1266,7 +1266,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
 
     typeNames: { template: "Templates", script: "Scripts" },
     all: "All types",
-    mine: "My uploads",
+    mine: "My plans",
     usage: "Subscription usage",
     usageHint:
       "Counts your saved subscriptions using any version of this asset, including paused subscriptions.",
@@ -1309,13 +1309,13 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Snapshot only. No connection credentials are shown and IP distribution capacity has not been checked. Changes to sources or permissions can invalidate this result.",
     rule: "Rule",
     target: "Policy",
-    previewSettings: "Client settings: {{settings}}",
+    previewSettings: "Client settings",
     title: "Routing library",
-    hint: "Your private recipe versions. Upload through the API, then inspect saved code here. Stored does not mean tested or applied.",
+    hint: "Manage templates and scripts you uploaded or copied. Open a plan to view its code, test it or apply it to a subscription.",
     empty:
-      "No recipes yet. Upload your first template or script through the API.",
+      "No plans yet. Copy a built-in or shared plan, or upload one through the API.",
     script: "JavaScript",
-    template: "JSON template",
+    template: "Routing template",
     stored: "Stored",
     version: "Version {{version}}",
     uploadTitle: "Upload from your local tools",
@@ -1954,7 +1954,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     defaultTemplate: "No personal template",
     pinnedTemplate: "Selected recipe {{id}} · version {{version}}",
     templateHint:
-      "Smart routing runs when no personal script or template is selected. Select an API-uploaded JSON template or JavaScript and save to pin its version. Select a newer version here to upgrade. Personal scripts require isolated execution.",
+      "Smart routing runs when no personal script or template is selected. Select an API-uploaded YAML or JSON template or JavaScript and save to pin its version. Select a newer version here to upgrade. Personal scripts require isolated execution.",
     noTemplates:
       "No recipes on this page. Browse other pages or upload one through the API.",
     title: "My subscriptions",

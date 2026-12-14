@@ -353,7 +353,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
 
   assetSharing: {
     uncertain:
-      "复制结果暂未确认。可核对同一请求的结果，或关闭后在“我的上传”检查；不要修改名称重新复制。",
+      "复制结果暂未确认。可核对同一请求的结果，或关闭后在“我的方案”检查；不要修改名称重新复制。",
     retry: "核对复制结果",
     catalog: "朋友圈共享",
     catalogHint:
@@ -591,15 +591,15 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "仍有订阅使用这个版本（包括暂停的订阅）。请先更换或移除下列绑定。",
     versionShared: "这个版本正在共享。请先停止共享或明确改为共享其他版本。",
     lastVersion: "这是最后一个版本。关闭此窗口后，可在“修订详情”检查整个资产的删除影响。",
-    title: "删除整个资产",
-    review: "检查删除影响",
-    hint: "删除该模板或脚本的全部版本。仅删除自己的资产，不影响他人已复制的副本。",
+    title: "删除方案及全部版本",
+    action: "删除",
+    named: "删除方案「{{name}}」",
     warning:
       "删除后无法找回代码，引用这些版本的旧配置历史将无法恢复。必须先解除所有订阅绑定并停止共享。",
     versions: "将删除 {{count}} 个固定版本。",
     bound:
-      "仍有订阅绑定此资产（包括暂停的订阅）。先到这些订阅更换或移除绑定，再回来删除。",
-    shared: "此资产正在向朋友圈共享。请先关闭本窗口，在资产说明页停止共享。",
+      "仍有订阅使用此方案（包括暂停的订阅）。先到这些订阅更换或移除绑定，再回来删除。",
+    shared: "此方案正在向朋友圈共享。请先关闭本窗口，在方案的“说明与参数”中停止共享。",
     ready: "当前没有订阅绑定且未共享。确认时将再次检查，防止并发使用。",
     uncertain: "删除结果尚未确认。再次确认会核对同一次请求，不会重复执行。",
   },
@@ -1152,7 +1152,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     list: "已保存版本",
     latest: "最新可用",
     viewing: "正在查看",
-    dependencies: "使用此资产的订阅",
+    dependencies: "使用此方案的订阅",
     versionDependencies:
       "展示你有权读取且绑定版本 {{version}} 的订阅，包含暂停的订阅。打开订阅不会修改绑定。",
     allDependencies: "展示你有权读取且绑定该资产任意版本的订阅，包含暂停状态。",
@@ -1169,7 +1169,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
 
     typeNames: { template: "配置模板", script: "处理脚本" },
     all: "全部类型",
-    mine: "我的上传",
+    mine: "我的方案",
     usage: "订阅使用情况",
     usageHint:
       "统计你使用此模板或脚本任意版本的订阅，包含已暂停的订阅。",
@@ -1209,12 +1209,12 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "结果仅为本次快照，不展示连接凭证，也未检查 IP 分发名额。来源或权限变化后，结果可能不再有效。",
     rule: "规则",
     target: "策略",
-    previewSettings: "客户端设置：{{settings}}",
+    previewSettings: "客户端设置",
     title: "分流方案库",
-    hint: "这里保存你的个人编排版本。通过 API 上传，在网页查看代码；已保存不代表已测试或已应用。",
-    empty: "还没有编排。通过 API 上传第一个模板或脚本。",
+    hint: "在这里管理你上传或复制的模板和脚本。选择方案查看代码、试运行或应用到订阅。",
+    empty: "还没有方案。可以复制内置示例或朋友分享的方案，也可以通过 API 上传。",
     script: "JavaScript 脚本",
-    template: "JSON 模板",
+    template: "分流模板",
     stored: "已保存",
     version: "版本 {{version}}",
     uploadTitle: "从本地工具上传",
@@ -1812,7 +1812,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     defaultTemplate: "不使用个人模板",
     pinnedTemplate: "已选择编排 {{id}} · 版本 {{version}}",
     templateHint:
-      "未绑定个人模板或脚本时使用官方智能分流脚本。可选择通过 API 上传的 JSON 模板或 JavaScript 脚本，保存后绑定固定版本。上传新版本后，需在此主动选择升级。个人脚本需站点启用隔离执行。",
+      "未绑定个人模板或脚本时使用官方智能分流脚本。可选择通过 API 上传的 分流模板（YAML 或 JSON）或 JavaScript 脚本，保存后绑定固定版本。上传新版本后，需在此主动选择升级。个人脚本需站点启用隔离执行。",
     noTemplates: "本页没有编排，可翻页查找或先通过 API 上传。",
     title: "我的订阅",
     hint: "选择自己或朋友的来源，保存后复制一条订阅链接给客户端。每次获取都会重新检查来源权限和 IP 名额。",

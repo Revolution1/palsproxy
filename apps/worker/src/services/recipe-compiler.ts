@@ -1,3 +1,4 @@
+import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
 import { scriptExecutionStore } from "../repositories/script-executions.ts";
 import { usageBudgetStore } from "../repositories/usage-budgets.ts";
 import {
@@ -54,11 +55,12 @@ export async function compileStoredRecipe(
       "参数不符合所选版本定义。",
     );
   }
+  const template = payload.kind === "template" ? parseTemplateSource(payload) : undefined;
   if (script) {
     if (
       script.kind !== "script" ||
       payload.kind !== "template" ||
-      !recipeDraftTemplateSchema.safeParse(JSON.parse(payload.source)).success
+      !recipeDraftTemplateSchema.safeParse(template).success
     )
       throw new AppError(
         "invalid_recipe_template",
@@ -74,7 +76,7 @@ export async function compileStoredRecipe(
     );
     return compileParameterizedTemplate(
       nodes,
-      JSON.parse(payload.source),
+      template,
       processed.plan,
       values,
     );
@@ -82,7 +84,7 @@ export async function compileStoredRecipe(
   if (payload.kind === "template")
     return compileParameterizedTemplate(
       nodes,
-      JSON.parse(payload.source),
+      template,
       undefined,
       values,
     );

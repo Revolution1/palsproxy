@@ -27,4 +27,17 @@ test("downloaded skill includes executable recipe example and discoverable SDK c
   assert(recipePlanSchema.safeParse({sdk_version:"1",target:"clash-meta",nodes:output.nodes.map((n:any)=>({ref:n.ref})),groups:output.groups,rules:output.rules}).success);
   const subscription=await f.request("/subscriptions","alice","POST",{name:"Skill subscription",target:"clash-meta",inputs,script:{recipe_id:recipe.id,version:1}});
   assert.equal(subscription.status,201);
+  const yaml = read("packages/subscriptions/examples/template.yaml");
+  const saved = await f.request("/recipes", "alice", "POST", {
+    name: "Bundled YAML",
+    bundle: { sdk_version: "1", target: "clash-meta", payload: { kind: "template", format: "yaml", source: yaml } },
+  });
+  assert.equal(saved.status, 201);
+  const result = await f.request("/subscriptions", "alice", "POST", {
+    name: "YAML subscription", inputs, template: { recipe_id: (await saved.json()).id, version: 1 },
+  });
+  assert.equal(result.status, 201);
+  const previewYaml = await f.request(`/subscriptions/${(await result.json()).id}/configuration-preview`, "alice", "POST", {});
+  assert.equal(previewYaml.status, 200);
+  assert.match((await previewYaml.json()).yaml, /DOMAIN-SUFFIX,lan,DIRECT/);
 });

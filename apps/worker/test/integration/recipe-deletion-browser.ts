@@ -61,29 +61,29 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
           animations: "disabled",
         });
     };
-    await page.goto(origin + `/#${path}/versions/1`);
-    await activateWithKeyboard(page.getByRole("link", {
-      name: en ? "Revision details" : "修订详情",
+    if (en) await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(origin + "/#/recipes");
+    await page.getByRole("tab", { name: en ? "My plans" : "我的方案", exact: true }).waitFor();
+    const trigger = page.getByRole("button", {
+      name: en ? `Delete plan “Delete example ${lang}”` : `删除方案「Delete example ${lang}」`,
       exact: true,
-    }));
-    await activateWithKeyboard(page
-      .getByRole("button", {
-        name: en ? "Review deletion" : "检查删除影响",
-        exact: true,
-      }));
+    });
+    await trigger.waitFor();
+    await shot("list");
+    await activateWithKeyboard(trigger);
     let dialog = page.getByRole("alertdialog");
     await dialog
       .getByText(
         en
-          ? "Subscriptions still bind this asset, including paused subscriptions. Replace or remove those bindings before deleting."
-          : "仍有订阅绑定此资产（包括暂停的订阅）。先到这些订阅更换或移除绑定，再回来删除。",
+          ? "Subscriptions still use this plan, including paused subscriptions. Replace or remove those bindings before deleting."
+          : "仍有订阅使用此方案（包括暂停的订阅）。先到这些订阅更换或移除绑定，再回来删除。",
         { exact: true },
       )
       .waitFor();
     assert.equal(
       await dialog
         .getByRole("button", {
-          name: en ? "Delete entire asset" : "删除整个资产",
+          name: en ? "Delete plan and all versions" : "删除方案及全部版本",
           exact: true,
         })
         .isDisabled(),
@@ -105,11 +105,7 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
       { "If-Match": '"1"' },
     );
     assert.equal(unbind.status, 200, await unbind.clone().text());
-    await activateWithKeyboard(page
-      .getByRole("button", {
-        name: en ? "Review deletion" : "检查删除影响",
-        exact: true,
-      }));
+    await activateWithKeyboard(trigger);
     dialog = page.getByRole("alertdialog");
     await dialog
       .getByText(
@@ -137,11 +133,11 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
         201,
       );
       await activateWithKeyboard(dialog
-        .getByRole("button", { name: "删除整个资产", exact: true }));
+        .getByRole("button", { name: "删除方案及全部版本", exact: true }));
       await dialog.locator('[data-slot="field-error"]').waitFor();
       assert.equal(
         await dialog
-          .getByRole("button", { name: "删除整个资产", exact: true })
+          .getByRole("button", { name: "删除方案及全部版本", exact: true })
           .isDisabled(),
         true,
       );
@@ -180,7 +176,7 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
       });
     await activateWithKeyboard(dialog
       .getByRole("button", {
-        name: en ? "Delete entire asset" : "删除整个资产",
+        name: en ? "Delete plan and all versions" : "删除方案及全部版本",
         exact: true,
       }));
     if (en) {
@@ -196,7 +192,9 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
       assert.equal(keys.length, 2);
       assert.equal(keys[0], keys[1]);
     }
-    await page.waitForURL((url: URL) => url.hash === "#/recipes");
+    await trigger.waitFor({state:"hidden"});
+    await page.getByText(en ? "No plans yet." : "还没有方案。", {exact:false}).waitFor();
+    assert.equal(new URL(page.url()).hash, "#/recipes");
     assert.equal((await f.request(path + "/versions/1", "alice")).status, 404);
     assert.equal(
       (await f.request(`/sources/${source.id}`, "alice")).status,
@@ -221,6 +219,23 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
       ),
       false,
     );
-    await assertAuditSurface(page);await context.close();
+    const script = await f.request("/builtin-recipes/name-filter/copies", "alice", "POST", {
+      name: "My script", version: 1,
+    });
+    assert.equal(script.status, 201);
+    const scriptId = (await script.json()).id;
+    await page.goto(origin + "/#/recipes?kind=script");
+    const removeScript = page.getByRole("button", {
+      name: en ? "Delete plan “My script”" : "删除方案「My script」", exact: true,
+    });
+    await activateWithKeyboard(removeScript);
+    await page.getByRole("alertdialog").getByRole("button", {
+      name: en ? "Delete plan and all versions" : "删除方案及全部版本", exact: true,
+    }).click();
+    await removeScript.waitFor({ state: "hidden" });
+    assert.equal(new URL(page.url()).hash, "#/recipes?kind=script");
+    assert.equal((await f.request(`/recipes/${scriptId}/versions/1`, "alice")).status, 404);
+    await assertAuditSurface(page);
+    await context.close();
   }
 });

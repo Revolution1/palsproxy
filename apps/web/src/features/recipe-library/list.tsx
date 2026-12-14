@@ -1,6 +1,7 @@
 import { ArrowUpRight, Upload } from "lucide-react";
 import {siteDateTimeFormat} from "../../i18n";
 import { RecipeScopeTabs, RecipeTypeTabs } from "./scope-tabs";
+import { DeleteRecipe } from "./delete";
 import { RecipeDependencies } from "./dependencies";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -78,7 +79,7 @@ export function RecipeList() {
                       key={item.id}
                       className="flex flex-wrap items-start justify-between gap-4 py-4 first:pt-0 last:pb-0"
                     >
-                      <div className="min-w-0 flex-1 space-y-2">
+                      <div className="min-w-0 flex-1 basis-60 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             className="break-words font-medium underline-offset-4 hover:underline"
@@ -106,16 +107,19 @@ export function RecipeList() {
                           count={item.subscription_count}
                         />
                       </div>
-                      <Button asChild variant="outline" size="sm">
-                        <Link
-                          to={recipeVersionHref(item.id, item.version, search)}
-                          aria-label={t("assetLibrary.viewNamed", {
-                            name: item.name,
-                          })}
-                        >
-                          {t("assetLibrary.view")} <ArrowUpRight aria-hidden="true" />
-                        </Link>
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Button asChild variant="outline" size="sm">
+                          <Link
+                            to={recipeVersionHref(item.id, item.version, search)}
+                            aria-label={t("assetLibrary.viewNamed", {
+                              name: item.name,
+                            })}
+                          >
+                            {t("assetLibrary.view")} <ArrowUpRight aria-hidden="true" />
+                          </Link>
+                        </Button>
+                        <DeleteRecipe id={item.id} name={item.name} />
+                      </div>
                     </li>
                   ))}
                 </ul>

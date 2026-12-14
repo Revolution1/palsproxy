@@ -37,10 +37,7 @@ function ScriptSource({ close }: { close: () => void }) {
         <DialogDescription>{t("routing.details")}</DialogDescription>
         <QueryView query={query}>
           {query.data && (
-            <AssetCode
-              source={query.data.bundle.payload.source}
-              kind="script"
-            />
+            <AssetCode payload={query.data.bundle.payload} />
           )}
         </QueryView>
       </DialogContent>
