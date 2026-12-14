@@ -4,6 +4,10 @@ import { Skeleton } from "./ui/skeleton";
 
 export function Startup() {
   const { t } = useTranslation();
+  let detail = false;
+  try {
+    detail = sessionStorage.getItem("palsproxy.layout") === "detail";
+  } catch {}
   return (
     <div
       className="live-workspace"
@@ -31,7 +35,7 @@ export function Startup() {
         <div className="page space-y-6">
           <Skeleton className="h-8 w-44" />
           <Skeleton className="h-5 w-2/3 max-w-md" />
-          <div className="grid gap-5 xl:grid-cols-2">
+          <div className={detail ? "grid gap-5 xl:grid-cols-2" : "grid gap-5"}>
             {[0, 1].map((index) => (
               <div className="panel space-y-5" key={index}>
                 <Skeleton className="h-5 w-32" />

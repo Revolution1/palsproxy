@@ -1,2 +1,45 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><link rel="icon" type="image/svg+xml" href="/brand/palsproxy-icon.svg"/><title>PalsProxy</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/svg+xml" href="/brand/palsproxy-icon.svg"/>
+  <title>PalsProxy</title>
+  <script>
+    // Start before module download. Never persist a response or fetch an arbitrary hash.
+    if ("%MODE%" !== "development") {
+      const read = (path, headers) => fetch("/api/v1" + path, {
+        headers, cache: "no-store", credentials: "same-origin", redirect: "error",
+        signal: AbortSignal.timeout(15000)
+      }).catch(() => null);
+      window.workspaceStart = { bootstrap: read("/auth/bootstrap") };
+      const path = location.hash.slice(1).split("?")[0];
+      if (/^\/(machines|sources|subscriptions)\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(path)) {
+        window.workspaceStart.detail = {path, response: read(path, {"X-Workspace-Preview":"1"})};
+      }
+      setTimeout(() => { delete window.workspaceStart }, 15000);
+    }
+  </script>
+</head>
+<body>
+  <div id="root">
+    <div class="live-workspace" aria-hidden="true">
+      <div class="sidebar"><div class="brand"><img class="brand-mark" src="/brand/palsproxy-mark.svg" width="36" height="35" alt=""/>PalsProxy</div></div>
+      <div class="app-content">
+        <div class="topbar"><div class="h-4 w-36 rounded-md bg-muted"></div></div>
+        <div class="page space-y-6">
+          <div class="h-8 w-44 rounded-md bg-muted"></div>
+          <div id="initial-layout" class="grid gap-5"><div class="h-36 rounded-xl bg-muted"></div><div class="h-36 rounded-xl bg-muted"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    try {
+      if (sessionStorage.getItem("palsproxy.layout") === "detail")
+        document.getElementById("initial-layout").classList.add("xl:grid-cols-2");
+    } catch {}
+  </script>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

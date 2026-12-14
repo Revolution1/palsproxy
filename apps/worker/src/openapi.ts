@@ -111,6 +111,7 @@ const responseNames: Record<string, string> = {
   ...distributionResponseNames,
   getHealth: "Health",
   getCapabilities: "Capabilities",
+  getBootstrap: "Bootstrap",
   getSystemStatus: "SystemStatus",
   initializeInstance: "SetupResponse",
   getAuthMethods: "AuthMethods",

@@ -9,7 +9,7 @@ import type { Bindings } from "../src/types.ts";
 import { AuthService, nowSeconds } from "../src/services/auth.ts";
 import { GithubService } from "../src/services/github.ts";
 import { GithubAdapter } from "../src/adapters/github.ts";
-import { sessionResponseSchema, authMethodsSchema } from "@palsproxy/contracts";
+import { bootstrapSchema as startupSchema, sessionResponseSchema, authMethodsSchema } from "@palsproxy/contracts";
 const origin = "https://palsproxy.example.test";
 const secret = "synthetic-setup-secret-for-isolated-tests-only";
 const email = "owner@example.invalid",
@@ -92,6 +92,25 @@ const session = async (f: Awaited<ReturnType<typeof fixture>>, c: string) =>
   sessionResponseSchema.parse(
     await (await f.request("/auth/session", undefined, c)).json(),
   ).session;
+test("workspace startup shares the active policy and rejects revoked sessions", async t => {
+  const f = await fixture(t);
+  const read = async (c?: string) => {
+    const response = await f.request("/auth/bootstrap", undefined, c);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+    return startupSchema.parse(await response.json());
+  };
+  const guest = await read();
+  assert.equal(guest.session, null);
+  assert.equal(guest.status.site_name, "Test Circle");
+  assert.equal(guest.methods?.owner_binding_required, true);
+  const c = cookie(await f.bootstrap());
+  const signedIn = await read(c);
+  assert.equal(signedIn.session?.member.email, email);
+  assert.equal(signedIn.methods?.owner_binding_required, false);
+  await f.request("/auth/logout", {}, c);
+  assert.equal((await read(c)).session, null);
+});
 test("password default/explicit false is enforced on the API; invalid config fails closed", async (t) => {
   const f = await fixture(t);
   delete f.env.AUTH_EMAIL_PASSWORD_ENABLED;

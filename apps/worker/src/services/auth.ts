@@ -5,7 +5,7 @@ import {
   type SessionRow,
 } from "../repositories/auth.ts";
 import { AppError } from "./errors.ts";
-import { digest, authorizeSetup } from "./setup.ts";
+import { describeInstance, systemStatus, digest, authorizeSetup } from "./setup.ts";
 import { hashPassword, verifyPassword } from "../auth/password.ts";
 import { githubReady } from "../auth/config.ts";
 export const nowSeconds = () => Math.floor(Date.now() / 1000);
@@ -24,7 +24,8 @@ export const publicSession = (s: SessionRow) => ({
   expires_at: s.expires_at,
   authenticated_at: s.created_at,
 });
-import {authStore,type AuthStore} from "../repositories/identity.ts";
+import { AuthRepository } from "../repositories/auth.ts";
+import {authStore,instanceStore,type AuthStore} from "../repositories/identity.ts";
 export class AuthService {
   repo: AuthStore;
   env: Bindings;
@@ -38,7 +39,22 @@ export class AuthService {
     const repo = authStore(env, requestId);
     return new AuthService(repo, env, await repo.policy(env));
   }
-  async methods() {
+  static async workspaceStartup(env: Bindings, token: string | undefined, requestId: string) {
+    const repo = authStore(env, requestId);
+    const hash = token && /^[a-f0-9]{64}$/.test(token) ? await digest(token) : null;
+    const snapshot = repo instanceof AuthRepository
+      ? await repo.startupSnapshot(hash, nowSeconds()) : undefined;
+    const status = snapshot
+      ? describeInstance(snapshot.site, env.SETUP_SECRET)
+      : await systemStatus(instanceStore(env), env.SETUP_SECRET);
+    if (!status.initialized) return { status, methods: null, session: null };
+    const auth = new AuthService(repo, env, await repo.policy(env, snapshot?.policy));
+    const [methods, session] = await Promise.all([
+      auth.methods(snapshot?.owner), auth.validateSession(token, snapshot?.session),
+    ]);
+    return { status, methods, session: session && publicSession(session) };
+  }
+  async methods(owner?: boolean) {
     return {
       password: {
         enabled: !!this.policy.password_enabled,
@@ -48,7 +64,7 @@ export class AuthService {
         enabled: !!this.policy.github_enabled,
         ready: !!this.policy.github_enabled && githubReady(this.env),
       },
-      owner_binding_required: !!(await this.repo.owner()),
+      owner_binding_required: owner ?? !!(await this.repo.owner()),
     };
   }
   async inspectInvitation(token: string) {
@@ -79,8 +95,11 @@ export class AuthService {
     await this.repo.cleanup(now);
   }
   async session(token: string | undefined) {
+    return this.validateSession(token);
+  }
+  private async validateSession(token: string | undefined, snapshot?: SessionRow | null) {
     if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-    const s = await this.repo.session(await digest(token), nowSeconds());
+    const s = snapshot === undefined ? await this.repo.session(await digest(token), nowSeconds()) : snapshot;
     if (!s) return null;
     const password = s.method === "password";
     if (

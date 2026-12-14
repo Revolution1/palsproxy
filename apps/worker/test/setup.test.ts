@@ -201,6 +201,9 @@ test("concurrent setup has one owner and batch failures roll back initialization
 test("unmigrated databases return a safe diagnostic", async (t) => {
   const f = await fixture(false);
   t.after(() => f.mf.dispose());
+  const startup = await app.request("/api/v1/auth/bootstrap", {}, f.env);
+  assert.equal(startup.status, 503);
+  assert.equal((await startup.json()).error.code, "storage_unavailable");
   const response = await app.request("/api/v1/system/status", {}, f.env);
   assert.equal(response.status, 503);
   const body = await response.json();

@@ -19,21 +19,30 @@ test("refreshing server settings overlaps startup requests without showing setup
   await page.goto(origin + "/#/machines/" + id + "?tab=settings");
   const name = page.locator("#machine-edit-name");
   await name.waitFor();
+  const assets = await page.evaluate(() =>
+    performance
+      .getEntriesByType("resource")
+      .map((entry) => new URL(entry.name).pathname)
+      .filter((path) => path.startsWith("/assets/")),
+  );
+  assert(assets.some((path: string) => path.includes("/zh-CN-")));
+  assert(!assets.some((path: string) => path.includes("/en-")));
+  t.diagnostic("settings static assets: " + assets.length);
   const calls: string[] = [];
   let release!: () => void;
   const gate = new Promise<void>((r) => (release = r));
   await page.route("**/api/v1/**", async (route: any) => {
     const path = new URL(route.request().url()).pathname.slice(7);
     calls.push(path);
-    if (path === "/system/status") await gate;
+    if (path === "/auth/bootstrap") await gate;
     await route.fallback();
   });
   await Promise.all([
-    page.waitForResponse("**/api/v1/auth/session"),
-    page.waitForResponse("**/api/v1/auth/methods"),
+    page.waitForResponse("**/api/v1/machines/" + id),
     page.reload(),
   ]);
   await page.locator('.live-workspace[role="status"]').waitFor();
+  assert.equal(await name.count(), 0);
   const before = calls.slice();
   const setup = await page.locator(".instance-header").count();
   if (process.env.PALSPROXY_SCREENSHOT_DIR)
@@ -42,13 +51,36 @@ test("refreshing server settings overlaps startup requests without showing setup
     });
   release();
   await name.waitFor();
-  assert(!before.some((path) => path.startsWith("/machines")));
+  assert(before.includes("/machines/" + id));
+  assert(
+    !calls.some((path) =>
+      ["/system/status", "/auth/session", "/auth/methods"].includes(path),
+    ),
+  );
   assert.equal(setup, 0);
-  for (const path of ["/system/status", "/auth/session", "/auth/methods"]) {
+  for (const path of ["/auth/bootstrap", "/machines/" + id]) {
     assert(before.includes(path));
     assert.equal(calls.filter((c) => c === path).length, 1);
   }
   assert(!calls.includes("/machines"));
+  assert.equal(await name.inputValue(), "Refresh test");
+
+  // A different account may have been active when the speculative request ran.
+  // Its response must not seed the current member's React Query cache.
+  let detailReads = 0;
+  await page.route("**/api/v1/machines/" + id, async (route: any) => {
+    detailReads++;
+    if (route.request().headers()["x-workspace-preview"] === "1") {
+      await route.fulfill({
+        status: 200,
+        headers: { "X-Workspace-Actor": "different-member" },
+        json: {},
+      });
+    } else await route.fallback();
+  });
+  await page.reload();
+  await name.waitFor();
+  assert.equal(detailReads, 2);
   assert.equal(await name.inputValue(), "Refresh test");
   await context.close();
 });

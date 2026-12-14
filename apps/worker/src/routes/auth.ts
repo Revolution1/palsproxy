@@ -92,6 +92,10 @@ authRoutes.use(
     },
   }),
 );
+authRoutes.get("/auth/bootstrap", async (c) => {
+  c.header("Cache-Control", "private, no-store");
+  return c.json(await AuthService.workspaceStartup(c.env, token(c), c.get("requestId")));
+});
 authRoutes.get("/auth/methods", async (c) =>
   c.json(await (await AuthService.create(c.env, c.get("requestId"))).methods()),
 );

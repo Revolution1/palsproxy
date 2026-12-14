@@ -48,7 +48,7 @@ import {
 import { z } from "zod";
 import { fieldIssueSchema } from "./validation.ts";
 import { machineDeleteImpactSchema, machineEnrollmentIssuedSchema, machineEnrollmentResponseSchema, machineSchema, machinesResponseSchema } from "./machines.ts";
-import { authOperations, authResponseSchemas } from "./auth.ts";
+import { authMethodsSchema, sessionResponseSchema, authOperations, authResponseSchemas } from "./auth.ts";
 import { circleOperations, circleResponseSchemas } from "./circle.ts";
 export const apiRelease = "0.1.0-alpha.10" as const;
 export type ResponseSchema<T> = z.ZodType<T>;
@@ -76,6 +76,11 @@ export const systemStatusSchema = z
     setup_available: z.boolean(),
   })
   .strict();
+export const bootstrapSchema = z.object({
+  status: systemStatusSchema,
+  methods: authMethodsSchema.nullable(),
+  session: sessionResponseSchema.shape.session,
+}).strict();
 export type SystemStatus = z.infer<typeof systemStatusSchema>;
 export const setupResponseSchema = z
   .object({ initialized: z.literal(true), replayed: z.boolean() })
@@ -152,6 +157,7 @@ export const implementedOperations = [
   {id:"reportAgentTelemetry",method:"POST",path:"/api/v1/agent/telemetry",authentication:"machine"},
   {id:"reportMachineHeartbeat",method:"POST",path:"/api/v1/agent/heartbeat",authentication:"machine"},
   ...authOperations,
+  { id: "getBootstrap", method: "GET", path: "/api/v1/auth/bootstrap", authentication: "optional_session" },
   ...circleOperations,
   ...sourceOperations,
   ...sourceNodeOperations,
@@ -304,6 +310,7 @@ export const responseJsonSchemas = {
       ...distributionResponseSchemas,
     }).map(([k, v]) => [k, z.toJSONSchema(v)]),
   ),
+  Bootstrap: z.toJSONSchema(bootstrapSchema),
   SystemStatus: z.toJSONSchema(systemStatusSchema),
   SetupResponse: z.toJSONSchema(setupResponseSchema),
   ApiError: z.toJSONSchema(apiErrorSchema),
