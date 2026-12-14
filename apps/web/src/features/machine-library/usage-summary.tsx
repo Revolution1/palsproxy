@@ -10,7 +10,7 @@ export function MachineUsageSummary({ machineId }: { machineId: string }) {
   const { t, i18n } = useTranslation();
   const query = useCircleQuery(
     `/machines/${machineId}/usage-summary`,
-    machineUsageSummarySchema,
+    machineUsageSummarySchema, "", () => 60_000, {refetchOnWindowFocus:"always"},
   );
   const date = siteDateTimeFormat(i18n.language, {
       dateStyle: "medium",

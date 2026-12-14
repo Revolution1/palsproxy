@@ -8,7 +8,7 @@ export const identityActions = [
  "node_state_set","node_health_read",
  "machine_fleet",
  "machine_traffic_read","machine_resource_history","machine_presence_history","machine_history_prune","storage_retention_read","storage_retention_update","storage_retention_run",
- "machine_presence_read", "agent_usage_receive", "machine_usage_list", "machine_usage_summary",
+ "machine_presence_read", "agent_usage_receive", "traffic_read", "machine_usage_list", "machine_usage_summary",
  "managed_source_snapshot","managed_source_assert",
  "certificate_workflow_start","certificate_workflow_status","certificate_workflow_resume","certificate_workflow_due","certificate_workflow_inspect","certificate_workflow_complete","certificate_workflow_advance","certificate_workflow_attention","certificate_workflow_block","certificate_workflow_claim","certificate_workflow_release","certificate_workflow_cancel","certificate_workflow_resume_cleanup","certificate_workflow_due_cleanup","certificate_workflow_claim_cleanup","certificate_workflow_cleanup_facts","certificate_workflow_finish_cleanup","certificate_workflow_stop_cleanup",
  "certificate_renewal_read","certificate_renewal_certificate","certificate_renewal_configure","certificate_renewal_due","certificate_renewal_dispatch",

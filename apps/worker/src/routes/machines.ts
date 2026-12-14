@@ -194,6 +194,7 @@ machineRoutes.get("/machines/:id", async (c) =>
   ),
 );
 
+machineRoutes.get("/traffic",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new MachineUsageService(c.env,await businessPrincipal(c,"authenticated")).traffic(c.req.query()));});
 machineRoutes.get("/machines/:id/usage-summary",async(c)=>{c.header("Cache-Control","no-store");return c.json(await new MachineUsageService(c.env,await businessPrincipal(c,"authenticated")).summary(id(c)));});
 
 machineRoutes.get('/machines/:id/nodes/:nodeId/archive-impact',async c=>c.json(await new NodeConfigService(c.env,await businessPrincipal(c,"authenticated")).archiveImpact(id(c),id(c,'nodeId'))));

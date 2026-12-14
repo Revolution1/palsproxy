@@ -104,8 +104,8 @@ function MachineInventory() {
     "/machines" + (filters.size ? "?" + filters.toString() : ""),
     machinesResponseSchema,
     cursor,
-    undefined,
-    { staleTime: 10_000 },
+    () => 30_000,
+    { staleTime: 10_000, refetchOnWindowFocus: "always" },
   );
   const noServers = !!query.data && !query.data.items.length && !filtered && !cursor;
   const number = new Intl.NumberFormat(i18n.language);

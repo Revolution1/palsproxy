@@ -8,7 +8,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { sourcesResponseSchema, type Source } from "@palsproxy/contracts";
+import { trafficSchema, sourcesResponseSchema, type Source } from "@palsproxy/contracts";
 import { ActorContext, useCircleQuery } from "../circle/hooks";
 import { QueryView, Pager } from "../circle/common";
 import { Heading } from "../../components/ui/common";
@@ -75,6 +75,11 @@ export function SourceLibrary() {
     navigate(
       (open ? "/sources/new" : "/sources") + (search.size ? "?" + search : ""),
     );
+  const ids=query.data?.items.filter(s=>s.kind==="managed").map(s=>s.id).join(",");
+  const traffic = useCircleQuery(
+    "/traffic?source_ids=" + (ids ?? ""), trafficSchema, "", undefined,
+    { enabled: !!ids && !selected, refetchOnWindowFocus: "always" },
+  );
   if (selected && selected !== "new")
     return (
       <SourceDetail
@@ -173,6 +178,7 @@ export function SourceLibrary() {
           <div className="source-grid">
             {query.data?.items.map((source) => (
               <SourceCard
+                traffic={traffic.isError ? null : traffic.data?.items.find(x => x.id === source.id)}
                 key={source.id}
                 source={source}
                 mine={source.owner_id === actor}

@@ -56,6 +56,7 @@ import { SourceImportSettings } from "./import-settings";
 import { SourceEditor, ChangeURL } from "./editor";
 import { SourceSharingSettings } from "./sharing";
 import { UpstreamUsage } from "./upstream-usage";
+import { TrafficPanel } from "../traffic";
 import { SourceUsage } from "./usage";
 import { SourceHistory } from "./history";
 import { UseSource } from "./use-source";
@@ -113,7 +114,8 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
   const allowed: (keyof typeof sourceTabs)[] = [
     "overview",
     "nodes",
-    ...(owner ? (["sharing", "usage", "history"] as const) : []),
+    ...(owner ? (["sharing", "usage", "history"] as const)
+      : s?.kind === "managed" ? (["usage"] as const) : []),
   ];
   if (editing && s)
     return (
@@ -577,6 +579,12 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
               <TabsContent value="nodes">
                 <SourceNodes source={s} owner={owner} />
               </TabsContent>
+              {(owner || s.kind === "managed") && (
+                <TabsContent value="usage" className="space-y-6">
+                  {s.kind === "managed" && <TrafficPanel target={"source_id=" + s.id} />}
+                  {owner && <SourceUsage sourceId={s.id} embedded />}
+                </TabsContent>
+              )}
               {owner && (
                 <>
                   <TabsContent value="sharing" className="grid gap-4">
@@ -585,9 +593,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                       readReady={!query.isFetching && !query.isError}
                     />
                   </TabsContent>
-                  <TabsContent value="usage">
-                    <SourceUsage sourceId={s.id} embedded />
-                  </TabsContent>
+
                   <TabsContent value="history">
                     <SourceHistory source={s} />
                   </TabsContent>

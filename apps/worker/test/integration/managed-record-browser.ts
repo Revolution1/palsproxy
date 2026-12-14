@@ -15,6 +15,11 @@ test("managed source shows server records and routes its owner to the single edi
     const en = lang === "en";
     const context = await spaContext(browser, f, origin, lang, "alice");
     const page = await context.newPage();
+    await page.goto(origin+"/#/sources");
+    await page.getByText(en?"0 active this month":"本月使用 0 人",{exact:true}).first().waitFor();
+    if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"traffic-card-"+lang+".png")});
+    await page.goto(origin + `/#/sources/${id}?tab=usage`);
+    await page.getByRole("heading",{name:en?"Traffic by member":"成员流量"}).waitFor();
     await page.goto(origin + `/#/sources/${id}`);
     const link = page.getByRole("link", {
       name: en ? "Manage server record" : "管理服务器记录",
@@ -44,6 +49,8 @@ test("managed source shows server records and routes its owner to the single edi
         exact: true,
       })
       .fill("150");
+    await page.getByRole("combobox",{name:en?/Reset day/:/流量重置日/}).click();
+    await page.getByRole("option",{name:en?"16":"15",exact:true}).click();
     const [saved] = await Promise.all([
       page.waitForResponse(
         (response: any) =>
@@ -59,6 +66,7 @@ test("managed source shows server records and routes its owner to the single edi
     ]);
     assert.equal(saved.status(), 200);
     const machine = await (await f.request(`/machines/${id}`, "alice")).json();
+    assert.equal(machine.record.reset_day,en?16:15);
     assert.equal(machine.record.monthly_cost, en ? 25 : 20);
     for (const route of [
       `/sources/${id}`,
@@ -68,6 +76,9 @@ test("managed source shows server records and routes its owner to the single edi
       await page.goto(origin + "/#" + route);
       if (route === "/sources?view=mine") {
         const card = page.getByRole("article").filter({ has: page.getByRole("heading", { name: "Travel server", exact: true }) });
+        await card.getByRole("progressbar").waitFor();
+        await card.getByText(/150 GB .*150 GB/).waitFor();
+        if(process.env.PALSPROXY_SCREENSHOT_DIR)await card.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"quota-"+lang+".png")});
         await card.getByRole("button", { name: en ? "View source" : "查看来源", exact: true }).click();
         await page.waitForURL((url: URL) => url.hash.split("?")[0] === "#/sources/" + id);
       }
@@ -114,6 +125,9 @@ test("managed source shows server records and routes its owner to the single edi
         .count(),
       0,
     );
+    await friendPage.goto(origin + `/#/sources/${id}?tab=usage`);
+    await friendPage.getByRole("heading",{name:en?"My traffic":"我的流量"}).waitFor();
+    assert.equal(await friendPage.getByRole("progressbar").count(),0);
     await friend.close();
   }
 });

@@ -45,6 +45,31 @@ test("server tasks have stable deep links, scoped events, records in settings an
   for(let i=0;i<2;i++) assert.equal((await f.request('/agent/usage','unknown','POST',usageReport,{Authorization:'Bearer '+token})).status,200);
   const browser = await launchBrowser();
   t.after(() => browser.close());
+  {
+    const context=await spaContext(browser,f,origin,"zh-CN");
+    const page=await context.newPage();
+    await page.clock.install();
+    const endpoint=origin+"/api/v1/machines/"+m.id;
+    const snapshot=await (await f.request("/machines/"+m.id,"alice")).json();
+    await page.route(endpoint,async (route:any)=>{
+      const stamp=new Date(await page.evaluate(()=>Date.now())-1000).toISOString();
+      await route.fulfill({json:{...snapshot,last_received_at:stamp,heartbeat:{...snapshot.heartbeat,sampled_at:stamp}}});
+    });
+    await page.goto(origin+"/#/machines/"+m.id);
+    const connected=page.getByText("已连接",{exact:true}).first();
+    await connected.waitFor();
+    for(let i=0;i<4;i++){
+      const polled=page.waitForResponse(endpoint,{timeout:8000});
+      await page.clock.fastForward(32000);
+      await polled;
+      await page.clock.runFor(500);
+    }
+    await connected.waitFor();
+    const focused=page.waitForResponse(endpoint,{timeout:8000});
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange",{bubbles:true})));
+    await focused;
+    await context.close();
+  }
   for (const lang of ["zh-CN", "en"]) {
     const en = lang === "en",
       context = await spaContext(browser, f, origin, lang),
@@ -67,6 +92,10 @@ test("server tasks have stable deep links, scoped events, records in settings an
       await active.waitFor();
       assert.equal(await active.getAttribute("data-state"), "active");
       const recordAction = page.getByRole("button", { name: en ? "Edit record" : "编辑记录", exact: true });
+      if(tab==="usage"){
+        await page.getByRole("heading",{name:en?"Traffic by member":"成员流量"}).waitFor();
+        await page.getByRole("cell",{name:"3 MiB",exact:true}).first().waitFor();
+      }
       if (tab === "settings") await recordAction.waitFor();
       else assert.equal(await recordAction.count(), 0);
       assert.equal(

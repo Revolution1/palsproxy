@@ -1,3 +1,5 @@
+import { TrafficSummary } from "../traffic";
+import type {Traffic} from "@palsproxy/contracts";
 import { UpstreamUsage } from "./upstream-usage";
 import {
   Archive,
@@ -24,6 +26,7 @@ import { formatNumber } from "../../i18n";
 import { SourceSyncStatus } from "./sync-status";
 
 export function SourceCard({
+  traffic,
   source,
   mine,
   selected,
@@ -32,6 +35,7 @@ export function SourceCard({
   onOpen,
   onUse,
 }: {
+  traffic?: Traffic | null;
   source: Source;
   mine: boolean;
   selected: boolean;
@@ -170,7 +174,10 @@ export function SourceCard({
           </Badge>
         )}
       </div>
-      <UpstreamUsage source={source} compact />
+      {source.kind === "managed" ? (
+        traffic ? <TrafficSummary item={traffic} /> :
+        traffic === null ? <p className="hint">{t("traffic.error")}</p> : null
+      ) : <UpstreamUsage source={source} compact />}
       <div className="card-footer">
         <Button variant="outline" onClick={onOpen}>
           {t("shell.viewSource")}

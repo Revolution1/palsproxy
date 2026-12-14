@@ -17,7 +17,7 @@ import {nodeDNSExpectationSchema} from "./node-dns.ts";
 import {nodeDNSObservationSchema} from "./node-dns.ts";
 import {nodeHealthSchema} from "./node-health.ts";
 import {machineFleetSchema} from "./machine-fleet.ts";
-import {machineUsageSummarySchema} from "./machine-usage.ts";
+import {trafficSchema,machineUsageSummarySchema} from "./machine-usage.ts";
 import {recipeDeletionSchema,recipeVersionDeletedSchema} from "./recipe-lifecycle.ts";
 import {builtinRecipeSchema,builtinRecipesSchema} from "./recipe-builtins.ts";
 import {recipeSharingSchema,recipeSharesSchema,recipeShareContentSchema} from "./recipe-sharing.ts";
@@ -134,6 +134,7 @@ export const implementedOperations = [
   {id:"getPresenceHistory",method:"GET",path:"/api/v1/machines/{id}/presence/history",authentication:"session_or_key"},
   {id:"getMachineCertificates",method:"GET",path:"/api/v1/machines/{id}/certificates",authentication:"session_or_key"},
   {id:"checkNodeDNS",method:"POST",path:"/api/v1/machines/{id}/nodes/{nodeId}/dns-check",authentication:"session_or_key"},
+  {id:"getTraffic",method:"GET",path:"/api/v1/traffic",authentication:"session_or_key"},
   {id:"getMachineUsageSummary",method:"GET",path:"/api/v1/machines/{id}/usage-summary",authentication:"session_or_key"},
   {id:"getMachineUsage",method:"GET",path:"/api/v1/machines/{id}/usage",authentication:"session_or_key"},
   {id:"listNodes",method:"GET",path:"/api/v1/machines/{id}/nodes",authentication:"session_or_key"},
@@ -282,6 +283,7 @@ export const responseJsonSchemas = {
   NodeDNSObservation:z.toJSONSchema(nodeDNSObservationSchema),
   NodeHealth:z.toJSONSchema(nodeHealthSchema),
   MachineFleet:z.toJSONSchema(machineFleetSchema),
+  Traffic:z.toJSONSchema(trafficSchema),
   MachineUsageSummary:z.toJSONSchema(machineUsageSummarySchema),
   MachineUsage:z.toJSONSchema(machineUsageSchema),
   NodeDetail:z.toJSONSchema(nodeDetailSchema),

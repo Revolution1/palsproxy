@@ -32,18 +32,56 @@ export const machineUsageSchema = z
   })
   .strict();
 
-const receivedUsagePeriodSchema = z.object({
-  from: z.iso.datetime(),
-  upload_bytes: bytes,
-  download_bytes: bytes,
-  total_bytes: bytes,
-  batch_count: z.number().int().nonnegative(),
-}).strict();
-export const machineUsageSummarySchema = z.object({
-  machine_id: z.uuid(),
-  basis: z.literal("received_deduplicated_deltas"),
-  timezone: z.literal("UTC"),
-  observed_at: z.iso.datetime(),
-  day: receivedUsagePeriodSchema,
-  month: receivedUsagePeriodSchema,
-}).strict();
+const receivedUsagePeriodSchema = z
+  .object({
+    from: z.iso.datetime(),
+    upload_bytes: bytes,
+    download_bytes: bytes,
+    total_bytes: bytes,
+    batch_count: z.number().int().nonnegative(),
+  })
+  .strict();
+export const machineUsageSummarySchema = z
+  .object({
+    machine_id: z.uuid(),
+    basis: z.literal("received_deduplicated_deltas"),
+    timezone: z.literal("UTC"),
+    observed_at: z.iso.datetime(),
+    day: receivedUsagePeriodSchema,
+    month: receivedUsagePeriodSchema,
+  })
+  .strict();
+
+const transfer = z.object({ up: bytes, down: bytes });
+const totals = z.object({
+  day: transfer,
+  month: transfer,
+  lifetime: transfer.nullable(),
+});
+export const trafficSchema = z.object({
+  items: z.array(
+    totals.extend({
+      id: z.uuid(),
+      owner: z.boolean(),
+      reported: z.boolean(),
+      active: z.number().int(),
+      quota: z
+        .object({
+          limit: bytes,
+          used: bytes,
+          partial: z.boolean(),
+          reset_day: z.number(),
+        })
+        .nullable(),
+      rows: z.array(
+        totals.extend({
+          node: z.uuid(),
+          name: z.string(),
+          member: z.uuid(),
+          display: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+export type Traffic = z.infer<typeof trafficSchema>["items"][number];
