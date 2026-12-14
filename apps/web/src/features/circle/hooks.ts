@@ -1,3 +1,4 @@
+import { initialDetail } from "../../lib/startup";
 import { createContext, useContext, useRef } from "react";
 import {
   queryOptions,
@@ -26,6 +27,7 @@ export function circleQueryOptions<T>(
             : ""),
         schema,
         { signal },
+        cursor ? undefined : initialDetail(actor, path),
       ),
     staleTime: 0,
   });

@@ -18,12 +18,14 @@ export function useAuthState(enabled: boolean) {
   const methods = useQuery({
     enabled,
     queryKey: ["auth", "methods"],
+    refetchOnMount: false,
     queryFn: ({ signal }) =>
       api("/api/v1/auth/methods", authMethodsSchema, { signal }),
   });
   const session = useQuery({
     enabled,
     queryKey: ["auth", "session"],
+    refetchOnMount: false,
     queryFn: ({ signal }) =>
       api("/api/v1/auth/session", sessionResponseSchema, { signal }),
     refetchInterval: 60000,

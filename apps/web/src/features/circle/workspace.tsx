@@ -182,6 +182,11 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
   const [menu, setMenu] = useState(false);
   const manager = session.member.role !== "member";
   const admin = location.pathname.startsWith("/admin");
+  const layout = /\/(new|site|limits|access|account)$/.test(location.pathname) || location.search.includes("tab=settings") ? "form" :
+    /^\/(sources|machines|subscriptions)\//.test(location.pathname) ? "detail" : "list";
+  useEffect(() => {
+    try { sessionStorage.setItem("palsproxy.layout", layout); } catch {}
+  }, [layout]);
   const nav = admin && manager ? adminNav : personalNav;
   const navGroups =
     admin && manager
@@ -319,10 +324,7 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
         </header>
         <main id="main" tabIndex={-1} className="page">
           <PageBoundary key={location.pathname}>
-            <Suspense fallback={<Skeleton variant={
-              /\/(new|site|limits|access|account)$/.test(location.pathname) || location.search.includes("tab=settings") ? "form" :
-              /^\/(sources|machines|subscriptions)\//.test(location.pathname) ? "detail" : "list"
-            } />}>
+            <Suspense fallback={<Skeleton variant={layout} />}>
               <Routes>
                 <Route
                   path="/"

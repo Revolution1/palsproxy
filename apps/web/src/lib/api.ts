@@ -45,13 +45,14 @@ export async function api<T>(
   path: string,
   schema: ResponseSchema<T>,
   options: RequestInit = {},
+  initial?: Promise<Response | null>,
 ): Promise<T> {
   const signal = options.signal
     ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)])
     : AbortSignal.timeout(15000);
   let response: Response;
   try {
-    response = await fetch(path, {
+    response = (await initial) ?? await fetch(path, {
       ...options,
       signal,
       credentials: "same-origin",

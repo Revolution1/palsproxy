@@ -2,8 +2,7 @@ import {setSiteTimezone,siteDateTimeFormat} from "../lib/date-time";
 export {siteDateTimeFormat} from "../lib/date-time";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { zhCN } from "./zh-CN";
-import { en } from "./en";
+
 export const supportedLanguages = ["zh-CN", "en"] as const;
 export function normalizeLanguage(
   value: string | undefined,
@@ -21,10 +20,16 @@ const language =
   normalizeLanguage(saved ?? undefined) ??
   navigator.languages.map(normalizeLanguage).find(Boolean) ??
   "zh-CN";
-void i18n.use(initReactI18next).init({
-  resources: { "zh-CN": { translation: zhCN }, en: { translation: en } },
+export const languageReady = i18n.use(initReactI18next).use({
+  type: "backend" as const,
+  init() {},
+  async read(lang: string, _namespace: string) {
+    return lang === "en" ? (await import("./en")).en : (await import("./zh-CN")).zhCN;
+  },
+}).init({
   lng: language,
-  fallbackLng: "zh-CN",
+  fallbackLng: false,
+  load: "currentOnly",
   supportedLngs: [...supportedLanguages],
   initAsync: false,
   interpolation: { escapeValue: false },
@@ -58,7 +63,7 @@ export function errorKey(error: unknown) {
       : typeof error === "string"
         ? error
         : "";
-  return Object.prototype.hasOwnProperty.call(zhCN.errors, code)
+  return Object.prototype.hasOwnProperty.call(i18n.getResourceBundle(i18n.language, "translation")?.errors ?? {}, code)
     ? "errors." + code
     : "errors.generic";
 }

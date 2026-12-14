@@ -2,7 +2,7 @@ import type { Database } from "../database/port.ts";
 
 import type { SetupInput } from "@palsproxy/contracts";
 import { AppError } from "../services/errors.ts";
-type InstanceRow = {
+export type InstanceRow = {
   site_name: string;
   description: string; help_url: string; default_language: "zh-CN" | "en"; timezone: string;
   setup_key: string;

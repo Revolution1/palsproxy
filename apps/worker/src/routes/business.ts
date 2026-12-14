@@ -36,5 +36,7 @@ export const businessPrincipal = async (
     else await new UsageBudgetRepository(c.env.DB).admit("requests");
     c.set("usageCounted", true);
   }
+  if (c.req.method === "GET" && c.req.header("X-Workspace-Preview") === "1")
+    c.header("X-Workspace-Actor", p.id);
   return { ...p, request_id: c.get("requestId") };
 };

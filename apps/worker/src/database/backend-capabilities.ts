@@ -31,6 +31,7 @@ const identityOperations = new Set([
   "GET /api/v1/openapi.json",
   "GET /api/v1/system/status",
   "POST /api/v1/setup",
+  "GET /api/v1/auth/bootstrap",
   "GET /api/v1/auth/methods",
   "GET /api/v1/auth/session",
   "GET /api/v1/admin/members",

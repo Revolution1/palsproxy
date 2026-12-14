@@ -40,6 +40,8 @@ export type OAuthRow = {
   policy_epoch: number;
   expires_at: number;
 };
+const policySQL = "SELECT a.*,(SELECT session_days FROM access_policy WHERE id=1) AS session_days FROM auth_policy a WHERE id=1";
+const sessionSQL = "SELECT m.*,s.method,s.policy_epoch,s.credential_version,s.created_at,s.expires_at,p.version AS current_version FROM sessions s JOIN members m ON m.id=s.member_id LEFT JOIN password_credentials p ON p.member_id=m.id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?";
 export class AuthRepository {
   db: Database;
   readonly requestId?: string;
@@ -70,12 +72,33 @@ export class AuthRepository {
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?", id),
     ];
   }
-  async policy(env: Bindings): Promise<Policy> {
+  // One budgeted D1 batch for the initial snapshot. Keep policy reconciliation
+  // and session validation identical to subsequent authenticated requests.
+  async startupSnapshot(hash: string | null, now: number) {
+    const [schema, site, policy, owner, session] = await this.db.batch([
+      this.db.prepare("SELECT version FROM schema_meta WHERE version=1"),
+      this.db.prepare("SELECT site_name,description,help_url,default_language,timezone FROM instance_state WHERE id=1"),
+      this.db.prepare(policySQL),
+      this.db.prepare("SELECT 1 FROM members WHERE role='owner' AND status='pending_verification' LIMIT 1"),
+      ...(hash ? [this.statement(sessionSQL, hash, now)] : []),
+    ]).catch(error => {
+      if (error instanceof AppError) throw error;
+      throw new AppError("storage_unavailable", 503, "实例存储尚未准备好。");
+    });
+    if (!schema.results.length) throw new AppError("storage_unavailable",503,"实例存储尚未准备好。");
+    return {
+      site: (site.results[0] as Omit<import("./instance.ts").InstanceRow, "setup_key" | "setup_request_hash"> | undefined) ?? null,
+      policy: policy.results[0] as Policy | undefined,
+      owner: !!owner.results.length,
+      session: (session?.results[0] as SessionRow | undefined) ?? null,
+    };
+  }
+  async policy(env: Bindings, snapshot?: Policy): Promise<Policy> {
     const c = authConfig(env);
     try {
       const read = () =>
-        this.db.prepare("SELECT a.*,(SELECT session_days FROM access_policy WHERE id=1) AS session_days FROM auth_policy a WHERE id=1").first<Policy>();
-      let row = await read();
+        this.db.prepare(policySQL).first<Policy>();
+      let row = snapshot ?? await read();
       if (!row) {
         await this.statement(
           "INSERT OR IGNORE INTO auth_policy(id,revision,password_enabled,github_enabled,environment_password,environment_github) SELECT 1,?,?*password_allowed,?*github_allowed,?,? FROM access_policy WHERE id=1",
@@ -159,7 +182,7 @@ export class AuthRepository {
   }
   async session(hash: string, now: number) {
     return this.statement(
-      `SELECT m.*,s.method,s.policy_epoch,s.credential_version,s.created_at,s.expires_at,p.version AS current_version FROM sessions s JOIN members m ON m.id=s.member_id LEFT JOIN password_credentials p ON p.member_id=m.id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?`,
+      sessionSQL,
       hash,
       now,
     ).first<SessionRow>();

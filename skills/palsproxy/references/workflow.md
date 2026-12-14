@@ -10,6 +10,8 @@ Only when setup is requested, read system/status. If already initialized, report
 
 ## Implemented: authentication
 
+For browser startup, GET /api/v1/auth/bootstrap returns site status, methods and the current session in one private, non-cacheable response. Before setup, methods and session are null. Never log or persist this response.
+
 Read auth/methods before choosing a login method. Password login must be explicitly enabled by the deployer. It does not enable signup. Use only user-authorized credentials and a private cookie jar, send the configured Origin and JSON on writes, and verify auth/session after success. Never print passwords, cookies or provider tokens. Do not create users by modifying a deployed database.
 
 For explicit initial owner binding, use the documented bootstrap operation and deployment setup secret, or the GitHub start/callback flow. The latter also requires a verified primary email matching setup. Do not use an email match alone to claim ownership. GitHub authorization remains an interactive user step; no scraping credentials or simulating provider approval.

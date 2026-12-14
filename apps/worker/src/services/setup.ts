@@ -33,7 +33,9 @@ export async function systemStatus(
   repo: InstanceStore,
   secret?: string,
 ): Promise<SystemStatus> {
-  const state = await repo.read();
+  return describeInstance(await repo.read(), secret);
+}
+export function describeInstance(state: Omit<import("../repositories/instance.ts").InstanceRow, "setup_key" | "setup_request_hash"> | null, secret?: string): SystemStatus {
   return {
     initialized: !!state,
     site_name: state?.site_name ?? null,
