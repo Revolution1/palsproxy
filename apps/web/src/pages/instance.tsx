@@ -1,7 +1,8 @@
 import { Brand } from "../components/brand";
 import { useTranslation } from "react-i18next";
 import { Button } from "../components/ui/button";
-import { Skeleton } from "../components/ui/common";
+import { Startup } from "../components/startup";
+import { useAuthState } from "../features/auth/hooks";
 import { LanguageSwitch } from "../components/language-switch";
 import { SetupForm } from "../features/instance/setup-form";
 import { useInstanceStatus } from "../features/instance/hooks";
@@ -10,7 +11,9 @@ import { errorKey } from "../i18n";
 export default function InstancePage() {
   const { t } = useTranslation(),
     query = useInstanceStatus();
-  if (query.data?.initialized) return <AuthScreen />;
+  const auth = useAuthState(query.isPending || !!query.data?.initialized);
+  if (query.isPending) return <Startup />;
+  if (query.data?.initialized) return <AuthScreen {...auth} />;
   return (
     <main className="instance-page">
       <header className="instance-header">
@@ -20,9 +23,7 @@ export default function InstancePage() {
         </div>
         <LanguageSwitch />
       </header>
-      {query.isPending ? (
-        <Skeleton />
-      ) : query.isError ? (
+      {query.isError ? (
         <section className="panel">
           <h1>{t("setup.unavailable")}</h1>
           <p role="alert">{t(errorKey(query.error))}</p>
@@ -33,11 +34,6 @@ export default function InstancePage() {
             {t("common.retry")}
           </Button>
         </section>
-      ) : query.data.initialized ? (
-        <>
-          <p className="instance-site-name">{query.data.site_name}</p>
-          <AuthScreen />
-        </>
       ) : query.data.setup_available ? (
         <SetupForm />
       ) : (

@@ -36,17 +36,23 @@ export function Modal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        onCloseAutoFocus={onCloseAutoFocus ?? ((event) => {
-          // Controlled dialogs have no Radix Trigger; restore the real opener.
-          // A route change may have removed it, in which case do not steal focus.
-          if (returnFocus.current?.isConnected) {
-            event.preventDefault();
-            returnFocus.current.focus();
-          }
-        })}
+        onCloseAutoFocus={
+          onCloseAutoFocus ??
+          ((event) => {
+            // Controlled dialogs have no Radix Trigger; restore the real opener.
+            // A route change may have removed it, in which case do not steal focus.
+            if (returnFocus.current?.isConnected) {
+              event.preventDefault();
+              returnFocus.current.focus();
+            }
+          })
+        }
         onOpenAutoFocus={(event) => {
           const active = document.activeElement;
-          returnFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
+          returnFocus.current =
+            active instanceof HTMLElement && active !== document.body
+              ? active
+              : null;
           if (focusTitle) {
             event.preventDefault();
             titleRef.current?.focus();
@@ -128,13 +134,56 @@ export function Empty({
 export function Arrow() {
   return <ArrowUpRight size={17} />;
 }
-export function Skeleton() {
+export type LoadingLayout = "list" | "detail" | "form" | "compact";
+export function Skeleton({ variant = "compact" }: { variant?: LoadingLayout }) {
   const { t } = useTranslation();
   return (
-    <div className="skeleton-page" aria-label={t("common.loading")}>
-      <LibrarySkeleton className="skeleton" />
-      <LibrarySkeleton className="skeleton" />
-      <LibrarySkeleton className="skeleton" />
+    <div
+      className="space-y-4 py-3"
+      role="status"
+      aria-label={t("common.loading")}
+    >
+      {variant === "list" ? (
+        Array.from({ length: 4 }, (_, i) => (
+          <div key={i} className="flex items-center gap-5 border-b px-3 pb-4">
+            <div className="flex-1 space-y-2">
+              <LibrarySkeleton className="skeleton h-4 w-2/5 max-w-52" />
+              <LibrarySkeleton className="h-3 w-3/5 max-w-xs" />
+            </div>
+            <LibrarySkeleton className="h-6 w-16" />
+          </div>
+        ))
+      ) : variant === "form" ? (
+        <div className="max-w-xl space-y-5">
+          {[0, 1, 2].map((i) => (
+            <div className="space-y-2" key={i}>
+              <LibrarySkeleton className="skeleton h-4 w-24" />
+              <LibrarySkeleton className="h-10 w-full" />
+            </div>
+          ))}
+          <LibrarySkeleton className="h-9 w-28" />
+        </div>
+      ) : (
+        <>
+          {variant === "detail" && (
+            <>
+              <LibrarySkeleton className="h-8 w-48" />
+              <LibrarySkeleton className="h-5 w-3/4 max-w-lg" />
+            </>
+          )}
+          <div
+            className={
+              variant === "detail"
+                ? "space-y-5 rounded-xl border p-6"
+                : "space-y-3"
+            }
+          >
+            <LibrarySkeleton className="skeleton h-4 w-1/3" />
+            <LibrarySkeleton className="h-4 w-4/5" />
+            <LibrarySkeleton className="h-4 w-1/2" />
+          </div>
+        </>
+      )}
     </div>
   );
 }

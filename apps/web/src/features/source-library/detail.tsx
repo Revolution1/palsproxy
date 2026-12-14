@@ -120,7 +120,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
       <SourceEditor
         source={s}
         readReady={!query.isError && !query.isFetching}
-        readFeedback={<QueryView query={query}>{null}</QueryView>}
+        readFeedback={<QueryView query={query} layout="detail">{null}</QueryView>}
         close={() => setEditing(false)}
       />
     );
@@ -196,7 +196,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
         )
       }
     >
-      <QueryView query={query}>
+      <QueryView query={query} layout="detail">
         {s && (
           <>
             {(s.status === "archived" ||

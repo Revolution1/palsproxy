@@ -90,7 +90,7 @@ export function SubscriptionDetail({ id }: { id: string }) {
         data ? t("subscriptions." + data.status) : t("subscriptions.detailHint")
       }
     >
-      <QueryView query={query}>
+      <QueryView query={query} layout="detail">
         {data && (
           <div className="grid min-w-0 gap-5">
             {location.state?.assetApplied && (

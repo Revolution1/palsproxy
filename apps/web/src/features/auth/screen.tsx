@@ -3,17 +3,16 @@ import { LanguageSwitch } from "../../components/language-switch";
 import { readAuthFragment } from "../../lib/auth-fragment";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { useAuthState } from "./hooks";
+import type { useAuthState } from "./hooks";
 import { Login } from "./login";
 import { InvitationEntry } from "./invitation-entry";
 import { Workspace } from "../circle/workspace";
-import { Skeleton } from "../../components/ui/common";
+import { Startup } from "../../components/startup";
 import { Button } from "../../components/ui/button";
 import { ApiError } from "../../lib/api";
 import { errorKey } from "../../i18n";
-export function AuthScreen() {
-  const { t } = useTranslation(),
-    { methods, session } = useAuthState();
+export function AuthScreen({ methods, session }: ReturnType<typeof useAuthState>) {
+  const { t } = useTranslation();
   const [fragment, setFragment] = useState(() =>
     readAuthFragment(window.location.hash),
   );
@@ -60,7 +59,7 @@ export function AuthScreen() {
       </>
     );
   }
-  if (methods.isPending || session.isPending) return <Skeleton />;
+  if (methods.isPending || session.isPending) return <Startup />;
   if (methods.isError || session.isError)
     return (
       <section className="instance-page panel">

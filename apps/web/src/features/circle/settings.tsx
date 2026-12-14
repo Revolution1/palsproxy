@@ -16,7 +16,7 @@ export function SiteSettings() {
           {t("siteSettings.intro")}
         </p>
       </header>
-      <QueryView query={query}>
+      <QueryView query={query} layout="form">
         {query.data && <SiteEditor site={query.data} />}
       </QueryView>
     </section>

@@ -6,6 +6,7 @@ import { agentSlotLimit } from "../domain/agent-capacity.ts";
 import { MachineFleetRepository } from "../repositories/machine-fleet.ts";
 import {
   machineListQuerySchema,
+  type MachineDeleteImpact,
   machineInputSchema,
   machineSchema,
   machinesResponseSchema,
@@ -146,6 +147,7 @@ export class MachineService {
     const parsed = machineInputSchema.safeParse(input);
     if (!z.uuid().safeParse(id).success || !parsed.success)
       throw new AppError("invalid_input", 400, "服务器输入无效。");
+    if (this.env.DATABASE_PROVIDER === "postgres") await this.get(id);
     await machineMutationStore(this.env, this.p).rename(
       this.p,
       id,
@@ -154,9 +156,40 @@ export class MachineService {
     );
     return { ok: true as const };
   }
+  async deleteImpact(id: string) {
+    await this.get(id);
+    return machineMutationStore(this.env, this.p).deleteImpact(this.p, id);
+  }
+  async changeConnection(
+    id: string,
+    revision: number,
+    impact?: MachineDeleteImpact,
+  ) {
+    if (
+      !z.uuid().safeParse(id).success ||
+      !Number.isSafeInteger(revision) ||
+      revision < 1
+    )
+      throw new AppError("invalid_input", 400, "服务器或版本无效。");
+    if (impact && (impact.machine_revision !== revision || impact.dns_pending))
+      throw new AppError(
+        "revision_conflict",
+        409,
+        "请刷新后重新确认删除影响。",
+      );
+    await machineMutationStore(this.env, this.p).changeConnection(
+      this.p,
+      id,
+      revision,
+      nowSeconds(),
+      impact,
+    );
+    return { ok: true as const };
+  }
   async revoke(id: string, revision: number) {
     if (!z.uuid().safeParse(id).success)
       throw new AppError("invalid_input", 400, "服务器 ID 无效。");
+    if (this.env.DATABASE_PROVIDER === "postgres") await this.get(id);
     await machineMutationStore(this.env, this.p).revokeMachine(
       this.p,
       id,
@@ -168,6 +201,7 @@ export class MachineService {
   async setRecord(id: string, revision: number, input: unknown) {
     if (!z.uuid().safeParse(id).success)
       throw new AppError("invalid_input", 400, "服务器 ID 无效。");
+    if (this.env.DATABASE_PROVIDER === "postgres") await this.get(id);
     await machineMutationStore(this.env, this.p).setRecord(
       this.p,
       id,

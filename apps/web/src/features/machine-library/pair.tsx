@@ -19,9 +19,11 @@ import { Label } from "../../components/ui/label";
 
 export function PairMachine({
   machine,
+  onIssued,
   close,
 }: {
   machine: Machine;
+  onIssued: (expires: number) => void;
   close: () => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -51,8 +53,16 @@ export function PairMachine({
           body: "{}",
         },
       ),
-    onSuccess: () => {
-      void client.invalidateQueries({ queryKey: ["circle"] });
+    onSuccess: (result) => {
+      onIssued(result.expires_at);
+      void client.invalidateQueries({
+        queryKey: ["circle"],
+        predicate: ({queryKey}) => {
+          const path = String(queryKey[2]).split("?")[0];
+          return path === "/machines" || path === "/machines/"+machine.id ||
+            path === "/machines/capacity" || path === "/activity" || path === "/admin/audit";
+        },
+      });
     },
   });
   const result = mutation.data;

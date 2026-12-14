@@ -1,15 +1,16 @@
+import { preloadPage } from "./features/circle/pages";
 import "./i18n";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "./components/ui/tooltip";
-import { Skeleton } from "./components/ui/common";
+import { Startup } from "./components/startup";
 import { PageBoundary } from "./components/page-boundary";
 import "./style.css";
-const Application =
-  import.meta.env.DEV && import.meta.env.MODE !== "live"
-    ? lazy(() => import("./demo-app"))
-    : lazy(() => import("./pages/instance"));
+const demo = import.meta.env.DEV && import.meta.env.MODE !== "live";
+const Application = demo
+  ? lazy(() => import("./demo-app"))
+  : lazy(() => import("./pages/instance"));
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
 });
@@ -17,10 +18,12 @@ createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <TooltipProvider>
       <PageBoundary>
-        <Suspense fallback={<Skeleton />}>
+        <Suspense fallback={<Startup />}>
           <Application />
         </Suspense>
       </PageBoundary>
     </TooltipProvider>
   </QueryClientProvider>,
 );
+
+if (!demo) preloadPage(location.hash.slice(1).split("?")[0]);

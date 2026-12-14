@@ -66,63 +66,26 @@ import { PageBoundary } from "../../components/page-boundary";
 import { useInstanceStatus } from "../instance/hooks";
 import { UnsavedChangesProvider } from "../../components/unsaved-changes";
 import { preservesSubscriptionDraft } from "../../lib/subscription-node-view";
-const Sources = lazy(() =>
-  import("../source-library/library").then((m) => ({
-    default: m.SourceLibrary,
-  })),
-);
-const Subscriptions = lazy(() =>
-  import("../subscription-library/library").then((m) => ({
-    default: m.SubscriptionLibrary,
-  })),
-);
-const Machines = lazy(() =>
-  import("../machine-library/library").then((m) => ({
-    default: m.MachineLibrary,
-  })),
-);
-const NodeDetail = lazy(() => import("../machine-library/node-detail"));
-const Recipes = lazy(() => import("../recipe-library/library"));
-const Groups = lazy(() =>
-  import("./groups").then((m) => ({ default: m.Groups })),
-);
-const Members = lazy(() =>
-  import("./members").then((m) => ({ default: m.Members })),
-);
-const Directory = lazy(() =>
-  import("./directory").then((m) => ({ default: m.CircleDirectory })),
-);
-const Keys = lazy(() => import("./keys").then((m) => ({ default: m.ApiKeys })));
-const ActivityPage = lazy(() =>
-  import("./activity").then((m) => ({ default: m.Activity })),
-);
-const Account = lazy(() =>
-  import("../auth/account").then((m) => ({ default: m.Account })),
-);
-const Invitations = lazy(() =>
-  import("./invitations").then((m) => ({ default: m.Invitations })),
-);
-const Operations = lazy(() =>
-  import("./operations").then((m) => ({ default: m.Operations })),
-);
-const SourceGovernance = lazy(() =>
-  import("./source-governance").then((m) => ({ default: m.SourceGovernance })),
-);
-const UsageSettings = lazy(() =>
-  import("./usage-settings").then((m) => ({ default: m.UsageSettings })),
-);
-const AccessSettings = lazy(() =>
-  import("./access-settings").then((m) => ({ default: m.AccessSettings })),
-);
-const Notices = lazy(() =>
-  import("./notices").then((m) => ({ default: m.Notices })),
-);
-const AdminOverview = lazy(() =>
-  import("./admin-overview").then((m) => ({ default: m.AdminOverview })),
-);
-const Site = lazy(() =>
-  import("./settings").then((m) => ({ default: m.SiteSettings })),
-);
+import {pages,preloadPage} from "./pages";
+const Sources = lazy(pages["/sources"]);
+const Subscriptions = lazy(pages["/subscriptions"]);
+const Machines = lazy(pages["/machines"]);
+const NodeDetail = lazy(pages["/machines/nodes"]);
+const Recipes = lazy(pages["/recipes"]);
+const Groups = lazy(pages["/admin/groups"]);
+const Members = lazy(pages["/admin/users"]);
+const Directory = lazy(pages["/circle"]);
+const Keys = lazy(pages["/automation"]);
+const ActivityPage = lazy(pages["/activity"]);
+const Account = lazy(pages["/settings/account"]);
+const Invitations = lazy(pages["/invitations"]);
+const Operations = lazy(pages["/admin/operations"]);
+const SourceGovernance = lazy(pages["/admin/resources"]);
+const UsageSettings = lazy(pages["/admin/limits"]);
+const AccessSettings = lazy(pages["/admin/access"]);
+const Notices = lazy(pages["/notices"]);
+const AdminOverview = lazy(pages["/admin"]);
+const Site = lazy(pages["/admin/site"]);
 type Props = {
   session: z.infer<typeof sessionSchema>;
   passwordEnabled: boolean;
@@ -251,6 +214,8 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
               <NavLink
                 key={path}
                 to={path}
+                onMouseEnter={() => preloadPage(path)}
+                onFocus={() => preloadPage(path)}
                 end={path === "/admin"}
                 onClick={() => setMenu(false)}
               >
@@ -354,7 +319,10 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
         </header>
         <main id="main" tabIndex={-1} className="page">
           <PageBoundary key={location.pathname}>
-            <Suspense fallback={<Skeleton />}>
+            <Suspense fallback={<Skeleton variant={
+              /\/(new|site|limits|access|account)$/.test(location.pathname) || location.search.includes("tab=settings") ? "form" :
+              /^\/(sources|machines|subscriptions)\//.test(location.pathname) ? "detail" : "list"
+            } />}>
               <Routes>
                 <Route
                   path="/"

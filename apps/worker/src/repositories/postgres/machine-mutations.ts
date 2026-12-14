@@ -1,6 +1,7 @@
 import { databaseConfig } from "../../database/config.ts";
 import {
   z,
+  machineDeleteImpactSchema,
   machineInputSchema,
   machineRecordSchema,
 } from "@palsproxy/contracts";
@@ -24,6 +25,9 @@ export class PgMachineMutations implements MachineMutationStore {
       | "machine_issue_enrollment"
       | "machine_rename"
       | "machine_record"
+      | "machine_delete_impact"
+      | "machine_delete"
+      | "machine_reset_pairing"
       | "machine_revoke",
     p: Principal,
     id: string,
@@ -54,7 +58,10 @@ export class PgMachineMutations implements MachineMutationStore {
         async (tx) =>
           (
             await tx.first<{ result: unknown }>(
-              "SELECT machine_management_v1($1,$2::jsonb,$3) AS result",
+              action.startsWith("machine_delete") ||
+                action === "machine_reset_pairing"
+                ? "SELECT machine_lifecycle_v1($1,$2::jsonb,$3) AS result"
+                : "SELECT machine_management_v1($1,$2::jsonb,$3) AS result",
               [action, JSON.stringify(payload), p.request_id ?? null],
             )
           )?.result,
@@ -160,6 +167,32 @@ export class PgMachineMutations implements MachineMutationStore {
     if (!data.success)
       throw new AppError("invalid_input", 400, "服务器记录无效。");
     await this.call("machine_record", p, id, revision, { record: data.data });
+  };
+  deleteImpact: MachineMutationStore["deleteImpact"] = async (p, id) =>
+    machineDeleteImpactSchema.parse(
+      await this.call(
+        "machine_delete_impact",
+        p,
+        id,
+        1,
+        {},
+        machineDeleteImpactSchema,
+      ),
+    );
+  changeConnection: MachineMutationStore["changeConnection"] = async (
+    p,
+    id,
+    revision,
+    _now,
+    impact,
+  ) => {
+    await this.call(
+      impact ? "machine_delete" : "machine_reset_pairing",
+      p,
+      id,
+      revision,
+      { impact },
+    );
   };
   revokeMachine: MachineMutationStore["revokeMachine"] = async (
     p,

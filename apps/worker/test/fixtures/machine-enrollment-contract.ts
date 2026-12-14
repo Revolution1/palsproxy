@@ -1608,6 +1608,17 @@ export async function machineEnrollmentContract(
       }),
     { code: "enrollment_unavailable" },
   );
+  await machines.changeConnection(created.id, 14);
+  const resetMachine = await machines.get(created.id);
+  assert.equal(resetMachine.enrollment_state, "pending");
+  assert.equal(resetMachine.heartbeat, null);
+  const deleteImpact = await machines.deleteImpact(created.id);
+  await machines.changeConnection(
+    created.id,
+    deleteImpact.machine_revision,
+    deleteImpact,
+  );
+  await assert.rejects(() => machines.get(created.id), { code: "not_found" });
   const seed = async (
     label: string,
     expires = now + 600,

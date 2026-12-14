@@ -2,6 +2,19 @@ import {machineCertificateSummarySchema} from "./machine-attention.ts";
 import { z } from "zod";
 import { sourceRecordSchema } from "./sources.ts";
 export const machineRecordSchema = sourceRecordSchema;
+export const machineDeleteImpactSchema = z
+  .object({
+    machine_revision: z.number().int().positive(),
+    nodes: z.number().int().nonnegative(),
+    subscriptions: z.number().int().nonnegative(),
+    dns_nodes: z.number().int().nonnegative(),
+    dns_pending: z.boolean(),
+  })
+  .strict();
+export type MachineDeleteImpact = z.infer<typeof machineDeleteImpactSchema>;
+export const machineDeleteSchema = z
+  .object({ impact: machineDeleteImpactSchema, confirm: z.literal(true) })
+  .strict();
 export const machineRevokeSchema = z.object({}).strict();
 export const machineEnrollmentIssueSchema = z.object({}).strict();
 export const machineEnrollmentIssuedSchema = z

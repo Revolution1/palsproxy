@@ -49,6 +49,16 @@ import { useMachineClock } from "./clock";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
 
 export function MachineLibrary() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  return id ? (
+    <MachineDetail key={id} id={id} close={() => navigate("/machines")} />
+  ) : (
+    <MachineInventory />
+  );
+}
+
+function MachineInventory() {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useSearchParams();
   const cursor = search.get("cursor") ?? "";
@@ -84,19 +94,18 @@ export function MachineLibrary() {
   const [creating, setCreating] = useState(false);
  const [budgetFull,setBudgetFull]=useState(false);
   const now = useMachineClock();
-  const { id: selected } = useParams();
   const navigate = useNavigate();
   const selectMonitor = (id: string) => {
     const next = new URLSearchParams(search);
     next.set("monitor", id);
     void navigate({ search: "?" + next.toString(), hash: "#" + monitorAnchor });
   };
-  const setSelected = (id: string | null) =>
-    navigate(id ? "/machines/" + id : "/machines");
   const query = useCircleQuery(
     "/machines" + (filters.size ? "?" + filters.toString() : ""),
     machinesResponseSchema,
     cursor,
+    undefined,
+    { staleTime: 10_000 },
   );
   const noServers = !!query.data && !query.data.items.length && !filtered && !cursor;
   const number = new Intl.NumberFormat(i18n.language);
@@ -104,14 +113,6 @@ export function MachineLibrary() {
     dateStyle: "medium",
     timeStyle: "short",
   });
-  if (selected)
-    return (
-      <MachineDetail
-        key={selected}
-        id={selected}
-        close={() => setSelected(null)}
-      />
-    );
   return (
     <>
       <Heading
@@ -207,7 +208,7 @@ export function MachineLibrary() {
             </Button>
           )}
         </form>}
-        <QueryView query={query}>
+        <QueryView query={query} layout="list">
           {!query.isError &&
             (query.data?.items.length ? (
               <Table>
@@ -234,7 +235,7 @@ export function MachineLibrary() {
                         <Button
                           variant="link"
                           className="h-auto p-0 whitespace-normal text-left"
-                          onClick={() => setSelected(machine.id)}
+                          onClick={() => navigate("/machines/" + machine.id)}
                         >
                           {machine.name}
                         </Button>
@@ -371,7 +372,8 @@ export function MachineLibrary() {
       </section>
       <MachineListMonitor
         choose={selectMonitor}
-        fallbackId={query.isError ? undefined : query.data?.items[0]?.id}
+        machines={query.isError ? undefined : query.data?.items}
+        loading={query.isPending}
       />
     </>
   );

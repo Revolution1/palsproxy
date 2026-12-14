@@ -82,6 +82,8 @@ function SubscriptionList() {
     "/subscriptions?" + params,
     subscriptionsResponseSchema,
     cursor,
+    undefined,
+    { staleTime: 10_000 },
   );
   const items = query.data?.items ?? [];
   const firstSubscription = !!query.data && !items.length && !filtered && !cursor;
@@ -138,7 +140,7 @@ function SubscriptionList() {
           </Button>
         </div>
       )}
-      <QueryView query={query}>
+      <QueryView query={query} layout="list">
         {query.data?.total !== undefined && (
           <p role="status" className="subscription-list-total text-sm text-muted-foreground">
             {t("subscriptionList.total", { count: query.data.total })}

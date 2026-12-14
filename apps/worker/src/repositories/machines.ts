@@ -2,8 +2,19 @@ import {agentSlotsSQL} from "../domain/agent-capacity.ts";
 import {machineCertificateSummary} from "./machine-certificate-summary.ts";
 import { CircleRepository } from "./circle.ts";
 import type { Principal } from "../services/principal.ts";
-import { machineRecordSchema, machineInputSchema, machineSchema, type MachineInput } from "@palsproxy/contracts";
+import { machineDeleteImpactSchema, type MachineDeleteImpact, machineRecordSchema, machineInputSchema, machineSchema, type MachineInput } from "@palsproxy/contracts";
 import { AppError } from "../services/errors.ts";
+
+const deleteImpactSQL = `SELECT m.id,m.owner_id,m.revision AS machine_revision,
+ (SELECT count(*) FROM node_instances n WHERE n.machine_id=m.id AND n.archived_at IS NULL) AS nodes,
+ (SELECT count(DISTINCT sub.id) FROM subscriptions sub,json_each(sub.inputs) i
+ WHERE json_extract(i.value,'$.source_id') IN (SELECT source_id FROM machine_managed_sources WHERE machine_id=m.id)) AS subscriptions,
+ (SELECT count(*) FROM node_instances n WHERE n.machine_id=m.id AND n.archived_at IS NULL AND
+ (EXISTS(SELECT 1 FROM node_domain_bindings WHERE node_id=n.id) OR EXISTS(SELECT 1 FROM site_node_dns WHERE node_id=n.id AND state='configured'))) AS dns_nodes,
+ EXISTS(SELECT 1 FROM node_instances n WHERE n.machine_id=m.id AND n.archived_at IS NULL AND
+ (EXISTS(SELECT 1 FROM dns_operations WHERE node_id=n.id AND state NOT IN ('confirmed','cancelled'))
+ OR EXISTS(SELECT 1 FROM site_node_dns WHERE node_id=n.id AND state IN ('pending','submitting','unconfirmed','cleaning')))) AS dns_pending
+ FROM machines m WHERE m.deleted_at IS NULL`;
 
 // Member sessions and keys share the same ownership checks.
 export class MachineRepository extends CircleRepository {
@@ -16,6 +27,111 @@ export class MachineRepository extends CircleRepository {
   async machineIdentity(tokenHash: string) {
     if (!/^[a-f0-9]{64}$/.test(tokenHash)) return null;
     return this.statement("SELECT c.id AS credential_id,m.id AS machine_id,m.owner_id FROM machine_credentials c JOIN machine_runtime m ON m.id=c.machine_id JOIN members owner ON owner.id=m.owner_id WHERE c.token_hash=? AND c.revoked_at IS NULL AND m.enrollment_state='paired' AND owner.status='active'", tokenHash).first<{credential_id:string;machine_id:string;owner_id:string}>();
+  }
+  async deleteImpact(p: Principal, id: string) {
+    const result = await this.db.batch([
+      ...this.principalGuard(p),
+      this.statement(
+        `SELECT machine_revision,nodes,subscriptions,dns_nodes,dns_pending FROM (${deleteImpactSQL}) WHERE id=? AND owner_id=?`,
+        id,
+        p.id,
+      ),
+    ]);
+    const row = result.at(-1)?.results[0] as
+      Record<string, unknown> | undefined;
+    if (!row) throw new AppError("not_found", 404, "服务器不存在。");
+    return machineDeleteImpactSchema.parse({
+      ...row,
+      dns_pending: !!row.dns_pending,
+    });
+  }
+  async changeConnection(
+    p: Principal,
+    id: string,
+    revision: number,
+    now: number,
+    impact?: MachineDeleteImpact,
+  ) {
+    const guard = crypto.randomUUID(),
+      stamp = new Date(now * 1000).toISOString();
+    const active =
+      "SELECT id FROM node_instances WHERE machine_id=? AND archived_at IS NULL";
+    await this.write(
+      p,
+      impact ? "machine.deleted" : "machine.pairing_reset",
+      id,
+      [
+        impact
+          ? this.statement(
+              `INSERT INTO auth_transaction_guards(id,ok) SELECT ?,EXISTS(SELECT 1 FROM (${deleteImpactSQL}) WHERE id=? AND owner_id=? AND machine_revision=? AND nodes=? AND subscriptions=? AND dns_nodes=? AND dns_pending=0)`,
+              guard,
+              id,
+              p.id,
+              revision,
+              impact.nodes,
+              impact.subscriptions,
+              impact.dns_nodes,
+            )
+          : this.statement(
+              "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,EXISTS(SELECT 1 FROM machine_runtime WHERE id=? AND owner_id=? AND revision=? AND enrollment_state IN ('paired','revoked'))",
+              guard,
+              id,
+              p.id,
+              revision,
+            ),
+        this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
+        ...(impact
+          ? [
+              this.statement(
+                `INSERT INTO node_domain_binding_history(operation_id,node_id,owner_id,connection_id,zone_id,name,records,revision,created_at,detached_at,reason)
+          SELECT operation_id,node_id,owner_id,connection_id,zone_id,name,records,revision,created_at,?,'node_archived' FROM node_domain_bindings WHERE node_id IN (${active})`,
+                now,
+                id,
+              ),
+              this.statement(
+                `DELETE FROM node_domain_bindings WHERE node_id IN (${active})`,
+                id,
+              ),
+              this.statement(
+                "UPDATE sources SET revision=revision+1,deleted_at=? WHERE kind='managed' AND owner_id=? AND id IN (SELECT source_id FROM machine_managed_sources WHERE machine_id=?)",
+                stamp,
+                p.id,
+                id,
+              ),
+              this.statement(
+                `DELETE FROM source_managed_nodes WHERE node_id IN (${active})`,
+                id,
+              ),
+              this.statement(
+                "UPDATE node_instances SET archived_at=? WHERE machine_id=? AND archived_at IS NULL",
+                stamp,
+                id,
+              ),
+              this.statement(
+                "DELETE FROM node_listeners WHERE machine_id=?",
+                id,
+              ),
+            ]
+          : []),
+        this.statement(
+          "UPDATE machine_credentials SET revoked_at=? WHERE machine_id=? AND revoked_at IS NULL",
+          now,
+          id,
+        ),
+        this.statement(
+          "UPDATE machine_enrollments SET revoked_at=? WHERE machine_id=? AND revoked_at IS NULL",
+          now,
+          id,
+        ),
+        this.statement(
+          "UPDATE machines SET enrollment_state=?,deleted_at=?,revision=revision+1,reset_generation=COALESCE((SELECT max(generation) FROM machine_heartbeat_boots WHERE machine_id=?),0) WHERE id=?",
+          impact ? "revoked" : "pending",
+          impact ? stamp : null,
+          id,
+          id,
+        ),
+      ],
+    );
   }
   async revokeMachine(p: Principal, machineId: string, revision: number, now: number) {
 

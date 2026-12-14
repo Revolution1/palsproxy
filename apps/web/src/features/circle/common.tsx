@@ -2,7 +2,7 @@ import { HelpTip } from "../../components/help-tip";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { Button } from "../../components/ui/button";
-import { Skeleton } from "../../components/ui/common";
+import { Skeleton, type LoadingLayout } from "../../components/ui/common";
 import { ApiError } from "../../lib/api";
 import { errorKey, formatErrorCode } from "../../i18n";
 export function Feedback({
@@ -48,9 +48,11 @@ export function queryAccessDenied(query: { isError: boolean; error: unknown }): 
 }
 
 export function QueryView({
+  layout,
   query,
   children,
 }: {
+  layout?: LoadingLayout;
   query: {
     isPending: boolean;
     isError: boolean;
@@ -61,7 +63,7 @@ export function QueryView({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  if (query.isPending) return <Skeleton />;
+  if (query.isPending) return <Skeleton variant={layout} />;
   if (query.isError && (query.data === undefined || queryAccessDenied(query)))
     return (
       <div>

@@ -21,7 +21,7 @@ import { agentPresenceSchema } from "@palsproxy/contracts";
 import { nodeStateSchema, nodeProvisionUpdateSchema, nodeProvisionSchema, nodeArchiveSchema } from "@palsproxy/contracts";
 import { apiRelease } from "@palsproxy/contracts";
 import { agentUsageBatchSchema } from "@palsproxy/contracts";
-import { machineRevokeSchema } from "@palsproxy/contracts";
+import { machineDeleteSchema, machineRevokeSchema } from "@palsproxy/contracts";
 import { machineRecordSchema } from "@palsproxy/contracts";
 import { machineEnrollmentIssueSchema, machineInputSchema, machineHeartbeatSchema, machineEnrollmentInputSchema } from "@palsproxy/contracts";
 import {
@@ -66,6 +66,9 @@ const responseNames: Record<string, string> = {
   getAgentControlSnapshot: "AgentControlSnapshot",
   getAgentConfiguration: "AgentConfiguration",
   updateMachineRecord: "Ok",
+  getMachineDeleteImpact: "MachineDeleteImpact",
+  resetMachinePairing: "Ok",
+  deleteMachine: "Ok",
   revokeMachine: "Ok",
   issueMachineEnrollment: "MachineEnrollmentIssued",
   updateNode:"NodeUpdated",
@@ -138,6 +141,8 @@ const requests: Record<string, unknown> = Object.fromEntries(
     checkNodeDNS:nodeDNSCheckInputSchema,
     reportAgentUsage:agentUsageBatchSchema,
     updateMachineRecord: machineRecordSchema,
+    resetMachinePairing: machineRevokeSchema,
+    deleteMachine: machineDeleteSchema,
     revokeMachine: machineRevokeSchema,
     issueMachineEnrollment: machineEnrollmentIssueSchema,
     updateNode:nodeProvisionUpdateSchema,
@@ -300,6 +305,8 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
           "updateMachine",
           "createNode",
           "updateMachineRecord",
+          "resetMachinePairing",
+          "deleteMachine",
           "revokeMachine",
           "issueMachineEnrollment",
           "setSubscriptionStatus",
@@ -429,6 +436,8 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
           ...(["getCertificateDeployment","selectCertificateDeployment"].includes(op.id)?{description:"Certificate deployment intent only, not listener success. POST uses the current machine revision in If-Match and no body; requires the original task certificate received by its Agent. Replaying the same request returns its historical deployment without reselecting or advancing configuration. GET reports received_at, optional deployment and loading. selected/configuration_current do not prove loading; loading.state=loaded requires a fresh matching Agent presence report with original task/CSR/fingerprint, valid certificate and current running configuration. Stale observations never imply current loading or independent endpoint reachability. No certificate/key material."}:{}),
           ...(op.id==="ackAgentCertificateReceived"?{description:"Machine-only receipt after original-key and trust validation and local persistence. Exact request, CSR hash and fingerprint required. Replay preserves first receipt. Does not acknowledge listener deployment."}:{}),
           ...(["previewNodeDNSBinding","getNodeDNSPreview"].includes(op.id) ? {description:"Initial domain binding preview only; no external DNS writes and no binding activation. Both reads and writes check ownership of the machine and DNS connection. Body binds node and connection revisions. Host comes from current node configuration; client cannot supply record ownership. Each POST refreshes the latest preview (not an idempotent execution command). Five-minute expiry, changed node/grant versions or revoked access invalidate reads. Reads include consumed=true once an operation has used the preview; do not offer it as a new confirmation. An existing prepared operation can still resume against its own preview. Use confirmNodeDNS for explicit initial creation; preview alone does not execute.",}:{}),
+          ...(op.id === "resetMachinePairing" ? {description:"Invalidate credentials and return a paired or revoked server to pending. Keep nodes and usage. Read the new revision before enrollment."}:{}),
+          ...(["getMachineDeleteImpact","deleteMachine"].includes(op.id)?{description:"Owner only. Preview affected nodes, subscriptions referencing the managed source, and DNS. Confirm the exact impact with If-Match. Deletion archives nodes, removes the managed source and revokes credentials. Usage, audit history, external DNS and host files remain."}:{}),
           ...(["archiveNode","getNodeArchiveImpact"].includes(op.id)?{description:"Owner-private node archival. GET impact checks current machine ownership; it returns pending DNS presence and retained record count, not provider credentials or record contents. Archive checks ownership and requires the current machine If-Match/node revision. Pending DNS operations block archival, including after impact was read. Bound records require retain_dns_records=true and remain at the provider; the active binding is detached and immutable history retained. Archival never deletes DNS, never clears pending operation locks, and does not prove the remote process has stopped. Commit rechecks pending operations and retention acknowledgement."}:{}),
           ...(op.id==="detachNodeDNSBinding"?{description:"Detach only the selected active binding of an active owned node; no provider I/O, record deletion or node configuration change. Checks current ownership of the machine and binding connection, including receipt replay. Body operation_id pins binding identity and retain_dns_records must be true; If-Match is the binding revision, not the node or machine revision. Idempotency-Key commits the immutable manual history and encrypted receipt with active binding removal in one transaction. Pending DNS operations block detachment. Local credential revocation does not prevent detachment. Same-key retries cannot detach a later binding. Read binding state after an unknown result; original intent remains immutable.",}:{}),
           ...(op.id==="getNodeDNSBinding"?{description:"Owner-private active binding and latest detached snapshot. Checks ownership of the machine and each returned binding connection, including replacements. No provider I/O; snapshots do not prove current DNS, propagation or node health. Reads remain available after node archive or local credential revocation. Provider IDs, versions and credentials are omitted.",}:{}),

@@ -47,7 +47,7 @@ import {
 } from "./subscriptions.ts";
 import { z } from "zod";
 import { fieldIssueSchema } from "./validation.ts";
-import { machineEnrollmentIssuedSchema, machineEnrollmentResponseSchema, machineSchema, machinesResponseSchema } from "./machines.ts";
+import { machineDeleteImpactSchema, machineEnrollmentIssuedSchema, machineEnrollmentResponseSchema, machineSchema, machinesResponseSchema } from "./machines.ts";
 import { authOperations, authResponseSchemas } from "./auth.ts";
 import { circleOperations, circleResponseSchemas } from "./circle.ts";
 export const apiRelease = "0.1.0-alpha.10" as const;
@@ -113,6 +113,9 @@ export const implementedOperations = [
   {id:"getAgentControlSnapshot",method:"GET",path:"/api/v1/agent/control-snapshot",authentication:"machine"},
   {id:"getAgentConfiguration",method:"GET",path:"/api/v1/agent/configuration",authentication:"machine"},
   {id:"updateMachineRecord",method:"PUT",path:"/api/v1/machines/{id}/record",authentication:"session_or_key"},
+  {id:"getMachineDeleteImpact",method:"GET",path:"/api/v1/machines/{id}/delete-impact",authentication:"session_or_key"},
+  {id:"resetMachinePairing",method:"POST",path:"/api/v1/machines/{id}/reset-pairing",authentication:"session_or_key"},
+  {id:"deleteMachine",method:"POST",path:"/api/v1/machines/{id}/delete",authentication:"session_or_key"},
   {id:"revokeMachine",method:"POST",path:"/api/v1/machines/{id}/revoke",authentication:"session_or_key"},
   {id:"issueMachineEnrollment",method:"POST",path:"/api/v1/machines/{id}/enrollment",authentication:"session_or_key"},
   {id:"updateNode",method:"PUT",path:"/api/v1/machines/{id}/nodes/{nodeId}",authentication:"session_or_key"},
@@ -283,6 +286,7 @@ export const responseJsonSchemas = {
   AgentControlSnapshot: z.toJSONSchema(agentControlSnapshotSchema),
   AgentConfiguration: z.toJSONSchema(agentConfigurationSchema),
   MachineEnrollmentIssued: z.toJSONSchema(machineEnrollmentIssuedSchema),
+  MachineDeleteImpact: z.toJSONSchema(machineDeleteImpactSchema),
   Machine: z.toJSONSchema(machineSchema),
   Machines: z.toJSONSchema(machinesResponseSchema),
  AgentCapacity:z.toJSONSchema(agentCapacitySchema),
