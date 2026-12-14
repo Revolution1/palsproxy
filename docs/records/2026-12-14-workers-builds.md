@@ -40,3 +40,9 @@
 ## 默认分发 Agent
 
 根目录 pnpm run build 已切换为完整构建，build:agent 为同一入口的别名，build:web 用于仅构建页面。本地默认构建通过，发布目录中 amd64 和 arm64 安装包校验均通过，install.sh 通过 bash -n，未设置测试开关时 Chrome 中英文接入测试通过。尚未推送或在 Workers Builds 实测。
+
+## 上线及后续接入优化
+
+91fd26f 的生产构建成功，在线双架构包摘要和 REVISION 核对通过。Ubuntu ARM64 使用下载的 Agent、回环模拟面板和临时 systemd 用户服务完成配对、exchange 和 telemetry。未使用真实生产配对或重启主机。
+
+后续本地短命令改为 HTTPS 管道执行，移除脚本执行前的摘要检查，保留安装包摘要校验。类型检查、默认构建、中英文 Chrome 接入测试通过，复核展开的三步引导截图。使用替身验证管道输入、sudo 参数隔离、服务启用与失败后的重复安装保护。未实测新脚本的系统级安装。

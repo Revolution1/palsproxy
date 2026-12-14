@@ -74,10 +74,18 @@ export function MachineSetup({
         </div>
         <CollapsibleContent className="min-w-0 flex flex-col gap-5">
           {quick ? (
-            <p className="text-sm break-words">
-              {t(machine.enrollment_state === "pending" ? "machines.quickGuide" : "machines.quickRestart", { id: machine.id })}
-              {machine.enrollment_state === "paired" && <code className="mt-2 block break-all">{`sudo systemctl restart palsproxy-agent-${machine.id}.service && systemctl status palsproxy-agent-${machine.id}.service`}</code>}
-            </p>
+            machine.enrollment_state === "pending" ? (
+              <ol className="list-decimal space-y-3 pl-5 text-sm">
+                <li>{t("machines.quickGuide")}</li>
+                <li>{t("machines.quickRun")}</li>
+                <li>{t("machines.quickVerify")}</li>
+              </ol>
+            ) : machine.enrollment_state === "paired" ? (
+              <p className="text-sm break-words">
+                {t("machines.quickRestart")}
+                <code className="mt-2 block break-all">{`sudo systemctl restart palsproxy-agent-${machine.id}.service && systemctl status palsproxy-agent-${machine.id}.service`}</code>
+              </p>
+            ) : null
           ) : (
             <ol className="min-w-0 flex list-decimal flex-col gap-5 pl-5">
               <li>

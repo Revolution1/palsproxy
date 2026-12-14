@@ -1,6 +1,6 @@
 # 项目状态
 
-[自建服务器一键接入](self-hosting.md#linux-agent-安装包)默认包含双架构安装包和 systemd 自动启动、开机自启。已本地模拟验证，尚未实机重启验收或发布。
+[自建服务器一键接入](self-hosting.md#linux-agent-安装包)默认包含双架构安装包和 systemd 自动启动、开机自启。91fd26f 已发布并验证线上下载包。明文短命令和三步引导已本地验证，待发布。尚未验证真实主机重启。
 
 [Workers Builds](self-hosting.md#fork-与已有实例) 接入已有 D1 站点时支持按当前 Worker 继承配置。已用模拟设置和真实 Wrangler 本地预检，尚未在云端构建验证。
 

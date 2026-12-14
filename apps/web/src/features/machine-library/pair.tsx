@@ -13,6 +13,7 @@ import { api } from "../../lib/api";
 import { Feedback } from "../circle/common";
 import { Modal } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
+import { Textarea } from "../../components/ui/textarea";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 
@@ -56,6 +57,7 @@ export function PairMachine({
   });
   const result = mutation.data;
   const quick = bundledAgent && location.protocol === "https:";
+  const command = quick && result ? installCommand(location.origin, machine.id, result.token) : "";
   async function copy(kind: "command" | "token") {
     if (!result || machine.enrollment_state !== "pending") return;
     if (Date.now() >= result.expires_at * 1000) {
@@ -64,11 +66,7 @@ export function PairMachine({
       return;
     }
     try {
-      await navigator.clipboard.writeText(
-        kind === "command"
-          ? installCommand(location.origin, machine.id, result.token)
-          : result.token,
-      );
+      await navigator.clipboard.writeText(kind === "command" ? command : result.token);
       setCopied(kind);
       setCopyFailed(false);
     } catch {
@@ -120,14 +118,21 @@ export function PairMachine({
               }).format(result.expires_at * 1000),
             })}
           </p>
-          <Label htmlFor="machine-pair-token">{t("machines.token")}</Label>
-          <Input
-            id="machine-pair-token"
-            type="password"
-            readOnly
-            value={result.token}
-            autoComplete="off"
-          />
+          <Label htmlFor="machine-pair-token">
+            {t(quick ? "machines.installCommand" : "machines.token")}
+          </Label>
+          {quick ? (
+            <Textarea
+              id="machine-pair-token"
+              className="font-mono break-all bg-muted text-xs md:text-xs"
+              readOnly
+              spellCheck={false}
+              value={command}
+              onFocus={(event) => event.currentTarget.select()}
+            />
+          ) : (
+            <Input id="machine-pair-token" type="password" readOnly value={result.token} autoComplete="off" />
+          )}
           <div className="flex flex-wrap gap-2">
             {quick && (
               <Button onClick={() => copy("command")}>
