@@ -8,7 +8,8 @@ const inputSchema = z.discriminatedUnion("action", [
     .object({
       action: z.literal("reserve"),
       id: z.uuid(),
-      pool: z.enum(["ordinary", "recovery", "retention"]),
+      agentReport: z.boolean().optional(),
+      pool: z.enum(["ordinary", "recovery", "retention", "reads"]),
     })
     .strict(),
   z
@@ -56,7 +57,7 @@ export class DatabaseBudget {
       day = new Date(now).toISOString().slice(0, 10),
       sql = this.state.storage.sql;
     return this.state.storage.transactionSync(() => {
-      for (const pool of ["ordinary", "recovery", "retention"] as const)
+      for (const pool of ["ordinary", "recovery", "retention", "reads"] as const)
         sql.exec(
           "INSERT INTO budget_pools VALUES(?,?,0,0,0) ON CONFLICT(pool) DO UPDATE SET day=excluded.day,spent=0,held=0,tripped=0 WHERE budget_pools.day<>excluded.day",
           pool,
@@ -114,7 +115,10 @@ export class DatabaseBudget {
           return existing.pool === input.pool
             ? Response.json(existing)
             : new Response(null, { status: 409 });
-        const amount = config.limits[`${input.pool}_reservation_rows`];
+        const standard = config.limits[`${input.pool}_reservation_rows`];
+        const amount = input.agentReport && input.pool === "ordinary"
+          ? Math.min(standard, config.limits.agent_report_reservation_rows)
+          : standard;
         const row = sql
           .exec<{ spent: number; held: number; tripped: number }>(
             "SELECT spent,held,tripped FROM budget_pools WHERE pool=?",

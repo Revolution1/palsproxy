@@ -43,10 +43,11 @@ app.use("*", async (c, next) => {
   requireBackendOperation(c.env,c.req.method,c.req.path);
   const original = c.env;
   const pool = c.req.path.startsWith("/api/v1/admin/") || c.req.path.startsWith("/api/v1/auth/") || c.req.path.startsWith("/api/v1/setup") || c.req.path === "/api/v1/system/status" ? "recovery" : "ordinary";
+  const agentReport = c.req.method === "POST" && ["/api/v1/agent/heartbeat", "/api/v1/agent/usage"].includes(c.req.path);
   await withDatabaseBudget(original, pool, async env => {
     c.env = env;
     try { await next(); } finally { c.env = original; }
-  });
+  }, agentReport);
 });
 app.get("/api/health", (c) =>
   c.json({

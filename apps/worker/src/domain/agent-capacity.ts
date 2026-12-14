@@ -1,4 +1,4 @@
-import { databaseConfig } from "../database/config.ts";
+import { databaseConfig, poolLimits } from "../database/config.ts";
 import type { Bindings } from "../types.ts";
 import {
   agentDailyBudget,
@@ -36,9 +36,7 @@ export function agentSlotLimit(env: Bindings) {
           ]
         : []),
       Math.floor(
-        ((v.daily_write_rows * (100 - v.headroom_percent)) / 100 -
-          v.retention_write_reserve -
-          v.recovery_write_reserve) /
+        (poolLimits(v).ordinary + (config.mode === "off" ? v.reads_write_reserve : 0)) /
           v.reference_agent_daily_writes,
       ),
       Math.floor(

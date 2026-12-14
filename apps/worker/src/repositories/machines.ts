@@ -177,7 +177,7 @@ export class MachineRepository extends CircleRepository {
   async list(p: Principal, cursor = "", id?: string, filters:{q?:string;connection?:string}={}, now=Date.now()) {
 
     const result = await this.db.batch([
-      ...this.principalGuard(p),
+      this.memberReadCheck(p),
       this.statement(`SELECT id,owner_id,name,revision,enrollment_state,desired_revision,last_received_at,heartbeat,created_at,record,
         (SELECT json_object('current',COUNT(CASE WHEN archived_at IS NULL THEN 1 END),'paused',COUNT(CASE WHEN archived_at IS NULL AND paused=1 THEN 1 END),'archived',COUNT(archived_at)) FROM node_instances WHERE machine_id=machines.id) AS node_counts,
         (SELECT json_object('boot_id',json_extract(payload,'$.boot_id'),'sequence',json_extract(payload,'$.sequence'),'applied_revision',json_extract(payload,'$.applied_revision'),'sampled_at',json_extract(payload,'$.sampled_at')) FROM machine_presence_runtime WHERE machine_id=machines.id) AS summary_snapshot,
@@ -195,6 +195,7 @@ export class MachineRepository extends CircleRepository {
         FROM machine_runtime AS machines WHERE owner_id=? AND id${id ? "=" : ">"}? AND instr(lower(name),lower(?))>0
         AND (?='all' OR CASE WHEN enrollment_state<>'paired' THEN enrollment_state WHEN julianday(last_received_at) IS NULL OR julianday(last_received_at)>julianday(?) THEN 'unknown' WHEN julianday(last_received_at)<julianday(?) THEN 'stale' ELSE 'connected' END=?)  ORDER BY id LIMIT 51`, p.id, id ?? cursor,filters.q??"",filters.connection??"all",new Date(now).toISOString(),new Date(now-90000).toISOString(),filters.connection??"all",),
     ]);
+    if ((result[0].results[0] as {allowed:number})?.allowed !== 1) throw new AppError("forbidden",403,"服务器读取权限已改变。");
     return (result.at(-1)!.results as Record<string, unknown>[]).map(({summary_nodes,summary_snapshot,...row}) => {
       const machine=machineSchema.parse({...row,node_counts:JSON.parse(row.node_counts as string),record:JSON.parse(row.record as string),heartbeat:row.heartbeat===null?null:JSON.parse(row.heartbeat as string)});
       return {...machine,certificate_summary:machineCertificateSummary(machine,summary_nodes as string,summary_snapshot as string|null,now)};

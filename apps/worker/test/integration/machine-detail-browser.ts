@@ -7,7 +7,7 @@ import { digest } from "../../src/services/setup.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 test("server tasks have stable deep links, scoped events, records in settings and responsive layout", async (t) => {
   const origin = "http://127.0.0.1:18888",
-    f = await circleFixture(t, { runtime: true, origin });
+    f = await circleFixture(t, { runtime: true, origin, databaseBudget: "{}" });
   const m = { id: await sharedManagedSource(f) };
   await f.request("/machines", "alice", "POST", { name: "Other server" });
   const token = "pm_" + "e".repeat(64),
