@@ -1,5 +1,7 @@
 # Cloudflare 部署 Playbook
 
+生产构建使用根目录 `pnpm run build`，包含[双架构 Agent](../self-hosting.md#linux-agent-安装包)。发布前在 apps/web/dist/downloads/agent 下执行 `sha256sum -c SHA256SUMS`（macOS 用 `shasum -a 256 -c SHA256SUMS`）。发布后核对线上文件摘要、HTTPS 配对入口和实际心跳。仅构建页面用 `pnpm run build:web`，不会提供安装命令。
+
 用户自托管与本地按版本发布优先走[部署 Skill](../../skills/palsproxy-deploy/SKILL.md)，无需模拟 CI 环境变量。已有站点先核对[接管参数](../../skills/palsproxy-deploy/references/maintenance.md)。
 
 2026-11-13首版目标已收窄为D1或Supabase HTTPS RPC，节点健康采用Agent上报；无需外置抓取/探测/签发服务。产品默认路径已按[发布计划B1](../backend-release-plan.md)清理，云端部署与验收状态见当前记录；旧测试证据不作为部署选项。

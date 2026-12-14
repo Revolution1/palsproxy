@@ -6,7 +6,7 @@
 
 默认推荐[部署 Skill](../skills/palsproxy-deploy/SKILL.md)。把仓库地址和 Skill 路径交给能运行本地命令的 Agent，或直接在仓库中指定该文件。需要长期使用时可将整个 `skills/palsproxy-deploy` 目录复制到客户端的 Skills 目录。安装 Skill 本身不会部署站点。
 
-1. 选定可信版本，安装 Node 24 和 pnpm 11.25.0。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
+1. 用 Git 检出可信版本，安装 Node 24、pnpm 11.25.0 和[构建工具](#linux-agent-安装包)。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
 2. 按[首次安装说明](../skills/palsproxy-deploy/references/install.md)创建 D1，在仓库外保存实例配置和首次密钥。以下 DIR 为该目录的绝对路径。
 3. 新装预检用 `pnpm run deploy --instance "$DIR/instance.json" --install-secrets "$DIR/install.json"`。核对账号、域名、D1 和密钥备份后，追加 `--apply` 才会远程迁移及发布。上传首次密钥可能覆盖同名值，只用于全新实例。
 4. 升级时在目标版本重新安装依赖、构建，使用 `pnpm run deploy --instance "$DIR/instance.json"` 预检，确认后追加 `--apply`。不传密钥文件。切换发布方式时先停掉旧触发器。
@@ -36,7 +36,7 @@
 |---|---|
 | 根目录 | 仓库根目录 |
 | Node / pnpm | 由 .node-version 和 package.json 的 packageManager 指定，无需手填 |
-| 构建命令 | `pnpm build` |
+| 构建命令 | `pnpm run build`（默认包含 Agent） |
 | 部署命令 | `pnpm run deploy`，首次核对可追加 `--dry-run` |
 | 生产分支 | 默认 main，另选分支时同步设置构建变量 INSTANCE_BRANCH |
 
@@ -55,3 +55,25 @@
 - 按钮复制的仓库没有天然的 Fork 同步关系。后续可将自己的 Worker 改连 Fork，按上文核对继承的原实例配置。先停旧触发器，避免两处同时发布。
 
 参考 [Cloudflare 部署按钮](https://developers.cloudflare.com/workers/platform/deploy-buttons/) 和 [Workers Builds 配置](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)。
+
+## Linux Agent 安装包
+
+根目录 `pnpm run build` 默认从当前 Git 检出构建 Linux amd64 和 arm64 安装包、SHA256SUMS 和 install.sh，输出到 `apps/web/dist/downloads/agent/`，发布后可从站点的 `/downloads/agent/` 公开下载各文件。发布前核对[依赖告知和项目许可](dependency-notices.md)及源码交付范围。仅需手动接入时可用 `pnpm run build:web`，不分发安装包。两种方式的部署命令相同。
+
+构建机需 Git、Bash、tar、sha256sum 或 shasum，以及 [go.mod](../apps/agent/go.mod) 指定的 Go 工具链（当前 go1.27.4）。[Workers Builds 镜像](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/)提供 Go，先使用默认配置。若自动下载工具链失败，可在构建变量中指定 `GO_VERSION=1.27.4`，并检查 Go 模块下载。节点服务器无需 Go。
+
+发布后核对线上 install.sh、SHA256SUMS 及两个压缩包与本次产物一致。升级面板会更新下载文件，已运行的节点不会自动升级。
+
+在 HTTPS 面板选择「配对 Agent」→「生成配对令牌」→「复制安装命令」。仅在信任面板及其安装包时，在运行 systemd 的 Linux 主机用 Bash 执行，需 root 或 sudo，以及 useradd、runuser、curl、tar、sha256sum。命令带有十分钟有效的一次性令牌，可能进入历史记录或剪贴板，不要发给他人或贴进工单。面板版本变化导致校验失败时刷新面板，重新生成命令。不要对已有手动配对的服务器重复安装。
+
+安装器为每台服务器创建独立系统账号和 `/var/lib/palsproxy-agent-<服务器ID>` 目录，配对后立即启动 managed 服务并启用开机自启，异常退出后 5 秒重试。令牌不会保存到服务文件。关闭终端后刷新面板确认心跳。自行放置的 TLS 私钥请确保服务账号可读并设为 0600。
+
+将下方 ID 替换为面板服务器 ID。若配对成功但启动失败，检查日志后执行最后两条命令，无需再次配对。
+
+```bash
+unit='palsproxy-agent-<服务器ID>.service'
+systemctl status "$unit"
+sudo journalctl -u "$unit" -n 50
+sudo systemctl daemon-reload
+sudo systemctl enable --now "$unit"
+```

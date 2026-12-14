@@ -1,5 +1,6 @@
-import{AgentCapacityNotice}from"./capacity";
-import {siteDateTimeFormat} from "../../i18n";
+import { bundledAgent, installCommand } from "./install-command";
+import { AgentCapacityNotice } from "./capacity";
+import { siteDateTimeFormat } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import { useMachineClock } from "./clock";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -30,7 +31,7 @@ export function PairMachine({
     key: crypto.randomUUID(),
     revision: machine.revision,
   });
-  const [copied, setCopied] = useState(false),
+  const [copied, setCopied] = useState<"command" | "token" | null>(null),
     [copyFailed, setCopyFailed] = useState(false);
   const mutation = useMutation({
     gcTime: 0,
@@ -54,6 +55,27 @@ export function PairMachine({
     },
   });
   const result = mutation.data;
+  const quick = bundledAgent && location.protocol === "https:";
+  async function copy(kind: "command" | "token") {
+    if (!result || machine.enrollment_state !== "pending") return;
+    if (Date.now() >= result.expires_at * 1000) {
+      setExpired(true);
+      reset();
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(
+        kind === "command"
+          ? installCommand(location.origin, machine.id, result.token)
+          : result.token,
+      );
+      setCopied(kind);
+      setCopyFailed(false);
+    } catch {
+      setCopied(null);
+      setCopyFailed(true);
+    }
+  }
   const elapsed = !!result && now >= result.expires_at * 1000;
   const stopped = machine.enrollment_state !== "pending";
   const reset = mutation.reset;
@@ -73,7 +95,7 @@ export function PairMachine({
       onOpenChange={(open) => !open && !mutation.isPending && close()}
     >
       <AgentCapacityNotice />
-        <Feedback error={mutation.error} pending={mutation.isPending} />
+      <Feedback error={mutation.error} pending={mutation.isPending} />
       {stopped ? (
         <p role="status">
           {t(
@@ -106,37 +128,37 @@ export function PairMachine({
             value={result.token}
             autoComplete="off"
           />
-          <Button
-            variant="outline"
-            onClick={async () => {
-              if (Date.now() >= result.expires_at * 1000) {
-                setExpired(true);
-                reset();
-                return;
-              }
-              try {
-                await navigator.clipboard.writeText(result.token);
-                setCopied(true);
-                setCopyFailed(false);
-              } catch {
-                setCopyFailed(true);
-              }
-            }}
-          >
-            {t(copied ? "machines.copied" : "machines.copyToken")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {quick && (
+              <Button onClick={() => copy("command")}>
+                {t(
+                  copied === "command"
+                    ? "machines.copied"
+                    : "machines.copyInstall",
+                )}
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => copy("token")}>
+              {t(copied === "token" ? "machines.copied" : "machines.copyToken")}
+            </Button>
+          </div>
+          {quick && <p className="text-sm">{t("machines.installWarning")}</p>}
           {copyFailed && <p role="alert">{t("machines.copyFailed")}</p>}
-          <p className="text-sm">{t("machines.pairSteps")}</p>
-          <pre className="rounded-md bg-muted p-3 text-xs overflow-x-auto">
-            <code>
-              {
-                "palsproxy-agent enroll --identity-dir /var/lib/palsproxy/identity"
-              }
-            </code>
-          </pre>
-          <p className="text-sm text-muted-foreground">
-            {t("machines.localPair")}
-          </p>
+          {!quick && (
+            <>
+              <p className="text-sm">{t("machines.pairSteps")}</p>
+              <pre className="rounded-md bg-muted p-3 text-xs overflow-x-auto">
+                <code>
+                  {
+                    "palsproxy-agent enroll --identity-dir /var/lib/palsproxy/identity"
+                  }
+                </code>
+              </pre>
+              <p className="text-sm text-muted-foreground">
+                {t("machines.localPair")}
+              </p>
+            </>
+          )}
         </div>
       )}
     </Modal>

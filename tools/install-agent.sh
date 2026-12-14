@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Read a single short-lived token from stdin.
+set +x
+set -euo pipefail
+umask 077
+origin=$1
+machine=$2
+[[ $origin =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ && $machine =~ ^[a-f0-9-]{36}$ ]] || exit 2
+[[ -d /run/systemd/system ]] || { echo 'Requires Linux running systemd' >&2; exit 1; }
+if (( EUID != 0 )); then exec sudo -- bash "$0" "$@"; fi
+for tool in systemctl useradd runuser curl tar sha256sum; do command -v "$tool" >/dev/null; done
+IFS= read -r token
+[[ $token =~ ^pe_[a-f0-9]{64}$ ]] || exit 2
+case "$(uname -sm)" in
+  'Linux x86_64') arch=amd64; digest=@AMD64@ ;;
+  'Linux aarch64'|'Linux arm64') arch=arm64; digest=@ARM64@ ;;
+  *) echo 'Requires Linux x86_64 or ARM64' >&2; exit 1 ;;
+esac
+name="palsproxy-agent-$machine"
+unit="$name.service"
+root="/var/lib/$name"
+user="pp-${machine:0:24}"
+service="/etc/systemd/system/$unit"
+if [[ -e $service || -e $root/enrolled ]]; then
+  echo "Already installed. Check systemctl status $unit" >&2
+  exit 1
+fi
+install -d -m 0711 "$root"
+cd "$root"
+tmp=$(mktemp -d "$root/.install.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+file="palsproxy-agent-linux-$arch.tar.gz"
+curl --proto '=https' -fsS "$origin/downloads/agent/$file" -o "$tmp/$file"
+(cd "$tmp" && printf '%s  %s\n' "$digest" "$file" | sha256sum -c -)
+tar -xzf "$tmp/$file" -C "$tmp"
+if ! id "$user" >/dev/null 2>&1; then
+  useradd --system --user-group --home-dir "$root" --no-create-home --shell /usr/sbin/nologin "$user"
+fi
+[[ $(id -u "$user") != 0 && $(getent passwd "$user" | cut -d: -f6) == "$root" ]] || exit 1
+install -m 0755 "$tmp/palsproxy-agent" ./palsproxy-agent
+cp -R "$tmp/third-party" "$tmp/LOCAL-PATCHES.md" "$tmp/REVISION" .
+install -d -o "$user" -m 0700 identity usage certificates
+cat > "$tmp/managed.json" <<JSON
+{"machine_id":"$machine","identity_dir":"$root/identity","usage_dir":"$root/usage","certificate_dir":"$root/certificates","certificates":{"main":{"certificate":"fullchain.pem","private_key":"privkey.pem"}}}
+JSON
+install -o "$user" -m 0600 "$tmp/managed.json" managed.json
+cat > "$tmp/$unit" <<UNIT
+[Unit]
+Description=PalsProxy Agent $machine
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=$user
+WorkingDirectory=$root
+Environment=PALSPROXY_PANEL_ORIGIN=$origin
+ExecStart=$root/palsproxy-agent managed --config $root/managed.json
+Restart=on-failure
+RestartSec=5s
+UMask=0077
+NoNewPrivileges=yes
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+export PALSPROXY_PANEL_ORIGIN="$origin"
+PALSPROXY_ENROLLMENT_TOKEN="$token" runuser -u "$user" -- "$root/palsproxy-agent" enroll --identity-dir "$root/identity"
+unset token
+touch enrolled
+install -m 0644 "$tmp/$unit" "$service"
+echo "Paired. To retry startup: systemctl daemon-reload && systemctl enable --now $unit"
+systemctl daemon-reload
+systemctl enable --now "$unit"
+systemctl is-enabled --quiet "$unit"
+systemctl is-active --quiet "$unit"
+echo "Started and enabled $unit. Check logs: journalctl -u $unit"
