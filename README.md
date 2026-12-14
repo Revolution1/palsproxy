@@ -25,6 +25,10 @@
 
 按钮要求上游仓库公开且默认分支包含部署配置。新账号端到端安装和 Free 额度仍待实测。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
 
+## 接入自建服务器
+
+默认构建随面板提供 Linux x86_64 和 ARM64 安装包。打开「自建服务器」→「配对 Agent」→「生成配对令牌」→「复制安装命令」，在可信的 systemd 主机上用 Bash 执行（需要 root 或 sudo）。无需安装 Go。命令含短期令牌，请勿分享。安装后服务立即启动并开机自启，回到面板确认心跳。详见[安装和排障](docs/self-hosting.md#linux-agent-安装包)。
+
 ## 升级已有站点
 
 > 请使用 palsproxy-deploy 检查我的 PalsProxy 版本和可用更新。保留原数据库、密钥、域名、登录和脚本设置，先核对可恢复点和预检结果，再按我的授权升级并验证原订阅。
@@ -37,7 +41,7 @@
 
 ## 本地开发
 
-需要 Node.js 24+、pnpm 11.25.0；修改 Agent 时另需 Go 1.27+。
+需要 Node.js 24+、pnpm 11.25.0；默认构建还需要 Git、Bash、tar、SHA-256 工具和 [Go 工具链](apps/agent/go.mod)。
 
 ```sh
 pnpm install
@@ -55,7 +59,7 @@ pnpm check:worker
 cd apps/agent && go test ./... && go run ./cmd/palsproxy-agent version
 ```
 
-`pnpm build` 构建页面；`pnpm check:worker` 仅打包验证，不发布。
+`pnpm build` 构建面板和双架构 Agent 安装包，部署后安装包可公开下载。`pnpm run build:web` 仅构建面板，保留手动接入；`pnpm check:worker` 仅打包验证，不发布。
 
 ## 目录
 

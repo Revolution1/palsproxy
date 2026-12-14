@@ -7,7 +7,7 @@ import { circleFixture } from "../fixtures/circle.ts";
 
 
 test("server creation continues into setup and lost responses retry the same creation", async (t) => {
-  const origin = "http://127.0.0.1:18887",
+  const origin = "https://panel.example.test",
     f = await circleFixture(t, { runtime: true, origin });
   const browser = await launchBrowser();
   t.after(() => browser.close());
@@ -117,6 +117,20 @@ test("server creation continues into setup and lost responses retry the same cre
     );
     const tokenField = page.locator("#machine-pair-token");
     await tokenField.waitFor();
+    if (process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0") {
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, "clipboard", { value: {
+          writeText: async (command: string) => {
+            const field = document.querySelector<HTMLInputElement>("#machine-pair-token")!;
+            if (command.includes(location.origin + "/downloads/agent/install.sh") &&
+                command.includes(field.value) && command.includes("sha256sum -c"))
+              document.body.dataset.installCopied = "yes";
+          },
+        } });
+      });
+      await page.getByRole("button", { name: en ? "Copy install command" : "复制安装命令" }).click();
+      assert.equal(await page.locator("body").getAttribute("data-install-copied"), "yes");
+    }
     const token = await tokenField.inputValue(),
       machineToken = "pm_" + (en ? "b" : "a").repeat(64);
     assert.equal(

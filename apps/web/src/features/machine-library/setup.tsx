@@ -1,3 +1,4 @@
+import { bundledAgent } from "./install-command";
 import { ChevronDown, KeyRound, Terminal } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -24,6 +25,7 @@ export function MachineSetup({
 }) {
   const { t } = useTranslation(),
     [pairing, setPairing] = useState(false);
+  const quick = bundledAgent && location.protocol === "https:";
   const state = machineSetupState(machine, now);
   return (
     <section
@@ -37,7 +39,9 @@ export function MachineSetup({
       <p className="text-sm text-muted-foreground">
         {t(
           state === "pending"
-            ? "machineSetup.pendingHint"
+            ? quick
+              ? "machines.quickHint"
+              : "machineSetup.pendingHint"
             : state === "reported"
               ? "machineSetup.hint"
               : "machineAttention.reasons." + state,
@@ -69,77 +73,84 @@ export function MachineSetup({
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent className="min-w-0 flex flex-col gap-5">
-          <ol className="min-w-0 flex list-decimal flex-col gap-5 pl-5">
-            <li>
-              <div className="min-w-0 flex flex-col gap-2">
-                <h3>{t("machineSetup.install")}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {t("machineSetup.installHint")}
-                </p>
-                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
-                  <code>
-                    {
-                      "go build -o palsproxy-agent ./cmd/palsproxy-agent\n./palsproxy-agent version"
-                    }
-                  </code>
-                </pre>
-              </div>
-            </li>
-            <li>
-              <div className="min-w-0 flex flex-col gap-2">
-                <h3>{t("machineSetup.pair")}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {t("machineSetup.pairHint")}
-                </p>
-                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
-                  <code>
-                    {
-                      "install -d -m 0700 /var/lib/palsproxy/{identity,usage,certificates}\nexport PALSPROXY_PANEL_ORIGIN='https://your-panel.example'\nread -r -s -p 'Pairing token: ' PALSPROXY_ENROLLMENT_TOKEN; echo\nexport PALSPROXY_ENROLLMENT_TOKEN\n./palsproxy-agent enroll --identity-dir /var/lib/palsproxy/identity\nunset PALSPROXY_ENROLLMENT_TOKEN"
-                    }
-                  </code>
-                </pre>
-              </div>
-            </li>
-            <li>
-              <div className="min-w-0 flex flex-col gap-2">
-                <h3>{t("machineSetup.configure")}</h3>
-                <p className="text-sm text-muted-foreground">
-                  {t("machineSetup.configHint")}
-                </p>
-                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
-                  <code>
-                    {JSON.stringify(managedSetupConfig(machine.id), null, 2)}
-                  </code>
-                </pre>
-                <p className="text-sm text-muted-foreground">
-                  {t("machineSetup.certHint")}
-                </p>
-                <Button asChild variant="outline" className="self-start">
-                  <Link to={`/machines/${machine.id}?tab=nodes`}>
-                    {t("machineSetup.nodes")}
-                  </Link>
-                </Button>
-              </div>
-            </li>
-            <li>
-              <div className="min-w-0 flex flex-col gap-2">
-                <h3>{t("machineSetup.start")}</h3>
-                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
-                  <code>
-                    {
-                      "chmod 0600 /var/lib/palsproxy/managed.json\n./palsproxy-agent managed --config /var/lib/palsproxy/managed.json"
-                    }
-                  </code>
-                </pre>
-                <p className="text-sm text-muted-foreground">
-                  {t("machineSetup.startHint")}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {t("machineSetup.localHint")}
-                </p>
-              </div>
-            </li>
-          </ol>
+          {quick ? (
+            <p className="text-sm break-words">
+              {t(machine.enrollment_state === "pending" ? "machines.quickGuide" : "machines.quickRestart", { id: machine.id })}
+              {machine.enrollment_state === "paired" && <code className="mt-2 block break-all">{`sudo systemctl restart palsproxy-agent-${machine.id}.service && systemctl status palsproxy-agent-${machine.id}.service`}</code>}
+            </p>
+          ) : (
+            <ol className="min-w-0 flex list-decimal flex-col gap-5 pl-5">
+              <li>
+                <div className="min-w-0 flex flex-col gap-2">
+                  <h3>{t("machineSetup.install")}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {t("machineSetup.installHint")}
+                  </p>
+                  <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                    <code>
+                      {
+                        "go build -o palsproxy-agent ./cmd/palsproxy-agent\n./palsproxy-agent version"
+                      }
+                    </code>
+                  </pre>
+                </div>
+              </li>
+              <li>
+                <div className="min-w-0 flex flex-col gap-2">
+                  <h3>{t("machineSetup.pair")}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {t("machineSetup.pairHint")}
+                  </p>
+                  <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                    <code>
+                      {"install -d -m 0700 /var/lib/palsproxy/{identity,usage,certificates}\nexport PALSPROXY_PANEL_ORIGIN=\'" +
+                        location.origin +
+                        "\'\nread -r -s -p 'Pairing token: ' PALSPROXY_ENROLLMENT_TOKEN; echo\nexport PALSPROXY_ENROLLMENT_TOKEN\n./palsproxy-agent enroll --identity-dir /var/lib/palsproxy/identity\nunset PALSPROXY_ENROLLMENT_TOKEN"}
+                    </code>
+                  </pre>
+                </div>
+              </li>
+              <li>
+                <div className="min-w-0 flex flex-col gap-2">
+                  <h3>{t("machineSetup.configure")}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {t("machineSetup.configHint")}
+                  </p>
+                  <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                    <code>
+                      {JSON.stringify(managedSetupConfig(machine.id), null, 2)}
+                    </code>
+                  </pre>
+                  <p className="text-sm text-muted-foreground">
+                    {t("machineSetup.certHint")}
+                  </p>
+                  <Button asChild variant="outline" className="self-start">
+                    <Link to={`/machines/${machine.id}?tab=nodes`}>
+                      {t("machineSetup.nodes")}
+                    </Link>
+                  </Button>
+                </div>
+              </li>
+              <li>
+                <div className="min-w-0 flex flex-col gap-2">
+                  <h3>{t("machineSetup.start")}</h3>
+                  <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                    <code>
+                      {
+                        "chmod 0600 /var/lib/palsproxy/managed.json\n./palsproxy-agent managed --config /var/lib/palsproxy/managed.json"
+                      }
+                    </code>
+                  </pre>
+                  <p className="text-sm text-muted-foreground">
+                    {t("machineSetup.startHint")}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {t("machineSetup.localHint")}
+                  </p>
+                </div>
+              </li>
+            </ol>
+          )}
         </CollapsibleContent>
       </Collapsible>
     </section>

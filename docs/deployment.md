@@ -1,5 +1,7 @@
 # Cloudflare 部署准备
 
+从仓库根目录执行 `pnpm run build` 默认同时构建面板与 Linux 双架构 Agent，发布后安装包可公开下载。构建依赖、Workers Builds 配置及 systemd 接入见[自托管指南](self-hosting.md#linux-agent-安装包)。
+
 2026-11-27 正式试用入口为 https://palsproxy.revol.one。Cloudflare 已将全部流量切到 `fbc10a21-cd6e-4444-a6f3-1579d3ef8c08`，绑定 APAC 新库 `palsproxy-production-20261127`。原 Owner 继续用 GitHub 登录。[本次部署及回退基线](records/2026-11-27-production-manual-trial.md)
 
 2026-11-12 数据库部署参数与写入保护见[配置与边界](database-deployment.md)：私有SQLite预算DO、三池准入、Cron同步与可选PostgreSQL边界；当前只有D1可用。

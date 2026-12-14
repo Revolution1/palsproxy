@@ -1,5 +1,7 @@
 # 首次安装
 
+在源码根目录执行 `pnpm run build`。发布后核对 /downloads/agent/ 下的 install.sh、SHA256SUMS 和两种 Linux 压缩包。用户要接入节点时，引导其在可信 HTTPS 面板生成配对令牌，复制安装命令到目标 systemd 主机的 Bash 中执行（root 或 sudo）。不要让用户把含令牌的命令贴到对话中。服务立即启动并开机自启，回到面板确认心跳。详见所选源码 docs/self-hosting.md。
+
 先询问站点名、地址及登录偏好。默认用可用的 workers.dev 地址与 GitHub 登录。用户可明确选择 password 或 both。密码模式省去 OAuth 配置，但需在实际套餐上验证密码派生的 CPU 预算。保持个人脚本默认关闭。
 
 1. 在目标账号核对 Worker 名、域名路由和 D1 列表。workers.dev 地址须使用账号实际子域名。自定义域名须在同账号托管、无冲突。若已有同名 Worker、已用域名或非空库，先识别实例，转维护流程。不要覆盖。

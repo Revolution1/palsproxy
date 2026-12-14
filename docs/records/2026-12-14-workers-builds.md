@@ -30,3 +30,13 @@
 ## Workers Builds 继承实例配置
 
 对未指定数据库的根配置，按构建环境提供的 Worker 名或脚本标签读取 settings。测试覆盖精确匹配、拒绝冲突、无权限、空 Worker 和秘密排除。用原生产配置的非秘密字段模拟 Cloudflare 响应，不传 INSTANCE_*，前端构建和真实 Wrangler 4.161.0 dry-run 成功，个人脚本开关保留 true。当前本机 Wrangler 登录已过期，代理重试也未能刷新。未读取实时生产设置、迁移数据库或发布。首次云端构建仍需确认环境变量、权限与绑定。
+
+## 可选 Agent 安装命令
+
+本地 pnpm run build:agent 完成 Linux amd64、arm64 静态构建与 SHA-256 校验。pnpm check 通过。Chrome 对本地 Worker 的中英文服务器接入流程通过，拦截浏览器剪贴板验证命令含当前站点和签发令牌，未将令牌写到系统剪贴板。使用替身下载及 Agent 验证 Bash 安装、摘要检查、配对、managed 启动和令牌隔离。没有发布安装包，尚未真实 Linux 安装、运行或验证 Workers Builds 中的 Go 工具链。
+
+加入 systemd 后重新验证双架构打包、类型检查、中英文 Chrome 接入、Go 全套测试和 pnpm test（986 通过，3 跳过，0 失败）。macOS 临时目录模拟下载、配对和 systemctl，确认调用 enable --now、is-enabled、is-active，模拟启动失败后重复安装被拒绝，单元和配置中未出现测试令牌。未在 Linux 实机验证权限、服务启动及重启恢复。
+
+## 默认分发 Agent
+
+根目录 pnpm run build 已切换为完整构建，build:agent 为同一入口的别名，build:web 用于仅构建页面。本地默认构建通过，发布目录中 amd64 和 arm64 安装包校验均通过，install.sh 通过 bash -n，未设置测试开关时 Chrome 中英文接入测试通过。尚未推送或在 Workers Builds 实测。

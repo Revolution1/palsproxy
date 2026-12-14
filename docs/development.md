@@ -1,5 +1,7 @@
 # 开发流程
 
+完整构建需 Git、Bash 和 [Agent 构建工具](self-hosting.md#linux-agent-安装包)。仅调试前端可执行 `pnpm run build:web`，此时运行 machine-setup-browser.ts 需设置 PALSPROXY_TEST_BUNDLED_AGENT=0。
+
 2026-11-15授权规则修订：用户已确认分组分享覆盖当前及未来有效成员，不再要求新增成员逐人批准。下文相关授权快照/待确认描述仅代表旧实现或历史测试，目标以[产品规则](product-rules.md)为准；代码与测试尚待调整。
 
 前端工程化同时遵循[工程化Review标准](frontend-engineering-review-standard.md)，问题与页面改版合批。
