@@ -1475,7 +1475,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     day: "今日收到 · UTC",
     month: "本月收到 · UTC",
     empty: "此期间尚未收到用量上报。",
-    directions: "上传 {{upload}} B · 下载 {{download}} B",
+    directions: "上传 {{upload}} · 下载 {{download}}",
     asOf: "更新于 {{date}} UTC",
   },
   machineInventory: {

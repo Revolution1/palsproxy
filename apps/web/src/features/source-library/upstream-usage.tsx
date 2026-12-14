@@ -3,19 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Source } from "@palsproxy/contracts";
 import { siteDateTimeFormat } from "../../i18n";
 
-function formatBytes(bytes: number, locale: string) {
-  const units = ["B", "KiB", "MiB", "GiB", "TiB", "PiB"];
-  const index = bytes
-    ? Math.min(units.length - 1, Math.floor(Math.log2(bytes) / 10))
-    : 0;
-  return (
-    new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-      bytes / 1024 ** index,
-    ) +
-    " " +
-    units[index]
-  );
-}
+import { formatBytes } from "../../lib/format-bytes";
 
 export function UpstreamUsage({
   source,

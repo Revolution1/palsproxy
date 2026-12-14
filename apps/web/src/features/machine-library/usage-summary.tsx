@@ -1,3 +1,4 @@
+import { formatBytes } from "../../lib/format-bytes";
 import {siteDateTimeFormat} from "../../i18n";
 import { useTranslation } from "react-i18next";
 import { machineUsageSummarySchema } from "@palsproxy/contracts";
@@ -11,8 +12,7 @@ export function MachineUsageSummary({ machineId }: { machineId: string }) {
     `/machines/${machineId}/usage-summary`,
     machineUsageSummarySchema,
   );
-  const number = new Intl.NumberFormat(i18n.language),
-    date = siteDateTimeFormat(i18n.language, {
+  const date = siteDateTimeFormat(i18n.language, {
       dateStyle: "medium",
       timeStyle: "short",
       timeZone: "UTC",
@@ -51,16 +51,14 @@ export function MachineUsageSummary({ machineId }: { machineId: string }) {
                     </dt>
                     <dd className="mt-2 break-all text-2xl font-semibold tabular-nums">
                       {value.batch_count
-                        ? number.format(BigInt(value.total_bytes)) + " B"
+                        ? formatBytes(value.total_bytes, i18n.language)
                         : "—"}
                     </dd>
                     <dd className="mt-2 text-xs text-muted-foreground">
                       {value.batch_count
                         ? t("usageSummary.directions", {
-                            upload: number.format(BigInt(value.upload_bytes)),
-                            download: number.format(
-                              BigInt(value.download_bytes),
-                            ),
+                            upload: formatBytes(value.upload_bytes, i18n.language),
+                            download: formatBytes(value.download_bytes, i18n.language),
                           })
                         : t("usageSummary.empty")}
                     </dd>
