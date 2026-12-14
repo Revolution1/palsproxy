@@ -82,16 +82,11 @@ test("server creation continues into setup and lost responses retry the same cre
     const guide = region.getByRole("button", { name: en ? "View setup steps" : "查看接入步骤", exact: true });
     assert.equal(await guide.getAttribute("aria-expanded"), "false");
     await activateWithKeyboard(guide);
-    assert((await region.textContent()).includes(id));
-    await activateWithKeyboard(guide);
-    assert.equal(await guide.getAttribute("aria-expanded"), "false");
-    assert.equal(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-      true,
-      "setup must fit the viewport",
-    );
+    const bundled = process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0";
+    if (bundled) {
+      assert.equal(await region.locator("ol > li").count(), 3);
+      assert((await region.textContent()).includes("SSH"));
+    } else assert((await region.textContent()).includes(id));
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
         path: resolve(
@@ -101,6 +96,15 @@ test("server creation continues into setup and lost responses retry the same cre
         fullPage: true,
         animations: "disabled",
       });
+    await activateWithKeyboard(guide);
+    assert.equal(await guide.getAttribute("aria-expanded"), "false");
+    assert.equal(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+      true,
+      "setup must fit the viewport",
+    );
     await activateWithKeyboard(
       region.getByRole("button", {
         name: en ? "Pair Agent" : "配对 Agent",
@@ -117,13 +121,14 @@ test("server creation continues into setup and lost responses retry the same cre
     );
     const tokenField = page.locator("#machine-pair-token");
     await tokenField.waitFor();
-    if (process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0") {
+    if (bundled) {
+      assert(await tokenField.evaluate((el: Element) => el instanceof HTMLTextAreaElement && el.readOnly));
       await page.evaluate(() => {
         Object.defineProperty(navigator, "clipboard", { value: {
           writeText: async (command: string) => {
-            const field = document.querySelector<HTMLInputElement>("#machine-pair-token")!;
+            const field = document.querySelector<HTMLTextAreaElement>("#machine-pair-token")!;
             if (command.includes(location.origin + "/downloads/agent/install.sh") &&
-                command.includes(field.value) && command.includes("sha256sum -c"))
+                command === field.value && command.includes("| bash -s --") && !command.includes("mktemp"))
               document.body.dataset.installCopied = "yes";
           },
         } });
@@ -131,8 +136,10 @@ test("server creation continues into setup and lost responses retry the same cre
       await page.getByRole("button", { name: en ? "Copy install command" : "复制安装命令" }).click();
       assert.equal(await page.locator("body").getAttribute("data-install-copied"), "yes");
     }
-    const token = await tokenField.inputValue(),
-      machineToken = "pm_" + (en ? "b" : "a").repeat(64);
+    const value = await tokenField.inputValue();
+    const token = bundled ? value.match(/pe_[a-f0-9]{64}/)?.[0] : value;
+    assert(token && (!bundled || value.includes(id)));
+    const machineToken = "pm_" + (en ? "b" : "a").repeat(64);
     assert.equal(
       (
         await f.request(

@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# Read a single short-lived token from stdin.
 set +x
+set -euo pipefail
+
+install_agent() {
 set -euo pipefail
 umask 077
 origin=$1
 machine=$2
-[[ $origin =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ && $machine =~ ^[a-f0-9-]{36}$ ]] || exit 2
-[[ -d /run/systemd/system ]] || { echo 'Requires Linux running systemd' >&2; exit 1; }
-if (( EUID != 0 )); then exec sudo -- bash "$0" "$@"; fi
+token=$3
+set --
 for tool in systemctl useradd runuser curl tar sha256sum; do command -v "$tool" >/dev/null; done
-IFS= read -r token
-[[ $token =~ ^pe_[a-f0-9]{64}$ ]] || exit 2
 case "$(uname -sm)" in
   'Linux x86_64') arch=amd64; digest=@AMD64@ ;;
   'Linux aarch64'|'Linux arm64') arch=arm64; digest=@ARM64@ ;;
@@ -76,3 +75,16 @@ systemctl enable --now "$unit"
 systemctl is-enabled --quiet "$unit"
 systemctl is-active --quiet "$unit"
 echo "Started and enabled $unit. Check logs: journalctl -u $unit"
+}
+
+# Consume the full script before starting installation. Never pass the token to sudo argv.
+start_install() {
+  [[ $# == 3 && $1 =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ && $2 =~ ^[a-f0-9-]{36}$ && $3 =~ ^pe_[a-f0-9]{64}$ ]] || exit 2
+  [[ -d /run/systemd/system ]] || { echo 'Requires Linux running systemd' >&2; exit 1; }
+  if (( EUID == 0 )); then
+    install_agent "$@"
+  else
+    { declare -f install_agent; printf 'install_agent %q %q %q\n' "$@"; } | sudo -- bash -s
+  fi
+}
+start_install "$@"
