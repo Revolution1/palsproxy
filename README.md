@@ -1,4 +1,9 @@
-# PalsProxy
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/png/lockup-horizontal-white-1024.png">
+    <img alt="PalsProxy" src="assets/brand/png/lockup-horizontal-black-1024.png" width="320" height="85">
+  </picture>
+</h1>
 
 把朋友分享的代理资源、自建节点和个人订阅放在一个独立站点里。每个朋友圈使用自己的 Cloudflare 账号、数据库和密钥。控制面运行在 Workers、D1 和 Durable Objects 上。只有自建节点需要另装节点 Agent。
 
@@ -25,6 +30,10 @@
 > 请使用 palsproxy-deploy 检查我的 PalsProxy 版本和可用更新。保留原数据库、密钥、域名、登录和脚本设置，先核对可恢复点和预检结果，再按我的授权升级并验证原订阅。
 
 维护者先读[项目目标与约束](docs/project-constraints.md)、[当前状态](docs/status.md)和[操作手册](docs/playbooks/README.md)。项目许可证尚待所有者决定。
+
+## 品牌素材
+
+透明底 PNG · [双 P 黑标](assets/brand/png/mark-black-1024.png) · [双 P 白标](assets/brand/png/mark-white-1024.png) · [横版黑标](assets/brand/png/lockup-horizontal-black-2048.png) · [横版白标](assets/brand/png/lockup-horizontal-white-2048.png) · [完整素材包](assets/brand/README.md)
 
 ## 本地开发
 
