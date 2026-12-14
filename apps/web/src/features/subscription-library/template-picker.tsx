@@ -1,3 +1,4 @@
+import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -86,8 +87,8 @@ export function TemplatePicker({
           ),
         );
         if (
-          recipeDraftTemplateSchema.safeParse(
-            JSON.parse(data.bundle.payload.source),
+          data.bundle.payload.kind === "template" && recipeDraftTemplateSchema.safeParse(
+            parseTemplateSource(data.bundle.payload),
           ).success
         ) {
           setDraftOnly((ids) => [

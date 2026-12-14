@@ -1,10 +1,11 @@
+import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
 import { BookOpen, Code2, FlaskConical, History, Layers } from "lucide-react";
 import { ApplyRecipeToSubscriptions } from "./apply-all";
 import { siteDateTimeFormat } from "../../i18n";
 import { DeleteRecipe } from "./delete";
 import { RecipeSharing } from "./sharing";
 import { RecipeVersions } from "./versions";
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -15,7 +16,7 @@ import {
 import { ResourcePage } from "../../components/resource-page";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { Skeleton } from "../../components/ui/skeleton";
+import { AssetCode } from "./asset-code";
 import {
   Tabs,
   TabsList,
@@ -27,7 +28,7 @@ import { useCircleQuery } from "../circle/hooks";
 import { RecipePreview } from "./preview";
 import { RecipeParameterSummary } from "./parameter-summary";
 import { recipeListHref, recipeVersionHref } from "./links";
-const HighlightedCode = lazy(() => import("../subscriptions/highlighted-code"));
+
 
 const recipeTabs = [
   { value: "overview", Icon: BookOpen },
@@ -52,15 +53,17 @@ export function RecipeDetail() {
     recipeVersionContentSchema,
   );
   const data = queryAccessDenied(query) ? undefined : query.data;
-  const draftOnly = data?.bundle.payload.kind==="template" &&
-    recipeDraftTemplateSchema.safeParse(JSON.parse(data.bundle.payload.source)).success;
+  const template = data?.bundle.payload.kind === "template"
+    ? parseTemplateSource(data.bundle.payload)
+    : undefined;
+  const draftOnly = template !== undefined && recipeDraftTemplateSchema.safeParse(template).success;
   const latestVersion = data?.latest_version ?? data?.version;
   const requiredAliases = data
     ? data.bundle.payload.kind === "template"
       ? [
           ...new Set(
             recipeTemplateSchema
-              .safeParse(JSON.parse(data.bundle.payload.source))
+              .safeParse(template)
               .data?.groups.flatMap((group) =>
                 group.members.flatMap((member) =>
                   member.kind === "nodes" && member.source_alias
@@ -160,26 +163,11 @@ export function RecipeDetail() {
                       {t("assetLibrary.revisionDetails")}
                     </Link>
                   </Button>
+                  <DeleteRecipe id={id} name={data.name} />
                 </div>
               </TabsContent>
-              <TabsContent value="code" className="panel min-w-0 space-y-4">
-                <h2>{t("assetLibrary.tabs.code")}</h2>
-                <p className="text-sm text-muted-foreground">
-                  {data.kind === "script" ? "JavaScript" : "JSON"} ·{" "}
-                  {t("recipes.readOnly")}
-                </p>
-                <pre
-                  tabIndex={0}
-                  aria-label={t("recipes.code")}
-                  className="max-h-[60dvh] min-w-0 max-w-full overflow-auto rounded-md border border-border bg-muted/30 p-3 text-xs"
-                >
-                  <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-                    <HighlightedCode
-                      language={data.kind === "script" ? "javascript" : "json"}
-                      code={data.bundle.payload.source}
-                    />
-                  </Suspense>
-                </pre>
+              <TabsContent value="code" className="min-w-0">
+                <AssetCode payload={data.bundle.payload} />
               </TabsContent>
               <TabsContent value="versions" className="panel space-y-4">
                 <h2>{t("assetLibrary.tabs.versions")}</h2>
@@ -212,7 +200,7 @@ export function RecipeDetail() {
                   )}
                 </div>
                 <RecipeVersions id={id} current={data.version} />
-                <DeleteRecipe id={id} />
+                <DeleteRecipe id={id} name={data.name} />
               </TabsContent>
               <TabsContent
                 value="test"

@@ -147,3 +147,21 @@ test("upload receipt replay revalidates the live credential used to upload the c
     1,
   );
 });
+
+test("YAML templates retain comments and reject malformed documents before storage", async (t) => {
+  const f = await circleFixture(t);
+  const input = (source: string) => ({
+    name: "Routing",
+    bundle: { ...bundle, payload: { kind: "template", format: "yaml", source } },
+  });
+  for (const source of ["[]", "x: [", "a: 1\na: 2", "x: &x 1\ny: *x", "x: 1\n---\ny: 2"]) {
+    const r = await f.request("/recipes", "alice", "POST", input(source));
+    assert.equal(r.status, 400);
+  }
+  const source = "# Fallback\nschema_version: 1\n";
+  const created = await f.request("/recipes", "alice", "POST", input(source));
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  const saved = await f.request(`/recipes/${id}/versions/1`, "alice");
+  assert.equal((await saved.json()).bundle.payload.source, source);
+});

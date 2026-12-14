@@ -1,3 +1,4 @@
+import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
 import { recipesResponseSchema } from "@palsproxy/contracts";
 import {
   recipeCreateSchema,
@@ -12,6 +13,15 @@ import { idempotent, type PrepareReceipt } from "./idempotency.ts";
 import { AppError } from "./errors.ts";
 import type { Principal } from "./principal.ts";
 import type { Bindings } from "../types.ts";
+function validateTemplate(payload: z.infer<typeof recipeBundleSchema>["payload"]) {
+  if (payload.kind !== "template" || payload.format !== "yaml") return;
+  try {
+    parseTemplateSource(payload);
+  } catch {
+    throw new AppError("invalid_recipe_template", 400, "YAML 模板格式无效。");
+  }
+}
+
 /** Upload only. Stored is not executable, validated for a client, or applied to any subscription. */
 export class RecipeService {
   readonly env: Bindings;
@@ -29,6 +39,7 @@ export class RecipeService {
     const parsed = recipeCreateSchema.safeParse(raw);
     if (!parsed.success)
       throw new AppError("invalid_input", 400, "编排上传格式无效。");
+    validateTemplate(parsed.data.bundle.payload);
     return idempotent(
       this.env,
       this.repo,
@@ -79,6 +90,7 @@ export class RecipeService {
       revision >= Number.MAX_SAFE_INTEGER
     )
       throw new AppError("invalid_input", 400, "编排版本上传格式无效。");
+    validateTemplate(parsed.data.payload);
     return idempotent(
       this.env,
       this.repo,

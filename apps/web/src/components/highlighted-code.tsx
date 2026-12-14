@@ -15,16 +15,27 @@ export default function HighlightedCode({
   language: string;
   code: string;
 }) {
-  const selected = language.toLowerCase() === "conf" ? "conf" : language.toLowerCase().startsWith("json")
-    ? "json"
-    : language.toLowerCase() === "yaml"
-      ? "yaml"
-      : "javascript";
+  const selected =
+    language.toLowerCase() === "conf"
+      ? "conf"
+      : language.toLowerCase().startsWith("json")
+        ? "json"
+        : language.toLowerCase() === "yaml"
+          ? "yaml"
+          : "javascript";
+  let displayed = code;
+  if (selected === "json") {
+    try {
+      displayed = JSON.stringify(JSON.parse(code), null, 2);
+    } catch {
+      // Keep incomplete snippets readable as supplied.
+    }
+  }
   // highlight.js escapes source text; only its generated markup is rendered.
   return (
     <code
       dangerouslySetInnerHTML={{
-        __html: hljs.highlight(code, {
+        __html: hljs.highlight(displayed, {
           language: selected,
           ignoreIllegals: true,
         }).value,

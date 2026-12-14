@@ -36,19 +36,20 @@ test("required source aliases are explained, validated and bound in both languag
       target: "clash-meta",
       payload: {
         kind: "template",
-        format: "json",
-        source: JSON.stringify({
-          schema_version: 1,
-          groups: [
-            {
-              id: "main",
-              name: "Only daily",
-              type: "select",
-              members: [{ kind: "nodes", source_alias: "daily" }],
-            },
-          ],
-          rules: [{ type: "MATCH", policy: { kind: "group", id: "main" } }],
-        }),
+        format: "yaml",
+        source: `# Route only the daily source
+schema_version: 1
+groups:
+  - id: main
+    name: Only daily
+    type: select
+    members:
+      - kind: nodes
+        source_alias: daily
+rules:
+  - type: MATCH
+    policy: {kind: group, id: main}
+`,
       },
     },
   });
@@ -66,6 +67,10 @@ test("required source aliases are explained, validated and bound in both languag
       ? "Required source aliases: daily"
       : "需要绑定的来源别名：daily";
     await page.getByText(required, { exact: true }).waitFor();
+    await activateWithKeyboard(page.getByRole("tab", { name: en ? "Read-only code" : "只读代码", exact: true }));
+    await page.locator("pre code").filter({ hasText: "# Route only the daily source" }).waitFor();
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({ path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `template-comment-${lang}.png`), animations: "disabled" });
     await activateWithKeyboard(
       page.getByRole("tab", { name: en ? "Test" : "试运行", exact: true }),
     );

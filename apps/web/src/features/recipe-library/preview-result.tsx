@@ -71,11 +71,14 @@ export function PreviewResult({
           ))}
         </TableBody>
       </Table>
-      <p className="text-sm break-all">
-        {t("recipes.previewSettings", {
-          settings: JSON.stringify(data.settings),
-        })}
-      </p>
+      {Object.keys(data.settings).length > 0 && (
+        <div className="min-w-0 space-y-2">
+          <h4 className="text-sm font-medium">{t("recipes.previewSettings")}</h4>
+          <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
+            <code>{JSON.stringify(data.settings, null, 2)}</code>
+          </pre>
+        </div>
+      )}
     </div>
   );
 }

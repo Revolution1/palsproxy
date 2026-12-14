@@ -11,7 +11,7 @@ const files = [
   ["skills/palsproxy/references/recipes.md", "references/recipes.md"],
   ["skills/palsproxy/references/operations.md", "references/operations.md"],
   ...["subscriptions", "agent-usage", "source-library"].map(name => ["docs/" + name + ".md", "docs/" + name + ".md"]),
-  ...["recipe.js", "context.json"].map(name => ["packages/subscriptions/examples/" + name, "packages/subscriptions/examples/" + name]),
+  ...["recipe.js", "context.json", "template.yaml"].map(name => ["packages/subscriptions/examples/" + name, "packages/subscriptions/examples/" + name]),
 ];
 const stage = await mkdtemp(resolve(tmpdir(), "palsproxy-skill-export-"));
 try {

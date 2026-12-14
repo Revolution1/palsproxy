@@ -25,22 +25,21 @@ export const recipeBundleSchema = z
       z
         .object({
           kind: z.literal("template"),
-          format: z.literal("json"),
+          format: z.enum(["yaml", "json"]),
           parameterDefinitions: recipeParameterDefinitionsSchema.optional(),
-          source: source.refine((value) => {
-            try {
-              const parsed = JSON.parse(value);
-              return (
-                parsed !== null &&
-                typeof parsed === "object" &&
-                !Array.isArray(parsed)
-              );
-            } catch {
-              return false;
-            }
-          }),
+          source,
         })
-        .strict(),
+        .strict()
+        .refine(({ format, source }) => {
+          // YAML syntax is checked once by the upload service, outside the SPA bootstrap.
+          if (format === "yaml") return true;
+          try {
+            const value = JSON.parse(source);
+            return value !== null && typeof value === "object" && !Array.isArray(value);
+          } catch {
+            return false;
+          }
+        }, { path: ["source"] }),
     ]),
   })
   .strict();

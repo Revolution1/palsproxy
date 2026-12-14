@@ -47,10 +47,7 @@ export function SharedRecipeDetail() {
                 definitions={data.bundle.payload.parameterDefinitions}
               />
             </section>
-            <AssetCode
-              source={data.bundle.payload.source}
-              kind={data.bundle.payload.kind}
-            />
+            <AssetCode payload={data.bundle.payload} />
             {copying && (
               <CopyShared
                 data={copying}

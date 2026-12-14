@@ -1,3 +1,4 @@
+import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
 import {
   readLocalText,
   localContextNodes,
@@ -12,7 +13,10 @@ try {
   const args = process.argv.slice(2);
   if (args.length !== 2)
     throw new RecipeError("usage_template_check_template_json_context_json");
-  const template = JSON.parse(await readLocalText(args[0], 65536));
+  const template = parseTemplateSource({
+    source: await readLocalText(args[0], 65536),
+    format: /\.ya?ml$/i.test(args[0]) ? "yaml" : "json",
+  });
   const context = JSON.parse(await readLocalText(args[1], 262144));
   const nodes = localContextNodes(context, true);
   const result = compileTemplate(
