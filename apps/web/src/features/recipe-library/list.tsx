@@ -1,3 +1,4 @@
+import {FitPlan} from "./fit-plan";
 import { ArrowUpRight } from "lucide-react";
 import { siteDateTimeFormat } from "../../i18n";
 import { DeleteRecipe } from "./delete";
@@ -78,6 +79,7 @@ export function RecipeList() {
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-1">
+                    {item.kind==="template" && <FitPlan name={item.name} fit={item.id+":"+item.version}/>}
                     <Button asChild variant="outline" size="sm">
                       <Link
                         to={recipeVersionHref(item.id, item.version, search)}

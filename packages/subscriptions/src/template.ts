@@ -1,3 +1,4 @@
+import { matchesTemplateMember } from "./selection.ts";
 import {
   recipeTemplateSchema,
   recipeDraftTemplateSchema,
@@ -7,6 +8,7 @@ import {
 } from "@palsproxy/contracts";
 import {
   prepareRecipe,
+  regionHint,
   recipeNodeRef,
   RecipeError,
   type RecipeInputNode,
@@ -71,15 +73,10 @@ export function compileTemplate(
     };
     for (const [memberIndex, member] of group.members.entries()) {
       if (member.kind === "nodes") {
-        const nodes = input.filter(
-          (node) =>
-            (!member.source_id || node.source_id === member.source_id) &&
-            (!member.source_alias || node.source_alias === member.source_alias) &&
-            (!member.upstream_group || node.upstream_groups?.includes(member.upstream_group)) &&
-            (!member.tag || node.tags?.includes(member.tag)),
-        );
+        const nodes = input.filter(node => matchesTemplateMember(member, member.region ?
+          { ...node, region: regionHint(node).region } : node));
         // A missing explicit source binding must not silently turn into a fallback group.
-        if (!on_empty && (member.source_id || member.source_alias || member.upstream_group || member.tag) && !nodes.length)
+        if (!on_empty && (member.source_id || member.source_alias || member.upstream_group || member.tag || member.region) && !nodes.length)
           throw new RecipeError("template_input_unavailable", ["groups", groupIndex, "members", memberIndex]);
         for (const node of nodes)
           add({ kind: "node", ref: recipeNodeRef(node) });

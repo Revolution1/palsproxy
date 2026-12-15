@@ -34,12 +34,14 @@ export function SubscriptionNodes({
   onChange,
   disabled,
   preview,
+  usage,
 }: {
   inputs: OutputInputs;
   draft?: boolean;
   onChange: (inputs: OutputInputs) => void;
   disabled: boolean;
   preview?: RoutingPreview;
+  usage?: (row:PreviewNode)=>React.ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const queries = useSubscriptionSources(
@@ -289,19 +291,20 @@ export function SubscriptionNodes({
       {visible.length > 0 ? (
         <>
           <div className="hidden sm:block">
-            <Table>
+            <Table className={usage ? "table-fixed" : undefined}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("subscriptionNodes.node")}</TableHead>
-                  <TableHead>{t("subscriptionNodes.source")}</TableHead>
-                  <TableHead>{t("sources.protocol")}</TableHead>
-                  <TableHead>{t("subscriptionNodes.inclusion")}</TableHead>
+                  <TableHead className={usage ? "w-[39%]" : undefined}>{t("subscriptionNodes.node")}</TableHead>
+                  <TableHead>{t("subscriptionNodes.source")}{usage && " · " + t("sources.protocol")}</TableHead>
+                  {!usage && <TableHead>{t("sources.protocol")}</TableHead>}
+                  {!usage && <TableHead>{t("subscriptionNodes.inclusion")}</TableHead>}
+                  {usage && <TableHead>{t("composer.used")}</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {visible.map((row) => (
                   <TableRow key={row.sourceId + row.id}>
-                    <TableCell className="max-w-64 break-words">
+                    <TableCell className="max-w-64 whitespace-normal [overflow-wrap:anywhere]">
                       <div className="flex items-center gap-3">
                         {toggle(row)}
                         <strong>{row.name}</strong>
@@ -315,12 +318,13 @@ export function SubscriptionNodes({
                         </p>
                       )}
                     </TableCell>
-                    <TableCell className="max-w-48 break-words">
+                    <TableCell className="max-w-48 whitespace-normal [overflow-wrap:anywhere]">
                       {row.sourceName}
+                      {usage && <p className="text-xs text-muted-foreground">{describe(row.id, row.protocol)}</p>}
                     </TableCell>
-                    <TableCell className="whitespace-normal break-all">{describe(row.id, row.protocol)}</TableCell>
-                    <TableCell>
-                      {t("subscriptionNodes." + row.reason)}
+                    {!usage && <TableCell className="whitespace-normal break-all">{describe(row.id, row.protocol)}</TableCell>}
+                    <TableCell className={usage ? "whitespace-normal [overflow-wrap:anywhere]" : undefined}>
+                      {usage && row.reason === "included" ? usage(row) : t("subscriptionNodes." + row.reason)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -351,6 +355,7 @@ export function SubscriptionNodes({
                 <p className="text-sm text-muted-foreground">
                   {t("subscriptionNodes." + row.reason)}
                 </p>
+                {usage && row.reason === "included" && usage(row)}
               </li>
             ))}
           </ul>

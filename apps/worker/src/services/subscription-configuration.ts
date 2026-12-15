@@ -86,14 +86,15 @@ export class SubscriptionConfigurationService {
     let routing: { nodes: number; groups: number; specific_rules: number } | undefined;
     try {
       const primary = template ?? script;
-      const compiled = primary
+      const compiled = primary || saved.routing?.custom
         ? await compileStoredRecipe(
             this.env,
-            primary.bundle.payload,
+            primary?.bundle.payload,
             nodes,
             template ? script?.bundle.payload : undefined,
             (saved.template ?? saved.script)?.params,
             saved.script?.params,
+            { custom: saved.routing?.custom, target },
           )
         : undefined;
       const recipe = compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, saved.routing);

@@ -12,6 +12,8 @@
 
 ## 设计与历史记录
 
+[订阅内编排与分流方案复用（设计与首版范围）](subscription-routing-design.md) · 内置预设、同页编辑、按组或规则复用、另存个人方案及验收场景
+
 [来源库、分享与加入订阅截图对照](records/2026-12-16-source-library.md)
 
 [API 与自动化接入、密钥和桌面截图](records/2026-12-15-automation.md)

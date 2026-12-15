@@ -52,6 +52,8 @@ export class RecipeApplicationService {
       const old = current.application.kind === "template" ? template : script;
       const binding = { ...old, recipe_id: id, version };
       try {
+        if (readRouting(existing)?.custom)
+          throw new AppError("invalid_recipe_template", 409, "请在订阅中检查本地修改后再更新版本。");
         const validated = await this.subscriptions.validate({
           name: existing.name,
           inputs: JSON.parse(existing.inputs),

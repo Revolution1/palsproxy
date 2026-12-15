@@ -1,3 +1,4 @@
+import { siteDateTimeFormat } from "../../i18n";
 import { useNodeLabel } from "../source-library/use-node-label";
 import { UpstreamUsage } from "../source-library/upstream-usage";
 import { matchesNodeSelector } from "@palsproxy/subscriptions/selection";
@@ -14,7 +15,7 @@ export function SourceSummary({
   compact?: boolean;
   added?: boolean;
 }) {
-  const { t } = useTranslation(),
+  const { t, i18n } = useTranslation(),
     query = useCircleQuery("/sources/" + input.source_id, sourceSchema);
   const label = useNodeLabel(query.data);
   return (
@@ -67,9 +68,27 @@ export function SourceSummary({
                   ))}
               </ul>
             )}
-            {compact && query.data?.remote?.usage && (
+            {compact && query.data?.kind === "subscription_url" && (
               <div className="mt-1 text-xs text-muted-foreground">
-                <UpstreamUsage source={query.data} compact />
+                {query.data.remote?.usage ? (
+                  <UpstreamUsage source={query.data} compact />
+                ) : (
+                  <p>
+                    {t("upstreamUsage.title")} · {t("upstreamUsage.unknown")}
+                  </p>
+                )}
+                {query.data.remote?.last_success_at != null && (
+                  <p>
+                    {t("upstreamUsage.readAt", {
+                      value: siteDateTimeFormat(i18n.language, {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      }).format(
+                        new Date(query.data.remote.last_success_at * 1000),
+                      ),
+                    })}
+                  </p>
+                )}
               </div>
             )}
           </>

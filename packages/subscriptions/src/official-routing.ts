@@ -41,7 +41,7 @@ export function declaredSourcePurposes(nodes: readonly RecipeInputNode[]) {
 }
 
 // Keep these rules after explicit source destinations and before the proxy fallback.
-function directRules(target: SubscriptionTarget): RecipePlan["rules"] {
+export function directRules(target: SubscriptionTarget): RecipePlan["rules"] {
   const policy = { kind: "builtin", name: "DIRECT" } as const;
   const domains = [
     "localhost",

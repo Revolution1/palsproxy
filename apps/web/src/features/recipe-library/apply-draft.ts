@@ -15,7 +15,7 @@ export function assetApplicationDraft(
     target: saved.target,
     inputs: saved.inputs,
     template: null,
-    routing: saved.routing,
+    routing: saved.routing?.custom && binding !== previous ? { ...saved.routing, custom: undefined } : saved.routing,
     script: null,
     [asset.kind]: binding,
   };

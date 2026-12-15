@@ -1,3 +1,12 @@
+import { RoutingWorkspace, usePlanDraft } from "./routing-workspace";
+import { localChanges, type Plan } from "./local-routing";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "../../components/ui/dialog";
 import { SourceSummary } from "./source-summary";
 import { OfficialScript } from "./official-script";
 import { RoutingPreferences } from "./smart-routing";
@@ -110,12 +119,42 @@ export function SubscriptionEditor({
     schema: subscriptionInputSchema,
   });
   const { form } = state;
-  const preview = useRoutingPreview(id, form.watch());
+  const draft = form.watch();
+  const preview = useRoutingPreview(id, draft);
+  const model = usePlanDraft(draft);
+  const [undo, setUndo] = useState<Plan>();
+  const updatePlan = (plan: Plan) => {
+    setUndo(model.plan);
+    form.setValue(
+      "routing",
+      { ...draft.routing, custom: localChanges(plan, model.base) },
+      { shouldDirty: true },
+    );
+  };
+  const [replacement, setReplacement] =
+    useState<Pick<SubscriptionInput, "template" | "script" | "routing">>();
+  const applyPlan = (
+    next: Pick<SubscriptionInput, "template" | "script" | "routing">,
+  ) => {
+    form.setValue("template", next.template, { shouldDirty: true });
+    form.setValue("script", next.script, { shouldDirty: true });
+    form.setValue("routing", next.routing, { shouldDirty: true });
+    setUndo(undefined);
+    setReplacement(undefined);
+  };
+  const replacePlan = (
+    next: Pick<SubscriptionInput, "template" | "script" | "routing">,
+  ) => {
+    if (draft.routing?.custom) setReplacement(next);
+    else applyPlan(next);
+  };
   const template = form.watch("template"),
     inputs = form.watch("inputs");
-  const savedIds = new Set(saved?.inputs.map(input => input.source_id));
+  const savedIds = new Set(saved?.inputs.map((input) => input.source_id));
   const addedIds = new Set(
-    saved ? inputs.map(input => input.source_id).filter(id => !savedIds.has(id)) : [],
+    saved
+      ? inputs.map((input) => input.source_id).filter((id) => !savedIds.has(id))
+      : [],
   );
   const script = form.watch("script");
   const setInputs = (
@@ -129,6 +168,136 @@ export function SubscriptionEditor({
   const command = useSaveSubscription(id, state.revision);
   const pending = command.isPending;
   const fieldsDisabled = pending || uncertain !== null;
+  const sources = (
+    <section
+      id="subscription-inputs"
+      className={
+        model.plan
+          ? "min-w-0 space-y-4"
+          : id
+            ? "panel min-w-0 space-y-4 scroll-mt-20"
+            : "grid gap-4"
+      }
+    >
+      {id && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2>{t("shell.inputs")}</h2>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-expanded={sourcesOpen}
+            onClick={() => setSourcesOpen(!sourcesOpen)}
+          >
+            {t("detail.manage")}
+          </Button>
+        </div>
+      )}
+      {addedIds.size > 0 && (
+        <p
+          role="status"
+          className="mb-3! max-w-none! rounded-md bg-info-soft px-3 py-2 text-sm"
+        >
+          {t("libraryUX.review", { count: addedIds.size })}
+        </p>
+      )}
+      {id && sourcesOpen && (
+        <ul
+          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+          data-slot="source-usage"
+        >
+          {inputs.map((input) => (
+            <SourceSummary
+              key={input.source_id}
+              input={input}
+              added={addedIds.has(input.source_id)}
+              compact
+            />
+          ))}
+        </ul>
+      )}
+      {(!id || sourcesOpen) && (
+        <SourcePicker
+          selected={inputs.map((i) => i.source_id)}
+          disabled={fieldsDisabled}
+          onCreated={(sourceId) =>
+            setInputs((previous) =>
+              previous.length >= subscriptionSourceLimit ||
+              previous.some((input) => input.source_id === sourceId)
+                ? previous
+                : [
+                    ...previous,
+                    {
+                      source_id: sourceId,
+                      required: false,
+                      selector: { mode: "all" },
+                    },
+                  ],
+            )
+          }
+          toggle={(id) =>
+            setInputs((v) =>
+              v.some((i) => i.source_id === id)
+                ? v.filter((i) => i.source_id !== id)
+                : v.length >= subscriptionSourceLimit
+                  ? v
+                  : [
+                      ...v,
+                      {
+                        source_id: id,
+                        required: false,
+                        selector: { mode: "all" },
+                      },
+                    ],
+            )
+          }
+        />
+      )}
+      <FieldError invalid={form.formState.errors.inputs} />
+      {inputs.length > 0 && (!id || sourcesOpen) && (
+        <Collapsible open={nodesOpen} onOpenChange={setNodesOpen}>
+          <CollapsibleTrigger asChild>
+            <Button type="button" variant="outline">
+              {t("subscriptionCreate.adjustNodes")}
+              <ChevronDown
+                aria-hidden="true"
+                className={nodesOpen ? "rotate-180" : ""}
+              />
+            </Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="grid gap-3 pt-4">
+            {inputs.map((input, index) => (
+              <SelectedSource
+                inlineInventory={!!id}
+                key={input.source_id}
+                input={input}
+                disabled={fieldsDisabled}
+                onChange={(next) =>
+                  setInputs((v) =>
+                    v.map((entry, i) => (i === index ? next : entry)),
+                  )
+                }
+                remove={() =>
+                  setInputs((v) =>
+                    v.filter((i) => i.source_id !== input.source_id),
+                  )
+                }
+              />
+            ))}
+          </CollapsibleContent>
+        </Collapsible>
+      )}
+      {id && !model.plan && (
+        <SubscriptionNodes
+          inputs={inputs}
+          draft={state.dirty}
+          disabled={fieldsDisabled}
+          onChange={setInputs}
+          preview={preview.data}
+        />
+      )}
+    </section>
+  );
   return (
     <div className="grid min-w-0 gap-6">
       {id && command.isUpdateSuccess && !state.dirty && (
@@ -146,11 +315,18 @@ export function SubscriptionEditor({
         onSubmit={form.handleSubmit(
           async (draft) => {
             const input = uncertain ?? draft;
-            if (state.stale || !readReady || (id && !state.dirty)) return;
+            if (
+              model.invalid ||
+              state.stale ||
+              !readReady ||
+              (id && !state.dirty)
+            )
+              return;
             await command
               .save(input)
               .then((savedId) =>
                 state.accept(input, () => {
+                  setUndo(undefined);
                   setSourcesOpen(false);
                   setNodesOpen(
                     input.inputs.some(
@@ -210,134 +386,104 @@ export function SubscriptionEditor({
           onKeep={state.keepDraft}
           disabled={fieldsDisabled || !readReady}
         />
-        <section
-          id="subscription-inputs"
-          className={id ? "panel min-w-0 space-y-4 scroll-mt-20" : "grid gap-4"}
-        >
-          {id && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2>{t("shell.inputs")}</h2>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-expanded={sourcesOpen}
-                onClick={() => setSourcesOpen(!sourcesOpen)}
-              >
-                {t("detail.manage")}
-              </Button>
-            </div>
-          )}
-          {addedIds.size > 0 && (
-            <p role="status" className="mb-3! max-w-none! rounded-md bg-info-soft px-3 py-2 text-sm">
-              {t("libraryUX.review", { count: addedIds.size })}
-            </p>
-          )}
-          {id && sourcesOpen && (
-            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-slot="source-usage">
-              {inputs.map((input) => (
-                <SourceSummary key={input.source_id} input={input} added={addedIds.has(input.source_id)} compact />
-              ))}
-            </ul>
-          )}
-          {(!id || sourcesOpen) && (
-            <SourcePicker
-              selected={inputs.map((i) => i.source_id)}
-              disabled={fieldsDisabled}
-              onCreated={(sourceId) =>
-                setInputs((previous) =>
-                  previous.length >= subscriptionSourceLimit ||
-                  previous.some((input) => input.source_id === sourceId)
-                    ? previous
-                    : [
-                        ...previous,
-                        {
-                          source_id: sourceId,
-                          required: false,
-                          selector: { mode: "all" },
-                        },
-                      ],
-                )
-              }
-              toggle={(id) =>
-                setInputs((v) =>
-                  v.some((i) => i.source_id === id)
-                    ? v.filter((i) => i.source_id !== id)
-                    : v.length >= subscriptionSourceLimit
-                      ? v
-                      : [
-                          ...v,
-                          {
-                            source_id: id,
-                            required: false,
-                            selector: { mode: "all" },
-                          },
-                        ],
-                )
-              }
-            />
-          )}
-          <FieldError invalid={form.formState.errors.inputs} />
-          {inputs.length > 0 && (!id || sourcesOpen) && (
-            <Collapsible open={nodesOpen} onOpenChange={setNodesOpen}>
-              <CollapsibleTrigger asChild>
-                <Button type="button" variant="outline">
-                  {t("subscriptionCreate.adjustNodes")}
-                  <ChevronDown
-                    aria-hidden="true"
-                    className={nodesOpen ? "rotate-180" : ""}
-                  />
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="grid gap-3 pt-4">
-                {inputs.map((input, index) => (
-                  <SelectedSource
-                    inlineInventory={!!id}
-                    key={input.source_id}
-                    input={input}
-                    disabled={fieldsDisabled}
-                    onChange={(next) =>
-                      setInputs((v) =>
-                        v.map((entry, i) => (i === index ? next : entry)),
-                      )
-                    }
-                    remove={() =>
-                      setInputs((v) =>
-                        v.filter((i) => i.source_id !== input.source_id),
-                      )
-                    }
-                  />
-                ))}
-              </CollapsibleContent>
-            </Collapsible>
-          )}
-          {id && (
-            <SubscriptionNodes
-              inputs={inputs}
-              draft={state.dirty}
-              disabled={fieldsDisabled}
-              onChange={setInputs}
-              preview={preview.data}
-            />
-          )}
-        </section>
+        {!model.plan && sources}
         <section className="panel min-w-0 space-y-4">
           <TemplatePicker
             value={template ?? script ?? null}
             selectedKind={template ? "template" : script ? "script" : undefined}
             disabled={fieldsDisabled}
+            inputs={inputs}
+            candidates={model.nodes}
+            local={!!draft.routing?.custom}
+            target={draft.target}
+            plan={model.plan}
+            invalid={model.invalid || model.loading}
+            onReset={() =>
+              replacePlan({
+                template,
+                script,
+                routing: { ...draft.routing, custom: undefined },
+              })
+            }
+            onReuse={updatePlan}
+            onPreset={(plan) =>
+              replacePlan({
+                template: null,
+                script: null,
+                routing: { ...draft.routing, custom: plan },
+              })
+            }
             onChange={(binding, kind) => {
-              form.setValue("template", kind === "template" ? binding : null, {
-                shouldDirty: true,
-              });
-              form.setValue("script", kind === "script" ? binding : null, {
-                shouldDirty: true,
-              });
+              const current = template ?? script;
+              const next = {
+                template: kind === "template" ? binding : null,
+                script: kind === "script" ? binding : null,
+              };
+              if (
+                binding &&
+                current?.recipe_id === binding.recipe_id &&
+                current.version === binding.version
+              )
+                applyPlan({ ...next, routing: draft.routing });
+              else
+                replacePlan({
+                  ...next,
+                  routing: { ...draft.routing, custom: undefined },
+                });
             }}
           />
           <FieldError invalid={form.formState.errors.template} />
           <FieldError invalid={form.formState.errors.script} />
-          {!template && !script && (
+          {draft.routing?.custom && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <strong>{t("composer.local")}</strong>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={fieldsDisabled}
+                onClick={() =>
+                  replacePlan({
+                    template,
+                    script,
+                    routing: { ...draft.routing, custom: undefined },
+                  })
+                }
+              >
+                {t(template ? "composer.reset" : "plans.restore")}
+              </Button>
+            </div>
+          )}
+          {replacement && (
+            <Dialog
+              open
+              onOpenChange={(open) => {
+                if (!open) setReplacement(undefined);
+              }}
+            >
+              <DialogContent>
+                <DialogTitle>{t("composer.resetTitle")}</DialogTitle>
+                <DialogDescription>
+                  {t("composer.replace", {
+                    groups: model.plan?.groups.length,
+                    rules: model.plan?.rules.length,
+                  })}
+                </DialogDescription>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setReplacement(undefined)}
+                  >
+                    {t("interaction.cancel")}
+                  </Button>
+                  <Button type="button" onClick={() => applyPlan(replacement)}>
+                    {t("composer.confirm")}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
+          {!template && !script && !draft.routing?.custom && (
             <>
               <OfficialScript
                 configure={
@@ -369,7 +515,7 @@ export function SubscriptionEditor({
               )}
             </>
           )}
-          {(!advancedOpen || !saved) && inputs.length > 0 && (
+          {!model.plan && (!advancedOpen || !saved) && inputs.length > 0 && (
             <ProcessingTrial
               compact
               key={JSON.stringify(form.watch())}
@@ -378,6 +524,33 @@ export function SubscriptionEditor({
             />
           )}
         </section>
+        {model.plan && (
+          <RoutingWorkspace
+            key={(template?.recipe_id ?? "custom") + "-" + template?.version}
+            input={draft}
+            model={model}
+            saved={saved}
+            plan={model.plan}
+            dirty={state.dirty}
+            disabled={fieldsDisabled}
+            onChange={updatePlan}
+            onUndo={
+              state.dirty && undo
+                ? () => {
+                    updatePlan(undo);
+                    setUndo(undefined);
+                  }
+                : undefined
+            }
+            onTarget={(value) =>
+              form.setValue("target", value, { shouldDirty: true })
+            }
+            onInputs={setInputs}
+          >
+            {sources}
+          </RoutingWorkspace>
+        )}
+        <FieldError invalid={form.formState.errors.routing} />
         <Collapsible
           id="subscription-advanced"
           className={id ? "panel min-w-0 scroll-mt-20" : "min-w-0"}
@@ -424,7 +597,12 @@ export function SubscriptionEditor({
                 {t("subscriptions.usagePrivacySummary")}
               </p>
               <CollapsibleTrigger asChild>
-                <Button type="button" variant="ghost" size="sm" className="[&[aria-expanded=true]>svg]:rotate-180">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="[&[aria-expanded=true]>svg]:rotate-180"
+                >
                   {t("subscriptions.usagePrivacyDetails")}
                   <ChevronDown aria-hidden="true" />
                 </Button>
@@ -476,7 +654,7 @@ export function SubscriptionEditor({
             )}
             <Button
               aria-describedby={"subscription-usage-privacy"}
-              disabled={pending || state.stale || !readReady}
+              disabled={pending || state.stale || !readReady || model.invalid}
             >
               {id ? <Save aria-hidden="true" /> : <Plus aria-hidden="true" />}
               {t(
