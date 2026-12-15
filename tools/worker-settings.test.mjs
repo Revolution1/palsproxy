@@ -132,6 +132,12 @@ test("button template uses only Supabase, with secrets outside tracked config", 
   assert.equal(config.vars.DATABASE_WRITE_BUDGET_MODE, "off");
   assert.equal(config.d1_databases, undefined);
   assert.equal(config.vars.SUPABASE_SECRET_KEY, undefined);
+  const { cloudflare } = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  assert.ok(cloudflare.bindings.SUPABASE_URL.description);
+  assert.ok(cloudflare.bindings.SUPABASE_SECRET_KEY.description);
+  assert.doesNotMatch(JSON.stringify(cloudflare.bindings), /\bD1\b/);
   assert.match(
     readFileSync(new URL("../.dev.vars.example", import.meta.url), "utf8"),
     /^SUPABASE_SECRET_KEY=/m,

@@ -8,6 +8,9 @@ const archive=fileURLToPath(new URL("../../web/public/downloads/palsproxy-skill.
 const read=(path:string)=>execFileSync("tar",["-xOf",archive,"palsproxy/"+path],{encoding:"utf8"});
 test("downloaded skill includes executable recipe example and discoverable SDK contracts",async t=>{
   for(const path of ["SKILL.md","references/workflow.md","references/recipes.md","docs/subscriptions.md","docs/agent-usage.md","docs/source-library.md"]) assert(read(path).trim());
+  assert.match(read("SKILL.md"), /\]\(references\/fields\.md\)/);
+  assert.match(read("references/fields.md"), /\]\(\.\.\/docs\/agent-usage\.md\)/);
+  assert.match(read("references/recipes.md"), /\]\(\.\.\/packages\/subscriptions\/examples\/recipe\.js\)/);
   const context=recipeContextSchema.parse(JSON.parse(read("packages/subscriptions/examples/context.json")));
   const code=read("packages/subscriptions/examples/recipe.js");
   const f=await circleFixture(t,{runtime:true,scriptExecution:true});

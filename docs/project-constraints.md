@@ -19,13 +19,13 @@
 | 外部服务 | 正常调用Cloudflare DNS、公开CA、GitHub OAuth及用户来源等业务API | 将第三方公共转换器、额外自托管服务或本机进程变成隐含控制面依赖 |
 | 开发与验收 | 本机工具、原生客户端、临时测试进程；专用测试机仅测试 | 把测试机、个人电脑、Quick Tunnel、私有helper升级为长期产品服务 |
 
-Cloudflare原生不等于所有逻辑塞进一个Worker，也不等于自动采用所有Cloudflare产品。先复用现有Workers/D1与已验证模块；新增存储、队列、Durable Objects或其他平台服务必须说明必要性、可用套餐、资源预算及恢复方式。代理数据面留在节点服务器，不要求Cloudflare承载节点代理流量。
+Cloudflare原生不等于所有逻辑塞进一个Worker，也不等于自动采用所有Cloudflare产品。先复用现有 Workers 和 Supabase与已验证模块；新增存储、队列、Durable Objects或其他平台服务必须说明必要性、可用套餐、资源预算及恢复方式。代理数据面留在节点服务器，不要求Cloudflare承载节点代理流量。
 
-后台执行已按[ADR0012](decisions/0012-sqlite-durable-background.md)采用Free可用SQLite DO；必要性、内部授权边界、请求/duration预算与恢复方式见该决策。D1保留业务检查点，不能把namespace当成第二套业务数据库。该选型不等于整个Free目标已验收。
+后台执行已按[ADR0012](decisions/0012-sqlite-durable-background.md)采用Free可用SQLite DO；必要性、内部授权边界、请求/duration预算与恢复方式见该决策。业务数据库保留检查点，不能把namespace当成第二套业务数据库。该选型不等于整个Free目标已验收。
 
 专用测试机现存项目测试Agent仍属于测试资源；不得改称生产服务器、迁移正式CA账户到其上长期运行或新增长期中央服务。不因本次规则调整擅停用户保留的测试节点或修改其他服务。
 
-2026-11-12用户明确允许将Supabase/Neon等托管数据库作为可选部署后端；这是存储边界的明确例外，控制面计算、编排与调度仍在Cloudflare。默认D1/Free目标不变，第三方服务的费用、网络、连接、安全、授权事务与迁移独立验收；默认完整后端仍为D1；PostgreSQL已实现并验证身份与部分治理预览切片，全部业务适配仍待完成，不能声明全站可替换。见[数据库配置与边界](database-deployment.md)。
+新部署使用 Supabase HTTPS RPC 存储业务数据，控制面计算、编排与调度仍在 Cloudflare。原生 PostgreSQL 连接用于迁移和必要测试。D1 仅见于旧部署和本地测试。见[数据库配置与边界](database-deployment.md)。
 
 ## 3. Free优先，预算必须有证据
 

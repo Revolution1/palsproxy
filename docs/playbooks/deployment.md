@@ -8,7 +8,7 @@
 
 2026-11-13首版目标已收窄为D1或Supabase HTTPS RPC，节点健康采用Agent上报；无需外置抓取/探测/签发服务。产品默认路径已按[发布计划B1](../backend-release-plan.md)清理，云端部署与验收状态见当前记录；旧测试证据不作为部署选项。
 
-2026-11-12 数据库部署参数与写入保护见[配置与边界](../database-deployment.md)：私有SQLite预算DO、三池准入、Cron同步与可选PostgreSQL边界；D1为默认完整后端，PG/RPC阶段覆盖以[数据库部署](../database-deployment.md)及最新状态为准。
+当前部署使用 [Supabase HTTPS RPC](../supabase-self-hosting.md)，D1 预算用例只覆盖旧环境。
 执行部署前先按[项目目标与约束](../project-constraints.md)核对所有必要中央依赖。测试机、个人电脑和Tunnel不能升级为长期控制面；已有外置实现通过验收也不满足此门槛。使用 Paid 不代表 Free 预算已验证或已授权额外费用。
 
 用于已明确目标环境和部署范围的构建、迁移与发布。配置字段与历史资源身份见 [部署文档](../deployment.md)，实际权限以本轮授权为准。本文件不会触发自动部署。
@@ -77,4 +77,4 @@ pnpm exec wrangler deploy --config wrangler.deploy.jsonc
 
 自动历史保留须应用0134及配套Worker/UI，不能仅部署后台代码。默认500MB/80%/60%/8天，策略由site:manage维护；部署前核对目标方案、原始历史需求与可恢复点，清理不可逆但保留原ID/哈希、当前月和最新基线。先在隔离环境核对真实size_after回收和DO时间槽，Free单库限制不得以Paid成功代替；不在生产手工绕过DELETE保护或盲目VACUUM。保护数据超预算时调整授权预算/工作负载，不擅删必要事实。详见[ADR0014](../decisions/0014-storage-watermark-retention.md)。
 
-数据库预算保护：新部署同步DATABASE_BUDGET的SQLite binding/export及DATABASE_*变量，先dry-run再按授权发布；已有私有配置不自动改写。预算从账本启用时开始，不包含当天旧版/手工写入，建议UTC新日启用或保守降低实例分配额。配置Cron同时修改trigger、映射和maintenance_slot_seconds。不得清空DO账本来绕过日额度；降低预算不重置spent/held。经验与限制见记录。
+Supabase 使用 DATABASE_WRITE_BUDGET_MODE=off，无需 DATABASE_BUDGET 绑定。已有实例曾创建的 DatabaseBudget 类须保留导出声明，删除类会影响已有数据。

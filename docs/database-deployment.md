@@ -2,6 +2,31 @@
 
 当前[一键部署和本地发布](self-hosting.md)使用 Supabase。D1 行写入准入关闭，不根据 D1 参考读写量或请求量限制配对。需要限制 Agent 数时，可在 DATABASE_LIMITS_JSON 中显式配置 agent_limit。下文 D1 配额表仅用于历史部署。
 
+## Supabase HTTPS RPC 安装配置
+
+运行配置参考 [Supabase 示例](../apps/worker/wrangler.supabase.example.jsonc)。保留 `identity-preview` 这一配置值。迁移清单以目标提交为准，实际执行请按[安装指南](supabase-self-hosting.md#3-创建数据库和-rpc)准备环境文件和同目录 CA。
+
+先准备项目专用schema与固定包装函数。以下命令默认只输出计划，只有显式--apply才写库；--env-file只放文件路径，不把密码/Token放参数。新schema可以初始化；既有无PalsProxy迁移ledger的schema会拒绝接管，不能据此清空已有库。
+
+```sh
+node apps/worker/tools/postgres-migrate.ts --schema palsproxy
+node apps/worker/tools/postgres-migrate.ts --env-file work/secrets/supabase.env --schema palsproxy --apply --supabase-identity-function palsproxy_identity_v1
+```
+
+这不是自动部署授权；测试用随机schema与唯一测试函数，正式目标须另核对环境。迁移使用独立DDL凭据/官方CA严格校验，运行Worker只需要Supabase Data API Secret。
+
+运行变量：DATABASE_PROVIDER=postgres、POSTGRES_FEATURE_SET=identity-preview、DATABASE_WRITE_BUDGET_MODE=off；POSTGRES_OPTIONS_JSON={"transport":"supabase_rpc"}。SUPABASE_URL为项目标准HTTPS地址，SUPABASE_IDENTITY_FUNCTION默认palsproxy_identity_v1；SUPABASE_SECRET_KEY（现代sb_secret_…）与SETUP_SECRET放Worker Secret，不放SPA或配置vars。
+
+RPC模式仅接受transport、connect_timeout_ms（HTTP请求超时，默认15000、1–60000）与serialization_retries（默认3、0–5）。schema绑定由部署包装函数决定；SQL执行上限当前固定8秒/事务SERIALIZABLE；RPC模式显式传schema/statement_timeout_ms/lock_timeout_ms会拒绝，避免把未生效参数伪装为可配置。原生PG仍保留原先配置字段。未知网络或提交结果不重放；只有服务器确认终止的40001/40P01才有限重试，沿用原请求体。
+
+表/内部函数保留私有schema；public只放固定包装函数，安装事务中撤销PUBLIC/anon/authenticated执行权，仅service_role可调用，SECURITY INVOKER及实例归属标记。它不接任意SQL。产品成员权限继续由同一业务服务及原子SQL条件执行，Data API Secret本身不是成员权限证明。
+
+运行时仅Supabase HTTPS RPC，原生PG只供迁移/必要测试。完整入口适配不等于Agent容量或Free预算已实测。见实施与云端证据。
+
+## 历史 D1 配置与双库实验
+
+以下仅用于追溯旧版行为。新站点不要添加 D1 或预算绑定。
+
 ## 当前目标与现存代码的区别
 
 2026-11-13用户已采纳[发布计划](backend-release-plan.md)：产品仅D1/Supabase HTTPS RPC；Workers直连/Hyperdrive退出首版选项，原生PG连接仅迁移及必要测试。逐请求预算保护待简化，清理/恢复余量保留。下文配置描述现存实现和历史验证，不代表其他路径继续受首版支持；代码/示例已同步退出旧运行路径，不应先删除实际部署Secret或数据。
@@ -89,27 +114,6 @@ DO使用WITHOUT ROWID小表，正常预占/结算逻辑各2行写入，共4行/�
 迁移在`packages/database/postgres/migrations`，请求入口不自动迁移。现有迁移校验原文摘要并拒绝接管无ledger的schema；不新增旧版本兼容或在线搬迁工具。写事务和授权由固定数据库函数原子执行；未知提交结果保留原幂等身份，不自动重放外部副作用。
 
 本次账户为Paid，完整云端CPU、整日请求与存储仍待验证，不能宣称Free达标。PG不受D1逐行写额度约束，但仍有Cloudflare请求/CPU及Supabase自身额度。
-
-## Supabase HTTPS RPC 安装配置
-
-2026-11-15：当前完整迁移至0075（成员变更保留证书选择，已通过双库契约；原隔离云端已应用0075，修复版Agent撤权复验及清理完成），206项公开操作已有明确PG入口。`identity-preview`仍是代码要求的配置值，不表示只开放身份接口；不要自行改名。示例`apps/worker/wrangler.supabase.example.jsonc`使用`src/entry-supabase.ts`，不需要nodejs_compat、Hyperdrive或外置进程。HTTP、scheduled和后台DO共用RPC/QuickJS绑定。示例现已包含ASSETS静态SPA、Custom Domain占位及与默认调度匹配的四个Cron；部署前替换账户/域名/项目占位，脚本仍默认关闭。测试机原生客户端节点生命周期已闭合，外部公网入站仍未验证，配置可供审阅和隔离安装，不宣称发布验收全部完成。
-
-先准备项目专用schema与固定包装函数。以下命令默认只输出计划，只有显式--apply才写库；--env-file只放文件路径，不把密码/Token放参数。新schema可以初始化；既有无PalsProxy迁移ledger的schema会拒绝接管，不能据此清空已有库。
-
-```sh
-node apps/worker/tools/postgres-migrate.ts --schema palsproxy
-node apps/worker/tools/postgres-migrate.ts --env-file work/secrets/supabase.env --schema palsproxy --apply --supabase-identity-function palsproxy_identity_v1
-```
-
-这不是自动部署授权；测试用随机schema与唯一测试函数，正式目标须另核对环境。迁移使用独立DDL凭据/官方CA严格校验，运行Worker只需要Supabase Data API Secret。
-
-运行变量：DATABASE_PROVIDER=postgres、POSTGRES_FEATURE_SET=identity-preview、DATABASE_WRITE_BUDGET_MODE=off；POSTGRES_OPTIONS_JSON={"transport":"supabase_rpc"}。SUPABASE_URL为项目标准HTTPS地址，SUPABASE_IDENTITY_FUNCTION默认palsproxy_identity_v1；SUPABASE_SECRET_KEY（现代sb_secret_…）与SETUP_SECRET放Worker Secret，不放SPA或配置vars。
-
-RPC模式仅接受transport、connect_timeout_ms（HTTP请求超时，默认15000、1–60000）与serialization_retries（默认3、0–5）。schema绑定由部署包装函数决定；SQL执行上限当前固定8秒/事务SERIALIZABLE；RPC模式显式传schema/statement_timeout_ms/lock_timeout_ms会拒绝，避免把未生效参数伪装为可配置。原生PG仍保留原先配置字段。未知网络或提交结果不重放；只有服务器确认终止的40001/40P01才有限重试，沿用原请求体。
-
-表/内部函数保留私有schema；public只放固定包装函数，安装事务中撤销PUBLIC/anon/authenticated执行权，仅service_role可调用，SECURITY INVOKER及实例归属标记。它不接任意SQL。产品成员权限继续由同一业务服务及原子SQL条件执行，Data API Secret本身不是成员权限证明。
-
-默认D1站点未改动；运行时仅Supabase HTTPS RPC，原生PG只供迁移/必要测试。完整入口适配不等于Agent容量或Free预算已实测。见实施与云端证据。
 
 ## 历史适配记录（不作为当前安装步骤）
 

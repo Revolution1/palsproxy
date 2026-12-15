@@ -58,7 +58,7 @@ private / circle / groups(group_ids)。默认 private；所有者自行选择分
 
 ## 早期 API 草案（下列路径未发布，以当前契约为准）
 
-已实现的 3 个策略操作见 [分发名额 API](source-distribution.md)，其路径、版本与 scopes 已进入 OpenAPI。下列早期路径不得调用。
+已实现的 3 个策略操作见 [分发名额 API](source-distribution.md)，其路径、版本与认证要求 已进入 OpenAPI。下列早期路径不得调用。
 
 - POST /api/v1/sources：kind、节点判别联合或订阅 URL、share_scope/group_ids、distribution_policy。
 - PATCH /api/v1/sources/{id}：所有者 + sources:write，If-Match；敏感字段只写。

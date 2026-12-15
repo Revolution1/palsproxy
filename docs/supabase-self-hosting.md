@@ -1,6 +1,8 @@
 # 用 Cloudflare Workers 和 Supabase 自托管 PalsProxy
 
-适用于新建独立站点。以下示例使用 `panel.example.org` 和 GitHub 登录。你需要一个域名、Cloudflare 账号、Supabase 项目、GitHub 账号和一台能运行部署命令的电脑。发布后电脑可以关机。只有托管代理节点时才需要 Linux 服务器。
+适用于新建独立站点。以下示例使用 `panel.example.org` 和 GitHub 登录。你需要 Cloudflare 账号、Supabase 项目、GitHub 账号和一台能运行部署命令的电脑。发布后电脑可以关机。只有托管代理节点时才需要 Linux 服务器。
+
+下文的本地配置示例使用自定义域名。使用[部署按钮](self-hosting.md#首次安装)或[部署 Skill](../skills/palsproxy-deploy/SKILL.md)也可以选择账号下的 workers.dev 地址。选定后，全文使用同一个站点地址，包括 OAuth 回调。
 
 已有 D1 数据的站点请先停在这里。下面的迁移命令只创建或升级 PostgreSQL 结构，**不会搬运 D1 数据**。直接切换会得到空站点。已有站点请先备份并演练数据转换。
 
@@ -99,10 +101,10 @@ pnpm exec wrangler deploy --config "$CFG" --secrets-file "$DIR/worker.json"
 node skills/palsproxy-deploy/scripts/verify.mjs https://panel.example.org github
 ```
 
-新站点应显示 `Setup required`。打开站点，在初始化页面使用 worker.json 中的 SETUP_SECRET，按提示用自己的 GitHub 账号绑定首位所有者。退出再登录，重新运行检查并创建一份订阅，确认客户端可以下载。若登录回调失败，逐字比对 GitHub 回调地址、APP_ORIGIN 和浏览器地址。若提示数据库不可用，核对项目是否运行、密钥所属项目和 RPC 安装结果。
+新站点应显示 `Setup required`。打开站点，在初始化页面使用 worker.json 中的 SETUP_SECRET，初始化邮箱填写 GitHub 已验证的主邮箱，用对应账号绑定首位所有者。退出再登录，重新运行检查并创建一份订阅，确认客户端可以下载。若登录回调失败，逐字比对 GitHub 回调地址、APP_ORIGIN 和浏览器地址。若提示数据库不可用，核对项目是否运行、密钥所属项目和 RPC 安装结果。
 
-可选的[自建服务器接入](self-hosting.md#linux-agent-安装包)需要单独配对。面板域名的 HTTPS 证书只用于面板，节点自动域名和 ACME 还需[单独配置](deployment.md)。
+可选的[自建服务器接入](self-hosting.md#linux-agent-安装包)需要单独配对。面板域名的 HTTPS 证书只用于面板，节点自动域名和 ACME 还需[单独配置](deployment.md#站点托管-dns-配置)。
 
 ## 6. 后续升级
 
-按钮安装的站点按[自动发布说明](self-hosting.md#升级与恢复)升级。使用本地发布时，备份数据库并确认可恢复，保留原目录、密钥、域名和 schema。切换到目标代码版本，重新安装依赖并构建，按第 3 步检查和执行迁移，再核对新模板与本地副本的差异。复用原 Worker，执行第 4 步预检后用 `pnpm exec wrangler deploy --config "$CFG"` 发布，保留已有 Secrets。重新验证登录与原订阅。若接入 Workers Builds，先手动完成 PostgreSQL 迁移，构建脚本只继承已接入的 Supabase Worker 设置。
+按钮安装的站点按[自动发布说明](self-hosting.md#升级与恢复)升级。使用本地发布时，备份数据库并确认可恢复，保留原目录、密钥、域名和 schema。重新打开终端后，在仓库根目录重新设置 `DIR="$HOME/.palsproxy-panel"` 和 `CFG=apps/worker/wrangler.supabase.local.jsonc`。切换到目标代码版本，重新安装依赖并构建，按第 3 步检查和执行迁移，再核对新模板与本地副本的差异。复用原 Worker，执行第 4 步预检后用 `pnpm exec wrangler deploy --config "$CFG"` 发布，保留已有 Secrets。重新验证登录与原订阅。若接入 Workers Builds，先手动完成 PostgreSQL 迁移，构建脚本只继承已接入的 Supabase Worker 设置。

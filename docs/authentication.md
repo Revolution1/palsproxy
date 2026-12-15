@@ -1,6 +1,6 @@
-# 登录与邀请：v0.1-02a
+# 登录与邀请
 
-2026-10-30：真实代码已接入。GitHub 默认开启，密码登录默认关闭；GitHub 真实账号联调仍需部署者配置 OAuth App。成员管理、分组和受限 API Key 已在 v0.1-02b 接入，见 [圈子与权限](circle-access.md)。v0.1-02c 已补齐邀请管理、创建重试与业务限流。
+默认使用 GitHub 登录。部署者先按[自托管指南](supabase-self-hosting.md)配置 OAuth App。邮箱密码登录默认关闭。加入已有站点需要邀请，详见[朋友圈与权限](circle-access.md)。
 
 ## 配置
 

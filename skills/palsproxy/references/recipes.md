@@ -2,7 +2,7 @@
 
 Read live GET /api/v1/capabilities and GET /api/v1/openapi.json. The latter publishes RecipeContext, RecipePlan, RecipeTemplate and RecipeDraftTemplate under components.schemas. The JavaScript SDK is a default-exported function build(ctx), optionally async. It returns a RecipePlan object, **not YAML, raw proxies, or a full Clash configuration**.
 
-The package includes [a complete script](../packages/subscriptions/examples/recipe.js), [synthetic context](../packages/subscriptions/examples/context.json), and [subscription documentation](../docs/subscriptions.md). The example selects SS nodes; change that filter for your candidates. Empty selections cannot produce a valid plan.
+The package includes [a complete script](../../../packages/subscriptions/examples/recipe.js), [synthetic context](../../../packages/subscriptions/examples/context.json), and [subscription documentation](../../../docs/subscriptions.md). The example selects SS nodes; change that filter for your candidates. Empty selections cannot produce a valid plan.
 
 ## Input and output
 

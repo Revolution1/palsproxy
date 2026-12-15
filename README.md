@@ -5,29 +5,44 @@
   </picture>
 </h1>
 
-把朋友分享的代理资源、自建节点和个人订阅放在一个独立站点里。每个朋友圈使用自己的 Cloudflare 账号、数据库和密钥。控制面运行在 Cloudflare Workers 和 Durable Objects 上，业务数据存入 Supabase。只有自建节点需要另装节点 Agent。
+PalsProxy 是一款自托管的代理订阅管理工具。你可以和朋友共享节点，每个人都有自己的订阅。
+
+比如，你有一份机场订阅，朋友有一台自建服务器。把两边的节点加到 PalsProxy 后，你们就能各自挑选节点、设置分流规则，再把生成的订阅导入 Clash/Mihomo、sing-box 或 Surge。
+
+新添加的来源默认仅自己可见。你可以选择分享给指定分组或整个朋友圈。
+
+## 已经收到朋友的邀请？
+
+打开邀请链接加入站点，在「来源库」选择可用的来源，点击「用于订阅」。保存后到「我的订阅」复制对应客户端的链接。请像保管密码一样保管链接。
+
+- [添加和分享来源](docs/source-library.md#从用户角度操作) · [订阅与下载](docs/subscriptions.md) · [客户端兼容性](docs/client-compatibility.md)
+- [让 AI 管理我的订阅](docs/agent-api-design.md#当前实现与调用入口) · [接入自己的服务器](#接入自建服务器)
 
 ## 首次部署
 
-推荐阅读[Cloudflare + Supabase 自托管指南](docs/supabase-self-hosting.md)，按步骤申请账号、配置域名和 GitHub 登录、初始化 PostgreSQL 并发布。使用下方按钮前，请先按指南第 1–3 步准备 Supabase 项目、表和 RPC。
+一个朋友圈只需一人搭建站点。站点运行在 Cloudflare Workers 上，后台任务使用 Durable Objects，数据保存在 Supabase。其他成员通过邀请加入，无需注册这些云服务。只有自建节点需要在服务器上安装 PalsProxy Agent。
 
-## 让 AI Agent 帮你部署
+自己部署请先按[自托管指南第 1–3 步](docs/supabase-self-hosting.md)准备账号、登录方式和数据库。也可以让 AI 助手从准备环境开始协助你。
+
+### 让 AI 助手帮你部署
 
 将下面这段话发给可以读取仓库、运行命令的 coding agent。无需预先安装 Skill，也不用 Fork 仓库。
 
-> 请读取 https://github.com/Revolution1/palsproxy 仓库的 skills/palsproxy-deploy/SKILL.md ，按它在我的 Cloudflare 账户部署 PalsProxy。优先使用稳定版，找不到时先告诉我。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
+> 请读取 https://github.com/Revolution1/palsproxy 仓库的 skills/palsproxy-deploy/SKILL.md，按它在我的 Cloudflare 账户部署 PalsProxy。优先使用稳定版，找不到时先告诉我。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
 
-你需要完成 Cloudflare 授权、选择登录方式，并在站点上绑定首位管理员。已有站点请直接说明地址和目标版本，避免重复安装。
+你需要准备 Supabase 项目、完成 Cloudflare 授权、选择登录方式，并在站点上绑定首位所有者。已有站点请直接说明地址和目标版本，避免重复安装。
 
-| 你希望怎样更新 | 选择 |
+### 自己选择发布方式
+
+| 你想怎样部署 | 选择 |
 | --- | --- |
-| 需要时让 Agent 更新，电脑平时可以关机 | [部署 Skill](skills/palsproxy-deploy/SKILL.md) · [本地按版本发布](docs/self-hosting.md#本地按版本发布) |
+| 在本地发布，按需手动升级 | [部署 Skill](skills/palsproxy-deploy/SKILL.md) · [本地按版本发布](docs/self-hosting.md#本地按版本发布) |
 | 自己控制推送和自动发布 | [Fork + Workers Builds](docs/self-hosting.md#fork-与已有实例) |
 | 在 Cloudflare 页面引导下创建独立副本 | [首次安装](docs/self-hosting.md#首次安装) |
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)
 
-按钮使用已初始化的 Supabase 项目，不创建 D1。填写 APP_ORIGIN、SUPABASE_URL 和[五项 Worker Secrets](docs/self-hosting.md#首次安装)。按钮要求上游仓库公开且默认分支包含部署配置。新账号端到端安装和 Free 额度仍待实测。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
+点击按钮前，请先在 Supabase 中创建表并安装 RPC。填写 APP_ORIGIN、SUPABASE_URL 和[五项 Worker Secrets](docs/self-hosting.md#首次安装)。按钮要求上游仓库公开且默认分支包含部署配置。新账号端到端安装和 Free 额度仍待实测。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
 
 ## 接入自建服务器
 
@@ -72,7 +87,7 @@ cd apps/agent && go test ./... && go run ./cmd/palsproxy-agent version
 - `apps/agent`：Go Agent，负责配对、节点运行、本地密钥、用量补报和健康检查。
 - `packages/contracts`：版本化共享数据契约。
 - `packages/subscriptions`：订阅编排纯逻辑。
-- `packages/database`：D1 版本化迁移。
+- `packages/database`：PostgreSQL 迁移及本地 D1 测试迁移。
 - `docs`：产品约定、架构与实施顺序。
 
 认证配置与本地测试见 [authentication](docs/authentication.md)，中英文支持见 [internationalization](docs/internationalization.md)。
@@ -89,4 +104,4 @@ cd apps/agent && go test ./... && go run ./cmd/palsproxy-agent version
 
 从 [文档索引](docs/README.md) 开始，直接使用上面的 pnpm 和 Go 命令开发验证。`references/` 存放本地参考代码，已被 Git 忽略；来源与阅读位置见 [参考代码指引](docs/references.md)。
 
-Cloudflare 环境的配置、秘密、迁移和运行验收见 [部署准备](docs/deployment.md)。部署示例位于 apps/worker/wrangler.deploy.example.jsonc，填写实际账户、D1 和域名后保存在已忽略的 wrangler.deploy.jsonc。
+正式部署使用 [Supabase 配置示例](apps/worker/wrangler.supabase.example.jsonc)，按[自托管指南](docs/supabase-self-hosting.md)创建本地副本。

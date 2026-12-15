@@ -33,7 +33,7 @@
 
 ## Workers 原生运行时与探测
 
-Node mock 通过而线上失败时，在不绑定生产 DB/秘密的受控远端预览中做同一输入对照。已确认案例：保存原生 `fetch` 后以对象方法调用产生 TypeError，而全局调用或绑定 `globalThis` 可达执行器。修复见 [probe-executor.ts](../../apps/worker/src/adapters/probe-executor.ts)，回归见 [probe-diagnostics.test.ts](../../apps/worker/test/probe-diagnostics.test.ts)。不能在未看到错误原文时断言具体报错为 Illegal invocation。
+Node mock 通过而线上失败时，在不绑定生产 DB/秘密的受控远端预览中做同一输入对照。已确认案例：保存原生 `fetch` 后以对象方法调用产生 TypeError，而全局调用或绑定 `globalThis` 可达执行器。旧探测执行器已移除。不能在未看到错误原文时断言具体报错为 Illegal invocation。
 
 诊断按 profile/configuration 解密、绑定/授权校验、executor 请求、receipt 提交分层；执行器区分 fetch、response、receipt body/validation、binding validation。仅记录固定阶段码，不记录正文或异常文本。目标需要 204，200 trace 页面不是有效成功目标。
 
