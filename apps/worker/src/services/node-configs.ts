@@ -64,7 +64,7 @@ export class NodeConfigService {
     const cipherChanged=previous.settings.protocol==="shadowsocks"&&data.settings.protocol==="shadowsocks"&&previous.settings.cipher!==data.settings.cipher;
  const retained=new Map((cipherChanged?[]:previous.members).map(m=>[m.member_id,m]));
     const nextRevision=row.revision+1;
-    const config=privateNodeConfigSchema.parse({node_id:nodeId,machine_id:machineId,revision:nextRevision,settings:data.settings,...await privateNodeKeys(data.settings,previous),...allocateNodeMembers(data.settings,data.member_ids,retained,this.principal.id)});
+    const config=privateNodeConfigSchema.parse({node_id:nodeId,machine_id:machineId,revision:nextRevision,...(row.site_dns && usesManagedTLS(data.settings) && (previous.await_site_certificate || this.env.SITE_DNS_CERTIFICATES_ENABLED==="true") ? {await_site_certificate:true} : {}),settings:data.settings,...await privateNodeKeys(data.settings,previous),...allocateNodeMembers(data.settings,data.member_ids,retained,this.principal.id)});
     const ciphertext=await seal(this.env.DATA_ENCRYPTION_KEY,JSON.stringify(config),`node:${nodeId}:${nextRevision}`);
     const result=await this.repo.publish(this.principal,{nodeId,machineId,machineRevision,previousRevision:row.revision,siteDNSServer,protocol:data.settings.protocol,tlsRequired:usesManagedTLS(data.settings),name:data.name,listen:data.settings.listen,port:data.settings.port,portEnd:"listen_port_end" in data.settings?data.settings.listen_port_end:undefined,cipher:data.settings.protocol==="shadowsocks"?data.settings.cipher:undefined,ciphertext,members:config.members.map(m=>m.member_id),desired_members:data.member_ids},audienceDerived);
     return nodeUpdatedSchema.parse({...result,name:data.name,...publicXHTTPSettings(data.settings),member_count:config.members.length,pending_member_count:config.pending_member_ids?.length??0});
@@ -126,7 +126,7 @@ export class NodeConfigService {
     const siteDNS=dnsConfig ? allocateSiteDNS(dnsConfig,nodeId) : undefined;
     const siteDNSServer=data.settings.server;
     if(siteDNS) data.settings=applySiteDNSName(data.settings,siteDNS.name);
-    const config=privateNodeConfigSchema.parse({node_id:nodeId,machine_id:machineId,revision:1,settings:data.settings,...await privateNodeKeys(data.settings),...allocateNodeMembers(data.settings,data.member_ids,new Map(),this.principal.id)});
+    const config=privateNodeConfigSchema.parse({node_id:nodeId,machine_id:machineId,revision:1,...(siteDNS && this.env.SITE_DNS_CERTIFICATES_ENABLED==="true" && usesManagedTLS(data.settings) ? {await_site_certificate:true} : {}),settings:data.settings,...await privateNodeKeys(data.settings),...allocateNodeMembers(data.settings,data.member_ids,new Map(),this.principal.id)});
     const ciphertext=await seal(this.env.DATA_ENCRYPTION_KEY,JSON.stringify(config),`node:${nodeId}:1`);
     const response={node_id:nodeId,revision:1,machine_revision:machineRevision+1,name:data.name,...publicXHTTPSettings(data.settings),member_count:config.members.length,pending_member_count:config.pending_member_ids?.length??0};
     if(prepare)await prepare(response,'node',nodeId);

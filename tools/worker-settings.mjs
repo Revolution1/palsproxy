@@ -52,10 +52,40 @@ export async function inheritWorker(config, env, request = fetch) {
     throw new Error("INSTANCE_D1_ID conflicts with the connected DB");
   const vars = {};
   for (const binding of bindings) {
-    if (!Object.hasOwn(config.vars, binding.name)) continue;
+    if (
+      !Object.hasOwn(config.vars, binding.name) &&
+      ![
+        "SUPABASE_URL",
+        "SUPABASE_IDENTITY_FUNCTION",
+        "POSTGRES_OPTIONS_JSON",
+        "POSTGRES_FEATURE_SET",
+      ].includes(binding.name)
+    )
+      continue;
     if (binding.type !== "plain_text" || typeof binding.text !== "string")
       throw new Error(`Unexpected binding type for ${binding.name}`);
     vars[binding.name] = binding.text;
+  }
+  if (vars.DATABASE_PROVIDER === "postgres") {
+    if (
+      id ||
+      env.INSTANCE_D1_ID ||
+      !vars.APP_ORIGIN ||
+      (env.INSTANCE_ORIGIN && env.INSTANCE_ORIGIN !== vars.APP_ORIGIN) ||
+      !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(vars.SUPABASE_URL) ||
+      !bindings.some(
+        (b) => b.name === "SUPABASE_SECRET_KEY" && b.type === "secret_text",
+      ) ||
+      vars.DATABASE_WRITE_BUDGET_MODE !== "off" ||
+      vars.POSTGRES_FEATURE_SET !== "identity-preview"
+    )
+      throw new Error("Invalid Supabase production bindings");
+    config.name = name;
+    config.keep_vars = true;
+    config.main = "apps/worker/src/entry-supabase.ts";
+    delete config.d1_databases;
+    Object.assign(config.vars, vars);
+    return vars.AUTH_CONFIG_REVISION;
   }
   if (vars.DATABASE_PROVIDER && vars.DATABASE_PROVIDER !== "d1")
     throw new Error("Only D1 instances support this deployment path");

@@ -82,6 +82,7 @@ export const nodeCreationSchema = z.object({
 export const issuedCertificateBindingSchema = z.object({request_id:z.uuid(),csr_sha256:z.string().regex(/^[a-f0-9]{64}$/),fingerprint_sha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict();
 
 export const privateNodeConfigSchema = z.object({
+  await_site_certificate:z.literal(true).optional(),
  ech_server_keys:z.string().max(4096).optional(),ech_config_list:echConfigListSchema.optional(),
  vless_encryption:vlessClientEncryptionSchema.optional(),vless_decryption:vlessServerDecryptionSchema.optional(),
  reality_private_key:realityPublicKeySchema.optional(),reality_public_key:realityPublicKeySchema.optional(),

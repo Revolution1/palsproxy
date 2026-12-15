@@ -327,6 +327,22 @@ test("late results across UTC reset are conservatively charged and remain idempo
       },
     },
   };
+  // Reproduce a pool split after ordinary traffic has already been charged.
+  const split = new DatabaseBudget(
+    state as unknown as import("@cloudflare/workers-types").DurableObjectState,
+    { DATABASE_LIMITS_JSON: "{}", DATABASE_WRITE_BUDGET_MODE: "enforce" },
+  );
+  const status = () => split.fetch(new Request("https://database-budget.internal/budget", {
+    method: "POST", body: JSON.stringify({action: "status"}),
+  })).then(async response => databaseBudgetSchema.parse(await response.json()));
+  await status();
+  sqlite.exec("UPDATE budget_pools SET spent=50599 WHERE pool='ordinary'");
+  const adjusted = await status();
+  assert.equal(adjusted.pools.find(p => p.pool === "ordinary")!.limit, 52168);
+  assert.equal(adjusted.pools.find(p => p.pool === "reads")!.limit, 256);
+  now += 86400000;
+  assert.equal((await status()).pools.find(p => p.pool === "ordinary")!.limit, 38600);
+  now -= 86400000;
   const object = new DatabaseBudget(
     state as unknown as import("@cloudflare/workers-types").DurableObjectState,
     {

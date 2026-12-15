@@ -25,6 +25,7 @@ apps/worker/wrangler.deploy.jsonc
 /apps/worker/work/
 /.instance-*.jsonc
 !/.dev.vars.example
+/apps/worker/wrangler.supabase.local.jsonc
 
 # Private deployment notes, screenshots and machine-specific checks
 /apps/worker/test/integration/supabase-node-cloud.ts

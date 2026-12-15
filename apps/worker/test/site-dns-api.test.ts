@@ -1,3 +1,4 @@
+import { AgentConfigService } from "../src/services/agent-configs.ts";
 import { NodeConfigService } from "../src/services/node-configs.ts";
 import { SiteCertificateDispatchRepository } from "../src/repositories/site-certificate-dispatch.ts";
 import { certificateDNSGrant } from "../src/services/certificate-dns-grant.ts";
@@ -36,6 +37,7 @@ test("Trojan creation uses the assigned domain, preserves its IP and hides the s
     .prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?")
     .bind(machine)
     .run();
+  f.env.SITE_DNS_CERTIFICATES_ENABLED = "true";
   const input = {
     name: "Trojan automatic DNS",
     settings: {
@@ -60,6 +62,14 @@ test("Trojan creation uses the assigned domain, preserves its IP and hides the s
   const body = (await created.json()) as any;
   assert.match(body.settings.server, /^[a-f0-9]{20}\.nodes\.example\.com$/);
   assert.equal(body.settings.server_name, body.settings.server);
+  const token = "pm_" + "c".repeat(64);
+  await f.db.prepare("INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)")
+    .bind(crypto.randomUUID(),machine,await digest(token)).run();
+  const agent = new AgentConfigService(f.env);
+  const control = await agent.read("Bearer " + token);
+  assert.equal(control.nodes[0]?.node_id,body.node_id);
+  const pending = await agent.readForExchange("Bearer " + token);
+  assert.deepEqual(pending.nodes, []);
   assert.equal(JSON.stringify(body).includes("synthetic-site-token"), false);
   assert.equal(
     await f.db

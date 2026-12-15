@@ -1,3 +1,4 @@
+import { useNodeLabel } from "../source-library/use-node-label";
 import { sourceProtocolLabels } from "../../lib/protocols";
 import { sourceRegion } from "@palsproxy/subscriptions/selection";
 import { NodeLabels } from "../../components/node-labels";
@@ -74,6 +75,7 @@ export function SourceNodes({
       },
       { replace: true },
     );
+  const label = useNodeLabel(source);
   const rows = source.nodes.filter(
     (n) =>
       n.name.toLocaleLowerCase().includes(q.toLocaleLowerCase()) &&
@@ -143,7 +145,7 @@ export function SourceNodes({
                 <UpstreamNodeDetails node={node} />
               </TableCell>
               <TableCell>
-                {sourceProtocolLabels[node.protocol]}
+                <span className="whitespace-normal break-all">{label(node)}</span>
               </TableCell>
               {owner && (
                 <TableCell>
