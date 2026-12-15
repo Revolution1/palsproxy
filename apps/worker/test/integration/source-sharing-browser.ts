@@ -50,6 +50,9 @@ test("unified sharing previews before saving, keeps policy conflict drafts, and 
         exact: true,
       }),
     );
+    const audience = page.locator('section[aria-live="polite"]').filter({hasText:en?"Sharing after you save":"保存后的分享范围"});
+    await audience.getByText(/bob/).waitFor();
+    assert.equal(writes.length,0);
     await activateWithKeyboard(
       page.getByRole("button", {
         name: en

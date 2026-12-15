@@ -46,6 +46,30 @@ export function UpstreamUsage({
     value === null
       ? t("upstreamUsage.unknown")
       : formatBytes(value, i18n.language);
+  if (compact && usage)
+    return (
+      <div className={warning ? "text-warning" : ""}>
+        <p className="font-medium tabular-nums">
+          {t("upstreamUsage.amount", {
+            used: bytes(used),
+            total: bytes(total),
+          })}
+        </p>
+        <p>
+          {t("upstreamUsage.expiry", {
+            value: usage.expire
+              ? when(usage.expire)
+              : t("upstreamUsage.unknown"),
+          })}
+        </p>
+        {stale && <p>{t("upstreamUsage.stale")}</p>}
+        {warning && (
+          <p>
+            {t(exhausted ? "upstreamUsage.exhausted" : "upstreamUsage.expired")}
+          </p>
+        )}
+      </div>
+    );
   return (
     <div
       className={
@@ -55,12 +79,29 @@ export function UpstreamUsage({
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <Gauge aria-hidden="true" className={warning ? "size-4 text-warning" : usage ? "size-4 text-info" : "size-4"} />
+          <Gauge
+            aria-hidden="true"
+            className={
+              warning
+                ? "size-4 text-warning"
+                : usage
+                  ? "size-4 text-info"
+                  : "size-4"
+            }
+          />
           {t("upstreamUsage.title")}
         </p>
         {usage && (
-          <strong className={"text-base font-semibold tabular-nums " + (warning ? "text-warning" : "text-info")}>
-            {t("upstreamUsage.amount", { used: bytes(used), total: bytes(total) })}
+          <strong
+            className={
+              "text-base font-semibold tabular-nums " +
+              (warning ? "text-warning" : "text-info")
+            }
+          >
+            {t("upstreamUsage.amount", {
+              used: bytes(used),
+              total: bytes(total),
+            })}
           </strong>
         )}
       </div>
@@ -80,11 +121,15 @@ export function UpstreamUsage({
             />
           )}
           <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            {!compact && <p>{t("upstreamUsage.remaining", { value: bytes(remaining) })}</p>}
+            {!compact && (
+              <p>{t("upstreamUsage.remaining", { value: bytes(remaining) })}</p>
+            )}
             <p className="flex items-center gap-1.5">
               <CalendarClock aria-hidden="true" className="size-3.5 shrink-0" />
               {t("upstreamUsage.expiry", {
-                value: usage.expire ? when(usage.expire) : t("upstreamUsage.unknown"),
+                value: usage.expire
+                  ? when(usage.expire)
+                  : t("upstreamUsage.unknown"),
               })}
             </p>
           </div>

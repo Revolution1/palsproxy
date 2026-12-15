@@ -279,23 +279,16 @@ test("usage shows distinct empty/bound/distributed states, group routes and hone
     );
     assert.equal((await f.request(path, "none")).status, 409);
     await page.goto(`${origin}/#/circle?tab=shares`);
-    await page
-      .locator("article")
-      .filter({
-        has: page.getByRole("heading", { name: source.name, exact: true }),
-      })
-      .getByRole("button", { name: en ? "Usage" : "使用情况", exact: true })
-      .click();
-    const usageDialog = page.getByRole("dialog");
-    await usageDialog.getByRole("cell", { name: /\bbob\b/ }).waitFor();
+    const share = page.locator("article").filter({
+      has: page.getByRole("heading", { name: source.name, exact: true }),
+    });
+    const toggle = share.getByRole("button",{name: en ? "Member usage" : "成员使用明细",exact:true});
+    await toggle.click();
+    const memberUsage = share.locator(".source-usage");
+    await memberUsage.getByRole("cell", { name: /\bbob\b/ }).waitFor();
+    assert.equal(await toggle.getAttribute("aria-expanded"),"true");
     assert.equal(
-      await usageDialog
-        .getByRole("heading", { name: en ? "Usage" : "使用情况", exact: true })
-        .evaluate((element: HTMLElement) => document.activeElement === element),
-      true,
-    );
-    assert.equal(
-      await usageDialog
+      await memberUsage
         .getByRole("button", {
           name: en ? "Stop sharing with member" : "停止向此人分享",
           exact: true,
@@ -304,7 +297,7 @@ test("usage shows distinct empty/bound/distributed states, group routes and hone
       0,
     );
     assert.equal(
-      await usageDialog.evaluate((element: HTMLElement) => {
+      await memberUsage.evaluate((element: HTMLElement) => {
         const rect = element.getBoundingClientRect();
         return (
           rect.left >= 0 &&

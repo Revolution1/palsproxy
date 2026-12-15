@@ -11,7 +11,7 @@ test('manual Mieru pattern edit and clearing preserve credentials in both langua
   const en=lang==='en',context=await spaContext(browser,f,origin,lang),page=await context.newPage(),secret='synthetic-'+crypto.randomUUID();
   try{
    await page.goto(origin+'/#/sources/new');await page.getByLabel(en?'Source name':'来源名称',{exact:true}).fill('Mieru pattern '+lang);
-   await page.getByRole('combobox',{name:en?'Source type':'来源类型',exact:true}).click();await page.getByRole('option',{name:en?'Enter nodes manually':'手动填写节点',exact:true}).click();
+   await page.getByRole('button',{name:en?'Enter nodes manually':'手动填写节点',exact:true}).click();
    await page.getByRole('combobox',{name:en?'Protocol':'协议',exact:true}).click();await page.getByRole('option',{name:'Mieru',exact:true}).click();
    await page.getByLabel(en?'Node name':'节点名称',{exact:true}).fill('Manual Mieru');await page.getByLabel(en?'Server address':'服务器地址',{exact:true}).fill('mieru.example.invalid');await page.getByLabel(en?'Port':'端口',{exact:true}).fill('443');await page.getByLabel(en?'Proxy username':'代理用户名',{exact:true}).fill('test-member');await page.getByLabel(en?'Node password':'节点密码',{exact:true}).fill(secret);
    await page.getByLabel(en?'Traffic pattern (optional)':'流量模式（可选）',{exact:true}).fill('CI4B');

@@ -24,7 +24,7 @@ test('Authenticated proxy source creation and edit preserve credentials and load
   try {
    await page.goto(origin+'/#/sources/new');
    await page.getByLabel(en?'Source name':'来源名称',{exact:true}).fill(label+' source '+lang);
-   await page.getByRole('combobox',{name:en?'Source type':'来源类型',exact:true}).click();await page.getByRole('option',{name:en?'Enter nodes manually':'手动填写节点',exact:true}).click();
+   await page.getByRole('button',{name:en?'Enter nodes manually':'手动填写节点',exact:true}).click();
    await page.getByRole('combobox',{name:en?'Protocol':'协议',exact:true}).click();await page.getByRole('option',{name:protocol==='naive'?'Naive · TLS':label,exact:true}).click();
    await page.getByLabel(en?'Node name':'节点名称',{exact:true}).fill(nodeName);
    await page.getByLabel(en?'Server address':'服务器地址',{exact:true}).fill('vmess.example.invalid');

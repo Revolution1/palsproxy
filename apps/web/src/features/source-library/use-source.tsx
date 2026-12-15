@@ -1,25 +1,27 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { subscriptionsResponseSchema } from "@palsproxy/contracts";
+import {
+  subscriptionSourceLimit,
+  type Source,
+  subscriptionsResponseSchema,
+} from "@palsproxy/contracts";
 import { Modal } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
 import { SelectField } from "../../components/fields";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, Pager } from "../circle/common";
 export function UseSource({
-  sourceId,
-  sourceIds,
+  sources,
   existingOnly = false,
   close,
 }: {
-  sourceId?: string;
-  sourceIds?: string[];
+  sources: Source[];
   existingOnly?: boolean;
   close: () => void;
 }) {
   const { t } = useTranslation();
-  const ids = sourceIds ?? (sourceId ? [sourceId] : []);
+  const ids = sources.map((s) => s.id);
   const navigate = useNavigate();
   const [cursor, setCursor] = useState("");
   const [selected, setSelected] = useState("");
@@ -28,14 +30,25 @@ export function UseSource({
     subscriptionsResponseSchema,
     cursor,
   );
+  const target = query.data?.items.find((s) => s.id === selected);
+  const duplicates = sources.filter((s) => target?.source_ids.includes(s.id));
+  const added = sources.filter((s) => !target?.source_ids.includes(s.id));
+  const newIds = added.map((s) => s.id);
+  const total = (target?.source_ids.length ?? 0) + added.length;
   return (
     <Modal
       open
       onOpenChange={(open) => !open && close()}
-      title={t("shell.useSource")}
-      description={t("shell.useSourceHint")}
+      title={t(existingOnly ? "sourceLibrary.addExisting" : "shell.useSource")}
+      description={t(
+        existingOnly ? "libraryUX.existingHint" : "shell.useSourceHint",
+      )}
     >
-      {!existingOnly && (
+      <div className="max-h-32 overflow-auto break-words rounded-md bg-muted p-3 text-sm">
+        <strong>{t("sourceLibrary.selected", { count: ids.length })}</strong>
+        <p>{sources.map((s) => s.name).join(" · ")}</p>
+      </div>
+      {(!existingOnly || query.data?.items.length === 0) && (
         <Button
           disabled={!ids.length}
           onClick={() =>
@@ -55,6 +68,11 @@ export function UseSource({
       <QueryView query={query}>
         {query.data?.items.length ? (
           <>
+            {!existingOnly && (
+              <p className="text-sm font-semibold">
+                {t("sourceLibrary.addExisting")}
+              </p>
+            )}
             <SelectField
               aria-label={t("shell.existingSubscription")}
               value={selected}
@@ -67,16 +85,58 @@ export function UseSource({
                 </option>
               ))}
             </SelectField>
+            {target && (
+              <div
+                role="status"
+                className="grid max-h-40 gap-1 overflow-auto break-words text-sm"
+              >
+                {added.length > 0 && (
+                  <p>
+                    {t("libraryUX.add", {
+                      names: added.map((s) => s.name).join(" · "),
+                    })}
+                  </p>
+                )}
+                {duplicates.length > 0 && (
+                  <p>
+                    {t("libraryUX.skip", {
+                      names: duplicates.map((s) => s.name).join(" · "),
+                    })}
+                  </p>
+                )}
+                <p
+                  className={
+                    total > subscriptionSourceLimit
+                      ? "text-destructive"
+                      : "text-muted-foreground"
+                  }
+                >
+                  {t("libraryUX.capacity", {
+                    total,
+                    limit: subscriptionSourceLimit,
+                  })}
+                </p>
+                {!added.length && (
+                  <Button asChild variant="link">
+                    <Link to={"/subscriptions/" + target.id}>
+                      {t("libraryUX.open")}
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            )}
             <Button
               variant="outline"
-              disabled={!selected}
+              disabled={
+                !target || !newIds.length || total > subscriptionSourceLimit
+              }
               onClick={() =>
                 navigate(
                   `/subscriptions/${selected}?tab=inputs&edit=1&` +
                     new URLSearchParams(
-                      ids.length === 1
-                        ? { addSource: ids[0] }
-                        : { addSources: ids.join(",") },
+                      newIds.length === 1
+                        ? { addSource: newIds[0] }
+                        : { addSources: newIds.join(",") },
                     ).toString(),
                 )
               }
@@ -90,7 +150,10 @@ export function UseSource({
         <Pager
           cursor={cursor}
           next={query.data?.next_cursor}
-          onChange={setCursor}
+          onChange={(value) => {
+            setSelected("");
+            setCursor(value);
+          }}
         />
       </QueryView>
     </Modal>

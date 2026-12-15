@@ -15,7 +15,7 @@ import { QueryView } from "./circle/common";
 import { useCircleQuery } from "./circle/hooks";
 
 const total = (x: Traffic["day"]) => BigInt(x.up) + BigInt(x.down);
-export function TrafficSummary({ item }: { item: Traffic }) {
+export function TrafficSummary({ item, compact = false }: { item: Traffic; compact?: boolean }) {
   const { t, i18n } = useTranslation();
   const bytes = (n: bigint) => formatBytes(String(n), i18n.language);
   const allowance = (n: bigint) =>
@@ -23,8 +23,8 @@ export function TrafficSummary({ item }: { item: Traffic }) {
   const q = item.quota;
   const remaining = q ? BigInt(q.limit) - BigInt(q.used) : 0n;
   return (
-    <div className="grid gap-2 text-sm">
-      <div className="flex flex-wrap gap-x-5 gap-y-1">
+    <div className={compact ? "grid gap-1 text-xs" : "grid gap-2 text-sm"}>
+      <div className={compact ? "flex flex-wrap gap-x-3" : "flex flex-wrap gap-x-5 gap-y-1"}>
         {(["day", "month"] as const).map((key) => (
           <span key={key} className="text-muted-foreground">
             {t("traffic." + key)}{" "}
@@ -33,15 +33,15 @@ export function TrafficSummary({ item }: { item: Traffic }) {
             </strong>
           </span>
         ))}
-        <span className="text-muted-foreground">
+        {!compact && <span className="text-muted-foreground">
           {item.owner
             ? t("traffic.active", {
                 value: item.active.toLocaleString(i18n.language),
               })
             : t("traffic.mine")}
-        </span>
+        </span>}
       </div>
-      {!item.reported && <p className="hint">{t("traffic.noReports")}</p>}
+      {!item.reported && <p className={compact ? "m-0!" : "hint"}>{t("traffic.noReports")}</p>}
       {q && (
         <div className="grid gap-1 text-xs text-muted-foreground">
           <span>

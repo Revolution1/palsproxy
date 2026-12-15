@@ -19,11 +19,12 @@ test("source creation retains the library, uses a desktop dialog and full-screen
     await dialog.waitFor();
     assert.equal(await dialog.getByRole("combobox", {name: en ? "Refresh interval" : "刷新周期", exact: true}).innerText(), en ? "Every 6 hours" : "每 6 小时");
     const nameBox = await dialog.getByRole("textbox", {name: en ? "Source name" : "来源名称", exact: true}).boundingBox();
-    const typeBox = await dialog.getByRole("combobox", {name: en ? "Source type" : "来源类型", exact: true}).boundingBox();
-    assert.ok(nameBox && typeBox);
+    const kinds = dialog.getByRole("group", { name: en ? "Source type" : "来源类型", exact: true });
+    assert.equal(await kinds.getByRole("button").count(), 3);
+    const typeBox = await kinds.getByRole("button", {pressed:true}).boundingBox();
+    assert.ok(nameBox && typeBox && typeBox.y < nameBox.y);
     assert.equal(nameBox.height, en ? 44 : 36);
-    assert.equal(typeBox.height, nameBox.height);
-    if (!en) assert.equal(typeBox.y, nameBox.y);
+    if (!en) assert.equal((await kinds.getByRole("button").last().boundingBox())?.y, typeBox.y);
     const saveRect = await dialog.getByRole("button", {name: en ? "Save source" : "保存来源", exact: true}).boundingBox();
     assert.ok(saveRect && saveRect.y >= 0 && saveRect.y + saveRect.height <= (en ? 844 : 1000));
     await dialog.getByRole("button", {name: en ? "Help for Upstream subscription URL" : "上游订阅链接说明", exact: true}).click();

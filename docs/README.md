@@ -12,6 +12,8 @@
 
 ## 设计与历史记录
 
+[来源库、分享与加入订阅截图对照](records/2026-12-16-source-library.md)
+
 [API 与自动化接入、密钥和桌面截图](records/2026-12-15-automation.md)
 
 [桌面订阅列表与子页面导航截图对照](records/2026-12-15-subscription-navigation.md)

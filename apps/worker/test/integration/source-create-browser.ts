@@ -55,14 +55,9 @@ test("source creation preserves kind drafts, validates hidden advanced fields an
     const hiddenURL =
       "http://private.example.invalid/sub?token=synthetic-inactive-url-" + lang;
     await page.locator("#upstream-url").fill(hiddenURL);
-    const kind = page.getByRole("combobox", {
-      name: en ? "Source type" : "来源类型",
-      exact: true,
-    });
     const choose = async (label: string) => {
-      await activateWithKeyboard(kind);
       await activateWithKeyboard(
-        page.getByRole("option", { name: label, exact: true }),
+        page.getByRole("button", { name: label, exact: true }),
       );
     };
     await choose(en ? "Enter nodes manually" : "手动填写节点");
@@ -260,8 +255,7 @@ test("paste subscription content inline, recover from bad input and use the resu
     await dialog.getByRole("textbox", { name: en ? "Source name" : "来源名称", exact: true }).fill(sourceName);
     await dialog.locator("#upstream-url").fill("https://example.invalid/inactive");
     const choose = async (label: string) => {
-      await dialog.getByRole("combobox", { name: en ? "Source type" : "来源类型", exact: true }).click();
-      await page.getByRole("option", { name: label, exact: true }).click();
+      await dialog.getByRole("button", { name: label, exact: true }).click();
     };
     const paste = en ? "Paste subscription content" : "粘贴订阅内容";
     await choose(paste);

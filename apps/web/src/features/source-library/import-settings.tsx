@@ -1,4 +1,4 @@
-import { SourceRefreshFields, SourceRefreshStatus } from "./refresh-fields";
+import { SourceRefreshFields } from "./refresh-fields";
 import { useTranslation } from "react-i18next";
 import {
   sourceImportSettingsSchema,
@@ -45,7 +45,6 @@ export function SourceImportSettings({
     <section className="source-form-fields grid gap-4 rounded-lg border border-border p-4">
       <h2>{t("sourceImport.title")}</h2>
       <p className="hint">{t("sourceImport.saveHint")}</p>
-      <SourceRefreshStatus source={source} />
       <form
         className="grid gap-4 max-w-xl"
         noValidate
