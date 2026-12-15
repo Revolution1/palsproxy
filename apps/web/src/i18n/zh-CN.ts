@@ -124,7 +124,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   automationGuide: {
     download: "下载 skill",
     verifyInstall: "让 agent 读取 palsproxy/SKILL.md，仅报告实例地址与可用操作，不修改资源。若未加载技能，明确提供解压后的 SKILL.md 路径。",
-    neverUsed: "暂无使用记录（旧 Key 从本次升级起记录）",
+    neverUsed: "暂无记录",
     lastUsed: "最近通过身份与操作权限校验：{{date}}；不代表业务操作成功",
     title: "连接你的 coding agent",
     description:
@@ -1079,6 +1079,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "暂停后，此订阅的所有链接停止分发。已下载到客户端的节点凭证无法通过暂停收回。",
     resumeHint:
       "恢复后，此订阅的链接可再次请求配置，来源权限和分发名额仍会重新检查。",
+    deleteKeyHint: "从列表中永久移除此密钥，保留审计记录。",
     revokeKeyHint:
       "撤销后，使用此 API Key 的工具和脚本立即失去访问权限。此操作无法撤回。",
     revokeInviteHint:
@@ -2236,6 +2237,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       site_usage_updated: "更新用量限制",
       site_updated: "更新站点",
       api_key_created: "创建 API 密钥",
+      api_key_deleted: "删除 API 密钥",
       api_key_revoked: "撤销 API 密钥",
       invitation_created: "创建邀请",
       invitation_revoked: "撤销邀请",
@@ -2343,6 +2345,14 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     allowedMembers: "允许管理的成员",
     validity: "有效期",
     days: "{{count}} 天",
+    keyStatus: "状态",
+    keyLastCheck: "最近通过验证",
+    keyExpiry: "到期时间",
+    keyAction: "操作",
+    keyExpired: "已过期",
+    keyActive: "有效",
+    deleteKey: "删除",
+    keyConfirm: "{{action}}密钥「{{name}}」？",
     keyExpires: "有效期至 {{date}}",
     revoke: "撤销",
     revoked: "已撤销",

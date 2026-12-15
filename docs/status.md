@@ -2,6 +2,8 @@
 
 [粘贴订阅内容](records/2026-12-15-source-text.md)已在来源库和订阅编辑器接入。可直接导入 Clash/Mihomo 配置、节点链接列表或 Base64 文本，保存为手动来源。已本地验证，未部署。
 
+[API 密钥管理](records/2026-12-15-api-keys.md)改用紧凑表格，支持本人删除已撤销或过期的密钥。D1 0144、PostgreSQL 0099，Supabase 同步更新 RPC。
+
 [公开文档与 Skill 复核](records/2026-12-15-public-docs.md)按成员、自托管和自动化任务整理入口，校对 Supabase 部署提示与 API 权限。
 
 [一键部署配置](records/2026-12-15-supabase-button.md)已改用 Supabase，默认不按 D1 额度限制 Agent，未在全新账号执行按钮安装。
