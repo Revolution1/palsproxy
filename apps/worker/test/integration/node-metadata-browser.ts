@@ -59,10 +59,14 @@ test("owners label nodes then members select region and tag rules in both langua
     await dialog
       .getByRole("textbox", { name: en ? "Tags" : "标签", exact: true })
       .fill("fast\ntravel");
+    await screenshot("node-metadata-editor");
+    await dialog.getByRole("button",{name:en?"Save":"保存",exact:true}).click();
+    await dialog.waitFor({state:"hidden"});
+    await page.getByRole("button",{name:en?"Blocked destinations for Tokyo":"设置 Tokyo 的禁用目标", exact:true}).click();
     await dialog
       .getByRole("textbox", { name: en ? "Blocked destinations" : "禁止使用此节点的目标", exact: true })
       .fill("AI.EXAMPLE\n.Corp.Example\n192.0.2.0/24\n2001:db8::/32");
-    await screenshot("node-metadata-editor");
+    await screenshot("node-restrictions");
     await dialog
       .getByRole("button", { name: en ? "Save" : "保存", exact: true })
       .click();

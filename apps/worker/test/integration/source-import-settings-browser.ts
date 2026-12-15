@@ -57,27 +57,16 @@ test("import format changes refresh automatically, folded settings preserve draf
         .click();
       await page.getByRole("option", { name: label, exact: true }).click();
     };
+    await page.getByRole("button", { name: en ? "Advanced sync settings · format and headers" : "高级同步设置 · 格式与请求头", exact:true }).click();
     await choose(page, clash);
     await page
-      .getByRole("combobox", {
-        name: en ? "Source type" : "来源类型",
-        exact: true,
-      })
-      .click();
-    await page
-      .getByRole("option", {
+      .getByRole("button", {
         name: en ? "Enter nodes manually" : "手动填写节点",
         exact: true,
       })
       .click();
     await page
-      .getByRole("combobox", {
-        name: en ? "Source type" : "来源类型",
-        exact: true,
-      })
-      .click();
-    await page
-      .getByRole("option", {
+      .getByRole("button", {
         name: en ? "Import subscription URL" : "导入订阅链接",
         exact: true,
       })

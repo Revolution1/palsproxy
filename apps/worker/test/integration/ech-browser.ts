@@ -131,13 +131,7 @@ test("ECH server and source controls preserve drafts and save in Chinese and Eng
       .getByLabel(en ? "Source name" : "来源名称", { exact: true })
       .fill("ECH source " + lang);
     await page
-      .getByRole("combobox", {
-        name: en ? "Source type" : "来源类型",
-        exact: true,
-      })
-      .click();
-    await page
-      .getByRole("option", {
+      .getByRole("button", {
         name: en ? "Enter nodes manually" : "手动填写节点",
         exact: true,
       })

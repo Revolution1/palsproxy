@@ -13,14 +13,21 @@ import {
   ChevronDown,
   NotebookPen,
   PauseCircle,
-  Power,
   LockKeyhole,
   ShieldAlert,
   UsersRound,
   Route,
   Settings2,
 } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Availability, sourceState } from "./availability";
+import {
+  LinkedSubscriptions,
+  MoreLinks,
+  useLinkedSubscriptions,
+} from "./linked-subscriptions";
+import { SourceRefreshStatus } from "./refresh-fields";
+import { DropdownMenuItem } from "../../components/ui/dropdown-menu";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   routeDestinationText,
@@ -88,15 +95,17 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
     [updating, setUpdating] = useState(false),
     [updated, setUpdated] = useState<number | null>(null),
     [importBusy, setImportBusy] = useState(false),
-    [using, setUsing] = useState(false),
+    [using, setUsing] = useState<"choose" | "existing" | null>(null),
     [changingURL, setChangingURL] = useState(false),
     refresh = useCircleCommand(okSchema);
+  const links = useLinkedSubscriptions(!!s);
+  const created = useLocation().state?.created === id;
   const denied = queryAccessDenied(query);
   useEffect(() => {
     if (!denied) return;
     setEditing(false);
     setUpdating(false);
-    setUsing(false);
+    setUsing(null);
     setChangingURL(false);
   }, [denied]);
   const raw = params.get("tab") ?? "overview",
@@ -104,15 +113,22 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
   const allowed: (keyof typeof sourceTabs)[] = [
     "overview",
     "nodes",
-    ...(owner ? (["sharing", "usage", "history"] as const)
-      : s?.kind === "managed" ? (["usage"] as const) : []),
+    ...(owner
+      ? (["sharing", "usage", "history"] as const)
+      : s?.kind === "managed"
+        ? (["usage"] as const)
+        : []),
   ];
   if (editing && s)
     return (
       <SourceEditor
         source={s}
         readReady={!query.isError && !query.isFetching}
-        readFeedback={<QueryView query={query} layout="detail">{null}</QueryView>}
+        readFeedback={
+          <QueryView query={query} layout="detail">
+            {null}
+          </QueryView>
+        }
         close={() => setEditing(false)}
       />
     );
@@ -121,7 +137,9 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
       backTo="/sources"
       onBack={close}
       title={s?.name ?? t("shell.sourceDetail")}
-      description={t("sourceDetail.hint")}
+      description={t(!s || owner ? "sourceDetail.hint" : "libraryUX.friend", {
+        name: s?.owner_name ?? s?.owner_id,
+      })}
       titleMeta={
         s && (
           <div className="flex flex-wrap items-center gap-2">
@@ -137,60 +155,101 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
               )}
               {t("sources." + s.sharing.visibility)}
             </Badge>
-            <Badge
-              variant={
-                s.status === "active" && !s.distribution_paused
-                  ? "info"
-                  : "outline"
-              }
-            >
-              {s.status === "active" ? (
-                <Power aria-hidden="true" />
-              ) : (
-                <Archive aria-hidden="true" />
-              )}
-              {t("sources." + s.status)}
-            </Badge>
-            {s.managed_ready === false && (
-              <Badge variant="warning">
-                {t("sourceLibrary.managedNotReady")}
-              </Badge>
-            )}
-            {s.distribution_paused && (
-              <Badge variant="warning">
-                <PauseCircle aria-hidden="true" />
-                {t("sourceLifecycle.distributionPaused")}
-              </Badge>
-            )}
-            {s.refresh_paused && (
-              <Badge variant="warning">
-                <PauseCircle aria-hidden="true" />
-                {t("sourceLifecycle.refreshPaused")}
-              </Badge>
-            )}
+            <Availability source={s} />
           </div>
         )
       }
       action={
         s && (
-          <Button
-            disabled={
-              s.status !== "active" ||
-              s.distribution_paused ||
-              s.managed_ready === false ||
-              !s.nodes.length
-            }
-            onClick={() => setUsing(true)}
-          >
-            <Layers aria-hidden="true" />
-            {t("shell.useSource")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              disabled={!sourceState(s).usable}
+              onClick={() => setUsing("choose")}
+            >
+              <Layers aria-hidden />
+              {t("shell.useSource")}
+            </Button>
+            {owner && s.kind === "manual" && (
+              <Button
+                variant="outline"
+                disabled={s.status !== "active"}
+                onClick={() => {
+                  setUpdated(null);
+                  setUpdating(true);
+                }}
+              >
+                <RefreshCw aria-hidden="true" />
+                {t("pasteUpdate.title")}
+              </Button>
+            )}
+            {owner && s.kind === "subscription_url" && (
+              <Button
+                variant="outline"
+                disabled={
+                  s.status !== "active" ||
+                  s.refresh_paused ||
+                  importBusy ||
+                  refresh.isPending ||
+                  s.remote?.sync?.state === "running"
+                }
+                onClick={() =>
+                  refresh.mutate(
+                    {
+                      path: "/sources/" + s.id + "/refresh",
+                      revision: s.revision,
+                    },
+                    { onSettled: () => void query.refetch() },
+                  )
+                }
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={
+                    refresh.isPending ? "motion-safe:animate-spin" : undefined
+                  }
+                />
+                {t(
+                  s.remote?.last_error || s.remote?.sync?.state === "cancelled"
+                    ? "sourceSync.retry"
+                    : "sources.refresh",
+                )}
+              </Button>
+            )}
+            {owner && (
+              <SourceLifecycleActions source={s} onDeleted={close}>
+                <DropdownMenuItem onSelect={() => setEditing(true)}>
+                  <Pencil aria-hidden />
+                  {t("sources.edit")}
+                </DropdownMenuItem>
+                {s.kind === "subscription_url" && (
+                  <DropdownMenuItem
+                    disabled={
+                      s.status !== "active" ||
+                      s.refresh_paused ||
+                      importBusy ||
+                      refresh.isPending ||
+                      isSyncing(s)
+                    }
+                    onSelect={() => setChangingURL(true)}
+                  >
+                    <Link2 aria-hidden />
+                    {t("sources.changeURL")}
+                  </DropdownMenuItem>
+                )}
+              </SourceLifecycleActions>
+            )}
+          </div>
         )
       }
     >
       <QueryView query={query} layout="detail">
         {s && (
           <>
+            {updated === s.revision && (
+              <p role="status" className="mb-4 text-sm">
+                {t("pasteUpdate.saved", { total: formatNumber(s.nodes.length) })}
+              </p>
+            )}
             {(s.status === "archived" ||
               s.distribution_paused ||
               s.refresh_paused) && (
@@ -298,7 +357,29 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                 </p>
               )}
               <TabsContent value="overview" className="grid gap-4">
-                <dl className="grid gap-4 rounded-lg border p-4 sm:grid-cols-3">
+                {created && sourceState(s).usable && (
+                  <div
+                    role="status"
+                    className="flex flex-wrap items-center gap-3 rounded-lg bg-info-soft p-3 text-sm"
+                  >
+                    <strong className="mr-auto">
+                      {t("libraryUX.created", { count: s.nodes.length })}
+                    </strong>
+                    <Button asChild size="sm">
+                      <Link to={"/subscriptions/new?source=" + s.id}>
+                        {t("subscriptions.create")}
+                      </Link>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setUsing("existing")}
+                    >
+                      {t("sourceLibrary.addExisting")}
+                    </Button>
+                  </div>
+                )}
+                <dl className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2 xl:grid-cols-4">
                   {(
                     [
                       [
@@ -336,7 +417,31 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                       </dd>
                     </div>
                   ))}
+                  <div className="grid min-w-0 gap-1">
+                    <dt className="text-xs font-medium text-muted-foreground">
+                      {t("libraryUX.linked")}
+                    </dt>
+                    <dd className="m-0! text-sm">
+                      <LinkedSubscriptions id={s.id} links={links} />
+                      <MoreLinks links={links} />
+                    </dd>
+                  </div>
                 </dl>
+                {!owner && !!s.nodes.length && (
+                  <div className="flex flex-wrap items-center gap-3 text-sm">
+                    <strong>{t("sourceDetail.nodes")}</strong>
+                    {s.nodes
+                      .slice(0, 4)
+                      .map((n) => n.name)
+                      .join(" · ")}
+                    <Link
+                      className="text-info! hover:underline"
+                      to={"?tab=nodes"}
+                    >
+                      {t("libraryUX.allNodes")}
+                    </Link>
+                  </div>
+                )}
                 {!!s.purposes?.length && (
                   <section className="grid gap-2">
                     <h3 className="flex items-center gap-2 font-medium">
@@ -378,7 +483,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                     </ul>
                   </section>
                 )}
-                <div className="grid items-start gap-4 rounded-lg border p-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+                <div className="grid items-start gap-4 rounded-lg border p-4 lg:grid-cols-2">
                   <div className="grid gap-2">
                     {s.remote ? (
                       <SourceSyncStatus
@@ -394,100 +499,26 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                         )}
                       </p>
                     )}
-                    {updated === s.revision && <p role="status" className="text-sm">
-                      {t("pasteUpdate.saved", { total: formatNumber(s.nodes.length) })}
-                    </p>}
                     <Feedback
                       error={refresh.error}
-                      messageVisibleElsewhere={refresh.error instanceof ApiError &&
+                      messageVisibleElsewhere={
+                        refresh.error instanceof ApiError &&
                         refresh.error.upstreamStatus !== undefined &&
-                        s.remote?.last_error === `source_http_${refresh.error.upstreamStatus}`}
+                        s.remote?.last_error ===
+                          `source_http_${refresh.error.upstreamStatus}`
+                      }
                     />
                   </div>
-                  {owner && (
-                    <div className="flex flex-wrap gap-2">
-                      {s.kind === "manual" && <>
-                        <Button variant="outline" disabled={s.status !== "active"} onClick={() => {
-                          setUpdated(null);
-                          setUpdating(true);
-                        }}>
-                          <RefreshCw aria-hidden="true" />
-                          {t("pasteUpdate.title")}
-                        </Button>
-                        {updating && <PasteUpdate key={s.id} source={s} close={() => setUpdating(false)}
-                          saved={revision => {
-                            setUpdating(false);
-                            setUpdated(revision);
-                          }} />}
-                      </>}
-                      <Button
-                        variant="outline"
-                        onClick={() => setEditing(true)}
-                      >
-                        <Pencil aria-hidden="true" />
-                        {t("sources.edit")}
-                      </Button>
-                      {s.kind === "subscription_url" && (
-                        <>
-                          <Button
-                            variant="outline"
-                            disabled={
-                              s.status !== "active" ||
-                              s.refresh_paused ||
-                              importBusy ||
-                              refresh.isPending ||
-                              s.remote?.sync?.state === "running"
-                            }
-                            onClick={() =>
-                              refresh.mutate(
-                                {
-                                  path: "/sources/" + s.id + "/refresh",
-                                  revision: s.revision,
-                                },
-                                { onSettled: () => void query.refetch() },
-                              )
-                            }
-                          >
-                            <RefreshCw
-                              aria-hidden="true"
-                              className={
-                                refresh.isPending
-                                  ? "motion-safe:animate-spin"
-                                  : undefined
-                              }
-                            />
-                            {t(
-                              s.remote?.last_error ||
-                                s.remote?.sync?.state === "cancelled"
-                                ? "sourceSync.retry"
-                                : "sources.refresh",
-                            )}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            disabled={
-                              s.status !== "active" ||
-                              s.refresh_paused ||
-                              importBusy ||
-                              refresh.isPending ||
-                              isSyncing(s)
-                            }
-                            onClick={() => setChangingURL(true)}
-                          >
-                            <Link2 aria-hidden="true" />
-                            {t("sources.changeURL")}
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  )}
+                  {s.remote && <SourceRefreshStatus source={s} />}
                 </div>
-                {owner && (
-                  <SourceLifecycleActions source={s} onDeleted={close} />
-                )}
                 <UpstreamUsage source={s} />
                 {owner && (
                   <>
+                    {s.kind !== "managed" && (
+                      <h3 className="font-semibold">
+                        {t("libraryUX.settings")}
+                      </h3>
+                    )}
                     {s.kind === "subscription_url" && (
                       <Collapsible>
                         <CollapsibleTrigger asChild>
@@ -548,7 +579,12 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                     )}
                   </>
                 )}
-                {(!owner || s.kind === "managed") && (
+                {((owner && s.kind === "managed") ||
+                  (!owner &&
+                    (s.record?.notes ||
+                      s.record?.monthly_cost != null ||
+                      s.record?.monthly_traffic_gb != null ||
+                      s.record?.reset_day != null))) && (
                   <section className="rounded-lg border p-4 grid gap-3">
                     <h2>{t("sources.record")}</h2>
                     <p className="hint">
@@ -583,7 +619,9 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
               </TabsContent>
               {(owner || s.kind === "managed") && (
                 <TabsContent value="usage" className="space-y-6">
-                  {s.kind === "managed" && <TrafficPanel target={"source_id=" + s.id} />}
+                  {s.kind === "managed" && (
+                    <TrafficPanel target={"source_id=" + s.id} />
+                  )}
                   {owner && <SourceUsage sourceId={s.id} embedded />}
                 </TabsContent>
               )}
@@ -602,8 +640,23 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                 </>
               )}
             </Tabs>
+            {updating && owner && s.kind === "manual" && (
+              <PasteUpdate
+                key={s.id}
+                source={s}
+                close={() => setUpdating(false)}
+                saved={(revision) => {
+                  setUpdating(false);
+                  setUpdated(revision);
+                }}
+              />
+            )}
             {using && (
-              <UseSource sourceId={s.id} close={() => setUsing(false)} />
+              <UseSource
+                sources={[s]}
+                existingOnly={using === "existing"}
+                close={() => setUsing(null)}
+              />
             )}
             {changingURL && (
               <ChangeURL source={s} close={() => setChangingURL(false)} />

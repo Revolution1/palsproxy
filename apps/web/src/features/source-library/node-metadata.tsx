@@ -25,9 +25,12 @@ const linesFromText = (text: string) =>
     .filter(Boolean);
 const maxHostsInputLength = 16 * 255 - 1;
 const fields = z.object({
-  blockedHostnames: z.string().max(maxHostsInputLength).refine((value) =>
-    blockedHostnamesSchema.safeParse(linesFromText(value)).success,
-  ),
+  blockedHostnames: z
+    .string()
+    .max(maxHostsInputLength)
+    .refine(
+      (value) => blockedHostnamesSchema.safeParse(linesFromText(value)).success,
+    ),
   region: z
     .string()
     .refine(
@@ -42,11 +45,13 @@ const fields = z.object({
 export function NodeMetadataEditor({
   source,
   nodeId,
+  restrictions,
   close,
   returnFocus,
 }: {
   source: Source;
   nodeId: string;
+  restrictions?: boolean;
   close: () => void;
   returnFocus: () => void;
 }) {
@@ -68,8 +73,10 @@ export function NodeMetadataEditor({
   return (
     <Modal
       open
-      title={t("nodeMetadata.edit")}
-      description={t("nodeMetadata.hint")}
+      title={t(restrictions ? "libraryUX.restrict" : "nodeMetadata.edit")}
+      description={t(
+        restrictions ? "libraryUX.restrictHint" : "nodeMetadata.hint",
+      )}
       onOpenChange={(open) =>
         !open && !command.isPending && state.discard(close)
       }
@@ -82,18 +89,26 @@ export function NodeMetadataEditor({
         noValidate
         className="grid gap-4"
         onSubmit={state.form.handleSubmit(async (values) => {
-          if (disabled || state.stale) return;
+          if (disabled || state.stale || !node) return;
           try {
             await command.mutateAsync({
               path: `/sources/${source.id}/nodes/${nodeId}/metadata`,
               method: "PUT",
               revision: state.revision,
               input: {
-                region: values.region.trim()
-                  ? nodeRegionSchema.parse(values.region)
-                  : null,
-                tags: linesFromText(values.tags),
-                blocked_hostnames: blockedHostnamesSchema.parse(linesFromText(values.blockedHostnames)),
+                region: restrictions
+                  ? (node.metadata?.region ?? null)
+                  : values.region.trim()
+                    ? nodeRegionSchema.parse(values.region)
+                    : null,
+                tags: restrictions
+                  ? (node.metadata?.tags ?? [])
+                  : linesFromText(values.tags),
+                blocked_hostnames: restrictions
+                  ? blockedHostnamesSchema.parse(
+                      linesFromText(values.blockedHostnames),
+                    )
+                  : (node.metadata?.blocked_hostnames ?? []),
               },
             });
             state.accept(values, close);
@@ -109,51 +124,64 @@ export function NodeMetadataEditor({
           onKeep={state.keepDraft}
           disabled={command.isPending}
         />
-        <div className="grid gap-2">
-          <Label htmlFor={id + "-region"}>{t("nodeMetadata.region")}</Label>
-          <Input
-            id={id + "-region"}
-            maxLength={2}
-            disabled={disabled}
-            {...state.form.register("region")}
-            aria-invalid={!!state.form.formState.errors.region}
-          />
-          <p className="text-sm text-muted-foreground">
-            {t("nodeMetadata.regionHint")}
-          </p>
-          <FieldError invalid={state.form.formState.errors.region} />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={id + "-tags"}>{t("nodeMetadata.tags")}</Label>
-          <Textarea
-            id={id + "-tags"}
-            maxLength={500}
-            rows={4}
-            disabled={disabled}
-            {...state.form.register("tags")}
-            aria-invalid={!!state.form.formState.errors.tags}
-          />
-          <p className="text-sm text-muted-foreground">
-            {t("nodeMetadata.tagsHint")}
-          </p>
-          <FieldError invalid={state.form.formState.errors.tags} />
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor={id + "-restrictions"}>{t("nodeMetadata.blockedHostnames")}</Label>
-          <Textarea
-            id={id + "-restrictions"}
-            maxLength={maxHostsInputLength}
-            rows={3}
-            disabled={disabled}
-            aria-describedby={id + "-restrictions-hint"}
-            aria-invalid={!!state.form.formState.errors.blockedHostnames}
-            {...state.form.register("blockedHostnames")}
-          />
-          <p id={id + "-restrictions-hint"} className="text-sm text-muted-foreground">
-            {t("nodeMetadata.blockedHostnamesHint")}
-          </p>
-          <FieldError invalid={state.form.formState.errors.blockedHostnames} />
-        </div>
+        {!restrictions && (
+          <>
+            <div className="grid gap-2">
+              <Label htmlFor={id + "-region"}>{t("nodeMetadata.region")}</Label>
+              <Input
+                id={id + "-region"}
+                maxLength={2}
+                disabled={disabled}
+                {...state.form.register("region")}
+                aria-invalid={!!state.form.formState.errors.region}
+              />
+              <p className="text-sm text-muted-foreground">
+                {t("nodeMetadata.regionHint")}
+              </p>
+              <FieldError invalid={state.form.formState.errors.region} />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor={id + "-tags"}>{t("nodeMetadata.tags")}</Label>
+              <Textarea
+                id={id + "-tags"}
+                maxLength={500}
+                rows={4}
+                disabled={disabled}
+                {...state.form.register("tags")}
+                aria-invalid={!!state.form.formState.errors.tags}
+              />
+              <p className="text-sm text-muted-foreground">
+                {t("nodeMetadata.tagsHint")}
+              </p>
+              <FieldError invalid={state.form.formState.errors.tags} />
+            </div>
+          </>
+        )}
+        {restrictions && (
+          <div className="grid gap-2">
+            <Label htmlFor={id + "-restrictions"}>
+              {t("nodeMetadata.blockedHostnames")}
+            </Label>
+            <Textarea
+              id={id + "-restrictions"}
+              maxLength={maxHostsInputLength}
+              rows={3}
+              disabled={disabled}
+              aria-describedby={id + "-restrictions-hint"}
+              aria-invalid={!!state.form.formState.errors.blockedHostnames}
+              {...state.form.register("blockedHostnames")}
+            />
+            <p
+              id={id + "-restrictions-hint"}
+              className="text-sm text-muted-foreground"
+            >
+              {t("nodeMetadata.blockedHostnamesHint")}
+            </p>
+            <FieldError
+              invalid={state.form.formState.errors.blockedHostnames}
+            />
+          </div>
+        )}
         <p className="text-sm text-muted-foreground">
           {t("nodeMetadata.impact")}
         </p>

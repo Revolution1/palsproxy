@@ -55,14 +55,9 @@ test("source creation preserves kind drafts, validates hidden advanced fields an
     const hiddenURL =
       "http://private.example.invalid/sub?token=synthetic-inactive-url-" + lang;
     await page.locator("#upstream-url").fill(hiddenURL);
-    const kind = page.getByRole("combobox", {
-      name: en ? "Source type" : "来源类型",
-      exact: true,
-    });
     const choose = async (label: string) => {
-      await activateWithKeyboard(kind);
       await activateWithKeyboard(
-        page.getByRole("option", { name: label, exact: true }),
+        page.getByRole("button", { name: label, exact: true }),
       );
     };
     await choose(en ? "Enter nodes manually" : "手动填写节点");
@@ -260,8 +255,7 @@ test("paste subscription content inline, recover from bad input and use the resu
     await dialog.getByRole("textbox", { name: en ? "Source name" : "来源名称", exact: true }).fill(sourceName);
     await dialog.locator("#upstream-url").fill("https://example.invalid/inactive");
     const choose = async (label: string) => {
-      await dialog.getByRole("combobox", { name: en ? "Source type" : "来源类型", exact: true }).click();
-      await page.getByRole("option", { name: label, exact: true }).click();
+      await dialog.getByRole("button", { name: label, exact: true }).click();
     };
     const paste = en ? "Paste subscription content" : "粘贴订阅内容";
     await choose(paste);
@@ -507,6 +501,7 @@ test("batch rename previews filtered nodes, validates patterns and saves only ch
     await page.goto(address);
     await page.reload();
     await update.waitFor();
+    await page.getByRole("link", { name: "Daily", exact: true }).waitFor();
     await capture("overview");
     await activateWithKeyboard(update);
     await input.fill("invalid subscription");
@@ -618,4 +613,91 @@ test("batch rename previews filtered nodes, validates patterns and saves only ch
     assert.equal(updates.length, 3);
     await context.close();
   }
+});
+
+test("region and tag filters keep a saved rename scoped to the selected occurrence after a paste", async (t) => {
+  const origin = "http://127.0.0.1:18803";
+  const f = await circleFixture(t, { runtime: true, origin, ipMode: "local" });
+  const nodes = ["Edge", "Edge", "Other"].map((name, index) => ({
+    name,
+    protocol: "ss",
+    cipher: "aes-128-gcm",
+    server: "edge.example.invalid",
+    port: 443 + index,
+    password: "synthetic",
+  }));
+  const created = await f.request("/sources", "alice", "POST", {
+    kind: "manual",
+    name: "Travel",
+    nodes,
+  });
+  assert.equal(created.status, 201);
+  const source = await created.json();
+  const path = "/sources/" + source.id;
+  for (const [index, row] of source.nodes.entries()) {
+    const meta = await f.request(
+      path + "/nodes/" + row.id + "/metadata",
+      "alice",
+      "PUT",
+      { region: index === 2 ? "JP" : "HK", tags: [index ? "fast" : "other"] },
+      { "If-Match": '"' + (index + 1) + '"', "Idempotency-Key": crypto.randomUUID() },
+    );
+    assert.equal(meta.status, 200);
+  }
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const context = await spaContext(browser, f, origin, "zh-CN");
+  const page = await context.newPage();
+  page.setDefaultTimeout(10000);
+  await page.goto(origin + "/#" + path + "?tab=nodes");
+  for (const [label, value] of [
+    ["地区标注", "HK"],
+    ["标签", "fast"],
+  ]) {
+    const filter = page.getByRole("combobox", { name: label, exact: true });
+    await filter.click();
+    await page.getByRole("option", { name: value, exact: true }).click();
+    await filter.getByText(value, { exact: true }).waitFor();
+  }
+  assert.equal(await page.locator("tbody tr").count(), 1);
+  await page.getByRole("button", { name: "批量重命名", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "前缀" }).fill("Fast ");
+  await dialog.getByText("Fast Edge", { exact: true }).waitFor();
+  await dialog.getByRole("button", { name: "确认重命名" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  await page.getByText("Fast Edge", { exact: true }).waitFor();
+  const rules = await (await f.request(path + "/rename-rules", "alice")).json();
+  assert.deepEqual(rules.rules[0].only, [{ name: "Edge", protocol: "ss", occurrence: 1 }]);
+  await page.reload();
+  await page.getByRole("button", { name: "更新节点", exact: true }).click();
+  await dialog
+    .getByRole("textbox")
+    .fill(
+      nodes
+        .map(
+          (n) =>
+            "ss://" + btoa(n.cipher + ":" + n.password) + "@" + n.server + ":" + n.port + "#" + n.name,
+        )
+        .join("\n"),
+    );
+  await dialog.getByRole("button", { name: "预览更新" }).click();
+  await dialog.getByText("Fast Edge", { exact: true }).waitFor();
+  assert.deepEqual(await dialog.locator("tbody tr td:last-child").allTextContents(), [
+    "Edge",
+    "Fast Edge",
+    "Other",
+  ]);
+  await dialog.getByRole("button", { name: "确认更新" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  const saved = await (await f.request(path, "alice")).json();
+  assert.deepEqual(
+    saved.nodes.map((n: any) => n.name),
+    ["Edge", "Fast Edge", "Other"],
+  );
+  assert.deepEqual(
+    saved.nodes.map((n: any) => n.id),
+    source.nodes.map((n: any) => n.id),
+  );
+  await context.close();
 });

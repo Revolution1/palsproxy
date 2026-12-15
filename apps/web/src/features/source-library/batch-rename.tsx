@@ -33,6 +33,7 @@ export function BatchRename({
   rows,
   query,
   protocol,
+  metadataFiltered,
   close,
   saved,
 }: {
@@ -40,6 +41,7 @@ export function BatchRename({
   rows: Rows;
   query: string;
   protocol: string;
+  metadataFiltered: boolean;
   close: () => void;
   saved: (changes: SourceNodeRename["renames"]) => void;
 }) {
@@ -49,7 +51,7 @@ export function BatchRename({
   const impact = useCircleQuery(path + "/impact", sourceImpactSchema);
   const command = useCircleCommand(okSchema);
   // Keep the scope of the preview fixed even if a background refetch changes the list.
-  const [base] = useState({ rows, query, protocol, revision: source.revision });
+  const [base] = useState({ rows, query, protocol, metadataFiltered, nodes: source.nodes, revision: source.revision });
   const [selected, setSelected] = useState(
     () => new Set(rows.map((row) => row.id)),
   );
@@ -103,6 +105,9 @@ export function BatchRename({
     command.error instanceof ApiError &&
     command.error.code === "duplicate_node";
   const all = selected.size === base.rows.length;
+  // Fresh pasted nodes have no owner tags or region overrides. Save the selected
+  // labels in that case, numbering duplicates against the entire original source.
+  const saveFilter = all && !base.metadataFiltered;
   return (
     <Modal
       open
@@ -150,7 +155,7 @@ export function BatchRename({
             checked={remember}
             onCheckedChange={(value) => setRemember(value === true)}
           />
-          {t(all ? "renameNodes.remember" : "renameNodes.rememberSelected")}
+          {t(saveFilter ? "renameNodes.remember" : "renameNodes.rememberSelected")}
         </Label>
       </fieldset>
       <div className="grid min-w-0 gap-2">
@@ -262,7 +267,7 @@ export function BatchRename({
                   rule: remember
                     ? {
                         ...rules[0],
-                        ...(all
+                        ...(saveFilter
                           ? {
                               query: base.query || undefined,
                               protocol:
@@ -271,8 +276,8 @@ export function BatchRename({
                                   : base.rows[0].protocol,
                             }
                           : {
-                              only: numberedRows(base.rows).filter((_, index) =>
-                                selected.has(base.rows[index].id),
+                              only: numberedRows(base.nodes).filter((_, index) =>
+                                selected.has(base.nodes[index].id),
                               ),
                             }),
                       }

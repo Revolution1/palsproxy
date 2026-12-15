@@ -1,6 +1,9 @@
 import { SourceRefreshFields } from "./refresh-fields";
 import { useState, type ReactNode } from "react";
 import {
+  Link2,
+  ClipboardPaste,
+  PenLine,
   ChevronDown,
   NotebookPen,
   Save,
@@ -25,7 +28,7 @@ import { PasteIssues, pasteLargeText } from "./paste-fields";
 import { Textarea } from "../../components/ui/textarea";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import { SelectField } from "../../components/fields";
+
 import {
   Collapsible,
   CollapsibleTrigger,
@@ -98,17 +101,33 @@ export function SourceCreateEditor({
           async (draft) => {
             let input: SourceInput;
             try {
-              input = uncertain ?? await sourceCreateInput(draft, review?.skip);
+              input =
+                uncertain ?? (await sourceCreateInput(draft, review?.skip));
             } catch (error) {
-              setReview(error instanceof PasteReview ? { error, skip: false } : undefined);
-              const code = error instanceof Error ? error.message : "source_parser_unavailable";
-              state.form.setError("content", { type: "parse", message: code }, { shouldFocus: true });
+              setReview(
+                error instanceof PasteReview
+                  ? { error, skip: false }
+                  : undefined,
+              );
+              const code =
+                error instanceof Error
+                  ? error.message
+                  : "source_parser_unavailable";
+              state.form.setError(
+                "content",
+                { type: "parse", message: code },
+                { shouldFocus: true },
+              );
               return;
             }
             try {
               const saved = await mutation.save(input);
               state.accept(blankSourceDraft(), () =>
-                onCreated ? onCreated(saved) : navigate("/sources/" + saved.id),
+                onCreated
+                  ? onCreated(saved)
+                  : navigate("/sources/" + saved.id, {
+                      state: { created: saved.id },
+                    }),
               );
             } catch (error) {
               state.report(error);
@@ -116,7 +135,7 @@ export function SourceCreateEditor({
             }
           },
           (invalid) => {
-            if (invalid.refresh_interval_seconds || invalid.upstream_headers)
+            if (invalid.input_format || invalid.upstream_headers)
               setAdvancedOpen(true);
             if (invalid.distribution) setPolicyOpen(true);
             if (invalid.record) setRecordOpen(true);
@@ -124,40 +143,51 @@ export function SourceCreateEditor({
         )}
       >
         <div className="grid min-h-0 gap-4 overflow-y-auto -mx-1 px-1 pb-4">
-          <div className="grid items-start gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="source-create-name">{t("sources.name")}</Label>
-              <Input
-                {...state.form.register("name")}
-                id="source-create-name"
-                maxLength={80}
+          <div
+            role="group"
+            aria-label={t("sources.kind")}
+            className="grid gap-2 sm:grid-cols-3"
+          >
+            {(
+              [
+                ["subscription_url", "fromURL", Link2],
+                ["subscription_text", "fromText", ClipboardPaste],
+                ["manual", "manual", PenLine],
+              ] as const
+            ).map(([mode, key, Icon]) => (
+              <Button
+                key={mode}
+                type="button"
+                variant="outline"
+                aria-label={t("sources." + key)}
+                aria-pressed={value.kind === mode}
                 disabled={fieldsDisabled}
-                aria-invalid={!!errors.name}
-                aria-describedby="source-create-name-error"
-              />
-              <FieldError id="source-create-name-error" invalid={errors.name} />
-            </div>
-            <div className="grid gap-2">
-              <Label>{t("sources.kind")}</Label>
-              <SelectField
-                aria-label={t("sources.kind")}
-                value={value.kind}
-                disabled={fieldsDisabled}
-                onChange={(e) => {
-                  state.form.setValue(
-                    "kind",
-                    e.target.value as typeof value.kind,
-                    setOptions,
-                  );
+                className="h-auto min-w-0 flex-wrap justify-start gap-1 whitespace-normal px-3 py-2 text-left aria-pressed:border-info aria-pressed:bg-info-soft"
+                onClick={() => {
+                  state.form.setValue("kind", mode, setOptions);
                   state.form.clearErrors("content");
                   resetPaste();
                 }}
               >
-                <option value="subscription_url">{t("sources.fromURL")}</option>
-                <option value="subscription_text">{t("sources.fromText")}</option>
-                <option value="manual">{t("sources.manual")}</option>
-              </SelectField>
-            </div>
+                <Icon aria-hidden />
+                {t("sources." + key)}
+                <span className="text-xs font-normal text-muted-foreground sm:w-full">
+                  {t("libraryUX." + mode)}
+                </span>
+              </Button>
+            ))}
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="source-create-name">{t("sources.name")}</Label>
+            <Input
+              {...state.form.register("name")}
+              id="source-create-name"
+              maxLength={80}
+              disabled={fieldsDisabled}
+              aria-invalid={!!errors.name}
+              aria-describedby="source-create-name-error"
+            />
+            <FieldError id="source-create-name-error" invalid={errors.name} />
           </div>
           {value.kind === "subscription_url" ? (
             <div className="grid gap-3">
@@ -172,15 +202,7 @@ export function SourceCreateEditor({
                 invalid={errors.url}
                 disabled={fieldsDisabled}
               />
-              <div className="grid items-start gap-4 sm:grid-cols-2">
-                <SourceImportFields
-                  value={value.input_format ?? "auto"}
-                  onChange={(format) =>
-                    state.form.setValue("input_format", format, setOptions)
-                  }
-                  disabled={fieldsDisabled}
-                  invalid={errors.input_format}
-                />
+              <div className="grid items-start gap-4">
                 <SourceRefreshFields
                   value={value.refresh_interval_seconds}
                   onChange={(interval) =>
@@ -197,7 +219,9 @@ export function SourceCreateEditor({
             </div>
           ) : value.kind === "subscription_text" ? (
             <div className="grid min-w-0 gap-2">
-              <Label htmlFor="source-content">{t("sourceCreate.content")}</Label>
+              <Label htmlFor="source-content">
+                {t("sourceCreate.content")}
+              </Label>
               <Textarea
                 {...state.form.register("content", {
                   onChange: resetPaste,
@@ -223,11 +247,18 @@ export function SourceCreateEditor({
                 <PasteIssues {...review.error} disabled={fieldsDisabled} skip={review.skip}
                   onSkip={skip => setReview({ ...review, skip })} />
               ) : errors.content?.type === "parse" ? (
-                <p id="source-content-error" role="alert" className="text-sm text-destructive">
+                <p
+                  id="source-content-error"
+                  role="alert"
+                  className="text-sm text-destructive"
+                >
                   {t(errorKey(errors.content.message))}
                 </p>
               ) : (
-                <FieldError id="source-content-error" invalid={errors.content} />
+                <FieldError
+                  id="source-content-error"
+                  invalid={errors.content}
+                />
               )}
             </div>
           ) : (
@@ -264,6 +295,14 @@ export function SourceCreateEditor({
                 icon={SlidersHorizontal}
                 label={t("sourceCreate.advanced")}
               >
+                <SourceImportFields
+                  value={value.input_format ?? "auto"}
+                  onChange={(format) =>
+                    state.form.setValue("input_format", format, setOptions)
+                  }
+                  disabled={fieldsDisabled}
+                  invalid={errors.input_format}
+                />
                 <SourceHeaderFields
                   value={value.upstream_headers}
                   onChange={(headers) =>

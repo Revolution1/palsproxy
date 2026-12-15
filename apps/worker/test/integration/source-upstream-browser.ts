@@ -53,8 +53,8 @@ test("write-only upstream form preserves drafts on failure and concurrent update
     await page
       .getByText(en ? "Sync succeeded" : "同步成功", { exact: true })
       .waitFor();
-    await page
-      .getByRole("button", {
+    await page.getByRole("button", { name: en ? "More actions" : "更多操作", exact: true }).click();
+    await page.getByRole("menuitem", {
         name: en ? "Replace upstream URL" : "更换上游链接",
         exact: true,
       })
@@ -150,8 +150,8 @@ test("write-only upstream form preserves drafts on failure and concurrent update
     await dialog.waitFor({ state: "hidden" });
     assert.equal(await storedURL(), proposedURL);
     assert.equal(puts, 3);
-    await page
-      .getByRole("button", {
+    await page.getByRole("button", { name: en ? "More actions" : "更多操作", exact: true }).click();
+    await page.getByRole("menuitem", {
         name: en ? "Replace upstream URL" : "更换上游链接",
         exact: true,
       })
