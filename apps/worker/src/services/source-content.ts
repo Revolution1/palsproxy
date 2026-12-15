@@ -3,6 +3,7 @@ import { validateVlessClientKeys } from "../crypto/vless-encryption.ts";
 import { usageBudgetStore } from "../repositories/usage-budgets.ts";
 import {
   sourceUpstreamHeadersSchema,
+  type SourceRenameRule,
   type SourceUpstreamHeaders,
   type Source,
   type SourceImportFormat,
@@ -26,6 +27,12 @@ export const headerNames = (headers?: SourceUpstreamHeaders) =>
   );
 
 export type StoredNode = ManualNode & { id: string };
+
+// Rules belong to the encrypted snapshot, never to the shared safe_nodes projection.
+export function snapshotContent(plaintext: string): { nodes: StoredNode[]; rules: SourceRenameRule[] } {
+  const data = JSON.parse(plaintext);
+  return Array.isArray(data) ? { nodes: data, rules: [] } : data;
+}
 
 // Shared content processing keeps node identities and encrypted storage consistent
 // across source editing and synchronization entry points.
@@ -54,7 +61,8 @@ export class SourceContentService<
     sourceId: string,
     nodes: ManualNode[],
     previous: StoredNode[] = [],
-    metadata?: Pick<ReturnType<typeof parseSubscription>, "upstreamGroups" | "upstreamRoutes"> | Source["nodes"],
+    metadata?: (Pick<ReturnType<typeof parseSubscription>, "upstreamGroups" | "upstreamRoutes"> & { originalNames?: string[] }) | Source["nodes"],
+    rules: SourceRenameRule[] = [],
   ) {
     for (const node of nodes) await validateVlessClientKeys(node);
     const id = crypto.randomUUID();
@@ -81,7 +89,10 @@ export class SourceContentService<
         names.has(node.name) || names.size >= (previousByConnection.get(fingerprint)?.length ?? 0)
       ))
         throw new AppError("duplicate_node", 400, "同一来源不能包含重复连接。");
-      if (names.has(node.name)) continue;
+      if (names.has(node.name)) {
+        if (upstream?.originalNames) throw new AppError("duplicate_node", 400, "同一连接的别名重复。");
+        continue;
+      }
       names.add(node.name);
       incoming.set(fingerprint, names);
       entries.push({ node, fingerprint });
@@ -98,14 +109,15 @@ export class SourceContentService<
       id,
       sealed_nodes: await seal(
         this.env.DATA_ENCRYPTION_KEY,
-        JSON.stringify(stored),
+        JSON.stringify(rules.length ? { nodes: stored, rules } : stored),
         JSON.stringify(["source", sourceId, id]),
       ),
       safe_nodes: JSON.stringify(
-        stored.map(({ id, name, protocol }) => {
+        stored.map(({ id, name, protocol }, index) => {
+          const original = upstream?.originalNames?.[index] ?? name;
           const old = previousById.get(id);
-          const groups = upstream?.upstreamGroups?.get(name) ?? old?.upstream_groups;
-          const routes = upstream?.upstreamRoutes?.get(name) ?? old?.upstream_routes;
+          const groups = upstream?.upstreamGroups?.get(original) ?? old?.upstream_groups;
+          const routes = upstream?.upstreamRoutes?.get(original) ?? old?.upstream_routes;
           return {
             id, name, protocol,
             ...(groups?.length ? { upstream_groups: groups } : {}),

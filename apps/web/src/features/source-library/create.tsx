@@ -19,12 +19,12 @@ import {
   type SourceInput,
   type Source,
 } from "@palsproxy/contracts";
-import { errorKey, formatNumber } from "../../i18n";
+import { errorKey } from "../../i18n";
 import { isUnconfirmedMutation } from "../../lib/api";
 import { useVersionedForm } from "../../lib/use-versioned-form";
 import { Modal } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
-import { Checkbox } from "../../components/ui/checkbox";
+import { PasteIssues, pasteLargeText } from "./paste-fields";
 import { Textarea } from "../../components/ui/textarea";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -226,21 +226,10 @@ export function SourceCreateEditor({
                 {...state.form.register("content", {
                   onChange: resetPaste,
                 })}
-                onPaste={(event) => {
-                  const text = event.clipboardData.getData("text/plain");
-                  // Avoid very slow multiline editing in Chromium for large rulesets.
-                  if (text.length < 65536 || fieldsDisabled) return;
-                  event.preventDefault();
-                  const field = event.currentTarget;
-                  field.setRangeText(
-                    text,
-                    field.selectionStart,
-                    field.selectionEnd,
-                    "end",
-                  );
-                  state.form.setValue("content", field.value, setOptions);
+                onPaste={event => pasteLargeText(event, value => {
+                  state.form.setValue("content", value, setOptions);
                   resetPaste();
-                }}
+                })}
                 id="source-content"
                 className="field-sizing-fixed h-40 resize-y font-mono"
                 placeholder={t("sourceCreate.contentPlaceholder")}
@@ -255,38 +244,8 @@ export function SourceCreateEditor({
                 {t("sourceCreate.contentHint")}
               </p>
               {review ? (
-                <div id="source-content-error" className="grid gap-2 text-sm">
-                  <div role="alert" className="grid gap-1 text-destructive">
-                    <p>
-                      {t("sourceCreate.rejected", {
-                        rejected: formatNumber(review.error.issues.length),
-                      })}
-                    </p>
-                    <ul className="max-h-24 overflow-y-auto break-words font-mono text-xs">
-                      {review.error.issues.map(({ index, protocol, field }) => (
-                        <li key={index}>
-                          {["#" + formatNumber(index), protocol, field]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                  {review.error.available > 0 && (
-                    <Label className="flex items-center gap-2">
-                      <Checkbox
-                        disabled={fieldsDisabled}
-                        checked={review.skip}
-                        onCheckedChange={(checked) =>
-                          setReview({ ...review, skip: checked === true })
-                        }
-                      />
-                      {t("sourceCreate.skipInvalid", {
-                        available: formatNumber(review.error.available),
-                      })}
-                    </Label>
-                  )}
-                </div>
+                <PasteIssues {...review.error} disabled={fieldsDisabled} skip={review.skip}
+                  onSkip={skip => setReview({ ...review, skip })} />
               ) : errors.content?.type === "parse" ? (
                 <p
                   id="source-content-error"

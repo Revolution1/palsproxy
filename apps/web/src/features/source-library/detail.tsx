@@ -56,6 +56,7 @@ import {
 } from "../../components/ui/tabs";
 import { ResourceRecordSummary } from "../../components/resource-record-summary";
 import { ResourceRecordEditor } from "../../components/resource-record-editor";
+import { PasteUpdate } from "./paste-update";
 import { SourceNodes } from "./nodes";
 import { SourceSyncStatus, isSyncing, syncPollInterval } from "./sync-status";
 import { SourceLifecycleActions } from "./lifecycle";
@@ -91,6 +92,8 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
     s = queryAccessDenied(query) ? undefined : query.data,
     owner = s?.owner_id === actor;
   const [editing, setEditing] = useState(false),
+    [updating, setUpdating] = useState(false),
+    [updated, setUpdated] = useState<number | null>(null),
     [importBusy, setImportBusy] = useState(false),
     [using, setUsing] = useState<"choose" | "existing" | null>(null),
     [changingURL, setChangingURL] = useState(false),
@@ -101,6 +104,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
   useEffect(() => {
     if (!denied) return;
     setEditing(false);
+    setUpdating(false);
     setUsing(null);
     setChangingURL(false);
   }, [denied]);
@@ -165,6 +169,19 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
               <Layers aria-hidden />
               {t("shell.useSource")}
             </Button>
+            {owner && s.kind === "manual" && (
+              <Button
+                variant="outline"
+                disabled={s.status !== "active"}
+                onClick={() => {
+                  setUpdated(null);
+                  setUpdating(true);
+                }}
+              >
+                <RefreshCw aria-hidden="true" />
+                {t("pasteUpdate.title")}
+              </Button>
+            )}
             {owner && s.kind === "subscription_url" && (
               <Button
                 variant="outline"
@@ -228,6 +245,11 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
       <QueryView query={query} layout="detail">
         {s && (
           <>
+            {updated === s.revision && (
+              <p role="status" className="mb-4 text-sm">
+                {t("pasteUpdate.saved", { total: formatNumber(s.nodes.length) })}
+              </p>
+            )}
             {(s.status === "archived" ||
               s.distribution_paused ||
               s.refresh_paused) && (
@@ -473,7 +495,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                         {t(
                           s.kind === "managed"
                             ? "sources.managedHint"
-                            : "sourceDetail.manualSnapshot",
+                            : owner ? "sourceDetail.manualSnapshot" : "pasteUpdate.readOnly",
                         )}
                       </p>
                     )}
@@ -618,6 +640,17 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                 </>
               )}
             </Tabs>
+            {updating && owner && s.kind === "manual" && (
+              <PasteUpdate
+                key={s.id}
+                source={s}
+                close={() => setUpdating(false)}
+                saved={(revision) => {
+                  setUpdating(false);
+                  setUpdated(revision);
+                }}
+              />
+            )}
             {using && (
               <UseSource
                 sources={[s]}

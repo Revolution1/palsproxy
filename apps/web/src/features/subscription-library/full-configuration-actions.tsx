@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
-  subscriptionFilename,
+  configurationText, subscriptionMime, subscriptionFilename,
   subscriptionFullConfigurationSchema,
   type z,
   type SubscriptionTarget,
@@ -58,7 +58,7 @@ export function FullConfigurationActions({
       return;
     }
     const url = URL.createObjectURL(
-      new Blob([result.format === "conf" ? result.conf : result.format === "json" ? result.json : result.yaml], { type: result.format === "conf" ? "text/plain;charset=utf-8" : result.format === "json" ? "application/json;charset=utf-8" : "text/yaml;charset=utf-8" }),
+      new Blob([configurationText(result)], { type: subscriptionMime(result.format)+";charset=utf-8" }),
     );
     const anchor = document.createElement("a");
     anchor.href = url;

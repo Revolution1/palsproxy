@@ -24,7 +24,7 @@ import { AppError, usageConstraintError } from "./errors.ts";
 import {
   SourceContentService,
   headerNames,
-  type StoredNode,
+  snapshotContent,
 } from "./source-content.ts";
 import type { SourceSyncJob } from "../repositories/source-sync.ts";
 export class SourceService extends SourceContentService {
@@ -414,18 +414,18 @@ export class SourceService extends SourceContentService {
     const previous = await this.repo.snapshot(source.snapshot_id, id);
     if (!previous)
       throw new AppError("storage_unavailable", 503, "来源快照不可用。");
-    const stored = JSON.parse(
+    const {nodes: stored, rules} = snapshotContent(
       await unseal(
         this.env.DATA_ENCRYPTION_KEY,
         previous.sealed_nodes,
         JSON.stringify(["source", id, previous.id]),
       ),
-    ) as StoredNode[];
+    );
     await this.repo.replace(
       this.p,
       id,
       revision,
-      await this.snapshot(id, nodes, stored, source.nodes),
+      await this.snapshot(id, nodes, stored, source.nodes, rules),
       await this.repo.plan(
         this.p,
         id,

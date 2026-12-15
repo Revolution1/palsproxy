@@ -118,15 +118,42 @@ test("selected sources create one subscription and joining an existing subscript
     await client.reload(downloadedText);
     const configuration = parse(downloadedText);
     assert.equal(configuration.proxies.length, 3);
-    assert.deepEqual(configuration.proxies.map((node: any) => node.name.slice(-1)).sort(), ["A", "B", "C"]);
-    // Re-entering overview revalidates its cached source summary. A failed
+    assert.deepEqual(
+      configuration.proxies.map(({ name }: { name: string }) =>
+        /^N- (.+) \[[A-Za-z0-9_-]{43}\]$/.exec(name)?.[1],
+      ).sort(),
+      ["A", "B", "C"],
+    );
+    // Reopening source management revalidates its cached summary. A failed
     // authorization read must hide previously visible metadata.
-    await page.goto(origin + "/#/subscriptions/" + id + "?tab=inputs");
-    await page.getByRole("heading", {name: prefix, exact:true}).waitFor();
-    await page.route("**/api/v1/sources/"+sources[0].id, (route: any) => route.fulfill({status:403,contentType:"application/json",body:JSON.stringify({request_id:crypto.randomUUID(),error:{code:"forbidden",message:"Unavailable",retryable:false,next_action:"request_access"}})}));
-    await page.goto(origin + "/#/subscriptions/" + id);
-    await page.getByRole("alert").first().waitFor();
-    assert.equal(await page.getByText(sources[0].name,{exact:true}).count(),0);
+    const manage = page.getByRole("button", {name:"管理来源",exact:true}).first();
+    const summary = page.locator('[data-slot="source-usage"]');
+    await page.reload();
+    await manage.and(page.locator('[aria-expanded="false"]')).waitFor();
+    await manage.click();
+    await summary.getByText(sources[0].name,{exact:true}).waitFor();
+    await summary.getByText(sources[2].name,{exact:true}).waitFor();
+    await page.waitForLoadState("networkidle");
+    await manage.click();
+    await summary.waitFor({state:"hidden"});
+    // Revoke the grant for both the picker list and the cached detail.
+    const source = sources[0];
+    const revoke = await f.request(
+      "/sources/" + source.id,
+      "bob",
+      "PATCH",
+      {
+        name: source.name,
+        record: source.record,
+        status: source.status,
+        sharing: { visibility: "private", groups: [], excluded_member_ids: [] },
+      },
+      { "If-Match": '"' + source.revision + '"' },
+    );
+    assert.equal(revoke.status, 200);
+    await manage.click();
+    await summary.getByRole("alert").first().waitFor();
+    await page.getByText(source.name, { exact: true }).waitFor({ state: "detached" });
     await page.waitForLoadState("networkidle");
     if(process.env.PALSPROXY_SCREENSHOT_DIR) await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR, "friend-unavailable-"+(mobile?"mobile":"desktop")+".png"),fullPage:true});
     await client.close();

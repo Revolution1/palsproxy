@@ -11,6 +11,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   sourcesResponseSchema,
+  isNodeListTarget,
   recipePreviewSchema,
   outputInputsSchema,
 } from "@palsproxy/contracts";
@@ -131,7 +132,7 @@ export function RecipePreview({
           }}
         >
           <Play aria-hidden />
-          {t(mutation.isPending ? "recipes.running" : "recipes.run")}
+          {t(mutation.isPending ? "recipes.running" : isNodeListTarget(target) ? "recipes.previewNodes" : "recipes.run")}
         </Button>
       </div>
       <Feedback error={mutation.error} />
