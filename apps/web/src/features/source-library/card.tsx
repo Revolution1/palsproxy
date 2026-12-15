@@ -1,29 +1,17 @@
-import { TrafficSummary } from "../traffic";
-import type {Traffic} from "@palsproxy/contracts";
-import { UpstreamUsage } from "./upstream-usage";
-import {
-  Archive,
-  ArrowUpRight,
-  CircleCheck,
-  Clock3,
-  Info,
-  Link2,
-  LockKeyhole,
-  Network,
-  Pause,
-  Plus,
-  Radio,
-  Route,
-  Server,
-  Users,
-} from "lucide-react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import type { Source } from "@palsproxy/contracts";
+import { okSchema, type Source, type Traffic } from "@palsproxy/contracts";
+import { ArrowUpRight, RefreshCw } from "lucide-react";
+import { HelpTip } from "../../components/help-tip";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
 import { CheckField } from "../../components/fields";
-import { formatNumber } from "../../i18n";
-import { SourceSyncStatus } from "./sync-status";
+import { formatNumber, formatErrorCode } from "../../i18n";
+import { useCircleCommand } from "../circle/hooks";
+import { Feedback } from "../circle/common";
+import { TrafficSummary } from "../traffic";
+import { UpstreamUsage } from "./upstream-usage";
+import { Availability, sourceState } from "./availability";
+import { LinkedSubscriptions, type Links } from "./linked-subscriptions";
 
 export function SourceCard({
   traffic,
@@ -34,6 +22,7 @@ export function SourceCard({
   onSelect,
   onOpen,
   onUse,
+  links,
 }: {
   traffic?: Traffic | null;
   source: Source;
@@ -43,149 +32,134 @@ export function SourceCard({
   onSelect: (checked: boolean) => void;
   onOpen: () => void;
   onUse: () => void;
+  links: Links;
 }) {
   const { t } = useTranslation();
-  const available =
-    source.status === "active" &&
-    !source.distribution_paused &&
-    source.managed_ready !== false &&
-    source.nodes.length > 0;
-  const KindIcon =
-    source.kind === "subscription_url"
-      ? Link2
-      : source.kind === "managed"
-        ? Server
-        : Radio;
-  const SharingIcon =
-    source.sharing.visibility === "private" ? LockKeyhole : Users;
+  const { usable, failed } = sourceState(source);
+  const refresh = useCircleCommand(okSchema);
   return (
-    <article className="panel source-card">
-      <div className="row between">
-        <span
-          className="inline-grid size-11 place-items-center rounded-xl bg-info-soft"
-          aria-hidden="true"
-        >
-          <KindIcon className="size-5 text-info" />
-        </span>
-        <div className="flex items-center gap-3">
-          <Badge variant={available ? "success" : "outline"}>
-            {source.status === "archived" ? (
-              <Archive aria-hidden="true" />
-            ) : (
-              <CircleCheck aria-hidden="true" />
-            )}
-            {t("sources." + source.status)}
-          </Badge>
-          <CheckField
-            aria-label={t("sourceLibrary.selectNamed", { name: source.name })}
-            checked={selected}
-            disabled={!selected && (!available || selectionFull)}
-            onChange={(event) => onSelect(event.target.checked)}
-          />
-        </div>
-      </div>
-      <h2>
-        <Button
-          variant="link"
-          className="p-0 h-auto text-inherit whitespace-normal text-left"
-          onClick={onOpen}
-        >
-          {source.name}
-        </Button>
-      </h2>
-      <p>
-        {t(
-          source.kind === "subscription_url"
-            ? "listFilters.upstream"
-            : source.kind === "manual"
-              ? "listFilters.manual"
-              : "sources.managed",
-        )}{" "}
-        · {mine ? t("sources.mine") : (source.owner_name ?? source.owner_id)}
-      </p>
-      {!!source.purposes?.length && (
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {source.purposes.map((purpose, index) => (
-            <Badge
-              key={index}
-              variant="purpose"
-              className="max-w-full whitespace-normal break-words"
-            >
-              <Route aria-hidden="true" />
-              {purpose.name}
-            </Badge>
-          ))}
-        </div>
-      )}
-      <div className="source-facts">
-        <div>
-          <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Network aria-hidden="true" className="size-3.5 text-info" />
-            {t("sources.nodes")}
-          </div>
-          <strong className="tabular-nums">
-            {formatNumber(source.nodes.length)}
-          </strong>
-        </div>
-        <div>
-          <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <SharingIcon aria-hidden="true" className="size-3.5" />
-            {t("sources.visibility")}
-          </div>
-          <strong>{t("sources." + source.sharing.visibility)}</strong>
-        </div>
-      </div>
-      <div className="source-card-status my-4 flex flex-wrap gap-2">
-        {source.remote ? (
-          <SourceSyncStatus source={source} compact />
-        ) : (
-          <span
-            className={
-              "hint inline-flex items-center gap-1.5 " +
-                (source.managed_ready === false || source.nodes.length === 0
-                ? "text-warning"
-                : "text-muted-foreground")
-            }
+    <article
+      className={
+        "source-card source-line " +
+        (selected ? "bg-info-soft" : "hover:bg-muted/30")
+      }
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <CheckField
+          aria-label={t("sourceLibrary.selectNamed", { name: source.name })}
+          checked={selected}
+          disabled={!selected && (!usable || selectionFull)}
+          onChange={(event) => onSelect(event.target.checked)}
+        />
+        <div className="min-w-0">
+          <Button
+            variant="link"
+            className="h-auto min-h-0! max-w-full justify-start whitespace-normal break-all p-0 text-left font-semibold text-foreground"
+            onClick={onOpen}
           >
-              {source.managed_ready === false || source.nodes.length === 0 ? (
-              <Clock3 aria-hidden="true" className="size-3.5" />
-            ) : (
-              <Info aria-hidden="true" className="size-3.5 text-info" />
-            )}
+            {source.name}
+          </Button>
+          <div className="mt-1 break-words text-xs text-muted-foreground">
             {t(
-              source.managed_ready === false
-                ? "sourceLibrary.managedNotReady"
-                : source.nodes.length
-                  ? "sourceLibrary.summaryAvailable"
-                  : "sourceLibrary.noNodes",
-            )}
+              source.kind === "subscription_url"
+                ? "listFilters.upstream"
+                : source.kind === "manual"
+                  ? "listFilters.manual"
+                  : "sources.managed",
+            )}{" "}
+            ·{" "}
+            {mine ? t("sources.mine") : (source.owner_name ?? source.owner_id)}
+          </div>
+          {!!source.purposes?.length && (
+            <div className="mt-1 break-words text-xs text-purpose">
+              {source.purposes.map((p) => p.name).join(" · ")}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="grid justify-items-start gap-1">
+        <Availability source={source} />
+        {failed && source.remote?.last_error && (
+          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+            {source.remote.last_error.match(/^source_http_(\d+)$/)?.[1]
+              ? source.remote.last_error.replace("source_http_", "HTTP ")
+              : t("sourceSync.failed")}
+            <HelpTip label={t("sourceSync.failed")}>
+              {formatErrorCode(source.remote.last_error)}
+            </HelpTip>
           </span>
         )}
-        {source.distribution_paused && (
-          <Badge variant="warning">
-            <Pause aria-hidden="true" />
-            {t("sourceLifecycle.distributionPaused")}
-          </Badge>
-        )}
-        {source.refresh_paused && (
-          <Badge variant="warning">
-            <Pause aria-hidden="true" />
-            {t("sourceLifecycle.refreshPaused")}
-          </Badge>
+        <Feedback error={refresh.error} />
+      </div>
+      <span className="tabular-nums">
+        <span className="source-small-label">{t("sources.nodes")} </span>
+        {formatNumber(source.nodes.length)}
+      </span>
+      <span>{t("sources." + source.sharing.visibility)}</span>
+      <div className="min-w-0 text-xs text-muted-foreground">
+        {source.kind === "managed" ? (
+          traffic ? (
+            <TrafficSummary item={traffic} compact />
+          ) : traffic === null ? (
+            t("traffic.error")
+          ) : (
+            "…"
+          )
+        ) : source.remote?.usage ? (
+          <UpstreamUsage source={source} compact />
+        ) : (
+          "—"
         )}
       </div>
-      {source.kind === "managed" ? (
-        traffic ? <TrafficSummary item={traffic} /> :
-        traffic === null ? <p className="hint">{t("traffic.error")}</p> : null
-      ) : <UpstreamUsage source={source} compact />}
-      <div className="card-footer">
-        <Button variant="outline" onClick={onOpen}>
-          {t("shell.viewSource")}
-          <ArrowUpRight aria-hidden="true" />
-        </Button>
-        <Button disabled={!available} onClick={onUse}>
-          <Plus aria-hidden="true" />
-          {t("shell.useSource")}
+      <div className="min-w-0 text-xs text-muted-foreground">
+        <span className="source-small-label">{t("libraryUX.linked")} · </span>
+        <LinkedSubscriptions id={source.id} links={links} compact />
+      </div>
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        {usable && (
+          <Button size="sm" variant="outline" onClick={onUse}>
+            {t("shell.useSource")}
+          </Button>
+        )}
+        {mine &&
+          failed &&
+          !source.refresh_paused &&
+          source.status === "active" &&
+          !source.distribution_paused && (
+            <Button
+              size={usable ? "icon-sm" : "sm"}
+              variant="outline"
+              aria-label={t("sourceSync.retry")}
+              title={t("sourceSync.retry")}
+              disabled={refresh.isPending}
+              onClick={() =>
+                refresh.mutate({
+                  path: "/sources/" + source.id + "/refresh",
+                  revision: source.revision,
+                })
+              }
+            >
+              <RefreshCw aria-hidden />
+              {!usable && t("sourceSync.retry")}
+            </Button>
+          )}
+        {mine &&
+          source.managed_ready === false &&
+          source.managed_machine_id && (
+            <Button size="sm" variant="outline" asChild>
+              <Link to={"/machines/" + source.managed_machine_id}>
+                {t("sourceLibrary.managedOpenServer")}
+              </Link>
+            </Button>
+          )}
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          onClick={onOpen}
+          aria-label={t("shell.viewSource")}
+          title={t("shell.viewSource")}
+        >
+          <ArrowUpRight aria-hidden />
         </Button>
       </div>
     </article>

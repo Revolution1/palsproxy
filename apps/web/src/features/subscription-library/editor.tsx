@@ -113,6 +113,10 @@ export function SubscriptionEditor({
   const preview = useRoutingPreview(id, form.watch());
   const template = form.watch("template"),
     inputs = form.watch("inputs");
+  const savedIds = new Set(saved?.inputs.map(input => input.source_id));
+  const addedIds = new Set(
+    saved ? inputs.map(input => input.source_id).filter(id => !savedIds.has(id)) : [],
+  );
   const script = form.watch("script");
   const setInputs = (
     update: OutputInputs | ((previous: OutputInputs) => OutputInputs),
@@ -224,10 +228,15 @@ export function SubscriptionEditor({
               </Button>
             </div>
           )}
+          {addedIds.size > 0 && (
+            <p role="status" className="mb-3! max-w-none! rounded-md bg-info-soft px-3 py-2 text-sm">
+              {t("libraryUX.review", { count: addedIds.size })}
+            </p>
+          )}
           {id && sourcesOpen && (
-            <ul className="grid gap-3 sm:grid-cols-2" data-slot="source-usage">
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-slot="source-usage">
               {inputs.map((input) => (
-                <SourceSummary key={input.source_id} input={input} compact />
+                <SourceSummary key={input.source_id} input={input} added={addedIds.has(input.source_id)} compact />
               ))}
             </ul>
           )}
@@ -440,6 +449,11 @@ export function SubscriptionEditor({
                 : "")
             }
           >
+            {addedIds.size > 0 && (
+              <span className="mr-auto self-center text-sm">
+                {t("libraryUX.review", { count: addedIds.size })}
+              </span>
+            )}
             {id && onCancel && (
               <Button
                 type="button"

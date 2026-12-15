@@ -10,7 +10,6 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  safeNodeSchema,
   manualNodeSchema,
   manualNodeEditSchema,
   sourceNodeResponseSchema,
@@ -23,7 +22,11 @@ import {
 import { useCircleQuery, useCircleCommand } from "../circle/hooks";
 import { QueryView, Feedback } from "../circle/common";
 import { Button } from "../../components/ui/button";
-import { ListFilters, FilterSelect, FilterSearch } from "../../components/list-filters";
+import {
+  ListFilters,
+  FilterSelect,
+  FilterSearch,
+} from "../../components/list-filters";
 import { Modal } from "../../components/ui/common";
 import {
   Table,
@@ -58,7 +61,10 @@ export function SourceNodes({
   const { t } = useTranslation(),
     [params, setParams] = useSearchParams();
   const [renaming, setRenaming] = useState(false);
-  const [annotating, setAnnotating] = useState<string | null>(null);
+  const [annotating, setAnnotating] = useState<{
+    id: string;
+    restrictions?: boolean;
+  } | null>(null);
   const [editing, setEditing] = useState<string | null>(null),
     [deleting, setDeleting] = useState<string | null>(null),
     [notice, setNotice] = useState<"identity" | number | null>(null);
@@ -66,12 +72,22 @@ export function SourceNodes({
   const returnFocus = () => heading.current?.focus({ preventScroll: true });
   const remove = useCircleCommand(okSchema);
   const q = params.get("node_q") ?? "",
-    protocol = params.get("node_protocol") ?? "all";
+    protocol = params.get("node_protocol") ?? "all",
+    region = params.get("node_region") ?? "",
+    tag = params.get("node_tag") ?? "";
+  const protocols = [...new Set(source.nodes.map((n) => n.protocol))].sort();
+  const regions = [
+    ...new Set(source.nodes.map((n) => sourceRegion(n).region ?? "")),
+  ].sort();
+  const tags = [
+    ...new Set(source.nodes.flatMap((n) => n.metadata?.tags ?? [])),
+  ].sort();
   const filter = (key: string, value: string) =>
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
-        if (value && (key === "node_q" || value !== "all")) next.set(key, value);
+        if (value && (key !== "node_protocol" || value !== "all"))
+          next.set(key, value);
         else next.delete(key);
         return next;
       },
@@ -82,6 +98,8 @@ export function SourceNodes({
   const rows = source.nodes.filter(
     (n) =>
       matchesName(n.name) &&
+      (!region || (sourceRegion(n).region ?? "?") === region) &&
+      (!tag || n.metadata?.tags.includes(tag)) &&
       (protocol === "all" || n.protocol === protocol),
   );
   return (
@@ -115,6 +133,7 @@ export function SourceNodes({
         )}
       </div>
       <p className="hint">
+        {owner && t("libraryUX.metadata")}{" "}
         {t(
           source.kind === "manual"
             ? "sourceNodes.manualHint"
@@ -130,12 +149,24 @@ export function SourceNodes({
             : t("renameNodes.saved", { total: formatNumber(notice) })}
         </p>
       )}
-      <ListFilters onClear={q || protocol !== "all" ? () => setParams((previous) => {
-        const next = new URLSearchParams(previous);
-        next.delete("node_q");
-        next.delete("node_protocol");
-        return next;
-      }, { replace: true }) : undefined}>
+      <ListFilters
+        onClear={
+          q || region || tag || protocol !== "all"
+            ? () =>
+                setParams(
+                  (previous) => {
+                    const next = new URLSearchParams(previous);
+                    next.delete("node_q");
+                    next.delete("node_protocol");
+                    next.delete("node_region");
+                    next.delete("node_tag");
+                    return next;
+                  },
+                  { replace: true },
+                )
+            : undefined
+        }
+      >
         <FilterSearch
           label={t("sources.nodeName")}
           aria-label={t("sourceNodes.search")}
@@ -149,10 +180,47 @@ export function SourceNodes({
           onChange={(e) => filter("node_protocol", e.target.value)}
         >
           <option value="all">{t("sourceNodes.allProtocols")}</option>
-          {safeNodeSchema.shape.protocol.options.map(protocol=><option key={protocol} value={protocol}>{sourceProtocolLabels[protocol]}</option>)}
+          {protocols.map((protocol) => (
+            <option key={protocol} value={protocol}>
+              {sourceProtocolLabels[protocol]}
+            </option>
+          ))}
         </FilterSelect>
+        {(regions.length > 1 || region) && (
+          <FilterSelect
+            label={t("nodeMetadata.regions")}
+            value={region || "all"}
+            onChange={(e) =>
+              filter(
+                "node_region",
+                e.target.value === "all" ? "" : e.target.value,
+              )
+            }
+          >
+            <option value="all">{t("nodeMetadata.allRegions")}</option>
+            {regions.map((r) => (
+              <option key={r} value={r || "?"}>
+                {r || t("nodeMetadata.unknown")}
+              </option>
+            ))}
+          </FilterSelect>
+        )}
+        {(tags.length > 0 || tag) && (
+          <FilterSelect
+            label={t("nodeMetadata.tags")}
+            value={tag ? "+" + tag : "-"}
+            onChange={(e) => filter("node_tag", e.target.value.slice(1))}
+          >
+            <option value="-">{t("libraryUX.tags")}</option>
+            {tags.map((v) => (
+              <option key={v} value={"+" + v}>
+                {v}
+              </option>
+            ))}
+          </FilterSelect>
+        )}
       </ListFilters>
-      <Table>
+      <Table className="[&_td]:py-2!">
         <TableHeader>
           <TableRow>
             <TableHead>{t("sources.nodeName")}</TableHead>
@@ -165,29 +233,49 @@ export function SourceNodes({
             <TableRow key={node.id}>
               <TableCell>
                 <strong>{node.name}</strong>
-                <NodeLabels metadata={node.metadata} hint={sourceRegion(node)} />
+                <NodeLabels
+                  metadata={node.metadata}
+                  hint={sourceRegion(node)}
+                />
                 <UpstreamNodeDetails node={node} />
               </TableCell>
               <TableCell>
-                <span className="whitespace-normal break-all">{label(node)}</span>
+                <span className="whitespace-normal break-all">
+                  {label(node)}
+                </span>
               </TableCell>
               {owner && (
                 <TableCell>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1">
                     <Button
-                      variant="outline"
+                      size="sm"
+                      variant="ghost"
                       disabled={source.status !== "active"}
-                      onClick={() => setAnnotating(node.id)}
+                      onClick={() => setAnnotating({ id: node.id })}
                       aria-label={t("nodeMetadata.editNamed", {
                         name: node.name,
                       })}
                     >
                       {t("nodeMetadata.edit")}
                     </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={source.status !== "active"}
+                      onClick={() =>
+                        setAnnotating({ id: node.id, restrictions: true })
+                      }
+                      aria-label={t("libraryUX.restrictNamed", {
+                        name: node.name,
+                      })}
+                    >
+                      {t("libraryUX.restrict")}
+                    </Button>
                     {source.kind === "manual" && (
                       <>
                         <Button
-                          variant="outline"
+                          size="sm"
+                          variant="ghost"
                           disabled={source.status !== "active"}
                           onClick={() => {
                             setNotice(null);
@@ -200,7 +288,8 @@ export function SourceNodes({
                           {t("sourceNodes.edit")}
                         </Button>
                         <Button
-                          variant="outline"
+                          size="sm"
+                          variant="ghost"
                           disabled={source.status !== "active"}
                           onClick={() => {
                             setNotice(null);
@@ -216,7 +305,7 @@ export function SourceNodes({
                       </>
                     )}
                     {source.kind === "managed" && source.managed_machine_id && (
-                      <Button variant="outline" asChild>
+                      <Button size="sm" variant="ghost" asChild>
                         <Link
                           to={
                             "/machines/" +
@@ -248,6 +337,7 @@ export function SourceNodes({
           rows={rows}
           query={q}
           protocol={protocol}
+          metadataFiltered={!!(region || tag)}
           close={() => setRenaming(false)}
           saved={(changes) => {
             if (changes.some(row => !matchesName(row.name))) filter("node_q", "");
@@ -259,7 +349,8 @@ export function SourceNodes({
       {annotating && (
         <NodeMetadataEditor
           source={source}
-          nodeId={annotating}
+          nodeId={annotating.id}
+          restrictions={annotating.restrictions}
           close={() => setAnnotating(null)}
           returnFocus={returnFocus}
         />
@@ -365,7 +456,13 @@ function ManualNodeEditor({
   saved,
 }: {
   source: Source;
-  node?: { id: string; revision: number; node: ManualNodeEdit; plugin_password_configured?:true; xhttp_extra_configured?:true };
+  node?: {
+    id: string;
+    revision: number;
+    node: ManualNodeEdit;
+    plugin_password_configured?: true;
+    xhttp_extra_configured?: true;
+  };
   unavailable?: boolean;
   close: () => void;
   saved: (changed: boolean) => void;
@@ -623,7 +720,9 @@ function NodeImpactReview({
               if (data) void confirm(data).catch(() => {});
             }}
           >
-            {pending ? t("common.working") : t(deleting ? "sourceNodes.delete" : "sourceNodes.saveNode")}
+            {pending
+              ? t("common.working")
+              : t(deleting ? "sourceNodes.delete" : "sourceNodes.saveNode")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

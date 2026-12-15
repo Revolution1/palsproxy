@@ -14,9 +14,9 @@ import {
   TableHead,
   TableCell,
 } from "../../components/ui/table";
-import { formatDate, formatErrorCode } from "../../i18n";
+import { siteDateTimeFormat, formatErrorCode } from "../../i18n";
 export function SourceHistory({ source }: { source: Source }) {
-  const { t } = useTranslation(),
+  const { t, i18n } = useTranslation(),
     [params, setParams] = useSearchParams(),
     cursor = params.get("history_cursor") ?? "";
   const query = useCircleQuery(
@@ -32,6 +32,14 @@ export function SourceHistory({ source }: { source: Source }) {
       void query.refetch();
     }
   }, [signature, query.refetch]);
+  const day = siteDateTimeFormat(i18n.language, { dateStyle: "medium" });
+  const time = siteDateTimeFormat(i18n.language, { timeStyle: "medium" });
+  const groups = new Map<string, NonNullable<typeof query.data>["items"]>();
+  for (const event of query.data?.items ?? []) {
+    const key = day.format(new Date(event.created_at));
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(event);
+  }
   return (
     <section className="grid gap-4">
       <div className="flex justify-between items-center">
@@ -54,34 +62,56 @@ export function SourceHistory({ source }: { source: Source }) {
               <TableHead>{t("circle.status")}</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
-            {query.data?.items.map((event) => (
-              <TableRow key={event.id}>
-                <TableCell>
-                  {formatDate(Date.parse(event.created_at) / 1000)}
-                </TableCell>
-                <TableCell>
-                  {t("circle.events." + event.action.replaceAll(".", "_"), {
-                    defaultValue: event.action,
-                  })}
-                </TableCell>
-                <TableCell>
-                  {event.state ? (
-                    <>
-                      <Badge variant="outline">
-                        {t("sourceSync." + event.state)}
-                      </Badge>
-                      {event.error_code && (
-                        <p className="hint">{formatErrorCode(event.error_code)}</p>
-                      )}
-                    </>
-                  ) : (
-                    t("sourceDetail.saved")
-                  )}
+          {[...groups].map(([date, events]) => (
+            <TableBody key={date}>
+              <TableRow className="bg-muted/50">
+                <TableCell colSpan={3} className="font-medium">
+                  {date}
                 </TableCell>
               </TableRow>
-            ))}
-          </TableBody>
+              {events.map((event) => (
+                <TableRow key={event.id}>
+                  <TableCell>
+                    {time.format(new Date(event.created_at))}
+                  </TableCell>
+                  <TableCell>
+                    {event.kind === "sync"
+                      ? t("libraryUX.sync")
+                      : t(
+                          "circle.events." + event.action.replaceAll(".", "_"),
+                          {
+                            defaultValue: event.action,
+                          },
+                        )}
+                  </TableCell>
+                  <TableCell>
+                    {event.state ? (
+                      <>
+                        <Badge
+                          variant={
+                            event.state === "failed"
+                              ? "warning"
+                              : event.state === "succeeded"
+                                ? "success"
+                                : "outline"
+                          }
+                        >
+                          {t("sourceSync." + event.state)}
+                        </Badge>
+                        {event.error_code && (
+                          <p className="hint">
+                            {formatErrorCode(event.error_code)}
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      t("sourceDetail.saved")
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          ))}
         </Table>
         {!query.data?.items.length && <p>{t("sourceDetail.noHistory")}</p>}
         <Pager

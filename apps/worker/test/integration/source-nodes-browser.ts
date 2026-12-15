@@ -154,7 +154,8 @@ test("source detail tabs and manual node editing preserve secrets, show referenc
       .getByRole("tab", { name: en ? "Overview" : "概览", exact: true })
       .waitFor();
     assert.equal(await page.getByRole("tab").count(), 5);
-    await page.getByRole("button", { name: en ? "Edit name and purposes" : "编辑名称和用途" }).click();
+    await page.getByRole("button", { name: en ? "More actions" : "更多操作", exact: true }).click();
+    await page.getByRole("menuitem", { name: en ? "Edit name and purposes" : "编辑名称和用途" }).click();
     await page.getByRole("button", { name: en ? "Add purpose rule" : "添加用途规则" }).click();
     await page.getByLabel(en ? "Purpose name" : "用途名称", { exact: true }).fill("Altlayer Infra");
     await page.getByLabel(en ? "Destination" : "分流目标", { exact: true }).fill(".corp.example");

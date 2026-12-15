@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, MoreHorizontal, Pause, Play, Settings2, Trash2 } from "lucide-react";
+import { Archive, MoreHorizontal, Pause, Play, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -19,7 +19,7 @@ import {
   AlertDialogFooter,
   AlertCancelButton,
 } from "../../components/ui/alert-dialog";
-import { HelpTip } from "../../components/help-tip";
+import type { ReactNode } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +30,9 @@ import {
 export function SourceLifecycleActions({
   source,
   onDeleted,
+  children,
 }: {
+  children?: ReactNode;
   source: Source;
   onDeleted: () => void;
 }) {
@@ -48,57 +50,37 @@ export function SourceLifecycleActions({
       ? (["delete"] as SourceLifecycleAction[])
       : []),
   ];
-  const additionalActions = actions.filter(
-    (action) => action === "archive" || action === "delete",
-  );
   return (
-    <section className="rounded-lg border p-4 grid gap-3">
-      <div className="flex items-center gap-2">
-        <h2 className="flex items-center gap-2 font-semibold"><Settings2 aria-hidden="true" className="size-4 text-info" />{t("sourceLifecycle.title")}</h2>
-        <HelpTip label={t("sourceLifecycle.title")}>
-          {t("sourceLifecycle.hint")}
-        </HelpTip>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {actions
-          .filter((action) => action !== "archive" && action !== "delete")
-          .map((a) => (
-            <Button key={a} variant="outline" onClick={() => setAction(a)}>
-              {a.startsWith("resume") || a === "restore" ? (
-                <Play aria-hidden="true" className="text-success" />
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" className="ml-auto">
+            <MoreHorizontal aria-hidden="true" />
+            {t("sourceLifecycle.moreActions")}
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {children}
+          {actions.map((action) => (
+            <DropdownMenuItem
+              key={action}
+              variant={action === "delete" ? "destructive" : "default"}
+              onSelect={() => setAction(action)}
+            >
+              {action === "delete" ? (
+                <Trash2 aria-hidden="true" />
+              ) : action.startsWith("pause") ? (
+                <Pause aria-hidden />
+              ) : action.startsWith("resume") || action === "restore" ? (
+                <Play aria-hidden />
               ) : (
-                <Pause aria-hidden="true" className="text-warning" />
+                <Archive aria-hidden="true" />
               )}
-              {t("sourceLifecycle." + a)}
-            </Button>
+              {t("sourceLifecycle." + action)}
+            </DropdownMenuItem>
           ))}
-        {!!additionalActions.length && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="ml-auto">
-                <MoreHorizontal aria-hidden="true" />
-                {t("sourceLifecycle.moreActions")}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {additionalActions.map((action) => (
-                <DropdownMenuItem
-                  key={action}
-                  variant={action === "delete" ? "destructive" : "default"}
-                  onSelect={() => setAction(action)}
-                >
-                  {action === "delete" ? (
-                    <Trash2 aria-hidden="true" />
-                  ) : (
-                    <Archive aria-hidden="true" />
-                  )}
-                  {t("sourceLifecycle." + action)}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-      </div>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {action && (
         <LifecycleConfirmation
           key={action}
@@ -108,7 +90,7 @@ export function SourceLifecycleActions({
           onDeleted={onDeleted}
         />
       )}
-    </section>
+    </>
   );
 }
 function LifecycleConfirmation({
@@ -254,7 +236,11 @@ function LifecycleConfirmation({
               }
             }}
           >
-            {t(command.isPending ? "common.working" : "sourceLifecycle." + action)}
+            {t(
+              command.isPending
+                ? "common.working"
+                : "sourceLifecycle." + action,
+            )}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

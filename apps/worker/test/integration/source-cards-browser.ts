@@ -50,7 +50,7 @@ test("source cards retain selection, search, detail and use-in-subscription flow
       }),
     );
     assert.equal(
-      en ? bounds[0].x === bounds[1].x : bounds[0].y === bounds[1].y,
+      bounds[0].x === bounds[1].x && bounds[0].y < bounds[1].y,
       true,
     );
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
@@ -103,6 +103,7 @@ test("source cards retain selection, search, detail and use-in-subscription flow
       name: en ? "Friends' shares" : "朋友的来源", exact: true,
     }).click();
     await ownCard.waitFor({ state: "hidden" });
+    await page.getByRole("button", {name: en ? "Deselect 我的机场订阅" : "取消选择 我的机场订阅", exact:true}).waitFor();
     await friendCard.waitFor();
     assert(page.url().includes("view=friends"));
     await search.fill("all");

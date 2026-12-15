@@ -71,7 +71,7 @@ export function SourceUsage({
             </Button>
           </div>
           {!membersOnly && <SourceUsageSummary data={query.data} />}
-          <p className="hint">{t("usage.history")}</p>
+          {membersOnly && <p className="hint">{t("usage.history")}</p>}
           {query.data.items.length ? (
             <SourceUsageMembers sourceId={sourceId} data={query.data} />
           ) : (
@@ -123,7 +123,7 @@ export function SourceUsage({
       {!membersOnly && (
         <>
           <h2>{t("usage.title")}</h2>
-          <p className="hint">{t("usage.hint")}</p>
+
         </>
       )}
       {content}

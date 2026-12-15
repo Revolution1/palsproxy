@@ -84,7 +84,7 @@ export class SubscriptionService {
     return {
       items: rows.slice(0, 50).map((raw) => {
         const { inputs, ...summary } = view(raw);
-        return summary;
+        return { ...summary, source_ids: inputs.map((input: { source_id: string }) => input.source_id) };
       }),
       next_cursor: rows.length > 50 ? rows[49].id : null,
       total,

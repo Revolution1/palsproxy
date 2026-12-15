@@ -163,8 +163,8 @@ test("resource denial hides cached titles, subscription secrets and active sourc
           .getByRole("heading", { name: resource.value.name, exact: true })
           .waitFor();
         if (resource.kind === "sources") {
-          await page
-            .getByRole("button", {
+          await page.getByRole("button", { name: en ? "More actions" : "更多操作", exact: true }).click();
+          await page.getByRole("menuitem", {
               name: en ? "Edit name and purposes" : "编辑名称和用途",
               exact: true,
             })
