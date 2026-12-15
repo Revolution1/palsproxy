@@ -49,7 +49,7 @@ test("periodic source creation and settings work in Chinese desktop and English 
     await page.goto(origin + "/#/sources/new");
     await page
       .getByRole("button", {
-        name: en ? "Advanced sync settings" : "高级同步设置",
+        name: en ? "Advanced sync settings · format and headers" : "高级同步设置 · 格式与请求头",
         exact: true,
       })
       .click();
@@ -113,7 +113,7 @@ test("periodic source creation and settings work in Chinese desktop and English 
     );
     await save.click();
     assert.equal((await response).status(), 200);
-    await section
+    await page
       .getByText(
         en
           ? "Configured interval: Every hour, authorization through an ongoing owner delegation."
@@ -160,7 +160,7 @@ test("periodic source creation and settings work in Chinese desktop and English 
     );
     await page.reload();
     await showSettings();
-    const blocked = section.getByText(
+    const blocked = page.getByText(
       en
         ? "Periodic refresh is blocked. Check the account and source configuration, then choose an interval and save to reauthorize."
         : "周期已阻断。检查账户与来源配置，选择周期并保存以重新授权。",
@@ -217,7 +217,7 @@ test("periodic source creation and settings work in Chinese desktop and English 
     );
     await save.click();
     await recovered;
-    await section
+    await page
       .getByText(
         en
           ? "Configured interval: Every 6 hours, authorization through an ongoing owner delegation."
@@ -236,7 +236,7 @@ test("periodic source creation and settings work in Chinese desktop and English 
     await save.click();
     assert.equal((await disabled).status(), 200);
     assert.equal((await current()).remote.refresh.status, "disabled");
-    await section
+    await page
       .getByText(en ? "Currently refreshed manually." : "当前为手动刷新。", {
         exact: true,
       })

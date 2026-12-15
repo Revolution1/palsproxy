@@ -62,24 +62,8 @@ test("source lifecycle confirms impact, cancels without writes, handles conflict
     });
     await page.goto(origin + "/#/sources/" + source.id);
     const open = async (name: string) => {
-      if (
-        ["Archive source", "归档来源", "Delete source", "删除来源"].includes(
-          name,
-        )
-      ) {
-        await activateWithKeyboard(
-          page.getByRole("button", {
-            name: en ? "More actions" : "更多操作",
-            exact: true,
-          }),
-        );
-        await activateWithKeyboard(
-          page.getByRole("menuitem", { name, exact: true }),
-        );
-      } else
-        await activateWithKeyboard(
-          page.getByRole("button", { name, exact: true }),
-        );
+      await activateWithKeyboard(page.getByRole("button", {name: en ? "More actions" : "更多操作", exact:true}));
+      await activateWithKeyboard(page.getByRole("menuitem", {name,exact:true}));
       const dialog = page.getByRole("alertdialog");
       if (name === "Delete source" || name === "删除来源") {
         await dialog.getByText("alice", { exact: true }).waitFor();
@@ -200,12 +184,7 @@ test("source lifecycle confirms impact, cancels without writes, handles conflict
         fullPage: false,
       });
     await confirm(dialog);
-    await page
-      .getByRole("button", {
-        name: en ? "Pause distribution" : "暂停分发",
-        exact: true,
-      })
-      .waitFor();
+    await page.getByText(en ? "Usable" : "可用", {exact:true}).waitFor();
     dialog = await open(en ? "Pause distribution" : "暂停分发");
     await confirm(dialog);
     await page
@@ -213,20 +192,10 @@ test("source lifecycle confirms impact, cancels without writes, handles conflict
       .waitFor();
     dialog = await open(en ? "Archive source" : "归档来源");
     await confirm(dialog);
-    await page
-      .getByRole("button", {
-        name: en ? "Restore source" : "恢复来源",
-        exact: true,
-      })
-      .waitFor();
+    await page.getByText(en ? "Archived" : "已归档", {exact:true}).waitFor();
     dialog = await open(en ? "Restore source" : "恢复来源");
     await confirm(dialog);
-    await page
-      .getByRole("button", {
-        name: en ? "Restore source" : "恢复来源",
-        exact: true,
-      })
-      .waitFor({ state: "hidden" });
+    await page.getByText(en ? "Archived" : "已归档", {exact:true}).waitFor({ state: "hidden" });
     assert.equal(
       (await (await f.request("/sources/" + source.id, "alice")).json())
         .distribution_paused,
@@ -332,12 +301,12 @@ for (const lang of ["zh-CN", "en"])
       .waitFor();
     await shot("after-overview");
     const pause = p.getByRole("button", {
-      name: en ? "Pause distribution" : "暂停分发",
+      name: en ? "More actions" : "更多操作",
       exact: true,
     });
     const bounds = await pause.boundingBox();
     assert(bounds && bounds.y + bounds.height < 1000);
-    console.log(lang, "pause action first viewport", bounds?.y);
+    console.log(lang, "actions menu first viewport", bounds?.y);
     await p
       .getByRole("tab", {
         name: en ? "Sharing and limits" : "分享与限制",
@@ -382,16 +351,9 @@ for (const lang of ["zh-CN", "en"])
     await p
       .getByRole("tab", { name: en ? "Overview" : "概览", exact: true })
       .click();
-    const act = async (name: string, more = false, retry = false) => {
-      if (more) {
-        await p
-          .getByRole("button", {
-            name: en ? "More actions" : "更多操作",
-            exact: true,
-          })
-          .click();
-        await p.getByRole("menuitem", { name, exact: true }).click();
-      } else await p.getByRole("button", { name, exact: true }).click();
+    const act = async (name: string, retry = false) => {
+      await p.getByRole("button", {name: en ? "More actions" : "更多操作", exact:true}).click();
+      await p.getByRole("menuitem", {name,exact:true}).click();
       const d = p.getByRole("alertdialog"),
         confirm = d.getByRole("button", {
           name: name,
@@ -443,7 +405,7 @@ for (const lang of ["zh-CN", "en"])
     assert.equal((await download()).status, 200);
     await act(en ? "Resume refresh" : "恢复刷新");
     assert.equal((await read()).refresh_paused, false);
-    await act(en ? "Pause distribution" : "暂停分发", false, true);
+    await act(en ? "Pause distribution" : "暂停分发", true);
     assert.equal((await read()).distribution_paused, true);
     assert.equal((await download()).status, 409);
     await p
@@ -459,15 +421,10 @@ for (const lang of ["zh-CN", "en"])
     assert.equal((await read()).distribution_paused, false);
     assert.equal((await download()).status, 200);
     await act(en ? "Pause refresh" : "暂停刷新");
-    await act(en ? "Archive source" : "归档来源", true);
+    await act(en ? "Archive source" : "归档来源");
     assert.equal((await read()).status, "archived");
     assert.equal((await download()).status, 409);
-    await p
-      .getByRole("button", {
-        name: en ? "Restore source" : "恢复来源",
-        exact: true,
-      })
-      .waitFor();
+    await p.getByText(en ? "Archived" : "已归档", {exact:true}).waitFor();
     await shot("after-archived");
     await act(en ? "Restore source" : "恢复来源");
     const restored = await read();

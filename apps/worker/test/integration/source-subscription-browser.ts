@@ -90,13 +90,15 @@ test("selected sources create one subscription and joining an existing subscript
       .getByRole("combobox", { name: "选择现有订阅", exact: true })
       .click();
     await page.getByRole("option", { name: prefix, exact: true }).click();
+    await dialog.getByText("已包含，自动跳过 " + sources[0].name,{exact:true}).waitFor();
+    await dialog.getByText("将新增 " + sources[2].name,{exact:true}).waitFor();
     await dialog
       .getByRole("button", { name: "添加并检查变更", exact: true })
       .click();
-    await page.waitForURL((url: URL) => url.hash.includes("addSources="));
-    await page.getByRole("button", { name: "保存修改", exact: true }).waitFor();
+    await page.waitForURL((url: URL) => url.hash.includes("addSource="+sources[2].id));
+    await page.getByRole("button", { name: "保存并更新", exact: true }).waitFor();
     assert.equal((await read()).inputs.length, 2);
-    await page.getByRole("button", { name: "保存修改", exact: true }).click();
+    await page.getByRole("button", { name: "保存并更新", exact: true }).click();
     await page.waitForURL((url: URL) => !url.hash.includes("edit=1"));
     assert.deepEqual(
       (await read()).inputs.map((input: any) => input.source_id).sort(),

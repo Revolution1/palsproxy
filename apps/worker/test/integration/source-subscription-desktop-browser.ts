@@ -185,8 +185,8 @@ test("desktop members create and edit subscriptions without changing their link"
       await page
         .getByRole("button", { name: "Streaming provider", exact: true })
         .waitFor();
-      await page
-        .getByText(en ? "Sync succeeded" : "同步成功", { exact: true })
+      await page.locator("article").filter({hasText:"Streaming provider"})
+        .getByText(en ? "Usable" : "可用", { exact: true })
         .waitFor();
       const synced = await (
         await f.request("/sources/" + upstream.id, "alice")
@@ -393,8 +393,8 @@ test("desktop members create and edit subscriptions without changing their link"
       assert.equal(newLink.status, "active");
 
       await page.goto(origin + "/#/sources/" + sources[0].id);
-      await page
-        .getByRole("button", {
+      await page.getByRole("button", { name: en ? "More actions" : "更多操作", exact: true }).click();
+      await page.getByRole("menuitem", {
           name: en ? "Edit name and purposes" : "编辑名称和用途",
           exact: true,
         })

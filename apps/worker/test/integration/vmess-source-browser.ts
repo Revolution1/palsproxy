@@ -20,7 +20,7 @@ test('VMess manual source creation and edit preserve UUID and security in both l
   try {
    await page.goto(origin+'/#/sources/new');
    await page.getByLabel(en?'Source name':'来源名称',{exact:true}).fill('VMess source '+lang);
-   await page.getByRole('combobox',{name:en?'Source type':'来源类型',exact:true}).click();await page.getByRole('option',{name:en?'Enter nodes manually':'手动填写节点',exact:true}).click();
+   await page.getByRole('button',{name:en?'Enter nodes manually':'手动填写节点',exact:true}).click();
    await page.getByRole('combobox',{name:en?'Protocol':'协议',exact:true}).click();await page.getByRole('option',{name:label,exact:true}).click();
    await page.getByLabel(en?'Node name':'节点名称',{exact:true}).fill('Manual VMess');
    await page.getByLabel(en?'Server address':'服务器地址',{exact:true}).fill('vmess.example.invalid');

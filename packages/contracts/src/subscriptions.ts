@@ -111,7 +111,7 @@ export type SubscriptionListFilters = z.infer<
 
 export const subscriptionsResponseSchema = z
   .object({
-    items: z.array(subscriptionSummarySchema),
+    items: z.array(subscriptionSummarySchema.extend({ source_ids: z.array(z.uuid()) })),
     total: z.number().int().nonnegative().optional(),
     next_cursor: z.uuid().nullable(),
   })

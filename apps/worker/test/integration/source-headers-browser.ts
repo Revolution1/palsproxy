@@ -19,7 +19,7 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
       
       
       outboundService: async (req: Request) => {
-        calls.push({url:req.url, upstream_headers:Object.fromEntries(["Authorization","User-Agent","Accept"].flatMap(name => {const value=req.headers.get(name);return value && value !== "PalsProxy/0.1" && value !== "application/yaml, text/yaml, text/plain;q=0.8, application/json;q=0.5" ? [[name,value]] : [];}))});
+        calls.push({url:req.url, upstream_headers:Object.fromEntries(["Authorization","User-Agent","Accept"].flatMap(name => {const value=req.headers.get(name);return value && value !== "PalsProxy/0.1" && value !== "text/plain, application/octet-stream;q=0.8" && value !== "application/yaml, text/yaml, text/plain;q=0.8, application/json;q=0.5" ? [[name,value]] : [];}))});
         return new Response(
           uri,
         );
@@ -56,7 +56,7 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
       await page.getByRole("option", { name: label, exact: true }).click();
     };
     await page.goto(origin + "/#/sources/new");
-    await page.getByRole("button", {name: en ? "Advanced sync settings" : "高级同步设置", exact: true}).click();
+    await page.getByRole("button", {name: en ? "Advanced sync settings · format and headers" : "高级同步设置 · 格式与请求头", exact: true}).click();
     await page
       .getByRole("textbox", {
         name: en ? "Source name" : "来源名称",
@@ -79,7 +79,7 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
       name: en ? "Save source" : "保存来源",
       exact: true,
     });
-    await page.getByRole("button", {name: en ? "Advanced sync settings" : "高级同步设置", exact: true}).click();
+    await page.getByRole("button", {name: en ? "Advanced sync settings · format and headers" : "高级同步设置 · 格式与请求头", exact: true}).click();
     await saveSource.click();
     assert.equal(writes.length, 0);
     assert.equal(
@@ -90,20 +90,14 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
     );
     const secret = "Bearer synthetic-browser-" + lang;
     await page.getByLabel("Authorization", { exact: true }).fill(secret);
-    const kind = page.getByRole("combobox", {
-      name: en ? "Source type" : "来源类型",
-      exact: true,
-    });
-    await kind.click();
     await page
-      .getByRole("option", {
+      .getByRole("button", {
         name: en ? "Enter nodes manually" : "手动填写节点",
         exact: true,
       })
       .click();
-    await kind.click();
     await page
-      .getByRole("option", {
+      .getByRole("button", {
         name: en ? "Import subscription URL" : "导入订阅链接",
         exact: true,
       })
@@ -122,6 +116,8 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
       current = async () => (await f.request(`/sources/${id}`, "alice")).json();
     assert.equal(writes[0].body.upstream_headers.Authorization, secret);
     assert.equal(calls.at(-1).upstream_headers.Authorization, secret);
+    const settings = page.getByRole("button", {name: en?"Import settings":"导入设置",exact:true});
+    await settings.click();
     const section = page
         .getByRole("heading", {
           name: en ? "Import settings" : "导入设置",
@@ -129,7 +125,7 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
         })
         .locator(".."),
       save = section.getByRole("button", {
-        name: en ? "Save import settings" : "保存导入设置",
+        name: en ? "Save and refresh" : "保存并刷新",
         exact: true,
       });
     await section.getByRole("button", { name: title, exact: true }).click();
@@ -152,10 +148,19 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
       })
       .click();
     const before = calls.length;
-    await save.click();
-    await section.getByRole("status").waitFor();
+    const saveAndRefresh = async () => {
+      await afterSourceInterval(f.env, id);
+      const savedSettings = page.waitForResponse(
+        (r:any) => r.url().endsWith("/import-settings") && r.request().method() === "PUT",
+      );
+      await save.click();
+      assert.equal((await savedSettings).status(), 200);
+      await section.getByRole("status").waitFor();
+      await page.getByText(en ? "Sync succeeded" : "同步成功", {exact:true}).waitFor();
+    };
+    await saveAndRefresh();
     assert.equal("upstream_headers" in writes.at(-1).body, false);
-    assert.equal(calls.length, before);
+    assert.equal(calls.length, before + 1);
     await choose(section, replace);
     assert.equal(
       await section.getByLabel("Authorization", { exact: true }).inputValue(),
@@ -163,8 +168,7 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
     );
     const changed = "Bearer synthetic-replaced-" + lang;
     await section.getByLabel("Authorization", { exact: true }).fill(changed);
-    await save.click();
-    await section.getByRole("status").waitFor();
+    await saveAndRefresh();
     assert.deepEqual(writes.at(-1).body.upstream_headers, {
       Authorization: changed,
     });
@@ -185,6 +189,7 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
       .waitFor();
     assert.deepEqual(calls.at(-1).upstream_headers, { Authorization: changed });
     await page.reload();
+    await settings.click();
     await section.getByRole("button", { name: title, exact: true }).click();
     await choose(section, replace);
     await section
@@ -202,8 +207,8 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
       })
       .click();
     assert.equal(writes.length, writeCount);
-    await page
-      .getByRole("button", {
+    await page.getByRole("button", { name: en ? "More actions" : "更多操作", exact: true }).click();
+    await page.getByRole("menuitem", {
         name: en ? "Replace upstream URL" : "更换上游链接",
         exact: true,
       })
@@ -218,13 +223,14 @@ test("upstream header forms validate, preserve/replace/clear without echoing sav
       "https://other.example.invalid/sub?token=synthetic-" + lang,
     );
     await afterSourceInterval(f.env, id);
+    const callsBeforeReplace = calls.length;
     await urlSave.click();
     await dialog.getByRole("alert").waitFor();
     assert.equal(
       await urlInput.inputValue(),
       "https://other.example.invalid/sub?token=synthetic-" + lang,
     );
-    assert.equal(calls.length, before + 1);
+    assert.equal(calls.length, callsBeforeReplace);
     await dialog.getByRole("button", { name: title, exact: true }).click();
     await choose(dialog, clear);
     if (process.env.PALSPROXY_SCREENSHOT_DIR)

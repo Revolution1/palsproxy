@@ -8,55 +8,72 @@ import { sourceSchema, type OutputInputs } from "@palsproxy/contracts";
 export function SourceSummary({
   input,
   compact = false,
+  added = false,
 }: {
   input: OutputInputs[number];
   compact?: boolean;
+  added?: boolean;
 }) {
   const { t } = useTranslation(),
     query = useCircleQuery("/sources/" + input.source_id, sourceSchema);
   const label = useNodeLabel(query.data);
   return (
-    <li className="rounded-lg border p-3">
+    <li
+      className={
+        "rounded-lg border p-3 " + (added ? "border-info bg-info-soft" : "")
+      }
+    >
       <QueryView query={query}>
-        {!query.isError && <>
-        <strong>{query.data?.name}</strong>
-        <p className="hint">
-          {t(
-            input.required
-              ? "subscriptions.required"
-              : "subscriptions.optional",
-          )}{" "}
-          ·{" "}
-          {t(
-            input.selector.mode === "all"
-              ? "subscriptions.followAll"
-              : input.selector.mode === "rules"
-                ? "subscriptionRules.title"
-                : "subscriptions.fixed",
-          )}
-        </p>
-        {compact ? (
-          <p className="text-sm text-muted-foreground">
-            {t("subscriptions.nodeCount", {
-              count:
-                query.data?.nodes.filter((node) =>
-                  matchesNodeSelector(input.selector, node),
-                ).length ?? 0,
-            })}
-          </p>
-        ) : (
-          <ul>
-            {query.data?.nodes
-              .filter((n) => matchesNodeSelector(input.selector, n))
-              .map((n) => (
-                <li key={n.id}>
-                  {input.output_aliases?.[n.id] ?? n.name} · {label(n)}
-                </li>
-              ))}
-          </ul>
+        {!query.isError && (
+          <>
+            <strong>{query.data?.name}</strong>
+            {added && (
+              <span className="ml-2 text-xs font-medium text-info">
+                {t("libraryUX.new")}
+              </span>
+            )}
+            <p className="hint">
+              {t(
+                input.required
+                  ? "subscriptions.required"
+                  : "subscriptions.optional",
+              )}{" "}
+              ·{" "}
+              {t(
+                input.selector.mode === "all"
+                  ? "subscriptions.followAll"
+                  : input.selector.mode === "rules"
+                    ? "subscriptionRules.title"
+                    : "subscriptions.fixed",
+              )}
+            </p>
+            {compact ? (
+              <p className="text-sm text-muted-foreground">
+                {t("subscriptions.nodeCount", {
+                  count:
+                    query.data?.nodes.filter((node) =>
+                      matchesNodeSelector(input.selector, node),
+                    ).length ?? 0,
+                })}
+              </p>
+            ) : (
+              <ul>
+                {query.data?.nodes
+                  .filter((n) => matchesNodeSelector(input.selector, n))
+                  .map((n) => (
+                    <li key={n.id}>
+                      {input.output_aliases?.[n.id] ?? n.name} · {label(n)}
+                    </li>
+                  ))}
+              </ul>
+            )}
+            {compact && query.data?.remote?.usage && (
+              <div className="mt-1 text-xs text-muted-foreground">
+                <UpstreamUsage source={query.data} compact />
+              </div>
+            )}
+          </>
         )}
-        {compact && query.data?.kind === "subscription_url" && <div className="mt-3 border-t pt-3"><UpstreamUsage source={query.data} /></div>}
-        </>}
       </QueryView>
     </li>
   );
