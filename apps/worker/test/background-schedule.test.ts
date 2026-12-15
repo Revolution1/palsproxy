@@ -31,6 +31,8 @@ test("deployment variants use the same four distinct background lanes", () => {
       assert.equal(root.vars.DATABASE_PROVIDER,"postgres");
       assert.equal(root.d1_databases,undefined);
       assert.doesNotMatch(text, /"DATABASE_BUDGET"/);
+      // Cloudflare requires previously provisioned classes to stay declared on upgrades.
+      assert.equal(root.exports.DatabaseBudget.storage, "sqlite");
     } else if (name.endsWith("wrangler.jsonc") || name === "wrangler.deploy.example.jsonc") {
       assert.match(text, /"name"\s*:\s*"DATABASE_BUDGET"/);
       assert.match(
