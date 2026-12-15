@@ -418,3 +418,54 @@ test("an imported group alone can select a node for saving and downloading", asy
   const next = await download();
   assert(next.includes("NextLine") && !next.includes("FirstLine"));
 });
+
+test("pasted subscriptions create private manual snapshots without fetching or storing raw text", async (t) => {
+  const f = await circleFixture(t);
+  const fetch = t.mock.method(SourceFetcher.prototype, "fetch", async () => uri);
+  const { token } = await f.createKey("alice");
+  const createText = (content: string, key = crypto.randomUUID()) =>
+    f.request("/sources", token, "POST", {
+      name: "Pasted", kind: "subscription_text", content,
+    }, { "Idempotency-Key": key });
+
+  for (const content of ["  ", "broken: [", uri + "\nnot-a-node"]) {
+    assert.equal((await createText(content)).status, 400);
+  }
+  assert.equal((await createText("A".repeat(131072))).status, 413);
+  assert.equal((await (await f.request("/sources", "alice")).json()).items.length, 0);
+  assert.equal(sourceCreateSchema.safeParse({ ...input, kind: "subscription_text", content: uri }).success, false);
+
+  const withAlias = yaml +
+    yaml.slice("proxies:\n".length).replace("name: Node", "name: Alias") +
+    "proxy-groups: [{name: Japan, type: select, proxies: [Node]}]\n";
+  for (const content of [uri, btoa(uri), withAlias]) {
+    const key = crypto.randomUUID();
+    const response = await createText(content, key);
+    assert.equal(response.status, 201);
+    const body = await response.text();
+    for (const secret of [content, "synthetic-import-settings", "edge.example.invalid"])
+      assert.ok(!body.includes(secret));
+    const source = sourceSchema.parse(JSON.parse(body));
+    assert.equal(source.kind, "manual");
+    assert.equal(source.remote, null);
+    assert.equal(source.sharing.visibility, "private");
+    assert.deepEqual(source.nodes.map(n => n.name), content === withAlias ? ["Node", "Alias"] : ["Node"]);
+    assert.equal((await f.request("/sources/" + source.id, "bob")).status, 404);
+    assert.deepEqual(await (await createText(content, key)).json(), source);
+    assert.equal((await createText(uri + "#changed", key)).status, 409);
+    if (content === withAlias) {
+      assert.deepEqual(source.nodes[0].upstream_groups, ["Japan"]);
+      const add = await f.request("/sources/" + source.id + "/nodes", "alice", "POST", {
+        node: { protocol: "ss", name: "Other", server: "other.example.invalid", port: 443,
+          cipher: "aes-128-gcm", password: "synthetic-other" },
+      }, { "If-Match": '"1"' });
+      assert.equal(add.status, 201);
+      assert.deepEqual((await current(f, source.id)).nodes.slice(0, 2), source.nodes);
+    }
+  }
+  assert.equal(fetch.mock.callCount(), 0);
+  const rows = (await f.db.prepare("SELECT * FROM source_snapshots").all()).results;
+  assert.equal(rows.length, 4);
+  for (const secret of ["synthetic-import-settings", "edge.example.invalid", btoa(uri)])
+    assert.ok(!JSON.stringify(rows).includes(secret));
+});

@@ -7,6 +7,7 @@ import {
   manualNodeSchema,
   manualNodeSettingsSchema,
   type ManualNode,
+  type Source,
   type ManualNodeEdit,
 } from "@palsproxy/contracts";
 import { unseal, secretDigest } from "../crypto/secrets.ts";
@@ -80,14 +81,14 @@ export class SourceNodeService extends SourceService {
     });
   }
   async saveNodes(
-    id: string,
-    revision: number,
+    source: Source,
     nodes: ManualNode[],
     previous: StoredNode[],
     action: "source.node_added" | "source.node_updated" | "source.node_deleted",
     impact?: { nodeId: string; snapshot: SourceImpactSnapshot },
   ) {
-    const snapshot = await this.snapshot(id, nodes, previous);
+    const { id, revision } = source;
+    const snapshot = await this.snapshot(id, nodes, previous, source.nodes);
     await this.repo.replace(
       this.p,
       id,
@@ -126,7 +127,7 @@ export class SourceNodeService extends SourceService {
           ...nodes.map(({ id: _id, ...n }) => n),
           manualNodeSchema.parse(node),
         ];
-        const snapshot = await this.snapshot(id, next, nodes),
+        const snapshot = await this.snapshot(id, next, nodes, source.nodes),
           safe = JSON.parse(snapshot.safe_nodes) as { id: string }[];
         const result = {
           ok: true as const,
@@ -180,8 +181,7 @@ export class SourceNodeService extends SourceService {
     if(!replacement.success)throw new AppError("invalid_input",400,"节点设置无效，请检查连接参数和凭证。",false,validationIssues(replacement.error.issues.map(issue=>({...issue,path:["node",...issue.path]}))));
     next[index]=replacement.data;
     const saved = await this.saveNodes(
-      id,
-      revision,
+      source,
       next,
       nodes,
       "source.node_updated",
@@ -206,8 +206,7 @@ export class SourceNodeService extends SourceService {
     if (source.revision !== revision || source.status !== "active")
       throw new AppError("revision_conflict", 409, "来源已改变或归档。");
     await this.saveNodes(
-      id,
-      revision,
+      source,
       nodes.filter((n) => n.id !== nodeId).map(({ id: _id, ...n }) => n),
       nodes,
       "source.node_deleted",

@@ -4,6 +4,7 @@ import { usageBudgetStore } from "../repositories/usage-budgets.ts";
 import {
   sourceUpstreamHeadersSchema,
   type SourceUpstreamHeaders,
+  type Source,
   type SourceImportFormat,
   type ManualNode,
 } from "@palsproxy/contracts";
@@ -53,31 +54,37 @@ export class SourceContentService<
     sourceId: string,
     nodes: ManualNode[],
     previous: StoredNode[] = [],
-    upstream?: Pick<ReturnType<typeof parseSubscription>, "upstreamGroups" | "upstreamRoutes">,
+    metadata?: ReturnType<typeof parseSubscription> | Source["nodes"],
   ) {
     for (const node of nodes) await validateVlessClientKeys(node);
     const id = crypto.randomUUID();
     // Identity ignores the display name, but includes every connection parameter.
     const identity = ({ name: _name, id: _id, ...connection }: StoredNode) =>
       JSON.stringify(connection);
-    const incoming = new Map<string, Set<string>>();
-    const entries = [];
-    for (const node of nodes) {
-      const fingerprint = identity({ ...node, id: "" });
-      const names = incoming.get(fingerprint) ?? new Set<string>();
-      if (!upstream && names.size)
-        throw new AppError("duplicate_node", 400, "同一来源不能包含重复连接。");
-      if (names.has(node.name)) continue;
-      names.add(node.name);
-      incoming.set(fingerprint, names);
-      entries.push({ node, fingerprint });
-    }
     const previousByConnection = new Map<string, StoredNode[]>();
     for (const node of previous) {
       const key = identity(node);
       const matches = previousByConnection.get(key) ?? [];
       matches.push(node);
       previousByConnection.set(key, matches);
+    }
+    // Imports supply fresh metadata by name. Manual edits retain hints only for stable IDs.
+    const upstream = Array.isArray(metadata) ? undefined : metadata;
+    const previousById = new Map(Array.isArray(metadata) ? metadata.map(node => [node.id, node]) : []);
+    const incoming = new Map<string, Set<string>>();
+    const entries = [];
+    for (const node of nodes) {
+      const fingerprint = identity({ ...node, id: "" });
+      const names = incoming.get(fingerprint) ?? new Set<string>();
+      // Keep imported aliases editable without allowing new manual duplicates.
+      if (!upstream && names.size && (
+        names.has(node.name) || names.size >= (previousByConnection.get(fingerprint)?.length ?? 0)
+      ))
+        throw new AppError("duplicate_node", 400, "同一来源不能包含重复连接。");
+      if (names.has(node.name)) continue;
+      names.add(node.name);
+      incoming.set(fingerprint, names);
+      entries.push({ node, fingerprint });
     }
     const stored = entries.map(({ node, fingerprint }) => {
       const candidates = previousByConnection.get(fingerprint) ?? [];
@@ -96,8 +103,9 @@ export class SourceContentService<
       ),
       safe_nodes: JSON.stringify(
         stored.map(({ id, name, protocol }) => {
-          const groups = upstream?.upstreamGroups?.get(name);
-          const routes = upstream?.upstreamRoutes?.get(name);
+          const old = previousById.get(id);
+          const groups = upstream?.upstreamGroups?.get(name) ?? old?.upstream_groups;
+          const routes = upstream?.upstreamRoutes?.get(name) ?? old?.upstream_routes;
           return {
             id, name, protocol,
             ...(groups?.length ? { upstream_groups: groups } : {}),
@@ -138,14 +146,17 @@ export class SourceContentService<
     await usageBudgetStore(this.env).admit("fetches");
     let usage: UpstreamUsage | null = null;
     const text = await this.fetcher.fetch(url, headers, (value) => { usage = value; }, inputFormat);
+    return { ...this.importText(text, inputFormat), usage };
+  }
+  importText(text: string, inputFormat: SourceImportFormat = "auto") {
     try {
-      return { ...parseSubscription(text, inputFormat), usage };
+      return parseSubscription(text, inputFormat);
     } catch (error) {
       if (error instanceof SubscriptionParseError)
         throw new AppError(
           error.code,
           400,
-          "上游订阅无法导入，请检查格式和支持的协议。",
+          "订阅内容无法导入，请检查格式和支持的协议。",
         );
       throw error;
     }
