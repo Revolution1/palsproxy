@@ -370,6 +370,13 @@ test("GitHub state, PKCE, one-use flow and explicit owner binding are validated 
   assert.equal(s!.role, "owner");
   assert.equal(s!.email_verified, 1);
   assert.equal(a.calls.length, 3);
+  const verify = async (service: GithubService, session = token) => {
+    const v = await service.start({ reauthenticate: "api_key" }, token);
+    return service.finish(callback(v.state), v.state + "." + v.verifier, {session});
+  };
+  await assert.rejects(() => verify(flow, "other"), {code:"oauth_invalid"});
+  await assert.rejects(() => verify(new GithubService(auth, adapter(999, email).adapter)), {code:"identity_binding_failed"});
+  assert.equal((await auth.requireSession(await verify(flow))).id, s!.id);
   await assert.rejects(
     () =>
       flow.finish(callback(start.state), start.state + "." + start.verifier),

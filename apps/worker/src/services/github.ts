@@ -9,7 +9,19 @@ export class GithubService {
     this.auth = auth;
     this.adapter = adapter;
   }
-  async start(input: { invitation?: string; setup_secret?: string }) {
+  async start(
+    input: {
+      invitation?: string;
+      setup_secret?: string;
+      reauthenticate?: "api_key";
+    },
+    session?: string,
+  ) {
+    if (input.reauthenticate) {
+      if (input.invitation || input.setup_secret)
+        throw new AppError("invalid_input", 400, "重新验证时不能绑定账号。");
+      await this.auth.requireSession(session);
+    }
     this.auth.requireGithub();
     let ownerId: string | null = null;
     if (input.setup_secret) {
@@ -29,7 +41,10 @@ export class GithubService {
     const flow = await this.adapter.start();
     await this.auth.repo.putOAuth({
       state_hash: await digest(flow.state),
-      verifier_hash: await digest(flow.verifier),
+      // Bind the one-time transaction to its intent and original session.
+      verifier_hash: await digest(
+        input.reauthenticate ? flow.verifier + ":" + session : flow.verifier,
+      ),
       invitation_hash: input.invitation ? await digest(input.invitation) : null,
       bootstrap_member_id: ownerId,
       policy_epoch: this.auth.policy.github_epoch,
@@ -37,7 +52,11 @@ export class GithubService {
     });
     return flow;
   }
-  async finish(url: URL, cookie: string | undefined) {
+  async finish(
+    url: URL,
+    cookie: string | undefined,
+    reauth?: { session?: string },
+  ) {
     let stage = "flow_validation";
     try {
       this.auth.requireGithub();
@@ -54,7 +73,7 @@ export class GithubService {
         throw new AppError("oauth_invalid", 401, "登录已过期，请重试。");
       const transaction = await this.auth.repo.consumeOAuth(
         await digest(state),
-        await digest(verifier),
+        await digest(reauth ? verifier + ":" + reauth.session : verifier),
         nowSeconds(),
       );
       if (
@@ -64,6 +83,17 @@ export class GithubService {
         throw new AppError("oauth_invalid", 401, "登录已过期，请重试。");
       stage = "provider_identity";
       const identity = await this.adapter.identity(url, state, verifier);
+      if (reauth) {
+        const current = await this.auth.requireSession(reauth.session);
+        const linked = await this.auth.repo.githubMember(identity.id);
+        if (linked?.id !== current.id)
+          throw new AppError(
+            "identity_binding_failed",
+            403,
+            "请使用当前账号绑定的 GitHub 身份。",
+          );
+        return this.auth.issue(current.id, "github", 0);
+      }
       stage = "member_binding";
       const id = await this.auth.repo.bindGithub(
         transaction,

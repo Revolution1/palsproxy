@@ -20,7 +20,10 @@ import { circleFixture } from "../fixtures/circle.ts";
 for (const lang of ["zh-CN", "en"]) {
   test(`automation guidance and current member key ${lang}`, async (t) => {
     const origin = "http://127.0.0.1:18827";
-    const f = await circleFixture(t, { runtime: true, origin });
+    const f = await circleFixture(t, { runtime: true, origin,
+      github: { GITHUB_CLIENT_ID: "test-client", GITHUB_CLIENT_SECRET: "test-secret" },
+    });
+    await f.db.prepare("UPDATE sessions SET created_at=created_at-700").run();
     const machine = await (
       await f.request("/machines", "alice", "POST", {
         name: "Selected automation server",
@@ -127,13 +130,30 @@ for (const lang of ["zh-CN", "en"]) {
     const dialog = page.getByRole("dialog");
     await dialog.getByRole("alert").waitFor();
     await page.locator("#key-name").fill("Pending key");
-    assert.equal(await dialog.getByRole("button", { name: lang === "en" ? "Create key" : "创建密钥", exact: true }).isDisabled(), true);
+    assert.equal(await dialog.getByRole("button", { name: lang === "en" ? "Verify with GitHub" : "通过 GitHub 验证身份", exact: true }).isDisabled(), true);
     await page.unroute(policyUrl);
     await activateWithKeyboard(dialog.getByRole("button", { name: lang === "en" ? "Check again" : "重新检查", exact: true }));
     await page.locator("#key-validity").waitFor();
     assert.equal(await page.locator("#key-name").inputValue(), "Pending key");
     assert.equal(await dialog.getByRole("checkbox").count(), 0);
     assert.equal(await dialog.getByRole("combobox").count(), 1);
+    await dialog.getByRole("combobox").click();
+    await page.getByRole("option").first().click();
+    const validity = await dialog.getByRole("combobox").innerText();
+    const verify = dialog.getByRole("button", {name: lang === "en" ? "Verify with GitHub" : "通过 GitHub 验证身份"});
+    await verify.waitFor();
+    await page.screenshot({ path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR || "/tmp", `verify-key-${lang}.png`) });
+    // Stand in for the external provider. The Worker test exercises the real callback service.
+    await page.route("https://github.com/login/oauth/authorize**", async (route: any) => {
+      await f.db.prepare("UPDATE sessions SET created_at=created_at+700").run();
+      await route.fulfill({ status: 200, contentType: "text/html", body: `<a href="${origin}/#/automation?keyAuth=ok">Confirm identity</a>` });
+    });
+    await activateWithKeyboard(verify);
+    await page.getByText("Confirm identity").click();
+    await dialog.getByRole("button", {name: lang === "en" ? "Create key" : "创建密钥", exact:true}).waitFor();
+    assert.equal(await page.locator("#key-name").inputValue(), "Pending key");
+    assert.equal(await page.getByRole("alertdialog").count(), 0);
+    assert.equal(await dialog.getByRole("combobox").innerText(), validity);
     const issued = page.waitForResponse((response: any) =>
       response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v1/api-keys",
     );
@@ -142,6 +162,7 @@ for (const lang of ["zh-CN", "en"]) {
     }));
     const result = await issued;
     assert.equal(result.status(), 201);
+    assert.equal(result.request().postDataJSON().expires_in_days, 1);
     assert.deepEqual(Object.keys(result.request().postDataJSON()).sort(), ["expires_in_days", "name"]);
     await dialog.getByRole("textbox", {name: lang === "en" ? "Key secret" : "密钥原文", exact: true}).waitFor();
     await activateWithKeyboard(dialog.getByRole("button", {name: lang === "en" ? "Done" : "完成", exact: true}));

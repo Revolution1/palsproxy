@@ -94,7 +94,9 @@ authRoutes.use(
 );
 authRoutes.get("/auth/bootstrap", async (c) => {
   c.header("Cache-Control", "private, no-store");
-  return c.json(await AuthService.workspaceStartup(c.env, token(c), c.get("requestId")));
+  return c.json(
+    await AuthService.workspaceStartup(c.env, token(c), c.get("requestId")),
+  );
 });
 authRoutes.get("/auth/methods", async (c) =>
   c.json(await (await AuthService.create(c.env, c.get("requestId"))).methods()),
@@ -186,30 +188,45 @@ authRoutes.post("/auth/github/start", async (c) => {
   auth.requireGithub();
   await auth.rate(c.req.header("CF-Connecting-IP") ?? "unknown");
   const input = await body(c, githubStartSchema);
-  const flow = await github(c, auth).start(input);
+  const flow = await github(c, auth).start(input, token(c));
   setCookie(
     c,
     cookieName(c, "oauth"),
-    flow.state + "." + flow.verifier,
+    (input.reauthenticate ? "key." : "") + flow.state + "." + flow.verifier,
     cookieOptions(c, 600),
   );
   return c.json({ authorization_url: flow.url });
 });
 authRoutes.get("/auth/github/callback", async (c) => {
   const stateCookie = getCookie(c, cookieName(c, "oauth"));
+  const keyAuth = stateCookie?.startsWith("key.");
+  const keyReturn = appOrigin(c.env, c.req.url) + "/#/automation?keyAuth=";
   deleteCookie(c, cookieName(c, "oauth"), cookieOptions(c, 0));
   try {
     const auth = await AuthService.create(c.env, c.get("requestId"));
-    const raw = await github(c, auth).finish(new URL(c.req.url), stateCookie);
+    const raw = await github(c, auth).finish(
+      new URL(c.req.url),
+      keyAuth ? stateCookie?.slice(4) : stateCookie,
+      keyAuth ? { session: token(c) } : undefined,
+    );
     setCookie(
       c,
       cookieName(c),
       raw,
       cookieOptions(c, auth.policy.session_days * 86400),
     );
-    return c.redirect(appOrigin(c.env, c.req.url) + "/", 303);
+    return c.redirect(
+      keyAuth ? keyReturn + "ok" : appOrigin(c.env, c.req.url) + "/",
+      303,
+    );
   } catch (e) {
     const code = e instanceof AppError ? e.code : "github_login_failed";
+    if (keyAuth)
+      return c.redirect(
+        keyReturn +
+          (code === "identity_binding_failed" ? "mismatch" : "failed"),
+        303,
+      );
     return c.redirect(
       appOrigin(c.env, c.req.url) + "/#login_error=" + encodeURIComponent(code),
       303,
