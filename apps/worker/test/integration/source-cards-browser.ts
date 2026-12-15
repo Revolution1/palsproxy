@@ -96,6 +96,25 @@ test("source cards retain selection, search, detail and use-in-subscription flow
     const friendCard = cards.filter({ hasText: "Sam 的亚洲线路" });
     await ownCard.getByRole("checkbox").check();
     await friendCard.getByRole("checkbox").check();
+    await page.getByRole("combobox", {
+      name: en ? "Source owner" : "来源归属", exact: true,
+    }).click();
+    await page.getByRole("option", {
+      name: en ? "Friends' shares" : "朋友的来源", exact: true,
+    }).click();
+    await ownCard.waitFor({ state: "hidden" });
+    await friendCard.waitFor();
+    assert(page.url().includes("view=friends"));
+    await search.fill("all");
+    await page.waitForURL(/q=all/);
+    await page.getByText(en ? /No matching sources/ : /没有符合筛选条件的来源/).waitFor();
+    await page.getByRole("button", {
+      name: en ? "Clear filters" : "清除筛选", exact: true,
+    }).click();
+    await cards.nth(1).waitFor();
+    assert.equal(await search.inputValue(), "");
+    assert.equal(await ownCard.getByRole("checkbox").isChecked(), true);
+    assert.equal(await friendCard.getByRole("checkbox").isChecked(), true);
     const changeDistribution = async (action: string) => {
       const impact = await (
         await fixture.request("/sources/" + ownerSourceId + "/impact", "owner")

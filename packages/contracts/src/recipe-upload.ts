@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { recipeParameterDefinitionsSchema } from "./recipe-parameters.ts";
+import { recipeParameterDefinitionsSchema, recipeTextSchema } from "./recipe-parameters.ts";
+const description = recipeTextSchema(z.string().trim().min(1).max(2000)).optional();
 const source = z
   .string()
   .min(1)
@@ -18,6 +19,7 @@ export const recipeBundleSchema = z
         .object({
           kind: z.literal("script"),
           language: z.literal("javascript"),
+          description,
           parameterDefinitions: recipeParameterDefinitionsSchema.optional(),
           source,
         })
@@ -26,6 +28,7 @@ export const recipeBundleSchema = z
         .object({
           kind: z.literal("template"),
           format: z.enum(["yaml", "json"]),
+          description,
           parameterDefinitions: recipeParameterDefinitionsSchema.optional(),
           source,
         })

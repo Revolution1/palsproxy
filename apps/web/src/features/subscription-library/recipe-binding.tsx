@@ -3,6 +3,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "../../components/ui/tooltip";
+import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
+import { templateAliases } from "../recipe-library/template-aliases";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { recipeVersionHref } from "../recipe-library/links";
 import { ParameterFields } from "../recipe-library/parameter-fields";
@@ -16,6 +18,7 @@ import {
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { Button } from "../../components/ui/button";
+import { RecipeDescription, RecipeReference } from "../recipe-library/recipe-reference";
 import { AssetCode } from "../recipe-library/asset-code";
 import {
   Collapsible,
@@ -40,6 +43,8 @@ export function RecipeBinding({
     recipeVersionContentSchema,
   );
   const data = query.isError ? undefined : query.data;
+  const aliases = data?.bundle.payload.kind === "template"
+    ? templateAliases(parseTemplateSource(data.bundle.payload)) : [];
   return (
     <QueryView query={query}>
       {data && (
@@ -48,6 +53,10 @@ export function RecipeBinding({
             {data.name} · {t("recipes.version", { version: data.version })} ·{" "}
             {t("recipes." + data.kind)}
           </p>
+          <RecipeDescription text={data.bundle.payload.description} />
+          {aliases.length > 0 && (
+            <p className="text-sm break-words">{t("assetLibrary.bindAliases", {aliases: aliases.join(", ")})}</p>
+          )}
           <ParameterFields
             definitions={data.bundle.payload.parameterDefinitions}
             value={value.params}
@@ -60,7 +69,8 @@ export function RecipeBinding({
                 {t("plans.versions")}
               </Button>
             </CollapsibleTrigger>
-            <CollapsibleContent>
+            <CollapsibleContent className="space-y-3">
+              <RecipeReference key={data.id + data.version} id={data.id} version={data.version} kind={data.kind} />
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline" size="sm">
                   <Link to={recipeVersionHref(value.recipe_id, value.version)}>

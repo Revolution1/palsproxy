@@ -23,7 +23,7 @@ import {
   TableRow,
   TableCell,
 } from "../../components/ui/table";
-import { SelectField } from "../../components/fields";
+import { FilterSelect } from "../../components/list-filters";
 export function Members({
   manager = false,
   owner = false,
@@ -95,49 +95,51 @@ export function Members({
             next.delete("cursor");
           }, true)
         }
-      />
-      {manager && (
-        <div className="mb-4 flex flex-wrap gap-3">
-          <SelectField
-            className="w-full sm:w-48"
-            aria-label={t("auth.role")}
-            value={role || "all"}
-            onChange={(event) =>
-              updateSearch((next) => {
-                if (event.target.value === "all") next.delete("role");
-                else next.set("role", event.target.value);
-                next.delete("cursor");
-              })
-            }
-          >
-            <option value="all">{t("memberAdmin.allRoles")}</option>
-            {["owner", "admin", "member"].map((value) => (
-              <option key={value} value={value}>
-                {t("auth." + value)}
-              </option>
-            ))}
-          </SelectField>
-          <SelectField
-            className="w-full sm:w-48"
-            aria-label={t("circle.status")}
-            value={status || "all"}
-            onChange={(event) =>
-              updateSearch((next) => {
-                if (event.target.value === "all") next.delete("status");
-                else next.set("status", event.target.value);
-                next.delete("cursor");
-              })
-            }
-          >
-            <option value="all">{t("memberAdmin.allStates")}</option>
-            {["active", "suspended", "pending_verification"].map((value) => (
-              <option key={value} value={value}>
-                {t("circle." + value)}
-              </option>
-            ))}
-          </SelectField>
-        </div>
-      )}
+        onClear={filters.size ? () => updateSearch((next) => {
+          for (const key of ["q", "group_id", "role", "status", "cursor"]) next.delete(key);
+        }) : undefined}
+      >
+        {manager && (
+          <>
+            <FilterSelect
+              label={t("auth.role")}
+              value={role || "all"}
+              onChange={(event) =>
+                updateSearch((next) => {
+                  if (event.target.value === "all") next.delete("role");
+                  else next.set("role", event.target.value);
+                  next.delete("cursor");
+                })
+              }
+            >
+              <option value="all">{t("memberAdmin.allRoles")}</option>
+              {["owner", "admin", "member"].map((value) => (
+                <option key={value} value={value}>
+                  {t("auth." + value)}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              label={t("circle.status")}
+              value={status || "all"}
+              onChange={(event) =>
+                updateSearch((next) => {
+                  if (event.target.value === "all") next.delete("status");
+                  else next.set("status", event.target.value);
+                  next.delete("cursor");
+                })
+              }
+            >
+              <option value="all">{t("memberAdmin.allStates")}</option>
+              {["active", "suspended", "pending_verification"].map((value) => (
+                <option key={value} value={value}>
+                  {t("circle." + value)}
+                </option>
+              ))}
+            </FilterSelect>
+          </>
+        )}
+      </DirectoryFilters>
       <QueryView query={query}>
         <Table>
           <TableHeader>
@@ -196,7 +198,7 @@ export function Members({
             ))}
           </TableBody>
         </Table>
-        {!query.data?.items.length && <p>{t("circle.empty")}</p>}
+        {!query.data?.items.length && <p role="status">{t(filters.size ? "circle.noMatchingMembers" : "circle.empty")}</p>}
         <Pager
           cursor={cursor}
           next={query.data?.next_cursor}

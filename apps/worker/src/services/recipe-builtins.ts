@@ -5,11 +5,15 @@ import { RecipeService } from "./recipes.ts";
 import { idempotent } from "./idempotency.ts";
 import type { Bindings } from "../types.ts";
 import type { Principal } from "./principal.ts";
+// Show one entry per example, keeping fixed-version links and copies intact.
+const current = builtinRecipes.items.filter(item =>
+  !builtinRecipes.items.some(other => other.slug === item.slug && other.version > item.version),
+);
 export function listBuiltinRecipes(kind?: string) {
   if (kind !== undefined && kind !== "template" && kind !== "script")
     throw new AppError("invalid_input", 400, "资产类型无效。");
   return {
-    items: builtinRecipes.items
+    items: current
       .filter((item) => !kind || item.bundle.payload.kind === kind)
       .map(({ bundle, ...item }) => ({
         ...item,

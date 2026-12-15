@@ -93,14 +93,19 @@ for (const lang of ["zh-CN", "en"]) {
     );
 
     for (const name of lang === "en"
-      ? ["Add a source", "Create subscription", "Routing library", "Manage nodes"]
-      : ["添加来源", "创建订阅", "分流方案库", "管理节点"]) {
+      ? ["Sources", "Subscriptions", "Routing library", "Endpoints"]
+      : ["来源", "订阅", "分流方案库", "代理入口"]) {
       await activateWithKeyboard(page.getByRole("tab", { name, exact: true }));
       assert.equal(
         await page.getByRole("tabpanel").locator("blockquote").count(),
         1,
       );
     }
+    await page.waitForURL(/task=machines/);
+    await page.reload();
+    await page.getByRole("tab", {
+      name: lang === "en" ? "Endpoints" : "代理入口", selected: true, exact: true,
+    }).waitFor();
     await page.screenshot({
       path: resolve(
         process.env.PALSPROXY_SCREENSHOT_DIR || "/tmp",

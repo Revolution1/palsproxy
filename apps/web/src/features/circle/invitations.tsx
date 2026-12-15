@@ -93,7 +93,7 @@ export function Invitations() {
       <section className="panel space-y-5" aria-label={t("circle.invitations")}>
         <Feedback error={revoke.error} />
         <QueryView query={query}>
-          <div className="hidden sm:block">
+          {rows.length > 0 && <div className="hidden sm:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -128,7 +128,7 @@ export function Invitations() {
                 ))}
               </TableBody>
             </Table>
-          </div>
+          </div>}
           <div className="grid gap-4 sm:hidden">
             {rows.map(({ invite: i, state }) => (
               <article key={i.id} className="rounded-lg border p-4 space-y-4">
@@ -162,7 +162,7 @@ export function Invitations() {
               </article>
             ))}
           </div>
-          {!query.data?.items.length && <p>{t("circle.empty")}</p>}
+          {!query.data?.items.length && <p role="status" className="text-sm text-muted-foreground">{t("listFilters.noInvites")}</p>}
           <Pager
             cursor={cursor}
             next={query.data?.next_cursor}

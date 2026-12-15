@@ -8,7 +8,7 @@ test("parameter definitions stay with fixed asset versions and feed real script/
     name:"Parameter input", kind:"manual", nodes:[{name:"Node", protocol:"ss", server:"secret.invalid", port:443, password:"synthetic-private", cipher:"aes-128-gcm"}],
   })).json();
   const inputs = [{source_id:source.id, required:true, selector:{mode:"all"}}];
-  const bundle = {sdk_version:"1",target:"clash-meta",payload:{kind:"script",language:"javascript",
+  const bundle = {sdk_version:"1",target:"clash-meta",payload:{kind:"script",language:"javascript",description:"Group nodes by prefix.",
     parameterDefinitions:{prefix:{type:"string",label:"Prefix",default:"v1"},label:{type:"string",label:"Label",required:true,minLength:1,maxLength:30}},
     source:"export default ctx=>({sdk_version:'1',target:'clash-meta',nodes:ctx.nodes.map(n=>({ref:n.ref})),groups:[{id:'main',name:ctx.params.prefix+'-'+ctx.params.label,type:'select',members:ctx.nodes.map(n=>({kind:'node',ref:n.ref}))}],rules:[{type:'MATCH',policy:{kind:'group',id:'main'}}]})",
   }};
@@ -28,12 +28,18 @@ test("parameter definitions stay with fixed asset versions and feed real script/
   assert.equal(good.status,200);
   assert.equal((await good.json()).groups[0].name,"v1-Preview");
   const next=structuredClone(bundle);
+  next.payload.description="Updated description";
   next.payload.parameterDefinitions.prefix.default="v2";
   assert.equal((await f.request(`/recipes/${script.id}/versions`,"alice","POST",next,{"If-Match":'"1"'})).status,201);
   assert.equal((await (await invoke({label:"Pinned"})).json()).groups[0].name,"v1-Pinned");
   const stored=await (await f.request(`/recipes/${script.id}/versions/1`,"alice")).json();
   assert.equal(stored.bundle.payload.parameterDefinitions.prefix.default,"v1");
-  const templateBundle={sdk_version:"1",target:"clash-meta",payload:{kind:"template",format:"json",
+  assert.equal(stored.bundle.payload.description, bundle.payload.description);
+  assert.equal((await (await f.request(`/recipes/${script.id}/versions/2`, "alice")).json()).bundle.payload.description, next.payload.description);
+  for (const description of ["  ", "x".repeat(2001), 123, {en:"English only"}]) {
+    assert.equal((await f.request("/recipes","alice","POST",{name:"Invalid",bundle:{...bundle,payload:{...bundle.payload,description}}})).status,400);
+  }
+  const templateBundle={sdk_version:"1",target:"clash-meta",payload:{kind:"template",format:"json",description:"Apply client settings to script output.",
     parameterDefinitions:{port:{type:"number",label:"Port",integer:true,minimum:1,maximum:65535,default:7894},lan:{type:"boolean",label:"LAN",default:false}},
     source:JSON.stringify({schema_version:2,base:{},parameter_bindings:{"mixed-port":"port","allow-lan":"lan"},bindings:{nodes:"script.nodes",groups:"script.groups",rules:"script.rules"}}),
   }};
@@ -54,6 +60,13 @@ test("parameter definitions stay with fixed asset versions and feed real script/
     assert.equal(await f.db.prepare(`SELECT count(*) AS n FROM ${table}`).first("n"),0);
   const api=await (await f.request("/openapi.json")).json();
   assert.ok(api.paths["/api/v1/recipes/{id}/versions/{version}/preview"].post.requestBody);
+  const variants = api.paths["/api/v1/recipes"].post.requestBody.content["application/json"].schema.properties.bundle.properties.payload.oneOf;
+  for (const {properties} of variants) {
+    assert.equal(properties.description.anyOf[0].maxLength, 2000);
+    const definitions = properties.parameterDefinitions.additionalProperties.oneOf;
+    assert.equal(definitions.length, 4);
+    assert(definitions.every((field:any) => field.properties.description.anyOf[0].maxLength === 400));
+  }
   const defaultBundle={...bundle,payload:{...bundle.payload,parameterDefinitions:{...bundle.payload.parameterDefinitions,label:{...bundle.payload.parameterDefinitions.label,required:false,default:"Default"}}}};
   const defaults=await (await f.request("/recipes","alice","POST",{name:"Default values",bundle:defaultBundle})).json();
   const saved=await f.request("/subscriptions","alice","POST",{name:"Default parameter binding",target:"clash-meta",inputs,script:{recipe_id:defaults.id,version:1}});

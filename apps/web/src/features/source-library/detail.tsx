@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
   Archive,
   ChartNoAxesColumn,
@@ -72,7 +72,7 @@ const sourceTabs = {
 } as const;
 
 export function SourceDetail({ id, close }: { id: string; close: () => void }) {
-  const { t, i18n } = useTranslation(),
+  const { t } = useTranslation(),
     actor = useContext(ActorContext),
     [params, setParams] = useSearchParams();
   const query = useCircleQuery(
@@ -97,20 +97,6 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
   }, [denied]);
   const raw = params.get("tab") ?? "overview",
     tab = raw === "limits" ? "sharing" : raw === "updates" ? "history" : raw;
-  const tabViewport = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const viewport = tabViewport.current,
-      active = viewport?.querySelector<HTMLElement>(
-        '[role="tab"][data-state="active"]',
-      );
-    if (!viewport || !active) return;
-    const bounds = viewport.getBoundingClientRect(),
-      selected = active.getBoundingClientRect();
-    if (selected.right > bounds.right)
-      viewport.scrollLeft += selected.right - bounds.right;
-    else if (selected.left < bounds.left)
-      viewport.scrollLeft -= bounds.left - selected.left;
-  }, [tab, s?.id, owner, editing, i18n.language]);
   const allowed: (keyof typeof sourceTabs)[] = [
     "overview",
     "nodes",
@@ -130,7 +116,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
     <ResourcePage
       backTo="/sources"
       onBack={close}
-      title={s?.name ?? t("sources.title")}
+      title={s?.name ?? t("shell.sourceDetail")}
       description={t("sourceDetail.hint")}
       titleMeta={
         s && (
@@ -291,22 +277,17 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                 })
               }
             >
-              <div
-                ref={tabViewport}
-                className="min-w-0 max-w-full overflow-x-auto border-b"
-              >
-                <TabsList variant="line" className="w-max max-w-none flex-nowrap">
-                  {allowed.map((name) => {
-                    const Icon = sourceTabs[name];
-                    return (
-                      <TabsTrigger key={name} value={name}>
-                        <Icon aria-hidden="true" />
-                        {t("sourceDetail." + name)}
-                      </TabsTrigger>
-                    );
-                  })}
-                </TabsList>
-              </div>
+              <TabsList variant="line" aria-label={s.name}>
+                {allowed.map((name) => {
+                  const Icon = sourceTabs[name];
+                  return (
+                    <TabsTrigger key={name} value={name}>
+                      <Icon aria-hidden="true" />
+                      {t("sourceDetail." + name)}
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
               {!allowed.some((value) => value === tab) && (
                 <p role="status" className="py-5">
                   {t("sourceDetail.unavailableTab")}
@@ -326,10 +307,10 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                         t("sources.kind"),
                         t(
                           s.kind === "manual"
-                            ? "sources.manual"
+                            ? "listFilters.manual"
                             : s.kind === "managed"
                               ? "sources.managed"
-                              : "sources.fromURL",
+                              : "listFilters.upstream",
                         ),
                       ],
                       [

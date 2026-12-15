@@ -37,7 +37,7 @@ export function Notices({ managed = false }: { managed?: boolean }) {
     <div className="space-y-6">
       <Heading
         title={t(managed ? "notices.adminTitle" : "notices.title")}
-        description={t(managed ? "notices.adminHint" : "notices.readerHint")}
+        description={t(managed ? "notices.adminHint" : "listFilters.noticeHint")}
         action={
           managed ? (!denied && (
             <Button onClick={() => setEditing("new")}>
@@ -142,7 +142,12 @@ export function Notices({ managed = false }: { managed?: boolean }) {
             ))}
         </div>
         {!query.isError && !query.data?.items.length && (
-          <p role="status">{t("notices.empty")}</p>
+          <div role="status" className="rounded-lg border p-5 space-y-1">
+            <p className="font-medium">{t("notices.empty")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t(managed ? "listFilters.draftHint" : "notices.readerHint")}
+            </p>
+          </div>
         )}
         <Pager
           cursor={cursor}

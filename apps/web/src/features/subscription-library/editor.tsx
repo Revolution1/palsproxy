@@ -33,7 +33,6 @@ import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { useVersionedForm } from "../../lib/use-versioned-form";
 import { FieldError, RevisionConflict } from "../../components/form-feedback";
-import { HelpTip } from "../../components/help-tip";
 
 export function SubscriptionEditor({
   initial,
@@ -181,7 +180,7 @@ export function SubscriptionEditor({
                 {t("subscriptions.name")}
               </Label>
               <Input
-                className="scroll-mt-24"
+                className="scroll-mt-24 scroll-mb-28"
                 id="subscription-name"
                 {...form.register("name")}
                 aria-invalid={!!form.formState.errors.name}
@@ -410,12 +409,22 @@ export function SubscriptionEditor({
         <Feedback error={uncertain ? null : command.error} />
 
         {(!id || state.dirty) && (
-          <p className="hint" id="subscription-usage-privacy">
-            {t("subscriptions.usagePrivacySummary")}
-            <HelpTip label={t("subscriptions.usagePrivacyDetails")}>
+          <Collapsible className="space-y-2">
+            <div className="flex flex-wrap items-center gap-x-2">
+              <p className="hint" id="subscription-usage-privacy">
+                {t("subscriptions.usagePrivacySummary")}
+              </p>
+              <CollapsibleTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" className="[&[aria-expanded=true]>svg]:rotate-180">
+                  {t("subscriptions.usagePrivacyDetails")}
+                  <ChevronDown aria-hidden="true" />
+                </Button>
+              </CollapsibleTrigger>
+            </div>
+            <CollapsibleContent className="max-w-prose text-sm leading-6 text-muted-foreground">
               {t("subscriptions.usagePrivacy")}
-            </HelpTip>
-          </p>
+            </CollapsibleContent>
+          </Collapsible>
         )}
         {uncertain && (
           <p role="alert" className="rounded-lg border p-3 text-sm">

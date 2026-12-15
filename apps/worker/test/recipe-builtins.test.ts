@@ -19,7 +19,7 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
     400,
   );
   assert.equal(
-    (await f.request("/builtin-recipes/select-all/versions/2", "alice")).status,
+    (await f.request("/builtin-recipes/select-all/versions/3", "alice")).status,
     404,
   );
   assert.equal(
@@ -27,6 +27,9 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
       .status,
     400,
   );
+  assert.equal(entries.find((item:any) => item.slug === "name-filter").version, 2);
+  const first = await (await f.request("/builtin-recipes/select-all/versions/1", "alice")).json();
+  assert.equal(first.bundle.payload.format, "json");
   const copies: Record<string, any> = {};
   for (const entry of entries) {
     const route = `/builtin-recipes/${entry.slug}/copies`,
@@ -52,7 +55,7 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
       409,
     );
     const original = await (
-      await f.request(`/builtin-recipes/${entry.slug}/versions/1`, "alice")
+      await f.request(`/builtin-recipes/${entry.slug}/versions/${entry.version}`, "alice")
     ).json();
     const copy = await (
       await f.request(`/recipes/${copies[entry.slug].id}/versions/1`, "alice")
@@ -96,9 +99,11 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
   const result = await smart.json();
   assert.deepEqual(result.groups.find((g: {id:string})=>g.id==="service-netflix").members,
     [{kind:"node",ref:result.nodes.find((n: {region:string})=>n.region==="JP").ref}]);
-  const standalone = await f.request(`/recipes/${copies['select-all'].id}/versions/1/preview`, 'alice', 'POST', {inputs});
+  const standalone = await f.request(`/recipes/${copies['select-all'].id}/versions/1/preview`, 'alice', 'POST', {inputs, params: {port: 7891}});
   assert.equal(standalone.status,200,await standalone.clone().text());
-  assert.equal((await standalone.json()).nodes.length,2);
+  const manual = await standalone.json();
+  assert.equal(manual.nodes.length,2);
+  assert.equal(manual.settings['mixed-port'],7891);
   const script = copies["name-filter"],
     template = copies["script-layout"];
   const preview = await f.request(

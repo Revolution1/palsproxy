@@ -12,11 +12,13 @@ const bundle = {
   payload: {
     kind: "script",
     language: "javascript",
+    description: "Build a group for your circle.",
     source: "export default ctx => ({nodes:ctx.nodes});",
     parameterDefinitions: {
       label: {
         type: "string",
         label: "Group",
+        description: "Choose the name shown in the client.",
         default: "Friends",
         required: false,
       },

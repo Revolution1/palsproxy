@@ -29,10 +29,15 @@ const parameterRecord = z
 export const recipeParameterValuesSchema = parameterRecord.pipe(
   z.record(parameterName, scalar),
 );
+// Personal authors can supply plain text. Translated examples retain both
+// languages when copied into a private version or shared with other members.
+export function recipeTextSchema(text: z.ZodString) {
+  return z.union([text, z.object({ "zh-CN": text, en: text }).strict()]);
+}
 const metadata = {
   group: z.string().trim().min(1).max(60).optional(),
-  label: z.string().trim().min(1).max(80),
-  description: z.string().max(400).optional(),
+  label: recipeTextSchema(z.string().trim().min(1).max(80)),
+  description: recipeTextSchema(z.string().max(400)).optional(),
   required: z.boolean().default(false),
 };
 const stringDefinition = z
@@ -114,9 +119,15 @@ function valueSchema(
       )
     : schema;
 }
-export const recipeParameterDefinitionsSchema = parameterRecord
-  .pipe(z.record(parameterName, definition))
-  .refine((fields) => Object.keys(fields).length <= 32)
+// Keep the raw key guard ahead of record normalization while exposing the
+// actual definition types in the OpenAPI input schema.
+export const recipeParameterDefinitionsSchema = z.preprocess((raw, ctx) => {
+  if (!parameterRecord.safeParse(raw).success) {
+    ctx.addIssue({ code: "custom", message: "invalid_parameter_definition" });
+    return z.NEVER;
+  }
+  return raw;
+}, z.record(parameterName, definition).meta({ maxProperties: 32 }))
   .superRefine((fields, context) => {
     for (const [name, field] of Object.entries(fields)) {
       const reversed =

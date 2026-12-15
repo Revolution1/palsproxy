@@ -12,7 +12,6 @@ import { useCircleQuery, useCircleCommand } from "./hooks";
 import { QueryView, Pager, Feedback, queryAccessDenied } from "./common";
 import { Heading, Modal } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
 import { Textarea } from "../../components/ui/textarea";
 import { Label } from "../../components/ui/label";
 import { Badge } from "../../components/ui/badge";
@@ -24,7 +23,7 @@ import {
   TableHead,
   TableCell,
 } from "../../components/ui/table";
-import { SelectField } from "../../components/fields";
+import { ListFilters, FilterSelect, FilterSearch } from "../../components/list-filters";
 import { useSearchUpdate } from "../../lib/use-search-update";
 import { useVersionedForm } from "../../lib/use-versioned-form";
 import { FieldError, RevisionConflict } from "../../components/form-feedback";
@@ -39,6 +38,8 @@ export function SourceGovernance() {
       id: string;
       action: "quarantine" | "release";
     } | null>(null);
+  const appliedName = search.get("q") ?? "";
+  useEffect(() => setQ(appliedName), [appliedName]);
   const filters = new URLSearchParams();
   if (search.get("q")) filters.set("q", search.get("q")!);
   if (search.get("state")) filters.set("state", search.get("state")!);
@@ -125,28 +126,8 @@ export function SourceGovernance() {
         title={t("governance.title")}
         description={t("governance.hint")}
       />
-      {(search.has("source_id") || search.has("attention")) && (
-        <Button
-          variant="outline"
-          onClick={() => {
-            setQ("");
-            updateSearch((next) => {
-              for (const key of [
-                "source_id",
-                "attention",
-                "q",
-                "state",
-                "cursor",
-              ])
-                next.delete(key);
-            });
-          }}
-        >
-          {t("adminSourceAttention.showAllResources")}
-        </Button>
-      )}
       <form
-        className="flex! flex-wrap items-center gap-3"
+        className="block!"
         onSubmit={(e) => {
           e.preventDefault();
           updateSearch((next) => {
@@ -155,57 +136,79 @@ export function SourceGovernance() {
           });
         }}
       >
-        <SelectField
-          aria-label={t("adminSourceAttention.filter")}
-          value={search.get("attention") ?? "all"}
-          onChange={(event) =>
-            updateSearch((next) => {
-              next.delete("cursor");
-              event.target.value === "all"
-                ? next.delete("attention")
-                : next.set("attention", event.target.value);
-            })
-          }
-        >
-          <option value="all">{t("adminSourceAttention.allStates")}</option>
-          <option value="any">{t("adminSourceAttention.anyIssue")}</option>
-          {sourceAttentionReasonSchema.options.map((reason) => (
-            <option key={reason} value={reason}>
-              {t("adminSourceAttention.reasons." + reason)}
-            </option>
-          ))}
-        </SelectField>
-        <Input
-          className="sm:max-w-sm"
-          aria-label={t("governance.search")}
-          placeholder={t("governance.search")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <SelectField
-          className="sm:w-56!"
-          aria-label={t("governance.state")}
-          value={search.get("state") ?? "all"}
-          onChange={(e) =>
-            updateSearch((next) => {
-              e.target.value === "all"
-                ? next.delete("state")
-                : next.set("state", e.target.value);
-              next.delete("cursor");
-            })
-          }
-        >
-          <option value="all">{t("governance.all")}</option>
-          {["quarantined", "review", "clear"].map((state) => (
-            <option key={state} value={state}>
-              {t("governance.states." + state)}
-            </option>
-          ))}
-        </SelectField>
-        <Button type="submit" variant="outline">
-          <Search aria-hidden />
-          {t("governance.searchButton")}
-        </Button>
+        <ListFilters>
+          <FilterSearch
+            label={t("listFilters.sourceOrOwner")}
+            aria-label={t("governance.search")}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <FilterSelect
+            className="sm:w-56"
+            label={t("listFilters.issue")}
+            aria-label={t("adminSourceAttention.filter")}
+            value={search.get("attention") ?? "all"}
+            onChange={(event) =>
+              updateSearch((next) => {
+                next.delete("cursor");
+                event.target.value === "all"
+                  ? next.delete("attention")
+                  : next.set("attention", event.target.value);
+              })
+            }
+          >
+            <option value="all">{t("adminSourceAttention.allStates")}</option>
+            <option value="any">{t("adminSourceAttention.anyIssue")}</option>
+            {sourceAttentionReasonSchema.options.map((reason) => (
+              <option key={reason} value={reason}>
+                {t("adminSourceAttention.reasons." + reason)}
+              </option>
+            ))}
+          </FilterSelect>
+          <FilterSelect
+            label={t("governance.state")}
+            value={search.get("state") ?? "all"}
+            onChange={(e) =>
+              updateSearch((next) => {
+                e.target.value === "all"
+                  ? next.delete("state")
+                  : next.set("state", e.target.value);
+                next.delete("cursor");
+              })
+            }
+          >
+            <option value="all">{t("governance.all")}</option>
+            {["quarantined", "review", "clear"].map((state) => (
+              <option key={state} value={state}>
+                {t("governance.states." + state)}
+              </option>
+            ))}
+          </FilterSelect>
+          <Button type="submit" variant="outline">
+            <Search aria-hidden />
+            {t("governance.searchButton")}
+          </Button>
+          {filters.size > 0 && (
+            <Button
+              type="button" variant="ghost"
+              onClick={() => {
+                setQ("");
+                updateSearch((next) => {
+                  for (const key of [
+                    "source_id",
+                    "attention",
+                    "q",
+                    "state",
+                    "cursor",
+                  ])
+                    next.delete(key);
+                });
+              }}
+            >
+              {t("adminSourceAttention.showAllResources")}
+            </Button>
+          )}
+        </ListFilters>
       </form>
       <QueryView query={query}>
         <div className="hidden md:block rounded-lg border">
