@@ -136,7 +136,7 @@ DNSBindingsRepository 提供当前/最近解绑读取和可组合归档解绑语
 
 真实来源：contracts/sources 定义输入和安全响应；worker/routes/sources → services/sources → repositories/sources 负责授权、幂等与加密快照。web/features/source-library 是真实来源库，既有 features/sources 演示逻辑不是业务实现。routes/input 与 business 复用 HTTP 校验和成员级预算，crypto/secrets 统一加密与秘密请求摘要。
 
-URL 来源通过 worker/adapters/source-fetch 使用 Workers 原生 fetch。粘贴正文走同一个 createSource 契约的 subscription_text 分支。两者复用 services/source-content 和 subscriptions/src/import 解析 URI、Base64 与 Clash 配置。粘贴导入直接写入手动来源快照，无上游 URL 和刷新任务。
+URL 来源通过 worker/adapters/source-fetch 使用 Workers 原生 fetch。网页粘贴通过 source-library/paste.worker.ts 在浏览器运行 subscriptions/src/import，使用 createSource 的 imported_nodes 分支提交节点和线索。URL 抓取及直接 API 正文 subscription_text 在服务端使用同一解析器。粘贴导入直接写入手动来源快照，无上游 URL 和刷新任务。
 
 来源导入设置：contracts/source-import-settings 定义 auto/指定格式，0039 为既有 URL 来源保留自动识别默认值。来源应用服务与仓库复用版本/写入授权和同步任务失效规则；解析器按明确格式执行。web/source-library/import-fields、import-settings 复用创建/概览字段，保存设置和发起抓取分开，来源缓存更新前禁用相邻刷新动作。
 

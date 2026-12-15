@@ -36,7 +36,7 @@ import {
   distributionOperations,
   distributionResponseSchemas,
 } from "./distribution.ts";
-import { sourceOperations, sourceResponseSchemas } from "./sources.ts";
+import { sourceBodyBytes, sourceOperations, sourceResponseSchemas } from "./sources.ts";
 import {sourceNodeOperations,sourceNodeResponses} from './source-nodes.ts';
 import {sourceHistoryOperations,sourceHistoryResponseSchema} from './source-history.ts';
 import {sourceSharingOperations,sourceSharingResponses} from './source-sharing.ts';
@@ -242,7 +242,7 @@ export const capabilitiesSchema = z
     size_limits: z
       .object({
         setup_body_bytes: z.literal(4096),
-        source_body_bytes: z.literal(131072),
+        source_body_bytes: z.literal(sourceBodyBytes),
       })
       .strict(),
   })
