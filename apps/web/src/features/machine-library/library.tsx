@@ -124,7 +124,7 @@ function MachineInventory() {
       <Heading
         title={t("machines.title")}
         help={t("machines.hint")}
-        description={t("machines.hint")}
+        description={t("listFilters.machineHint")}
         action={
           <div className="flex gap-2">
             {!noServers && <Button
@@ -146,7 +146,7 @@ function MachineInventory() {
       {!noServers && <MachineFleetSummary />}
       <section className="panel resource-list server-inventory">
         {!noServers && <form
-          className="mb-6 flex flex-wrap items-end gap-3"
+          className="mb-4 flex flex-wrap items-end gap-3 border-b pb-4"
           onSubmit={(event) => {
             event.preventDefault();
             updateFilter("q", draft.trim());

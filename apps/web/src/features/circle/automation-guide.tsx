@@ -1,10 +1,19 @@
-import { Code2, Download, FileJson, Layers, ListChecks, Radio, Server } from "lucide-react";
+import {
+  Code2,
+  Download,
+  FileJson,
+  Layers,
+  ListChecks,
+  Radio,
+  Server,
+} from "lucide-react";
 import {
   Tabs,
   TabsList,
   TabsTrigger,
   TabsContent,
 } from "../../components/ui/tabs";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
 
@@ -17,6 +26,9 @@ const tasks = [
 
 export function AutomationGuide() {
   const { t } = useTranslation();
+  const [search, setSearch] = useSearchParams();
+  const selected =
+    tasks.find(({ value }) => value === search.get("task"))?.value ?? "sources";
   return (
     <section className="rounded-lg border p-4 space-y-4">
       <h2>{t("automationGuide.title")}</h2>
@@ -55,8 +67,15 @@ export function AutomationGuide() {
       </pre>
       <p className="hint">{t("automationGuide.secret")}</p>
       <h3 className="font-medium">{t("automationTasks.title")}</h3>
-      <Tabs defaultValue="sources">
-        <TabsList className="h-auto flex-wrap justify-start">
+      <Tabs
+        value={selected}
+        onValueChange={(value) => {
+          const next = new URLSearchParams(search);
+          next.set("task", value);
+          setSearch(next, { replace: true });
+        }}
+      >
+        <TabsList variant="line" aria-label={t("automationTasks.title")}>
           {tasks.map(({ value: task, Icon }) => (
             <TabsTrigger key={task} value={task}>
               <Icon aria-hidden="true" />
@@ -68,6 +87,9 @@ export function AutomationGuide() {
           <TabsContent key={task} value={task} className="space-y-3">
             <p className="text-sm text-muted-foreground">
               {t("automationTasks." + task + ".permissions")}
+            </p>
+            <p className="text-sm font-medium">
+              {t("listFilters.agentPrompt")}
             </p>
             <blockquote className="border-l-2 pl-3 text-sm leading-relaxed">
               {t("automationTasks." + task + ".prompt")}

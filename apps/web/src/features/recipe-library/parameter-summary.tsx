@@ -1,3 +1,4 @@
+import { recipeText } from "./recipe-reference";
 import { ParameterConstraints } from "./parameter-constraints";
 import { useTranslation } from "react-i18next";
 import type { RecipeParameterDefinition } from "@palsproxy/contracts";
@@ -25,10 +26,12 @@ export function RecipeParameterSummary({
             className="min-w-0 space-y-2 py-3 first:pt-0 last:pb-0"
           >
             <dt className="flex flex-wrap items-center gap-2 font-medium">
-              <span className="break-words">{definition.label}</span>
-              <code className="break-all text-xs text-muted-foreground">
-                {name}
-              </code>
+              <span className="break-words">{recipeText(definition.label, i18n.language)}</span>
+              {name !== recipeText(definition.label, i18n.language) && (
+                <code className="break-all text-xs text-muted-foreground">
+                  {name}
+                </code>
+              )}
               <Badge variant="outline">
                 {t("assetLibrary.types." + definition.type)}
               </Badge>
@@ -36,6 +39,11 @@ export function RecipeParameterSummary({
                 <Badge variant="secondary">{t("assetLibrary.required")}</Badge>
               )}
             </dt>
+            {definition.description && (
+              <dd className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+                {recipeText(definition.description, i18n.language)}
+              </dd>
+            )}
             <dd className="space-y-1 break-words text-sm text-muted-foreground">
               <ParameterConstraints definition={definition} />
               <p>
@@ -48,11 +56,6 @@ export function RecipeParameterSummary({
                 )}
               </p>
             </dd>
-            {definition.description && (
-              <dd className="break-words text-sm text-muted-foreground">
-                {definition.description}
-              </dd>
-            )}
             <dd className="break-all text-sm">
               {t("assetLibrary.default")}:{" "}
               {definition.default === undefined
@@ -69,7 +72,9 @@ export function RecipeParameterSummary({
                       )
                     : definition.default === ""
                       ? t("historyPreview.empty")
-                      : definition.default}
+                      : Array.isArray(definition.default)
+                        ? definition.default.join(", ")
+                        : definition.default}
             </dd>
           </div>
         ))}

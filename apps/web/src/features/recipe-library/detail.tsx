@@ -1,3 +1,4 @@
+import { templateAliases } from "./template-aliases";
 import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
 import { BookOpen, Code2, FlaskConical, History, Layers } from "lucide-react";
 import { ApplyRecipeToSubscriptions } from "./apply-all";
@@ -11,8 +12,8 @@ import { useTranslation } from "react-i18next";
 import {
   recipeVersionContentSchema,
   recipeDraftTemplateSchema,
-  recipeTemplateSchema,
 } from "@palsproxy/contracts";
+import { RecipeDescription, RecipeReference } from "./recipe-reference";
 import { ResourcePage } from "../../components/resource-page";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -58,27 +59,11 @@ export function RecipeDetail() {
     : undefined;
   const draftOnly = template !== undefined && recipeDraftTemplateSchema.safeParse(template).success;
   const latestVersion = data?.latest_version ?? data?.version;
-  const requiredAliases = data
-    ? data.bundle.payload.kind === "template"
-      ? [
-          ...new Set(
-            recipeTemplateSchema
-              .safeParse(template)
-              .data?.groups.flatMap((group) =>
-                group.members.flatMap((member) =>
-                  member.kind === "nodes" && member.source_alias
-                    ? [member.source_alias]
-                    : [],
-                ),
-              ) ?? [],
-          ),
-        ]
-      : []
-    : [];
+  const requiredAliases = templateAliases(template);
   return (
     <ResourcePage
       backTo={recipeListHref(search)}
-      title={data?.name ?? t("recipes.title")}
+      title={data?.name ?? t("shell.recipeDetail")}
       description={t("recipes.readOnly")}
       action={
         data && (draftOnly ? <span>{t("plans.draftOnly")}</span> : data.version === latestVersion ? (
@@ -109,9 +94,11 @@ export function RecipeDetail() {
               <span className="text-sm text-muted-foreground">
                 {data.version === latestVersion
                   ? t("assetLibrary.draft")
-                  : t("recipes.version", { version: data.version })}
+                  : t("assetLibrary.previousVersion")}
               </span>
+              <RecipeReference key={data.id + data.version} id={data.id} version={data.version} kind={data.kind} />
             </div>
+            <RecipeDescription text={data.bundle.payload.description} />
             <Tabs
               value={tab}
               onValueChange={(value) => {
@@ -124,10 +111,10 @@ export function RecipeDetail() {
               }}
               className="min-w-0"
             >
-              <TabsList variant="line" className="h-auto flex-wrap justify-start">
+              <TabsList variant="line" className="h-auto flex-wrap justify-start max-sm:w-full max-sm:flex-nowrap max-sm:items-stretch">
                 {recipeTabs.filter(({ value }) => value !== "versions" || tab === "versions").map(({ value, Icon }) => (
-                  <TabsTrigger key={value} value={value}>
-                    <Icon aria-hidden="true" />
+                  <TabsTrigger key={value} value={value} className="max-sm:min-w-0 max-sm:h-auto! max-sm:min-h-11 max-sm:px-1! max-sm:whitespace-normal max-sm:leading-5!">
+                    <Icon aria-hidden="true" className="max-sm:hidden" />
                     {t("assetLibrary.tabs." + value)}
                   </TabsTrigger>
                 ))}
@@ -152,10 +139,10 @@ export function RecipeDetail() {
                     })}
                   </p>
                 )}
-                <RecipeSharing id={id} version={data.version} />
                 <RecipeParameterSummary
                   definitions={data.bundle.payload.parameterDefinitions}
                 />
+                <RecipeSharing id={id} version={data.version} />
                 <div className="flex flex-wrap gap-2 border-t pt-3">
                   <Button asChild variant="ghost">
                     <Link to={recipeVersionHref(id, data.version, revisionSearch)}>

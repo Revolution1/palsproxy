@@ -13,6 +13,7 @@ import {
   stat,
 } from "node:fs/promises";
 import { join, dirname, relative } from "node:path";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { Miniflare } from "miniflare";
 import type { D1Database } from "@cloudflare/workers-types";
@@ -132,7 +133,7 @@ test("local D1 backup restores encrypted templates, plugin credentials and Surge
   const backupCommand = spawnSync(
     process.execPath,
     [
-      new URL("../tools/database-backup.ts", import.meta.url).pathname,
+      fileURLToPath(new URL("../tools/database-backup.ts", import.meta.url)),
       "backup",
       files[0],
       archive,
@@ -168,7 +169,7 @@ test("local D1 backup restores encrypted templates, plugin credentials and Surge
   const restoreCommand = spawnSync(
     process.execPath,
     [
-      new URL("../tools/database-backup.ts", import.meta.url).pathname,
+      fileURLToPath(new URL("../tools/database-backup.ts", import.meta.url)),
       "restore",
       archive,
       target,

@@ -57,9 +57,13 @@ test("built-in examples can be inspected, copied privately and tested in both la
       })
       .waitFor();
     await shot("catalog");
-    await page
-      .getByRole("tab", { name: en ? "Scripts" : "处理脚本", exact: true })
-      .click();
+    await page.getByRole("link", {name:en ? "Select from all nodes" : "全部节点手动选择",exact:true}).click();
+    await page.locator("pre code").filter({hasText:"mixed-port: port"}).waitFor();
+    await page.getByText(en ? "Local port" : "本地端口", {exact:true}).waitFor();
+    await shot("template");
+    await page.getByRole("link",{name:en ? "Back to list" : "返回列表",exact:true}).click();
+    await page.getByRole("combobox", { name: en ? "Plan type" : "方案类型", exact: true }).click();
+    await page.getByRole("option", { name: en ? "Scripts" : "脚本", exact: true }).click();
     await page
       .getByRole("link", {
         name: en ? "Filter nodes by name" : "按名称筛选节点",
@@ -76,6 +80,12 @@ test("built-in examples can be inspected, copied privately and tested in both la
         .count(),
       0,
     );
+    await page.getByRole("tab", {name:en ? "My plans" : "我的方案", exact:true}).click();
+    assert(!page.url().includes("kind="));
+    await page.getByRole("tab", {name:en ? "Built-in examples" : "内置示例", exact:true}).click();
+    await page.getByRole("link", {name:en ? "Select from all nodes" : "全部节点手动选择",exact:true}).waitFor();
+    await page.getByRole("combobox", { name: en ? "Plan type" : "方案类型", exact: true }).click();
+    await page.getByRole("option", { name: en ? "Scripts" : "脚本", exact: true }).click();
     await page.reload();
     await page
       .getByRole("link", {
@@ -85,9 +95,14 @@ test("built-in examples can be inspected, copied privately and tested in both la
       .click();
     await page.locator("pre").filter({ hasText: "export default" }).waitFor();
     assert.equal(await page.getByRole("textbox").count(), 0);
+    await page.getByRole("button", { name: en ? "View parameter definitions (JSON)" : "查看参数声明（JSON）" }).click();
+    await page.locator("pre code").filter({hasText:"parameterDefinitions"}).waitFor();
     await shot("detail");
+    await page.getByRole("link",{name:en ? "Back to list" : "返回列表",exact:true}).click();
+    assert(page.url().includes("kind=script"));
+    await page.getByRole("link", {name:en ? "Filter nodes by name" : "按名称筛选节点",exact:true}).click();
     let failRead = true;
-    const detailEndpoint = origin + '/api/v1/builtin-recipes/name-filter/versions/1';
+    const detailEndpoint = origin + '/api/v1/builtin-recipes/name-filter/versions/2';
     await context.route(detailEndpoint, async (route:any) => {
       if (failRead) await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:{code:'internal_error',message:'Temporary failure',retryable:true}})});
       else await route.fallback();
@@ -133,6 +148,10 @@ test("built-in examples can be inspected, copied privately and tested in both la
     await page
       .getByRole("checkbox", { name: "Builtin test candidates", exact: true })
       .check();
+    const keyword = page.getByRole("textbox", { name: en ? "Keyword" : "名称关键词", exact:true });
+    await keyword.fill("Tokyo");
+    await page.getByText(en ? /Case-sensitive, e.g. Tokyo/ : /区分大小写，例如 Tokyo/).waitFor();
+    await shot("parameters");
     await page
       .getByRole("button", {
         name: en ? "Preview routing" : "预览分流结果",

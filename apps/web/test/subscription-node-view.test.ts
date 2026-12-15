@@ -22,6 +22,7 @@ test("inventory URL values are bounded and invalid values fall back to safe view
       page: 1,
     },
   );
+  assert.equal(readNodeView(new URLSearchParams("node_protocol=vless")).protocol, "vless");
   assert.deepEqual(
     readNodeView(
       new URLSearchParams(

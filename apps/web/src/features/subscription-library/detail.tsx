@@ -1,6 +1,6 @@
 import { BaseNodeCount } from "./base-node-count";
 import { formatDate } from "../../i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { subscriptionTab } from "./navigation";
 import { SubscriptionHistory } from "./history";
@@ -28,6 +28,13 @@ export function SubscriptionDetail({ id }: { id: string }) {
   const data = queryAccessDenied(query) ? undefined : query.data;
   const [search, setSearch] = useSearchParams();
   const location = useLocation();
+  // Opening a disclosure or changing the node filters can replace router state.
+  const [listSearch] = useState(() => location.state?.listSearch);
+  const backTo =
+    "/subscriptions" +
+    (typeof listSearch === "string" && listSearch.startsWith("?")
+      ? listSearch
+      : "");
   const selection = readSourceSelection(search, "add");
   const section = subscriptionTab(search.get("tab"));
   const history = search.has("historyOpen")
@@ -60,22 +67,25 @@ export function SubscriptionDetail({ id }: { id: string }) {
         { replace: true },
       );
   };
+  useLayoutEffect(() => {
+    if (!rename || !data) return;
+    const input = document.getElementById("subscription-name");
+    input?.focus({ preventScroll: true });
+    input?.scrollIntoView({ block: "nearest" });
+  }, [rename, data?.id]);
   useEffect(() => {
-    if (!data) return;
-
-    const anchor = rename ? "subscription-name" : "subscription-" + section;
+    if (!data || rename || section === "overview") return;
     const frame = requestAnimationFrame(() => {
-      const el = document.getElementById(anchor);
-      if (rename) el?.focus({ preventScroll: true });
-      if (section !== "overview" || rename)
-        el?.scrollIntoView({ block: "start" });
+      document
+        .getElementById("subscription-" + section)
+        ?.scrollIntoView({ block: "start" });
     });
     return () => cancelAnimationFrame(frame);
   }, [section, rename, data?.id]);
   if (selection.error)
     return (
       <ResourcePage
-        backTo="/subscriptions"
+        backTo={backTo}
         title={t("forms.invalidSelection")}
         description={t("subscriptions.detailHint")}
       >
@@ -84,8 +94,8 @@ export function SubscriptionDetail({ id }: { id: string }) {
     );
   return (
     <ResourcePage
-      backTo="/subscriptions"
-      title={data?.name ?? t("subscriptions.title")}
+      backTo={backTo}
+      title={data?.name ?? t("shell.subscriptionDetail")}
       description={
         data ? t("subscriptions." + data.status) : t("subscriptions.detailHint")
       }

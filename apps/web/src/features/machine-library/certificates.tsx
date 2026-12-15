@@ -72,7 +72,7 @@ export function MachineCertificates({
           {t("machines.refresh")}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{t("certificates.summary")}</p>
+      <p className="text-sm text-muted-foreground">{t(nodeId ? "certificates.summary" : "certificates.serverSummary")}</p>
       {node && <CertificateApplication machineId={machineId} node={node} />}
       {nodeId && (
         <CertificateDeployment machineId={machineId} nodeId={nodeId} />

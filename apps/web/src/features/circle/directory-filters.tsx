@@ -1,19 +1,26 @@
-import { useContext } from "react";
+import { useContext, type ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { groupsResponseSchema } from "@palsproxy/contracts";
 import { api } from "../../lib/api";
 import { ActorContext } from "./hooks";
 import { Feedback } from "./common";
-import { UrlSearchInput as Input } from "../../components/url-search-input";
+import {
+  ListFilters,
+  FilterSelect,
+  FilterSearch,
+} from "../../components/list-filters";
 import { Button } from "../../components/ui/button";
-import { SelectField } from "../../components/fields";
 
 export function DirectoryFilters({
   name,
   group,
   onChange,
+  onClear,
+  children,
 }: {
+  children?: ReactNode;
+  onClear?: () => void;
   name: string;
   group: string;
   onChange: (key: "q" | "group_id", value: string) => void;
@@ -34,18 +41,17 @@ export function DirectoryFilters({
   });
   const options = groups.data?.pages.flatMap((page) => page.items) ?? [];
   return (
-    <div className="mb-6 space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Input
-          className="sm:max-w-sm"
+    <div className="mb-4 space-y-3">
+      <ListFilters onClear={onClear}>
+        <FilterSearch
+          label={t("listFilters.nickname")}
           value={name}
           maxLength={80}
           aria-label={t("circle.searchMembers")}
-          placeholder={t("circle.searchMembers")}
           onChange={(event) => onChange("q", event.target.value)}
         />
-        <SelectField
-          className="w-full sm:w-48"
+        <FilterSelect
+          label={t("listFilters.group")}
           value={group || "all"}
           aria-label={t("circle.filterGroup")}
           onChange={(event) =>
@@ -65,19 +71,9 @@ export function DirectoryFilters({
               {item.status === "archived" ? " · " + t("circle.archived") : ""}
             </option>
           ))}
-        </SelectField>
-        {(name || group) && (
-          <Button
-            variant="ghost"
-            onClick={() => {
-              onChange("q", "");
-              onChange("group_id", "");
-            }}
-          >
-            {t("circle.clearFilters")}
-          </Button>
-        )}
-      </div>
+        </FilterSelect>
+        {children}
+      </ListFilters>
       {groups.isPending && (
         <p className="hint" role="status">
           {t("common.loading")}

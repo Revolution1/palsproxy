@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -10,7 +11,7 @@ const run = (script: string, context: string) =>
   spawnSync(
     process.execPath,
     [
-      new URL("apps/worker/tools/script-check.ts", root).pathname,
+      fileURLToPath(new URL("apps/worker/tools/script-check.ts", root)),
       script,
       context,
     ],
@@ -54,8 +55,8 @@ test("local scripts receive every supported protocol as credential-free metadata
 });
 test("local script command runs async code in the shared sandbox and returns safe previews", () => {
   const result = run(
-    new URL("packages/subscriptions/examples/recipe.js", root).pathname,
-    new URL("packages/subscriptions/examples/context.json", root).pathname,
+    fileURLToPath(new URL("packages/subscriptions/examples/recipe.js", root)),
+    fileURLToPath(new URL("packages/subscriptions/examples/context.json", root)),
   );
   assert.equal(result.status, 0, result.stderr);
   const data = JSON.parse(result.stdout);

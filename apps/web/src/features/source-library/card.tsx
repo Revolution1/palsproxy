@@ -96,9 +96,9 @@ export function SourceCard({
       <p>
         {t(
           source.kind === "subscription_url"
-            ? "sources.fromURL"
+            ? "listFilters.upstream"
             : source.kind === "manual"
-              ? "sources.manual"
+              ? "listFilters.manual"
               : "sources.managed",
         )}{" "}
         · {mine ? t("sources.mine") : (source.owner_name ?? source.owner_id)}

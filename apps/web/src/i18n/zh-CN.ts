@@ -14,7 +14,7 @@ xhttpExtra:{"title":"XHTTP 高级参数","configured":"已配置","hint":"可选
 
 vlessEncryption:{"client":"客户端加密配置（可选）","sourceHint":"粘贴上游提供的公开 encryption 值。留空或填写 none 表示关闭，请勿粘贴服务器 decryption 私密配置。","enabled":"启用 VLESS 额外加密","mode":"加密模式","rtt":"握手模式","authentications":"认证链（按顺序）","authentication":"第 {{index}} 项认证","removeAuthentication":"删除第 {{index}} 项认证","addAuthentication":"添加认证","managedHint":"服务端自动生成并加密保存私钥。普通编辑保留密钥；修改认证链或关闭后重新启用会生成新密钥。修改后请刷新客户端订阅。","advanced":"会话与填充设置","reuse_seconds":"最短会话复用时间（秒）","reuse_seconds_max":"最长会话复用时间（可选）","client_padding":"客户端填充（可选）","server_padding":"服务器填充（可选）","advancedHint":"最长时间须不小于最短时间，最多 86400 秒。填充留空使用内核默认值；格式为以点分隔的「概率-最小值-最大值」，交替指定长度与延迟。","compatibility":"需要兼容的 Mihomo 客户端，暂不支持 sing-box。此项独立于 TLS/Reality，不能替代它们。默认使用 1-RTT。使用 0-RTT 时，服务端重载后首次请求可能因会话票据失效而失败，客户端需在下次连接重新握手。","summary":"VLESS 额外加密"},
 
-sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字母开头，仅可包含字母、数字、下划线和短横线。",required:"需要绑定的来源别名：{{aliases}}","title":"来源别名","hint":"为可复用的脚本和模板设置可选别名。以字母开头，可用字母、数字、下划线和短横线；每个来源的别名须不同。","label":"来源 {{index}} 别名"},
+sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字母开头，仅可包含字母、数字、下划线和短横线。",required:"需要绑定的来源别名：{{aliases}}","title":"来源别名","hint":"别名让方案知道该用哪个来源。例如方案要求 daily，就在你想用的来源下填 daily。它不会修改来源或节点的名称。方案没有要求时可留空。","label":"来源 {{index}} 别名"},
  mieru:{"trafficPattern":"流量模式（可选）","patternHint":"粘贴 Mieru 导出的 Base64 流量模式；客户端与服务器需使用相同模式。留空使用默认参数。",managedHint:"Mieru 使用自身加密传输，无需 TLS 证书；每位成员使用独立凭证。",listen_port_end:"监听结束端口（可选）",server_port_end:"公布结束端口（可选）",managedRangeHint:"留空使用单端口。范围从上方监听端口和公布端口开始，数量必须一致，最多 64 个端口；请为完整范围配置防火墙或端口映射。","transportHint":"客户端连接 Mieru 服务器使用的底层传输。TCP 和 UDP 两种方式均可承载应用的 TCP 与 UDP 请求。","udpHint":"允许客户端经此节点转发应用的 UDP 请求，两种底层传输方式都支持此功能。","MULTIPLEXING_OFF":"关闭","MULTIPLEXING_LOW":"低","MULTIPLEXING_MIDDLE":"中","MULTIPLEXING_HIGH":"高","HANDSHAKE_STANDARD":"标准握手","HANDSHAKE_NO_WAIT":"立即发送（0-RTT）","portRange":"端口范围（可选）","rangeHint":"填写上游提供的范围，起始端口会自动记录；留空使用单个端口。","multiplexing":"连接复用","handshake":"握手方式","default":"客户端默认"},
  naive:{http3:"使用 HTTP/3（QUIC）",udp:"启用 UDP over TCP",hint:"Naive 使用 TLS 与独立账号，需要支持 Naive 的 sing-box 客户端。HTTP/3 使用同端口 UDP，需放行该端口。UDP over TCP 将 UDP 目标流量封装进已认证的连接，需服务端支持。"},
  reality:{noTLS:"无 TLS",noTLSHint:"此连接不使用 TLS 层。请与上游配置保持一致；不填写 SNI、ALPN 或证书。","target":"Reality 目标地址","managedHint":"填写支持 TLS 1.3 的目标地址与对应 SNI。服务器自动生成并加密保管密钥，客户端通过订阅获取公钥。","security":"连接安全","publicKey":"Reality 公钥","shortID":"Short ID（可选）","fingerprint":"客户端指纹","sourceHint":"填写上游提供的公钥、Short ID 和 SNI。Reality 使用 TCP 传输。"},
@@ -67,14 +67,14 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     title: "可以交给 agent 的任务",
     sources: {
     dynamicGroupsHint: "分享覆盖选中分组当前及以后加入的成员，排除成员优先。",
-      title: "添加来源",
+      title: "来源",
       permissions: "密钥可以添加、维护自己的来源，并管理分享范围。",
       prompt:
         "先读取本实例 capabilities 和 OpenAPI。把我在本地提供的订阅地址添加为仅自己可用的节点源；检查同步结果，失败时保留来源并说明原因。不要把地址或节点凭证写入日志。",
     },
     subscriptions: {
     revoked: "已撤销",
-      title: "创建订阅",
+      title: "订阅",
       permissions: "使用当前可见的来源创建自己的订阅、领取默认链接。",
       prompt:
         "从我指定的来源创建一份订阅。先确认当前可用客户端格式和来源权限，普通路径一次提交并生成默认链接。已有订阅先展示来源变更影响，等我确认再保存。链接通过安全方式交付。",
@@ -84,10 +84,10 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       permissions:
         "你可以用密钥上传个人脚本，用当前可用的来源试运行。检查结果后，可将脚本应用到自己的订阅。",
       prompt:
-        "读取 skill 和实例能力，在本地检查我提供的模板或脚本，上传不可变版本并用指定来源试运行。展示结果与省略原因，不自动应用。确认后绑定到我指定的订阅，保留原链接。",
+        "读取 skill 和实例能力。修改已有方案时按我提供的 recipe_id 和 version 读取源码。在本地检查脚本或模板，为方案和每个参数补充 description，写明用途、示例和留空效果。上传新版本后，用指定来源试运行，展示结果和省略原因。等我确认后再应用，保留原订阅链接。",
     },
     machines: {
-      title: "管理节点",
+      title: "代理入口",
       permissions:
         "密钥可以管理你自己的服务器和 DNS 连接。",
       prompt:
@@ -576,8 +576,9 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     code: "脱敏生成 {{format}}",
   },
   assetBuiltins: {
+    plannerHint: "从代码末尾的 build(ctx) 开始看。ctx.nodes 是已选节点，ctx.params 按服务指定出口地区。例如 netflix 设为 JP 时，Netflix 只用日本节点。若没有对应节点，该服务会被阻止。",
     catalog: "内置示例",
-    hint: "普通订阅无需复制示例。需要自定义时，先复制固定版本，再在自己的资产中试运行和应用。",
+    hint: "只想调整智能分流的出口地区？在订阅里直接设置。要试用其他示例，先复制到“我的方案”，再选择来源并填写参数。",
     copyHint: "复制代码和参数定义为私有资产，不创建订阅、不改变现有配置。",
     author: "PalsProxy 官方示例",
   },
@@ -714,6 +715,8 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "恢复“{{name}}”及其已启用的链接，独立停用的链接继续停用。每次下载会重新检查当前来源、权限和 IP 名额。",
   },
   subscriptionList: {
+    copy: "复制链接",
+    details: "详情",
     firstTitle: "创建第一份订阅",
     readyHint: "选择想用的线路，复制订阅链接时再选客户端格式。",
     noSourcesHint: "可以先添加上游订阅链接，也可以使用朋友分享的线路。",
@@ -774,9 +777,34 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     processing: "配置方式",
     updatedHint: "时间为订阅设置最近保存时间。来源会按当前可用节点参与生成。",
   },
+  listFilters: {
+    search: "搜索",
+    records: "操作记录",
+    byId: "按操作人 ID 筛选",
+    nodeOrSource: "节点或来源名称",
+    sourceOrOwner: "来源或所有者",
+    title: "筛选列表",
+    sourceName: "来源名称",
+    owner: "来源归属",
+    upstream: "上游订阅",
+    manual: "手动节点",
+    noSources: "没有符合筛选条件的来源。清除筛选可查看其他来源。",
+    selectionHint: "勾选要加入订阅的来源。搜索或切换归属会保留已选项。",
+    subscriptionHint: "选择客户端格式后复制链接。使用 Clash Verge Rev 时，选择 Mihomo。",
+    circleHint: "查看朋友分享给你的来源、按分组找人，或在“我的分享”检查谁能使用你的来源。",
+    nickname: "成员昵称",
+    group: "所属分组",
+    result: "操作结果",
+    taskState: "任务状态",
+    issue: "来源异常",
+    agentPrompt: "可以发给 Agent 的示例指令",
+    machineHint: "在服务器上安装并配对 Agent，再为每种协议添加代理入口。每个入口对应一个订阅节点，分享范围在来源库设置。",
+    noInvites: "暂无邀请记录。创建邀请后，可以在这里查看链接的有效期和使用情况。",
+    draftHint: "新建公告时选择接收范围并保存草稿。发布后，接收范围内的成员才能看到。",
+    noticeHint: "这里会自动显示面向全圈或你所在分组的公告。",
+  },
   sourceCards: {
-    guide:
-      "来源提供节点，订阅组合节点。选择来源后，可用于新订阅，或检查后加入已有订阅。",
+    guide: "来源是一组节点，可以由你添加，也可以由朋友分享。选择一个或多个来源，即可创建订阅或加入已有订阅。",
   },
   sourceHeaders: {
     title: "可选：上游请求头",
@@ -1027,11 +1055,11 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     sync: "同步状态",
     syncHint: "这里只表示来源快照的同步结果，不代表代理健康或客户端连通。",
     synced: "同步成功",
-    summaryAvailable: "摘要可用",
+    summaryAvailable: "已读取节点信息",
     noNodes: "尚无节点",
-    all: "全部可用",
-    mine: "我添加的",
-    friends: "朋友分享",
+    all: "全部",
+    mine: "我的来源",
+    friends: "朋友的来源",
     search: "搜索来源名称",
     allKinds: "全部类型",
     allStates: "全部状态",
@@ -1094,6 +1122,10 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "节点池的操作已整合到来源库和我的订阅。先选择可用来源，再创建或更新自己的订阅。",
   },
   shell: {
+    breadcrumb: "面包屑导航",
+    subscriptionDetail: "订阅详情",
+    sourceDetail: "来源详情",
+    recipeDetail: "方案详情",
     adminOverview: "概览",
     adminPeople: "用户与邀请",
     adminSite: "站点",
@@ -1166,13 +1198,28 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     binding: "{{kind}} · 版本 {{version}}",
   },
   assetLibrary: {
+    bindAliases: "此模板需要来源别名 {{aliases}}。请在下方“开发者选项 → 来源别名”里，把每个别名填到对应来源下，再预览。",
+    filter: "方案类型",
+    filteredEmpty: "没有符合当前筛选条件的方案。选择“全部”查看所有类型。",
+    previousVersion: "历史版本",
+    scriptId: "脚本 ID",
+    templateId: "模板 ID",
+    copyId: "复制 ID",
+    copyAgent: "复制给 Agent",
+    agentCopied: "已复制 ID 和版本号",
+    manualCopy: "无法访问剪贴板，请手动复制上方的 ID 和版本号。",
+    declarations: "查看参数声明（JSON）",
+    addParameters: "如何添加参数？",
+    authorHint: "在本地编辑，随新版本通过 API 上传。在 payload.description 写明方案用途，在 payload.parameterDefinitions 中为每个参数填写 label 和 description，说明怎么填、留空会怎样。分享时说明和默认值也会公开给接收者，请勿填写凭证。",
+    scriptHint: "例如声明 keyword 后，脚本可用 ctx.params.keyword 读取它。试运行时在“方案设置”填值，应用到订阅前请再次核对。",
+    templateHint: "在模板的 parameter_bindings 中用 mixed-port: port 引用已声明的 port 参数。目前可绑定 mixed-port、allow-lan 和 log-level。",
     draft: "当前草稿",
     currentDraft: "查看当前草稿",
     revisionDetails: "修订详情",
     draftHint: "上传内容保存为草稿。可以先试运行，再将内容应用到订阅。",
 
-    typeNames: { template: "配置模板", script: "处理脚本" },
-    all: "全部类型",
+    typeNames: { template: "模板", script: "脚本" },
+    all: "全部",
     mine: "我的方案",
     usage: "订阅使用情况",
     usageHint:
@@ -1225,7 +1272,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     uploadHint:
       "使用自己的 API Key 调用 createRecipe 或 appendRecipeVersion。本地编辑并上传新版本后，可在这里试运行。",
     unavailable: "模板与脚本均可试运行和绑定订阅。个人脚本需站点启用隔离执行。",
-    readOnly: "资产版本只读展示，可在试运行页签使用真实来源测试。",
+    readOnly: "在“试运行”中用自己的来源测试参数。修改代码或参数声明时，请在本地编辑并通过 API 上传新版本。",
     previous: "上一版本",
     next: "下一版本",
     code: "已保存的源代码",
@@ -1307,6 +1354,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   },
   certificates: {
     summary: "证书来自 Agent 上报，公网 TLS 仍需单独验证。",
+    serverSummary: "这里显示整台服务器的证书上报，不受上方入口状态筛选影响。公网 TLS 仍需单独验证。",
     retained:
       "最近一次证书更新未通过校验。此上报使用此前已加载、重新校验有效的证书；请检查本机证书与私钥文件及续期任务。这不代表新证书已部署。",
     title: "域名与已加载证书",

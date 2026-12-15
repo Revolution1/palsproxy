@@ -4,6 +4,7 @@ import { Routes, Route, Navigate, useSearchParams } from "react-router-dom";
 import { RecipeList } from "./list";
 import { RecipeApply } from "./apply";
 import { RecipeDetail } from "./detail";
+import { RecipeCatalog } from "./scope-tabs";
 import { recipeVersionHref } from "./links";
 
 function RecipeIndex() {
@@ -14,12 +15,16 @@ function RecipeIndex() {
       replace
       to={recipeVersionHref(id, search.get("version") ?? "1", search)}
     />
-  ) : search.get("catalog") === "builtin" ? (
-    <BuiltinRecipes />
-  ) : search.get("catalog") === "shared" ? (
-    <SharedRecipes />
   ) : (
-    <RecipeList />
+    <RecipeCatalog>
+      {search.get("catalog") === "builtin" ? (
+        <BuiltinRecipes />
+      ) : search.get("catalog") === "shared" ? (
+        <SharedRecipes />
+      ) : (
+        <RecipeList />
+      )}
+    </RecipeCatalog>
   );
 }
 export default function RecipeLibrary() {

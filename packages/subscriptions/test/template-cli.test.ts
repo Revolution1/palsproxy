@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -5,11 +6,11 @@ import { mkdtemp, writeFile, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sourceProtocolNames } from "@palsproxy/contracts";
-const cli = new URL("../tools/template-check.ts", import.meta.url);
-const template = new URL("../examples/template.json", import.meta.url);
-const fixture = new URL("../examples/context.json", import.meta.url);
+const cli = fileURLToPath(new URL("../tools/template-check.ts", import.meta.url));
+const template = fileURLToPath(new URL("../examples/template.json", import.meta.url));
+const fixture = fileURLToPath(new URL("../examples/context.json", import.meta.url));
 const run = (...args: string[]) =>
-  spawnSync(process.execPath, [cli.pathname, ...args], {
+  spawnSync(process.execPath, [cli, ...args], {
     encoding: "utf8",
     timeout: 5000,
   });
@@ -28,7 +29,7 @@ test("local template planning accepts every supported protocol without inventing
       path,
       JSON.stringify({ sdkVersion: "1", target: "clash-meta", nodes }),
     );
-    const result = run(template.pathname, path);
+    const result = run(template, path);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout).plan.rules[0], {
       type: "DOMAIN", value: "blocked.example", policy: { kind: "builtin", name: "REJECT" },
@@ -42,7 +43,7 @@ test("local template planning accepts every supported protocol without inventing
   }
 });
 test("local template CLI compiles safe JSON context without credentials or network", () => {
-  const result = run(template.pathname, fixture.pathname);
+  const result = run(template, fixture);
   assert.equal(result.status, 0, result.stderr);
   const output = JSON.parse(result.stdout);
   assert.equal(output.state, "local-preview");
@@ -65,7 +66,7 @@ test("local CLI rejects secrets, code, oversized files and duplicate identities 
     ] as const) {
       const path = join(dir, "context.json");
       await writeFile(path, JSON.stringify(value));
-      const result = run(template.pathname, path);
+      const result = run(template, path);
       assert.equal(result.status, 1);
       assert.equal(JSON.parse(result.stderr).error, expected);
       assert(!result.stderr.includes("DO-NOT-ECHO"));
@@ -74,7 +75,7 @@ test("local CLI rejects secrets, code, oversized files and duplicate identities 
     for (const data of ['throw new Error("DO-NOT-ECHO")', " ".repeat(65537)]) {
       const path = join(dir, "template.json");
       await writeFile(path, data);
-      const result = run(path, fixture.pathname);
+      const result = run(path, fixture);
       assert.equal(result.status, 1);
       assert.equal(result.stdout, "");
       assert(!result.stderr.includes("DO-NOT-ECHO"));

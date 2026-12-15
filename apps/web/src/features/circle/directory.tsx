@@ -58,7 +58,8 @@ export function CircleDirectory({ manager }: { manager: boolean }) {
     <>
       <Heading
         title={t("circle.title")}
-        description={t("circle.directoryHint")}
+        description={t("listFilters.circleHint")}
+        help={t("circle.directoryHint")}
       />
       <Tabs
         className="min-w-0 gap-4"
@@ -69,7 +70,7 @@ export function CircleDirectory({ manager }: { manager: boolean }) {
         }
         onValueChange={(tab) => updateSearch((next) => next.set("tab", tab))}
       >
-        <TabsList variant="line" className="h-auto flex-wrap justify-start">
+        <TabsList aria-label={t("circle.title")} variant="line" className="h-auto flex-wrap justify-start">
           <TabsTrigger value="members">
             <Users aria-hidden="true" /> {t("circle.members")}
           </TabsTrigger>
@@ -81,7 +82,12 @@ export function CircleDirectory({ manager }: { manager: boolean }) {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="members">
-          <DirectoryFilters name={name} group={group} onChange={changeFilter} />
+          <DirectoryFilters
+            name={name} group={group} onChange={changeFilter}
+            onClear={name || group ? () => updateSearch((next) => {
+              for (const key of ["q", "group_id", "cursor"]) next.delete(key);
+            }, true) : undefined}
+          />
           <QueryView query={query}>
             {query.data?.items.length === 0 && (
               <p
