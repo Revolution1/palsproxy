@@ -283,14 +283,15 @@ function Changes({
   const removed =
     before?.groups.filter((g) => !plan.groups.some((x) => x.id === g.id)) ?? [];
   const previousCount = before ? usage(before, previous).used.size : undefined;
+  const currentCount = before ? usage(plan, nodes).used.size : undefined;
   return (
     <div className="grid gap-2 rounded-lg border p-4 text-sm">
       <strong>{t("composer.scope")}</strong>
-      {before && (
+      {previousCount !== currentCount && (
         <p>
           {t("composer.delta", {
             from: previousCount,
-            to: usage(plan, nodes).used.size,
+            to: currentCount,
           })}
         </p>
       )}
