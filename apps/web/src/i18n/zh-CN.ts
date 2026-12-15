@@ -863,6 +863,9 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     later: "稍后选择，保留已保存来源",
   },
   sourceCreate: {
+    content: "订阅内容",
+    contentPlaceholder: "粘贴 Clash/Mihomo 配置、Base64 文本或节点链接（每行一个）",
+    contentHint: "自动识别格式，最多导入 100 个节点。保存为手动来源，可逐个编辑，不会自动刷新。",
     syncHint: "保存后立即抓取节点。成功后即可用于订阅。",
     urlHint: "填写公网 HTTPS 订阅链接，链接加密保存。",
     advanced: "高级同步设置",
@@ -2043,6 +2046,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "节点由服务器管理。分享范围会在 Agent 下次同步时更新连接身份；订阅仅在配置已应用且心跳有效时输出。",
     kind: "来源类型",
     fromURL: "导入订阅链接",
+    fromText: "粘贴订阅内容",
     manual: "手动填写节点",
     url: "上游订阅链接",
     urlHint:
@@ -2064,7 +2068,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     add: "添加来源",
     hint: "来源是输入：你自己的节点，或朋友分享的节点。选入订阅后才能交给客户端使用。",
     boundary:
-      "可手动添加或导入含 Shadowsocks / Trojan 的订阅，再到“我的订阅”选择来源生成客户端配置。来源列表不交付连接凭证。",
+      "可以导入订阅链接、粘贴订阅内容或手动填写节点，再到“我的订阅”选择来源生成客户端配置。来源列表不显示连接凭证。",
     visibility: "分享范围",
     private: "仅自己",
     circle: "整个朋友圈",
@@ -2597,8 +2601,8 @@ reauthenticateGithubHint: "敏感操作需要最近登录。重新验证后可�
     source_upstream_rate_limited: "上游限制了请求频率，请稍后重试。",
     source_redirect_limit: "上游重定向无效或次数过多。",
     source_response_too_large: "上游订阅超过允许的大小。",
-    source_invalid_content: "上游内容不是有效的受支持订阅。",
-    source_unsupported_node: "上游含有尚不支持的协议、加密或传输参数，未导入。",
+    source_invalid_content: "无法识别订阅内容，请检查格式和内容是否完整。",
+    source_unsupported_node: "订阅含有尚不支持的协议、加密或传输参数，未导入。",
     source_quarantined: "来源已被管理员隔离，暂不能恢复刷新或分发。",
     source_governance_review_required: "请先恢复刷新并完成新的同步，再确认恢复分发。",
     source_fetch_busy: "抓取服务繁忙，请稍后重试。",

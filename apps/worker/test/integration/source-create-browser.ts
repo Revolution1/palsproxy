@@ -236,3 +236,75 @@ test("source creation preserves kind drafts, validates hidden advanced fields an
     await context.close();
   }
 });
+
+test("paste subscription content inline, recover from bad input and use the resulting source", async (t) => {
+  const origin = "http://127.0.0.1:18803";
+  const f = await circleFixture(t, { runtime: true, origin, ipMode: "local" });
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  for (const lang of ["zh-CN", "en"]) {
+    const en = lang === "en";
+    const context = await spaContext(browser, f, origin, lang);
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    await page.goto(origin + "/#/subscriptions/new");
+    const draft = page.getByRole("textbox", { name: en ? "Subscription name" : "订阅名称", exact: true });
+    await draft.fill("Draft " + lang);
+    await page.getByRole("button", { name: en ? "Add source" : "添加来源", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    const sourceName = en ? "Travel" : "旅行";
+    await dialog.getByRole("textbox", { name: en ? "Source name" : "来源名称", exact: true }).fill(sourceName);
+    await dialog.locator("#upstream-url").fill("https://example.invalid/inactive");
+    const choose = async (label: string) => {
+      await dialog.getByRole("combobox", { name: en ? "Source type" : "来源类型", exact: true }).click();
+      await page.getByRole("option", { name: label, exact: true }).click();
+    };
+    const paste = en ? "Paste subscription content" : "粘贴订阅内容";
+    await choose(paste);
+    const content = dialog.getByRole("textbox", { name: en ? "Subscription content" : "订阅内容", exact: true });
+    const save = dialog.getByRole("button", { name: en ? "Save source" : "保存来源", exact: true });
+    await content.waitFor();
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `source-paste-${lang}.png`),
+        animations: "disabled",
+      });
+    await save.click();
+    await dialog.getByRole("alert").waitFor();
+    assert.equal(await content.getAttribute("aria-invalid"), "true");
+    await content.fill("broken: [");
+    await choose(en ? "Import subscription URL" : "导入订阅链接");
+    await choose(paste);
+    assert.equal(await content.inputValue(), "broken: [");
+    await save.click();
+    await dialog.getByText(en ? /Could not recognize the subscription/ : /无法识别订阅内容/).waitFor();
+    assert.equal(await content.inputValue(), "broken: [");
+    await content.fill(en
+      ? btoa("ss://" + btoa("aes-128-gcm:synthetic-paste") + "@edge.example.invalid:443#Travel")
+      : "proxies:\n  - {name: Travel, type: ss, server: edge.example.invalid, port: 443, cipher: aes-128-gcm, password: synthetic-paste}");
+    const created = page.waitForResponse((res: any) =>
+      res.url().endsWith("/api/v1/sources") && res.request().method() === "POST" && res.status() === 201);
+    await save.click();
+    const response = await created;
+    const input = response.request().postDataJSON();
+    assert.equal(input.kind, "subscription_text");
+    for (const field of ["url", "nodes", "upstream_headers", "refresh_interval_seconds", "input_format"])
+      assert.equal(field in input, false);
+    const source = await response.json();
+    assert.equal(source.nodes.length, 1);
+    await dialog.waitFor({ state: "hidden" });
+    await page.locator('[role="checkbox"][aria-checked="true"]').first().waitFor();
+    assert.equal(await page.getByRole("checkbox", { name: new RegExp(sourceName) }).isChecked(), true);
+    assert.equal(await draft.inputValue(), "Draft " + lang);
+    await page.getByRole("button", { name: en ? "Create subscription" : "创建订阅", exact: true }).click();
+    await page.waitForURL(/#\/subscriptions\/[a-f0-9-]+$/);
+    const path = "/subscriptions/" + page.url().split("/subscriptions/")[1];
+    const subscription = await (await f.request(path, "alice")).json();
+    assert.equal(subscription.inputs[0].source_id, source.id);
+    const link = await (await f.request(path + "/link", "alice")).json();
+    const download = await f.dispatch(link.url, { method: "GET", headers: {} });
+    assert.equal(download.status, 200);
+    assert.ok((await download.text()).includes("synthetic-paste"));
+    await context.close();
+  }
+});
