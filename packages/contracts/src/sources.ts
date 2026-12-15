@@ -191,13 +191,23 @@ export const sourceUpstreamSchema = z
   .strict();
 export const sourceBodyBytes = 131072;
 export const subscriptionTextSchema = z.string().trim().min(1);
-export const sourceCreateSchema = z.discriminatedUnion("kind", [
-  manualSourceCreateSchema,
-  manualSourceCreateSchema.extend({
+const importedSourceSchema = manualSourceCreateSchema.extend({
     kind: z.literal("imported_nodes"),
     upstream_groups: z.array(z.tuple([name, upstreamGroupsSchema])).max(100).optional(),
     upstream_routes: z.array(z.tuple([name, upstreamRoutesSchema])).max(100).optional(),
-  }),
+  });
+export const sourcePasteUpdateSchema = importedSourceSchema.pick({
+  kind: true, nodes: true, upstream_groups: true, upstream_routes: true,
+}).extend({
+  impact_token: sourceImpactSchema.shape.impact_token,
+  upstream_names: z.array(name).max(100).optional(),
+  clear_rename_rules: z.literal(true).optional(),
+}).refine(input => !input.upstream_names || input.upstream_names.length === input.nodes.length);
+export type SourcePasteUpdate = z.infer<typeof sourcePasteUpdateSchema>;
+export const replaceSourceNodesSchema = z.union([sourcePasteUpdateSchema, nodesInputSchema]);
+export const sourceCreateSchema = z.discriminatedUnion("kind", [
+  manualSourceCreateSchema,
+  importedSourceSchema,
   manualSourceCreateSchema.omit({ nodes: true }).extend({
     kind: z.literal("subscription_text"),
     content: subscriptionTextSchema,
@@ -366,7 +376,7 @@ export const sourceRequestSchemas = {
   updateSourceUpstream: sourceUpstreamSchema,
   createSource: sourceCreateSchema,
   updateSource: sourceEditSchema,
-  replaceSourceNodes: nodesInputSchema,
+  replaceSourceNodes: replaceSourceNodesSchema,
 };
 export const sourceResponseSchemas = {
   SourceImpact: sourceImpactSchema,

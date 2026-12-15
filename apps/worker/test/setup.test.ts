@@ -1,3 +1,4 @@
+import { subscriptionTargetSchema } from "@palsproxy/contracts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -67,7 +68,7 @@ test("discovery is honest; missing storage and unknown routes fail closed", asyn
   const cap = await app.request("/api/v1/capabilities", {}, {});
   const body = await cap.json();
   capabilitiesSchema.parse(body);
-  assert.deepEqual(body.client_targets, ["clash-meta", "sing-box", "surge"]);
+  assert.deepEqual(body.client_targets, subscriptionTargetSchema.options);
   assert.equal(body.authentication.api_keys, true);
   const spec = await (await app.request("/api/v1/openapi.json", {}, {})).json();
   assert.equal(

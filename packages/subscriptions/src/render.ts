@@ -67,55 +67,7 @@ export function renderMihomo(
     // Keep the readable name first and retain a lossless ID suffix for stable uniqueness.
     const label = node.name.replace(/[,\u0000-\u001f\u007f]/g, " ").trim();
     const name = `N- ${label} [${renderNodeId(item)}]`;
-    if (node.protocol === "naive") throw new RenderError("mihomo_unsupported_protocol");
-    const transport=mihomoTransport(node);
-    const base = {
-      ...transport,
-      ...("multiplex" in node && node.multiplex ? {smux:{enabled:true,protocol:node.multiplex.protocol,padding:node.multiplex.padding,...(node.multiplex.max_connections?{"max-connections":node.multiplex.max_connections}:{}),...(node.multiplex.brutal?{"brutal-opts":{enabled:true,up:node.multiplex.brutal.up_mbps,down:node.multiplex.brutal.down_mbps}}:{})}}:{}),
-      ...(node.protocol === "vless" || node.protocol === "vmess" || node.protocol === "trojan" ? mihomoECH(node) : {}),
-      name,
-      type: node.protocol,
-      server: node.server,
-      port: node.port,
-      password: node.password,
-      udp: node.udp,
-    };
-    const hopping=(node.protocol==="hysteria"||node.protocol==="hysteria2")?{...(node.ports?{ports:node.ports}:{}),...(node.hop_interval!==undefined?{"hop-interval":node.hop_interval}:{})}:{};
-    if(node.protocol === "ss" && node.plugin)return {...base,cipher:node.cipher,...mihomoPlugin(node.plugin,node.server,node.plugin_password)};
-    if(node.protocol === "mieru") {
- const {port,...connection}=base;
- return {...connection,...(node.port_range?{"port-range":node.port_range}:{port}),username:node.username,transport:node.transport.toUpperCase(),...(node.multiplexing?{multiplexing:node.multiplexing}:{}),...(node.handshake_mode?{"handshake-mode":node.handshake_mode}:{}),...(node.traffic_pattern?{"traffic-pattern":node.traffic_pattern}:{})};
- }
-    if(node.protocol === "hysteria") {
-      const {password,...connection}=base;
-      return {...connection,...hopping,...(node.obfs_enabled?{obfs:node.obfs_password}:{}),"auth-str":password,up:node.up_mbps+" Mbps",down:node.down_mbps+" Mbps",sni:node.sni,alpn:node.alpn.length?node.alpn:["hysteria"],"skip-cert-verify":false};
-    }
-    if(node.protocol === "hysteria2")return {...base,...hopping,sni:node.sni,alpn:node.alpn,"skip-cert-verify":false,...(node.obfs_enabled?{obfs:"salamander","obfs-password":node.obfs_password}:{})};
-    if(node.protocol === "tuic")return {...base,uuid:node.uuid,sni:node.sni,alpn:node.alpn.length?node.alpn:["h3"],"congestion-controller":node.congestion_control,...(node.udp_relay_mode?{"udp-relay-mode":node.udp_relay_mode}:{}),"skip-cert-verify":false};
-    if (node.protocol === "anytls") return {
-      ...base,
-      sni: node.sni,
-      alpn: node.alpn,
-      "skip-cert-verify": node.skip_cert_verify ?? false,
-      ...mihomoClientTLS(node),
-      "idle-session-check-interval": node.idle_session_check_interval,
-      "idle-session-timeout": node.idle_session_timeout,
-      "min-idle-session": node.min_idle_session,
-      tfo: node.tfo,
-    };
-    if(node.protocol === "socks") {const {password,...connection}=base;return {...connection,type:"socks5",...(node.username?{username:node.username,password}:{}),tls:node.tls,"skip-cert-verify":false};}
-    if(node.protocol === "http") {const {password,...connection}=base;return {...connection,...(node.username?{username:node.username,password}:{}),tls:node.tls,...(node.tls?{sni:node.sni??node.server,"skip-cert-verify":false}:{})};}
-    if(node.protocol === "vless") {
-      const {password,...publicBase}=base;
-      return {...publicBase,uuid:password,flow:node.flow,...(node.encryption&&node.encryption!=="none"?{encryption:node.encryption}:{}),...mihomoClientTLS(node),tls:node.security!=="none",...(node.security!=="none"?{servername:node.sni,alpn:node.alpn,"skip-cert-verify":node.skip_cert_verify??false}:{})};
-    }
-    if(node.protocol === "vmess") {
-      const {password,...publicBase}=base;
-      return {...publicBase,uuid:password,alterId:0,cipher:node.security,tls:node.tls!==false,...(node.tls!==false?{servername:node.sni,alpn:node.alpn,"skip-cert-verify":false}:{})};
-    }
-    return node.protocol === "ss"
-      ? { ...base, cipher: node.cipher }
-      : { ...base, ...mihomoClientTLS(node), sni: node.sni, alpn: node.alpn, "skip-cert-verify": node.skip_cert_verify ?? false };
+    return mihomoProxy(node, name);
   });
   const options = recipeSettingsSchema.safeParse(settings);
   if (!options.success) throw new RenderError("invalid_recipe_settings");
@@ -204,3 +156,56 @@ export function renderRedactedMihomo(
 }
 
 function redactedVlessEncryption(value:string):string {const c=parseVlessDotConfig(value);if(!c)throw new RenderError("invalid_nodes");return renderVlessDotConfig({...c,keys:c.keys.map(key=>new Uint8Array(key.length))});}
+
+/** Public client fields only. Never serialize internal source or selection metadata. */
+export function mihomoProxy(node: RenderNode["node"], name: string) {
+    if (node.protocol === "naive") throw new RenderError("mihomo_unsupported_protocol");
+    const transport=mihomoTransport(node);
+    const base = {
+      ...transport,
+      ...("multiplex" in node && node.multiplex ? {smux:{enabled:true,protocol:node.multiplex.protocol,padding:node.multiplex.padding,...(node.multiplex.max_connections?{"max-connections":node.multiplex.max_connections}:{}),...(node.multiplex.brutal?{"brutal-opts":{enabled:true,up:node.multiplex.brutal.up_mbps,down:node.multiplex.brutal.down_mbps}}:{})}}:{}),
+      ...(node.protocol === "vless" || node.protocol === "vmess" || node.protocol === "trojan" ? mihomoECH(node) : {}),
+      name,
+      type: node.protocol,
+      server: node.server,
+      port: node.port,
+      password: node.password,
+      udp: node.udp,
+    };
+    const hopping=(node.protocol==="hysteria"||node.protocol==="hysteria2")?{...(node.ports?{ports:node.ports}:{}),...(node.hop_interval!==undefined?{"hop-interval":node.hop_interval}:{})}:{};
+    if(node.protocol === "ss" && node.plugin)return {...base,cipher:node.cipher,...mihomoPlugin(node.plugin,node.server,node.plugin_password)};
+    if(node.protocol === "mieru") {
+ const {port,...connection}=base;
+ return {...connection,...(node.port_range?{"port-range":node.port_range}:{port}),username:node.username,transport:node.transport.toUpperCase(),...(node.multiplexing?{multiplexing:node.multiplexing}:{}),...(node.handshake_mode?{"handshake-mode":node.handshake_mode}:{}),...(node.traffic_pattern?{"traffic-pattern":node.traffic_pattern}:{})};
+ }
+    if(node.protocol === "hysteria") {
+      const {password,...connection}=base;
+      return {...connection,...hopping,...(node.obfs_enabled?{obfs:node.obfs_password}:{}),"auth-str":password,up:node.up_mbps+" Mbps",down:node.down_mbps+" Mbps",sni:node.sni,alpn:node.alpn.length?node.alpn:["hysteria"],"skip-cert-verify":false};
+    }
+    if(node.protocol === "hysteria2")return {...base,...hopping,sni:node.sni,alpn:node.alpn,"skip-cert-verify":false,...(node.obfs_enabled?{obfs:"salamander","obfs-password":node.obfs_password}:{})};
+    if(node.protocol === "tuic")return {...base,uuid:node.uuid,sni:node.sni,alpn:node.alpn.length?node.alpn:["h3"],"congestion-controller":node.congestion_control,...(node.udp_relay_mode?{"udp-relay-mode":node.udp_relay_mode}:{}),"skip-cert-verify":false};
+    if (node.protocol === "anytls") return {
+      ...base,
+      sni: node.sni,
+      alpn: node.alpn,
+      "skip-cert-verify": node.skip_cert_verify ?? false,
+      ...mihomoClientTLS(node),
+      "idle-session-check-interval": node.idle_session_check_interval,
+      "idle-session-timeout": node.idle_session_timeout,
+      "min-idle-session": node.min_idle_session,
+      tfo: node.tfo,
+    };
+    if(node.protocol === "socks") {const {password,...connection}=base;return {...connection,type:"socks5",...(node.username?{username:node.username,password}:{}),tls:node.tls,"skip-cert-verify":false};}
+    if(node.protocol === "http") {const {password,...connection}=base;return {...connection,...(node.username?{username:node.username,password}:{}),tls:node.tls,...(node.tls?{sni:node.sni??node.server,"skip-cert-verify":false}:{})};}
+    if(node.protocol === "vless") {
+      const {password,...publicBase}=base;
+      return {...publicBase,uuid:password,flow:node.flow,...(node.encryption&&node.encryption!=="none"?{encryption:node.encryption}:{}),...mihomoClientTLS(node),tls:node.security!=="none",...(node.security!=="none"?{servername:node.sni,alpn:node.alpn,"skip-cert-verify":node.skip_cert_verify??false}:{})};
+    }
+    if(node.protocol === "vmess") {
+      const {password,...publicBase}=base;
+      return {...publicBase,uuid:password,alterId:0,cipher:node.security,tls:node.tls!==false,...(node.tls!==false?{servername:node.sni,alpn:node.alpn,"skip-cert-verify":false}:{})};
+    }
+    return node.protocol === "ss"
+      ? { ...base, cipher: node.cipher }
+      : { ...base, ...mihomoClientTLS(node), sni: node.sni, alpn: node.alpn, "skip-cert-verify": node.skip_cert_verify ?? false };
+}

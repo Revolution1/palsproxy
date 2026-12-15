@@ -8,7 +8,7 @@ import { filteredBuiltinRecipe, prepareRecipe, RecipeError } from "@palsproxy/su
 import { RenderError } from "@palsproxy/subscriptions/render";
 import {
   subscriptionInputSchema,
-  subscriptionTargetSchema,
+  subscriptionDefaultTargetSchema,
   validationIssues,
   type SubscriptionInput,
   type SubscriptionListFilters,
@@ -114,7 +114,7 @@ export class SubscriptionService {
     if (primary && primary.kind !== (result.data.script ? "script" : "template"))
       throw new AppError("invalid_recipe_template", 400, "所选方案类型与内容不符。");
     if (binding) checks.recipes.push({ recipe_id: binding.recipe_id, version: binding.version });
-    const targets = result.data.target ? [result.data.target] : subscriptionTargetSchema.options;
+    const targets = result.data.target ? [result.data.target] : subscriptionDefaultTargetSchema.options;
     let validated: { target: (typeof targets)[number]; nodes: typeof prepared.nodes; processing: unknown } | undefined;
     let firstFailure: unknown;
     for (const target of targets) {

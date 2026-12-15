@@ -6,17 +6,7 @@ export * from "./mieru.ts";
 export * from "./protocols.ts";
 export * from "./reality.ts";
 export * from "./setup.ts";
-export type ClientTarget =
-  | "clash"
-  | "clash-meta"
-  | "sing-box"
-  | "shadowrocket"
-  | "surge"
-  | "surfboard"
-  | "loon"
-  | "stash"
-  | "quantumult-x"
-  | "uri";
+export type ClientTarget = import("./subscriptions.ts").SubscriptionTarget;
 export type SourceVisibility = "private" | "groups" | "circle";
 export interface HealthResponse {
   service: "palsproxy";

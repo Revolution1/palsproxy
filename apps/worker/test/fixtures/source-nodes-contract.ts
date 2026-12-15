@@ -232,11 +232,36 @@ export async function sourceNodesContract(
       read.source,
       read.nodes.filter((n) => n.id !== original.id).map(({ id, ...n }) => n),
       read.nodes,
+      read.rules,
       "source.node_deleted",
       confirmed,
     ),
   );
   assert.equal((await nodes.readAll(source.id)).nodes.length, 2);
+  const batch = await new SourceLifecycleService(env, p).impact(source.id);
+  await nodes.renameNodes(source.id, batch.revision, {
+    impact_token: batch.impact_token,
+    rule: { find: "", replacement: "", prefix: "", suffix: " renamed", regex: false },
+    renames: [
+      { id: original.id, name: "First renamed" },
+      { id: added.node_id, name: "Second renamed" },
+    ],
+  });
+  const renamed = await nodes.readAll(source.id);
+  assert.equal(renamed.source.revision, batch.revision + 1);
+  assert.deepEqual(renamed.nodes.map(({ id, name }) => [id, name]), [
+    [original.id, "First renamed"], [added.node_id, "Second renamed"],
+  ]);
+  const update = await new SourceLifecycleService(env, p).impact(source.id);
+  const paste = {
+    kind: "imported_nodes" as const,
+    nodes: renamed.nodes.map(({ id, ...node }) => node),
+    impact_token: update.impact_token,
+  };
+  await nodes.updateFromPaste(source.id, update.revision, paste);
+  assert.equal((await nodes.renameRules(source.id)).rules[0].suffix, " renamed");
+  assert.deepEqual((await nodes.readAll(source.id)).nodes, renamed.nodes);
+  await assert.rejects(nodes.updateFromPaste(source.id, update.revision, paste), { code: "revision_conflict" });
   for (const id of [original.id, added.node_id]) {
     const current = await nodes.nodeImpact(source.id, id);
     await nodes.deleteNode(

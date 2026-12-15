@@ -171,6 +171,16 @@ test("node capacity is enforced without committing another snapshot", async (t) 
       .first())!.n,
     1,
   );
+  // A full source can still be renamed in a single revision.
+  const path = "/sources/" + s.id;
+  const impact = await (await f.request(path + "/impact", "alice")).json();
+  const renames = s.nodes.map(({ id, name }) => ({ id, name: "New " + name }));
+  const batch = await f.request(path + "/nodes", "alice", "PATCH",
+    { renames, impact_token: impact.impact_token }, { "If-Match": '"1"' });
+  assert.equal(batch.status, 200);
+  const renamed = await current(f, s.id);
+  assert.equal(renamed.revision, 2);
+  assert.deepEqual(renamed.nodes.map(({ id, name }) => ({ id, name })), renames);
 });
 async function create(f: Fixture, nodes = [node]) {
   const r = await f.request("/sources", "alice", "POST", {
@@ -608,4 +618,156 @@ test("source history has stable pagination, safe operation/sync summaries and ow
     );
   }
   assert.ok(safeNodeSchema.includes('"plugin_password_configured":'));
+});
+
+test("batch rename preserves alias identities, credentials, hints and fixed references in one guarded write", async (t) => {
+  const f = await circleFixture(t);
+  const source = sourceSchema.parse(
+    await (
+      await f.request("/sources", "alice", "POST", {
+        name: "Aliases",
+        kind: "imported_nodes",
+        nodes: [node, { ...node, name: "Alias" }, { ...node, name: "Other", port: 444 }],
+        upstream_groups: [["Original", ["Japan"]]],
+        sharing: { visibility: "circle", groups: [], excluded_member_ids: [] },
+      })
+    ).json(),
+  );
+  const [a, b] = source.nodes;
+  const path = "/sources/" + source.id;
+  const metadata = { region: "JP", tags: ["fast"] };
+  assert.equal(
+    (
+      await f.request(path + "/nodes/" + a.id + "/metadata", "alice", "PUT", metadata, {
+        "If-Match": '"1"',
+        "Idempotency-Key": crypto.randomUUID(),
+      })
+    ).status,
+    200,
+  );
+  const before = await current(f, source.id);
+  const inspect = async () => (await (await f.request(path + "/impact", "alice")).json()).impact_token;
+  const swap = [
+    { id: a.id, name: " Alias " },
+    { id: b.id, name: "Original" },
+  ];
+  const write = (impact_token: string, renames: unknown = swap, who = "alice") =>
+    f.request(path + "/nodes", who, "PATCH", { impact_token, renames }, { "If-Match": '"2"' });
+  const stale = await inspect();
+  await subscription(f, source.id, "bob", [a.id]);
+  assert.equal((await write(stale)).status, 409);
+  const token = await inspect();
+  assert.equal((await write(token, swap, "bob")).status, 403);
+  for (const invalid of [
+    [],
+    [swap[0], swap[0]],
+    [swap[0]],
+    [{ ...swap[0], name: " " }],
+    [{ ...swap[0], name: "x".repeat(81) }],
+    [{ ...swap[0], port: 99 }],
+  ]) {
+    assert.equal((await write(token, invalid)).status, 400);
+  }
+  assert.equal(
+    (await write(token, [...swap, { id: crypto.randomUUID(), name: "Missing" }])).status,
+    404,
+  );
+  assert.equal((await current(f, source.id)).snapshot_id, before.snapshot_id);
+  const key = await f.createKey("alice");
+  const saved = await write(token, swap, key.token);
+  assert.equal(saved.status, 200, await saved.clone().text());
+  assert.deepEqual(await saved.json(), { ok: true });
+  assert.equal((await write(token)).status, 409);
+  const after = await current(f, source.id);
+  assert.equal(after.revision, before.revision + 1);
+  const renamed = <T extends { name: string }>(row: T, i: number) =>
+    i < 2 ? { ...row, name: swap[i].name.trim() } : row;
+  assert.deepEqual(after.nodes, before.nodes.map(renamed));
+  assert.deepEqual(await stored(f, after), (await stored(f, before)).map(renamed));
+  assert.equal((await preview(f, source.id, a.id)).fixed_subscriptions, 1);
+  const op = (await (await f.request("/openapi.json", "none")).json()).paths[
+    "/api/v1/sources/{id}/nodes"
+  ].patch;
+  assert.equal(op.operationId, "renameSourceNodes");
+  assert.ok(op.parameters.some((p: { name: string }) => p.name === "If-Match"));
+});
+
+test("paste update keeps owner rules private, checks references and replaces imported hints atomically", async (t) => {
+  const f = await circleFixture(t, { runtime: true });
+  const s = await create(f, [node, { ...node, name: "Old", port: 88 }]);
+  const path = "/sources/" + s.id;
+  const currentImpact = async () =>
+    (await (await f.request(path + "/impact", "alice")).json()).impact_token;
+  const readRules = async () => (await f.request(path + "/rename-rules", "alice")).json();
+  const rule = { find: "Original", replacement: "New", prefix: "Site ", suffix: "", regex: false };
+  const rename = { id: s.nodes[0].id, name: "Site New" };
+  assert.equal(
+    (
+      await f.request(
+        path + "/nodes",
+        "alice",
+        "PATCH",
+        {
+          impact_token: await currentImpact(),
+          renames: [rename],
+          rule,
+        },
+        { "If-Match": '"1"' },
+      )
+    ).status,
+    200,
+  );
+  assert.deepEqual(await readRules(), { revision: 2, rules: [rule] });
+  assert.equal((await f.request(path + "/rename-rules", "bob")).status, 403);
+  assert.ok(!(await (await f.request(path, "bob")).text()).includes("replacement"));
+  const write = (token: string, revision: number, extra = {}, who = "alice") =>
+    f.request(
+      path + "/nodes",
+      who,
+      "PUT",
+      {
+        kind: "imported_nodes",
+        impact_token: token,
+        nodes: [
+          { ...node, name: rename.name },
+          { ...node, port: 998, name: "Site Other" },
+        ],
+        upstream_names: ["Original", "Other"],
+        upstream_groups: [["Original", ["Fresh"]]],
+        ...extra,
+      },
+      { "If-Match": '"' + revision + '"' },
+    );
+  const stale = await currentImpact();
+  const sub = await subscription(f, s.id, "alice", [rename.id]);
+  assert.equal((await write(stale, 2)).status, 409);
+  const token = await currentImpact();
+  assert.equal((await write(token, 2, {}, "bob")).status, 403);
+  assert.equal((await write(token, 2, { upstream_names: [] })).status, 400);
+  assert.equal((await write(token, 2, { nodes: [node, node] })).status, 400);
+  assert.equal((await current(f, s.id)).revision, 2);
+  const accepted = await write(token, 2);
+  assert.equal(accepted.status, 200, await accepted.clone().text());
+  assert.equal((await write(token, 2)).status, 409);
+  const after = await current(f, s.id);
+  assert.deepEqual(
+    after.nodes.map((n) => n.name),
+    ["Site New", "Site Other"],
+  );
+  assert.equal(after.nodes[0].id, rename.id);
+  assert.notEqual(after.nodes[1].id, s.nodes[1].id);
+  assert.deepEqual(after.nodes[0].upstream_groups, ["Fresh"]);
+  assert.deepEqual(await readRules(), { revision: 3, rules: [rule] });
+  const result = await f.request(
+    "/subscriptions/" + sub.id + "/configuration-preview",
+    "alice",
+    "POST",
+    { target: "uri" },
+  );
+  assert.equal(result.status, 200);
+  assert.match((await result.json()).text, /#Site%20New/);
+  assert.equal((await write(await currentImpact(), 3, { clear_rename_rules: true })).status, 200);
+  assert.deepEqual(await readRules(), { revision: 4, rules: [] });
+  const spec = await (await f.request("/openapi.json", "none")).json();
+  assert.equal(spec.paths["/api/v1/sources/{id}/rename-rules"].get.operationId, "getSourceRenameRules");
 });

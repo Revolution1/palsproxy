@@ -1,4 +1,4 @@
-import { z, subscriptionTargetSchema } from "@palsproxy/contracts";
+import { z, subscriptionDefaultTargetSchema } from "@palsproxy/contracts";
 import type { Bindings } from "../../types.ts";
 import type { Principal } from "../../services/principal.ts";
 import type { Receipt } from "../../services/idempotency.ts";
@@ -12,7 +12,7 @@ export const rowSchema = z.object({
   name: z.string(),
   inputs: z.string(),
   routing: z.string().nullable().optional(),
-  target: subscriptionTargetSchema,
+  target: subscriptionDefaultTargetSchema,
   status: z.enum(["active", "paused"]),
   revision: integer,
   token_hash: z.string(),
