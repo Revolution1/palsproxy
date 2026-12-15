@@ -31,7 +31,7 @@ test('server, node and DNS drafts survive transient reads and close on access de
    try{
     await page.goto(origin+'/#'+path+'?tab='+(kind==='machine'?'settings':kind==='dns'?'connection':'overview'));
     const selector=kind==='machine'?'#machine-edit-name':kind==='node'?'#node-name':'#dns-expected-v4';
-    if(kind==='node')await page.getByRole('button',{name:en?'Edit node':'编辑节点',exact:true}).click();
+    if(kind==='node')await page.getByRole('button',{name:en?'Edit endpoint':'编辑入口',exact:true}).click();
     if(kind==='dns')await page.getByRole('button',{name:en?'Edit expected addresses':'编辑预期地址',exact:true}).click();
     const draft=kind==='dns'?'192.0.2.44':'Unsaved '+kind+' draft';
     await page.locator(selector).fill(draft);
@@ -47,7 +47,7 @@ test('server, node and DNS drafts survive transient reads and close on access de
     if(kind==='machine'){
      await page.locator(selector).waitFor();assert.notEqual(await page.locator(selector).inputValue(),draft);
     }else{
-     await page.getByRole('button',{name:en?'Edit node':'编辑节点',exact:true}).waitFor();
+     await page.getByRole('button',{name:en?'Edit endpoint':'编辑入口',exact:true}).waitFor();
      assert.equal(await page.getByRole('dialog').count(),0,'retry reopened stale operation');
     }
     assert.deepEqual(writes,[]);

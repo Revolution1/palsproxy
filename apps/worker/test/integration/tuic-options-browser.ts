@@ -12,7 +12,7 @@ test("TUIC server and source options share controls, preserve cancelled drafts a
   const machine=await(await f.request("/machines","alice","POST",{name:"TUIC "+lang})).json();await f.db.prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?").bind(machine.id).run();
   const created=await f.request(`/machines/${machine.id}/nodes`,"alice","POST",{name:"TUIC node",settings:{protocol:"tuic",listen:"127.0.0.1",port:20443,server:"node.invalid",server_port:443,server_name:"node.invalid",certificate_ref:"main"}},{"If-Match":'"1"'});assert.equal(created.status,201,await created.clone().text());const node=await created.json(),path=`/machines/${machine.id}/nodes/${node.node_id}`;
   await page.goto(origin+"/#"+path+"?tab=connection");
-  const open=async()=>{await activateWithKeyboard(page.getByRole("button",{name:en?"Edit node":"编辑节点",exact:true}));return page.getByRole("dialog");};
+  const open=async()=>{await activateWithKeyboard(page.getByRole("button",{name:en?"Edit endpoint":"编辑入口",exact:true}));return page.getByRole("dialog");};
   let dialog=await open();assert.equal(await dialog.getByLabel("ALPN",{exact:true}).inputValue(),"h3");
   await dialog.getByLabel("ALPN",{exact:true}).fill("discarded");await dialog.getByRole("button",{name:en?"Cancel":"取消",exact:true}).click();await page.getByRole("alertdialog").getByRole("button",{name:en?"Discard and leave":"放弃修改并离开",exact:true}).click();await dialog.waitFor({state:"hidden"});
   dialog=await open();assert.equal(await dialog.getByLabel("ALPN",{exact:true}).inputValue(),"h3");

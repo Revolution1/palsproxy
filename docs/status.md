@@ -2,6 +2,8 @@
 
 [粘贴订阅内容](records/2026-12-15-local-paste.md)改为浏览器本地解析，保存时仅提交节点、分组及用途线索和表单设置。支持较大的 Clash/Mihomo 规则表，保留原有链接抓取和请求限制。此修复未部署。
 
+[自建服务器界面](records/2026-12-15-server-endpoints.md)区分服务器、代理入口和订阅节点。入口详情显示所属服务器，新增时标明来源分享范围。
+
 [API 密钥管理](records/2026-12-15-api-keys.md)改用紧凑表格，支持本人删除已撤销或过期的密钥。D1 0144、PostgreSQL 0099，Supabase 同步更新 RPC。
 
 [公开文档与 Skill 复核](records/2026-12-15-public-docs.md)按成员、自托管和自动化任务整理入口，校对 Supabase 部署提示与 API 权限。

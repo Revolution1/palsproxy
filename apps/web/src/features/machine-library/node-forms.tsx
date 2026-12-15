@@ -160,11 +160,13 @@ export function NodeArchive({
 }
 export function NodeEditor({
   machineId,
+  machineName,
   snapshot,
   node,
   close,
 }: {
   machineId: string;
+  machineName: string;
   snapshot: Snapshot;
   node?: Node;
   close: () => void;
@@ -201,7 +203,7 @@ export function NodeEditor({
     <Modal
       open
       title={t(node ? "nodes.edit" : "nodes.add")}
-      description={t("nodes.editorHint")}
+      description={t("nodeDetail.parent", { name: machineName }) + " · " + t("nodes.editorHint")}
       onOpenChange={(open) => {
         if (!open && !mutation.isPending) guard.discard(close);
       }}

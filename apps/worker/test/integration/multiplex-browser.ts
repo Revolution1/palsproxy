@@ -79,7 +79,7 @@ test("multiplex controls save once and preserve protocol, padding and source opt
       await page.goto(origin + "/#" + path);
       await page
         .getByRole("button", {
-          name: en ? "Edit node" : "编辑节点",
+          name: en ? "Edit endpoint" : "编辑入口",
           exact: true,
         })
         .click();

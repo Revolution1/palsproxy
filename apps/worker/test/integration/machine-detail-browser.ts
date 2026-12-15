@@ -105,8 +105,8 @@ test("server tasks have stable deep links, scoped events, records in settings an
       context = await spaContext(browser, f, origin, lang),
       page = await context.newPage();
     const labels = en
-      ? ["Overview", "Nodes", "Usage", "Events", "Server settings"]
-      : ["运行概览", "节点", "使用情况", "运行记录", "服务器设置"];
+      ? ["Overview", "Proxy endpoints", "Usage", "Activity", "Server settings"]
+      : ["运行概览", "代理入口", "使用情况", "操作记录", "服务器设置"];
     for (const [index, tab] of [
       "overview",
       "nodes",
@@ -122,6 +122,10 @@ test("server tasks have stable deep links, scoped events, records in settings an
       await active.waitFor();
       assert.equal(await active.getAttribute("data-state"), "active");
       const recordAction = page.getByRole("button", { name: en ? "Edit record" : "编辑记录", exact: true });
+      if (tab === "nodes") {
+        await page.getByRole("link", { name: en ? "View endpoint" : "查看入口", exact: true }).first().waitFor();
+        await page.getByRole("button", { name: en ? "Add proxy endpoint" : "新增代理入口", exact: true }).waitFor();
+      }
       if(tab==="usage"){
         await page.getByRole("heading",{name:en?"Traffic by member":"成员流量"}).waitFor();
         await page.getByRole("cell",{name:"3 MiB",exact:true}).first().waitFor();
@@ -206,7 +210,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
           .click();
         await attention.getByRole("link").first().waitFor();
         const region = page.getByRole("region", {
-          name: en ? "Node overview" : "节点概况",
+          name: en ? "Endpoint overview" : "入口概况",
           exact: true,
         });
         await region.getByText("Travel node", { exact: true }).waitFor();

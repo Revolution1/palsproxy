@@ -30,7 +30,7 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
       page = await context.newPage();
     await page.goto(origin + `/#/machines/${id}?tab=nodes`);
     await activateWithKeyboard(page
-      .getByRole("link", { name: en ? "View node" : "查看节点", exact: true })
+      .getByRole("link", { name: en ? "View endpoint" : "查看入口", exact: true })
       .first());
     // Select the authoritative node ID; list order is not an identity contract.
     await page.goto(origin + `/#/machines/${id}/nodes/${node.node_id}`);
@@ -78,13 +78,13 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
     await page.goto(origin + `/#/machines/${id}/nodes/${node.node_id}`);
     await activateWithKeyboard(page
       .getByRole("button", {
-        name: en ? "Pause node" : "暂停节点",
+        name: en ? "Pause endpoint" : "暂停入口",
         exact: true,
       }));
     await activateWithKeyboard(page
       .getByRole("dialog")
       .getByRole("button", {
-        name: en ? "Pause node" : "暂停节点",
+        name: en ? "Pause endpoint" : "暂停入口",
         exact: true,
       }));
     await page
@@ -146,18 +146,18 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
       .waitFor();
     await activateWithKeyboard(page
       .getByRole("button", {
-        name: en ? "Resume node" : "恢复节点",
+        name: en ? "Resume endpoint" : "恢复入口",
         exact: true,
       }));
     await activateWithKeyboard(page
       .getByRole("dialog")
       .getByRole("button", {
-        name: en ? "Resume node" : "恢复节点",
+        name: en ? "Resume endpoint" : "恢复入口",
         exact: true,
       }));
     await page
       .getByRole("button", {
-        name: en ? "Pause node" : "暂停节点",
+        name: en ? "Pause endpoint" : "暂停入口",
         exact: true,
       })
       .waitFor();
@@ -168,7 +168,7 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
       const changed = await f.request("/machines/" + id + "/nodes/" + node.node_id + "/state", maintenanceKey.token, "PUT", {paused, node_revision: selected.revision}, {"If-Match": JSON.stringify(String(current.machine_revision))});
       assert.equal(changed.status, 200);
       await page.reload();
-      await page.getByRole("button", {name: paused ? (en ? "Resume node" : "恢复节点") : (en ? "Pause node" : "暂停节点"), exact: true}).waitFor();
+      await page.getByRole("button", {name: paused ? (en ? "Resume endpoint" : "恢复入口") : (en ? "Pause endpoint" : "暂停入口"), exact: true}).waitFor();
       const keyNode = await (await f.request("/machines/" + id + "/nodes/" + node.node_id, maintenanceKey.token)).json();
       assert.deepEqual(keyNode, await (await f.request("/machines/" + id + "/nodes/" + node.node_id, "alice")).json());
     }
@@ -193,7 +193,7 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
     assert.equal(
       await page
         .getByRole("button", {
-          name: en ? "Edit node" : "编辑节点",
+          name: en ? "Edit endpoint" : "编辑入口",
           exact: true,
         })
         .count(),
@@ -202,10 +202,10 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
     await page.unroute(nodesPath);
     await page.reload();
     await activateWithKeyboard(page
-      .getByRole("button", { name: en ? "Edit node" : "编辑节点", exact: true }));
+      .getByRole("button", { name: en ? "Edit endpoint" : "编辑入口", exact: true }));
     const dialog = page.getByRole("dialog");
     await dialog
-      .getByLabel(en ? "Node name" : "节点名称", { exact: true })
+      .getByLabel(en ? "Endpoint name" : "入口名称", { exact: true })
       .fill("Renamed node");
     await activateWithKeyboard(dialog
       .getByRole("button", { name: en ? "Save" : "保存", exact: true }));
@@ -215,27 +215,27 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
     await page.waitForURL((url: URL) => url.hash.includes(node.node_id));
     await activateWithKeyboard(page
       .getByRole("button", {
-        name: en ? "Archive node" : "归档节点",
+        name: en ? "Archive endpoint" : "归档入口",
         exact: true,
       }));
     await activateWithKeyboard(page
       .getByRole("dialog")
       .getByRole("button", {
-        name: en ? "Archive node" : "归档节点",
+        name: en ? "Archive endpoint" : "归档入口",
         exact: true,
       }));
     await page
       .getByText(
         en
-          ? "Archived node. Settings and usage are historical records; this page does not indicate that the remote process has stopped."
-          : "节点已归档。这里保留历史配置和用量，不代表远端进程已确认停止。",
+          ? "Archived endpoints retain settings and usage history. The remote listener stops after the Agent syncs."
+          : "归档后保留历史配置和用量。远端停止时间取决于 Agent 同步进度。",
         { exact: true },
       )
       .waitFor();
     assert.equal(
       await page
         .getByRole("button", {
-          name: en ? "Edit node" : "编辑节点",
+          name: en ? "Edit endpoint" : "编辑入口",
           exact: true,
         })
         .count(),
@@ -258,7 +258,7 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
       .locator("section")
       .filter({
         has: page.getByRole("button", {
-          name: en ? "Archived nodes" : "已归档节点",
+          name: en ? "Archived endpoints" : "已归档入口",
           exact: true,
         }),
       })
@@ -270,7 +270,7 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
     assert.equal(
       await page
         .getByRole("button", {
-          name: en ? "Edit node" : "编辑节点",
+          name: en ? "Edit endpoint" : "编辑入口",
           exact: true,
         })
         .count(),
@@ -285,10 +285,10 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
         fullPage: true,
       });
     await activateWithKeyboard(page
-      .getByRole("link", { name: en ? "View node" : "查看节点", exact: true }));
+      .getByRole("link", { name: en ? "View endpoint" : "查看入口", exact: true }));
     await page.waitForURL((url: URL) => url.hash.includes(node.node_id));
     const backToArchived = page.getByRole("link", {
-      name: en ? "Back to list" : "返回列表", exact: true,
+      name: en ? "Back to endpoints" : "返回代理入口", exact: true,
     }).and(page.locator('a[href*="tab=nodes"][href*="node_status=archived"]'));
     await activateWithKeyboard(backToArchived);
     await page.waitForURL((url: URL) => url.hash.includes("node_status=archived"));

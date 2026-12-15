@@ -83,6 +83,8 @@ export default function NodeDetail() {
     <ResourcePage
       className="machine-detail-page"
       backTo={back}
+      backLabel={t("nodeDetail.back")}
+      titleMeta={valid && node ? <Link className="text-sm text-muted-foreground hover:underline [overflow-wrap:anywhere]" to={back}>{t("nodeDetail.parent", {name: machine.data.name})}</Link> : undefined}
       title={valid && node ? node.name : t("nodeDetail.title")}
       description={
         valid && node
@@ -101,7 +103,7 @@ export default function NodeDetail() {
                   {t("nodeDetail.archivedHint")}
                 </p>
               )}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   variant="outline"
                   disabled={nodes.isFetching || machine.isFetching}
@@ -190,7 +192,7 @@ export default function NodeDetail() {
                   {!node.archived_at && currentMachine && (
                     <section className="panel flex flex-col gap-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
-                        <h2>{t("machineDetail.nodeSummary")}</h2>
+                        <h2>{t("nodeDetail.statusTitle")}</h2>
                         <NodeStateBadge statusText={notice ? t(notice) : undefined} node={node} machine={currentMachine} now={now} />
                       </div>
                       {nextAction && (
@@ -271,7 +273,7 @@ export default function NodeDetail() {
                 />
               )}
               {action?.kind === "edit" && (
-                <NodeEditor
+                <NodeEditor machineName={machine.data.name}
                   machineId={id}
                   snapshot={action.snapshot}
                   node={action.node}

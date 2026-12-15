@@ -144,7 +144,7 @@ function MachineInventory() {
       />
       <AgentCapacityNotice onFull={setBudgetFull} />
       {!noServers && <MachineFleetSummary />}
-      <section className="panel resource-list">
+      <section className="panel resource-list server-inventory">
         {!noServers && <form
           className="mb-6 flex flex-wrap items-end gap-3"
           onSubmit={(event) => {

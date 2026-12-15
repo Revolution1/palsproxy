@@ -3169,3 +3169,22 @@ td strong {
 .managed-form #notice-body { min-height: 10rem; }
 
 .managed-form :is(input, textarea, [data-slot="select-trigger"]) { scroll-margin-top: 6rem; }
+
+/* Keep server summaries and endpoint controls compact without changing other resource pages. */
+.machine-detail-page .panel,
+.machine-detail-page .machine-section-grid > section { margin: 0; min-width: 0; }
+.machine-detail-page .panel :is(h2,h3), .machine-detail-page .machine-section-grid h3 { margin-block: 0; font-size: 1rem; }
+.machine-detail-page .page-heading p { overflow-wrap: anywhere; }
+.machine-detail-page .panel > section + section { margin-top: 0; }
+@media (min-width: 761px) {
+  .live-workspace .server-inventory [data-slot="table-cell"] { padding: 12px; }
+  .server-inventory th { padding-inline: 12px; }
+  .machine-detail-page .panel, .machine-detail-page .machine-section-grid > section { padding: 20px; }
+}
+@media (max-width: 640px) {
+  .machine-detail-page .resource-page-body > [data-slot="tabs"] > [data-slot="tabs-list"] [data-slot="tabs-trigger"] {
+    padding-inline: 6px;
+    font-size: 13px;
+  }
+  .machine-detail-page .resource-page-body > [data-slot="tabs"] > [data-slot="tabs-list"] svg { display: none; }
+}

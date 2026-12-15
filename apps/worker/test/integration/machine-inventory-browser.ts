@@ -68,7 +68,7 @@ test("server inventory separates control/configuration, links counts and retains
     await page.getByRole("link", { name: count, exact: true }).waitFor();
     await page
       .getByText(
-        en ? "No active nodes; stop acknowledged" : "无待运行节点，已确认停止",
+        en ? "No active endpoints. Stop acknowledged" : "无待运行入口，已确认停止",
         { exact: true },
       )
       .waitFor();
@@ -226,7 +226,7 @@ test("server inventory separates control/configuration, links counts and retains
       .waitFor();
     await page.getByRole("link", { name: count, exact: true }).click();
     await page
-      .getByRole("tab", { name: en ? "Nodes" : "节点", exact: true })
+      .getByRole("tab", { name: en ? "Proxy endpoints" : "代理入口", exact: true })
       .waitFor();
     assert(page.url().endsWith("?tab=nodes"));
     await page.goto(origin + "/#/machines");
@@ -283,8 +283,8 @@ test("server inventory separates control/configuration, links counts and retains
       await page
         .getByText(
           en
-            ? "No active nodes; stop acknowledged"
-            : "无待运行节点，已确认停止",
+            ? "No active endpoints. Stop acknowledged"
+            : "无待运行入口，已确认停止",
           { exact: true },
         )
         .count(),
