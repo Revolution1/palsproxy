@@ -20,6 +20,7 @@ import { isUnconfirmedMutation } from "../../lib/api";
 import { useVersionedForm } from "../../lib/use-versioned-form";
 import { Modal } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
+import { Textarea } from "../../components/ui/textarea";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { SelectField } from "../../components/fields";
@@ -135,6 +136,7 @@ export function SourceCreateEditor({
                 }}
               >
                 <option value="subscription_url">{t("sources.fromURL")}</option>
+                <option value="subscription_text">{t("sources.fromText")}</option>
                 <option value="manual">{t("sources.manual")}</option>
               </SelectField>
             </div>
@@ -174,6 +176,28 @@ export function SourceCreateEditor({
                   invalid={errors.refresh_interval_seconds}
                 />
               </div>
+            </div>
+          ) : value.kind === "subscription_text" ? (
+            <div className="grid min-w-0 gap-2">
+              <Label htmlFor="source-content">{t("sourceCreate.content")}</Label>
+              <Textarea
+                {...state.form.register("content", {
+                  onChange: () => { if (mutation.error) mutation.reset(); },
+                })}
+                id="source-content"
+                className="field-sizing-fixed h-40 resize-y font-mono"
+                placeholder={t("sourceCreate.contentPlaceholder")}
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                disabled={fieldsDisabled}
+                aria-invalid={!!errors.content}
+                aria-describedby="source-content-hint source-content-error"
+              />
+              <p id="source-content-hint" className="hint">
+                {t("sourceCreate.contentHint")}
+              </p>
+              <FieldError id="source-content-error" invalid={errors.content} />
             </div>
           ) : (
             <NodeFields

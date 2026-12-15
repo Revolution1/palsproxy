@@ -40,6 +40,8 @@ node --test --test-timeout=240000 apps/worker/test/integration/managed-agent.ts
 
 ## 可复现的浏览器验收
 
+粘贴订阅内容使用 `apps/worker/test/integration/source-create-browser.ts`。从创建订阅页添加来源，检查无效输入恢复、切换后的草稿隔离、保存后自动选择和下载内容。截图留在输入前，避免保留正文。数据库专项使用 `source-import-settings.test.ts` 和 `source-nodes-contract.ts`。本地隔离 PostgreSQL 运行迁移时需预建 Supabase 的 anon、authenticated、service_role 角色。
+
 运行 `pnpm install --frozen-lockfile` 后，用 `pnpm exec playwright install chromium` 安装浏览器，再执行 `pnpm test:browser`。Playwright 版本已在开发依赖及锁文件固定，命令先构建真实 SPA，再使用临时本地 Worker 与 D1 依次验证来源创建、个人脚本、密钥签发和成员治理。测试使用合成账号，结束后销毁临时实例。
 
 已有本机 Chrome 时，可通过 `PALSPROXY_CHROME_BIN` 指定可执行文件，复用同一受维护命令。运行时会从项目依赖加载 Playwright。桌面来源/订阅创建与编辑入口为 `apps/worker/test/integration/source-subscription-desktop-browser.ts`，两种语言都用 1440 × 1000，核对保存动作可见、来源变化检查及原链接保持不变；截图可通过 `PALSPROXY_SCREENSHOT_DIR` 指定保存目录。
