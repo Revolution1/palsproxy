@@ -4,6 +4,7 @@ import {
   nodesInputSchema,
   sourceUrlSchema,
   subscriptionTextSchema,
+  sourceBodyBytes,
   sourceImportFormatSchema,
   sourceRefreshIntervalSchema,
   sourceUpstreamHeadersSchema,
@@ -63,7 +64,24 @@ export function blankSourceDraft(): SourceCreateDraft {
     nodes: [blankNode()],
   };
 }
-export function sourceCreateInput(value: SourceCreateDraft): SourceInput {
+type ImportedNodes = Pick<
+  Extract<SourceInput, { kind: "imported_nodes" }>,
+  "nodes" | "upstream_groups" | "upstream_routes"
+>;
+
+function parsePaste(text: string): Promise<ImportedNodes> {
+  const worker = new Worker(new URL("./paste.worker.ts", import.meta.url), { type: "module" });
+  return new Promise<ImportedNodes>((resolve, reject) => {
+    worker.onmessage = ({ data }: MessageEvent<ImportedNodes | { error: string }>) => {
+      if ("error" in data) reject(new Error(data.error));
+      else resolve(data);
+    };
+    worker.onerror = () => reject(new Error("source_parser_unavailable"));
+    worker.postMessage(text);
+  }).finally(() => worker.terminate());
+}
+
+export async function sourceCreateInput(value: SourceCreateDraft): Promise<SourceInput> {
   const { name, sharing, record, distribution } = value;
   const common = {
     name,
@@ -71,8 +89,13 @@ export function sourceCreateInput(value: SourceCreateDraft): SourceInput {
     record,
     ...(distribution === undefined ? {} : { distribution }),
   };
-  if (value.kind === "subscription_text")
-    return { ...common, kind: value.kind, content: value.content.trim() };
+  if (value.kind === "subscription_text") {
+    const parsed = await parsePaste(value.content);
+    const input = { ...common, kind: "imported_nodes" as const, ...parsed };
+    if (new TextEncoder().encode(JSON.stringify(input)).length > sourceBodyBytes)
+      throw new Error("source_import_too_large");
+    return input;
+  }
   return value.kind === "manual"
     ? { ...common, kind: "manual", nodes: value.nodes }
     : {

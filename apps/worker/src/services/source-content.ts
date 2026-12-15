@@ -54,7 +54,7 @@ export class SourceContentService<
     sourceId: string,
     nodes: ManualNode[],
     previous: StoredNode[] = [],
-    metadata?: ReturnType<typeof parseSubscription> | Source["nodes"],
+    metadata?: Pick<ReturnType<typeof parseSubscription>, "upstreamGroups" | "upstreamRoutes"> | Source["nodes"],
   ) {
     for (const node of nodes) await validateVlessClientKeys(node);
     const id = crypto.randomUUID();

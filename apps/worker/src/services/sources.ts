@@ -44,7 +44,13 @@ export class SourceService extends SourceContentService {
         const id = crypto.randomUUID(),
           imported = input.kind === "subscription_text"
             ? this.importText(input.content)
-            : undefined,
+            : input.kind === "imported_nodes"
+              ? {
+                  nodes: input.nodes,
+                  upstreamGroups: new Map(input.upstream_groups),
+                  upstreamRoutes: new Map(input.upstream_routes),
+                }
+              : undefined,
           nodes = input.kind === "manual" ? input.nodes : imported?.nodes ?? [],
           snapshot = await this.snapshot(id, nodes, [], imported);
         const job =
@@ -73,7 +79,7 @@ export class SourceService extends SourceContentService {
           owner_id: this.p.id,
           owner_name: await this.repo.ownerName(this.p.id),
           name: input.name,
-          kind: input.kind === "subscription_text" ? "manual" : input.kind,
+          kind: input.kind === "subscription_url" ? "subscription_url" : "manual",
           refresh_paused: false,
           distribution_paused: false,
           managed_machine_id: null,

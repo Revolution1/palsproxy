@@ -177,9 +177,15 @@ export const sourceUpstreamSchema = z
     upstream_headers: sourceUpstreamHeadersSchema.optional(),
   })
   .strict();
+export const sourceBodyBytes = 131072;
 export const subscriptionTextSchema = z.string().trim().min(1);
 export const sourceCreateSchema = z.discriminatedUnion("kind", [
   manualSourceCreateSchema,
+  manualSourceCreateSchema.extend({
+    kind: z.literal("imported_nodes"),
+    upstream_groups: z.array(z.tuple([name, upstreamGroupsSchema])).max(100).optional(),
+    upstream_routes: z.array(z.tuple([name, upstreamRoutesSchema])).max(100).optional(),
+  }),
   manualSourceCreateSchema.omit({ nodes: true }).extend({
     kind: z.literal("subscription_text"),
     content: subscriptionTextSchema,
