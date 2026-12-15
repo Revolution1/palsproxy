@@ -341,6 +341,8 @@ export async function credentialContract(
   });
   await assert.rejects(adminSite.site(), { code: "forbidden" });
   assert.equal((await api("/admin/site", adminKey.token)).status, 403);
+  const remove = (id: string, identity = raw) => api("/api-keys/" + id, identity, "DELETE");
+  assert.equal((await remove(key.key.id)).status, 409);
   await svc.revokeKey(key.key.id);
   await svc.revokeKey(key.key.id);
   assert.equal((await api("/admin/site", key.token)).status, 401);
@@ -353,6 +355,12 @@ export async function credentialContract(
     [readKey.key.id],
   );
   assert.equal((await api("/admin/members", readKey.token)).status, 401);
+  assert.equal((await remove(key.key.id, aliceKey.token)).status, 403);
+  await assert.rejects(aliceSvc.deleteKey(key.key.id), { code: "revision_conflict" });
+  assert.equal((await remove(key.key.id)).status, 200);
+  assert.equal((await remove(readKey.key.id)).status, 200);
+  assert.equal((await svc.keys("")).items.some(k => k.id === key.key.id || k.id === readKey.key.id), false);
+  await assert.rejects(svc.createKey(create, command), { code: "idempotency_unavailable" });
   await query(
     "UPDATE sessions SET created_at=? WHERE token_hash=?",
     "UPDATE sessions SET created_at=$1 WHERE token_hash=$2",

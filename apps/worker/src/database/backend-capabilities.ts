@@ -26,6 +26,7 @@ const identityOperations = new Set([
   "PATCH /api/v1/admin/site",
   "GET /api/v1/api-keys",
   "POST /api/v1/api-keys",
+  "DELETE /api/v1/api-keys/{id}",
   "POST /api/v1/api-keys/{id}/revoke",
   "GET /api/v1/capabilities",
   "GET /api/v1/openapi.json",
@@ -77,6 +78,8 @@ export function backendAllows(env: Bindings, method: string, path: string) {
           /^\/api\/v1\/admin\/notices\/[a-f0-9-]{36}$/.test(path)) ||
         (method === "POST" &&
           /^\/api\/v1\/api-keys\/[a-f0-9-]{36}\/revoke$/.test(path)) ||
+        (method === "DELETE" &&
+          /^\/api\/v1\/api-keys\/[a-f0-9-]{36}$/.test(path)) ||
         (["GET", "PATCH"].includes(method) &&
           /^\/api\/v1\/admin\/members\/[a-f0-9-]{36}$/.test(path)) ||
         (method === "GET" &&

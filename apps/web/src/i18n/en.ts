@@ -127,7 +127,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   automationGuide: {
     download: "Download skill",
     verifyInstall: "Ask your agent to read palsproxy/SKILL.md and report the instance URL and available operations without making changes. If it cannot load the skill, provide the extracted SKILL.md path explicitly.",
-    neverUsed: "No usage recorded (older Keys are tracked from this upgrade)",
+    neverUsed: "No record",
     lastUsed:
       "Last authenticated request: {{date}}; this does not imply operation success",
     title: "Connect your coding agent",
@@ -1172,6 +1172,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Pausing stops distribution through every link of this subscription. Credentials already downloaded by clients cannot be recalled by pausing.",
     resumeHint:
       "Resuming lets the links request configurations again. Source access and distribution capacity are checked on each request.",
+    deleteKeyHint: "Permanently remove this key from the list. Audit records will be retained.",
     revokeKeyHint:
       "Tools and scripts using this API key immediately lose access. Revocation cannot be undone.",
     revokeInviteHint:
@@ -2396,6 +2397,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       site_usage_updated: "Updated usage limits",
       site_updated: "Updated site",
       api_key_created: "Created API key",
+      api_key_deleted: "Deleted API key",
       api_key_revoked: "Revoked API key",
       invitation_created: "Created invitation",
       invitation_revoked: "Revoked invitation",
@@ -2507,6 +2509,14 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     allowedMembers: "Members this key may manage",
     validity: "Validity",
     days: "{{count}} days",
+    keyStatus: "Status",
+    keyLastCheck: "Last authenticated",
+    keyExpiry: "Expires",
+    keyAction: "Action",
+    keyExpired: "Expired",
+    keyActive: "Active",
+    deleteKey: "Delete",
+    keyConfirm: "{{action}} key “{{name}}”?",
     keyExpires: "Expires {{date}}",
     revoke: "Revoke",
     revoked: "Revoked",
