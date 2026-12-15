@@ -122,12 +122,19 @@ export function SubscriptionEditor({
   const draft = form.watch();
   const preview = useRoutingPreview(id, draft);
   const model = usePlanDraft(draft);
-  const [undo, setUndo] = useState<Plan>();
+  const [undo, setUndo] = useState<Pick<SubscriptionInput, "routing">>();
+  const withoutCustom = () => {
+    const routing = { ...draft.routing };
+    delete routing.custom;
+    // Omission retains saved routing on update. Clearing a saved override needs {}.
+    return saved?.routing || Object.keys(routing).length ? routing : undefined;
+  };
   const updatePlan = (plan: Plan) => {
-    setUndo(model.plan);
+    setUndo({ routing: draft.routing });
+    const custom = localChanges(plan, model.base);
     form.setValue(
       "routing",
-      { ...draft.routing, custom: localChanges(plan, model.base) },
+      custom ? { ...draft.routing, custom } : withoutCustom(),
       { shouldDirty: true },
     );
   };
@@ -402,7 +409,7 @@ export function SubscriptionEditor({
               replacePlan({
                 template,
                 script,
-                routing: { ...draft.routing, custom: undefined },
+                routing: withoutCustom(),
               })
             }
             onReuse={updatePlan}
@@ -428,7 +435,7 @@ export function SubscriptionEditor({
               else
                 replacePlan({
                   ...next,
-                  routing: { ...draft.routing, custom: undefined },
+                  routing: withoutCustom(),
                 });
             }}
           />
@@ -445,7 +452,7 @@ export function SubscriptionEditor({
                   replacePlan({
                     template,
                     script,
-                    routing: { ...draft.routing, custom: undefined },
+                    routing: withoutCustom(),
                   })
                 }
               >
@@ -537,7 +544,7 @@ export function SubscriptionEditor({
             onUndo={
               state.dirty && undo
                 ? () => {
-                    updatePlan(undo);
+                    form.setValue("routing", undo.routing, { shouldDirty: true });
                     setUndo(undefined);
                   }
                 : undefined

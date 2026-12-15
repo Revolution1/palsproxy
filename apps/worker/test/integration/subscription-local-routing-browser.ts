@@ -211,6 +211,8 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           .filter({ hasText: "US-cloud0" })
           .waitFor();
         await button("撤销上次分流修改").click();
+        assert.equal(await button("保存并更新").count(), 0);
+        assert.equal(await button("放弃修改").count(), 0);
         assert.equal(
           await groupPanel
             .getByRole("listitem")
@@ -338,6 +340,12 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           stored.routing.custom.groups[2].members.map((m: any) => m.ref),
           output.groups[2].members.map((m: any) => m.ref),
         );
+        await backup.getByRole("button", { name: "下移" }).first().click();
+        await button("配置预览").click();
+        await page.getByText(/154 条规则的条件、出口引用和顺序保持不变/).waitFor();
+        assert.equal(await page.getByText(/从 6 个变为 6 个/).count(), 0);
+        await button("撤销上次分流修改").click();
+        assert.equal(await button("保存并更新").count(), 0);
         await page.goto(origin + "/#/recipes?catalog=builtin");
         await button("试配与复用 · 主备线路").waitFor();
         await shot("catalog");
