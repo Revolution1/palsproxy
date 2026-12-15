@@ -19,6 +19,10 @@ type GroupRow = {
   status: "active" | "archived";
   revision: number;
 };
+// api_keys.expires_at is NOT NULL. Reserve the largest exact integer for
+// unbounded keys so all SQL authorization and delegation checks stay identical.
+// Keep in sync with Postgres 0100. The API always exposes null for this value.
+export const UNBOUNDED_KEY_EXPIRY = Number.MAX_SAFE_INTEGER;
 export type KeyRow = {
   last_used_at: number | null;
   id: string;
@@ -441,15 +445,16 @@ export class CircleRepository extends AuthRepository {
   ) {
     return this.write(p, "api_key.created", id, [
       this.statement(
-        "INSERT INTO api_keys(id,member_id,name,token_hash,created_at,expires_at) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM api_keys WHERE member_id=? AND revoked_at IS NULL AND expires_at>?)<20 AND ?<=(SELECT key_days FROM access_policy WHERE id=1) AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=? AND member_id=? AND created_at>=?)",
+        "INSERT INTO api_keys(id,member_id,name,token_hash,created_at,expires_at) SELECT ?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM api_keys WHERE member_id=? AND revoked_at IS NULL AND expires_at>?)<20 AND EXISTS(SELECT 1 FROM access_policy WHERE id=1 AND (? IS NULL OR ? BETWEEN 1 AND key_days)) AND EXISTS(SELECT 1 FROM sessions WHERE token_hash=? AND member_id=? AND created_at>=?)",
         id,
         p.id,
         input.name,
         hash,
         now,
-        now + input.expires_in_days * 86400,
+        input.expires_in_days === null ? UNBOUNDED_KEY_EXPIRY : now + input.expires_in_days * 86400,
         p.id,
         now,
+        input.expires_in_days,
         input.expires_in_days,
         p.hash,p.id,now-600,
       ),

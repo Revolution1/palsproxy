@@ -152,7 +152,7 @@ export const siteInputSchema = z.object({site_name: name, description: sitePrefe
 export const keyCreateSchema = z
   .object({
     name,
-    expires_in_days: z.number().int().min(1).max(365),
+    expires_in_days: z.number().int().min(1).max(365).nullable(),
   })
   .strict();
 export const keySchema = z
@@ -161,7 +161,7 @@ export const keySchema = z
     id,
     name,
     created_at: z.number(),
-    expires_at: z.number(),
+    expires_at: z.number().nullable(),
     revoked_at: z.number().nullable(),
   })
   .strict();

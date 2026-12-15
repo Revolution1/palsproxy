@@ -32,7 +32,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
  governance:{"adminReleaseNext": "An administrator can release quarantine. The source owner then reviews the source and resumes distribution.", "ownerReviewNext": "Waiting for the source owner to review and resume distribution.", "recordState": "Source record: {{state}}","title":"Resource governance","hint":"Review source sharing and errors, quarantine problematic sources, and let their owners resolve them.","search":"Search sources or owners","state":"Governance status","all":"All statuses","searchButton":"Search","source":"Source","owner":"Owner","sharing":"Sharing","actions":"Actions","empty":"No matching sources.","quarantine":"Quarantine source","release":"Release quarantine","states":{"quarantined":"Quarantined","review":"Owner review required","clear":"Not quarantined"},"boundary":"Only governance metadata is shown here, never private subscription URLs, node credentials, or configuration. Quarantine cannot recall third-party credentials already downloaded; managed node permissions take effect after the Agent syncs.","target":"Source: {{name}}","quarantineImpact":"Quarantine pauses refreshing and distribution, cancels pending syncs, and forces dependent subscriptions to be checked again. The owner can still inspect and repair the source.","releaseImpact":"The source stays paused after release until its owner reviews and resumes it. Sharing and previously issued credentials are not automatically restored.","changed":"The source status changed. Close this dialog and choose an action again.","reason":"Reason","reasonHint":"Explain the reason and required action. The source owner can read this message; maximum 500 characters.","ownerQuarantined":"An administrator paused refreshing and distribution. Resolve the stated issue and ask an administrator to release quarantine.","ownerURLReview":"Quarantine was released. Resume refreshing and complete a new sync, then review the content before resuming distribution.","ownerReview":"Quarantine was released, but distribution remains paused. Review the nodes and sharing scope before confirming distribution."},
  usageSettings:{"title":"Usage and limits","description":"Inspect recorded PalsProxy usage and control resource and execution budgets.","refresh":"Refresh usage","day":"Daily budgets reset at 00:00 UTC. Failed executions also count.","sampled":"Sampled: {{time}}","current":"Sources {{sources}} · Subscriptions {{subscriptions}} · Active build leases {{builds}} · Content storage {{bytes}} bytes","observation":"These are instance measurements, not Cloudflare billing, upstream traffic or online devices.","groups":{"resources":"Resources and refresh","execution":"Execution and request budgets","storage":"Content storage"},"metrics":{"builds":"Builds today","fetches":"Fetches today","scripts":"Scripts today","requests":"Business requests today"},"fields":{"sources_per_member":"Sources per member","subscriptions_per_member":"Subscriptions per member","refresh_minutes":"Minimum automatic refresh interval (minutes)","concurrent_builds":"Concurrent build limit","daily_builds":"Daily builds","daily_fetches":"Daily fetches","daily_scripts":"Daily script executions","daily_requests":"Daily business requests","content_bytes":"Content storage limit (MiB)"},"notes":{"sources_per_member":"Undeleted manual and URL sources, including archived records. Managed node sources are excluded.","subscriptions_per_member":"All saved subscriptions, including paused ones. Deletion releases capacity.","refresh_minutes":"Automatic refreshes are spaced from the most recent fetch for that source. You can refresh manually at any time.","concurrent_builds":"Current valid build leases, not total Worker concurrency. Lowering this does not cancel existing leases.","daily_builds":"Counts admitted background generation attempts, including failures.","daily_fetches":"Counts attempts to fetch upstream content, including failures.","daily_scripts":"Isolated script calls in previews, generation and downloads. Plain templates do not count.","daily_requests":"Business API calls passing identity and scope checks, and valid subscription downloads. Budget denials do not count; later failures are not refunded.","content_bytes":"1 MiB = 1,048,576 bytes. Includes encrypted snapshots, asset versions and generated content, including retained history. Excludes metadata and indexes."},"reduced":"You are lowering limits. Review the impact.","impactTitle":"After saving","impact":"Lower limits do not delete resources or interrupt admitted tasks. Further creation or execution is blocked when usage exceeds the new allowance. Archiving, pausing and failures do not refund usage.","recovery":"Daily counters reset on the next UTC day. Raise a budget to restore admission. Authentication and administration remain reachable when the business request budget is exhausted."},
  notices:{"adminTitle":"Announcements","title":"Circle notices","adminHint":"Prepare a draft, choose its audience, then publish it in the site.","readerHint":"Only currently visible published notices appear. Refreshes every two seconds; withdrawn notices disappear on the next refresh.","refresh":"Refresh notices","create":"New announcement","edit":"Edit draft","editorHint":"Saving creates a draft, not a publication. Body text is plain text, up to 3,000 characters.","titleField":"Announcement title","bodyField":"Announcement body","audience":"Audience","all":"All members","groups":"Selected groups","selected":"{{count}} groups selected","saveDraft":"Save draft","draft":"Draft","published":"Published","withdrawn":"Withdrawn","neverPublished":"Not published yet","publishedAt":"Published: {{time}}","withdrawToEdit":"Withdraw before editing. Publish again after saving.","withdraw":"Withdraw","publish":"Publish","withdrawHint":"New member requests will no longer see this notice. Already read content cannot be recalled.","publishHint":"The selected audience will be able to read the full body in the site. Check the content and audience.","empty":"No notices to display."},
- accessSettings:{"title":"Registration and access","description":"Manage how friends join and how long new sessions and keys remain valid.","inviteOnly":"Public registration is closed. Joining requires an invitation.","members":"Current members: {{count}}.","readOnly":"Only the site owner can change these policies.","invitation_days":"New invitation lifetime (days)","member_limit":"Member limit","session_days":"New session lifetime (days)","key_days":"Maximum new API Key lifetime (days)","invitations_enabled":"Accept invited members","member_invitations":"Allow members to create their own invitations","password_allowed":"Allow email and password login","github_allowed":"Allow GitHub login","environmentBlocked":"Deployment configuration disables this method or it is not configured. The panel cannot override it.","impactTitle":"What changes after saving","impact":"Lifetimes apply only to new invitations, sessions and keys. Existing credentials are never extended. Lowering the member limit preserves members and stops new joins when full. Disabling a login method invalidates its existing sessions.","recovery":"You cannot disable your current session method or the last usable owner login method. Sign in using another method first. Deployment errors require operator recovery.","invitesDisabled":"Current policy does not allow you to create invitations. You can still review and revoke existing invitations."},
+ accessSettings:{"title":"Registration and access","description":"Manage how friends join and how long new sessions and keys remain valid.","inviteOnly":"Public registration is closed. Joining requires an invitation.","members":"Current members: {{count}}.","readOnly":"Only the site owner can change these policies.","invitation_days":"New invitation lifetime (days)","member_limit":"Member limit","session_days":"New session lifetime (days)","key_days":"Maximum fixed API key lifetime (days)","invitations_enabled":"Accept invited members","member_invitations":"Allow members to create their own invitations","password_allowed":"Allow email and password login","github_allowed":"Allow GitHub login","environmentBlocked":"Deployment configuration disables this method or it is not configured. The panel cannot override it.","impactTitle":"What changes after saving","impact":"The key limit applies only to new fixed-term keys. Members can also create non-expiring keys. Existing credentials are never extended. Lowering the member limit preserves members and stops new joins when full. Disabling a login method invalidates its existing sessions.","recovery":"You cannot disable your current session method or the last usable owner login method. Sign in using another method first. Deployment errors require operator recovery.","invitesDisabled":"Current policy does not allow you to create invitations. You can still review and revoke existing invitations."},
  adminAudit: {"chooseMember":"Filter by member","chooseMemberHint":"Search by nickname and select the member whose actions you want to see.","selectedMember":"Selected member","clearMember":"Clear member filter",task:"Related task",revision:"Resource version",filter:"Filter","title":"Audit log","description":"Review actions across the circle by actor and resource. Recorded results do not describe current task state.","actor":"Actor ID","system":"System or historical account","onlyActor":"Filter by actor","allResults":"All results","details":"View details","safeDetails":"Read-only metadata excludes credentials, raw configuration and private subscription content. Missing request references are not inferred from event IDs.","event":"Event ID","object":"Resource ID","action":"Action","request":"Request reference","error":"Error code","unrecorded":"Not recorded"},
  adminOverview: {"inventory":"Site counts","recentFailures":"Recent sync failures","failureWindow":"The five latest failures within 24 hours. Counts refer to tasks, not distinct sources.","noFailures":"No sync failures recorded in the last 24 hours.","inspectTask":"View task","title":"Administration overview","hint":"See sources, servers and tasks that need attention.","refresh":"Refresh counts","sampled":"Sampled: {{time}}","manage":"Manage","active_members":"Active members","suspended_members":"Suspended members","active_invitations":"Available invitations","sources":"Sources","subscriptions":"Subscriptions","machines":"Server records","paired_machines":"Paired servers","sync_pending":"Pending sync tasks","sync_failed_24h":"Failed syncs in 24 hours","notes":{"active_members":"Members with active status; not online users.","suspended_members":"Currently suspended members.","active_invitations":"Unused, unrevoked and unexpired. Administrators see their own invitations; owners see all.","sources":"Undeleted sources, including paused or archived records.","subscriptions":"Saved subscriptions including paused ones.","machines":"All server records including pending and revoked pairing.","paired_machines":"Credential pairing only; not heartbeat, listener or protocol health.","sync_pending":"Currently queued or running source sync tasks.","sync_failed_24h":"Sync tasks finished with failure in the last 24 hours, not distinct failed sources."}},
 
@@ -65,37 +65,37 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     allRoles: "All roles", allStates: "All statuses" },
 
   automationTasks: {
-    title: "Tasks for your agent",
-    sources: {
-    dynamicGroupsHint: "Sharing includes current and future members of selected groups. Exclusions take priority.",
-      title: "Sources",
-      permissions:
-        "Use your key to add and maintain your sources, including their sharing settings.",
-      prompt:
-        "Read this instance’s capabilities and OpenAPI first. Add the subscription URL supplied privately on my machine as a private source. Check synchronization; retain the source and explain any failure. Never log the URL or node credentials.",
-    },
+    title: "Try a task",
+    copy: "Copy prompt",
+    prefix: "Use {{skill}} and my locally configured key for {{origin}} only. Never expose secrets or links.",
     subscriptions: {
-    revoked: "Revoked",
       title: "Subscriptions",
-      permissions:
-        "Use sources you can currently access to create your own subscription and retrieve its default link.",
-      prompt:
-        "Create a subscription from my selected sources. Verify supported client formats and source access first; use the single-submit flow with a default link. For an existing subscription, show source-change impact and await confirmation before saving. Deliver links securely.",
+      inspect: "Check my subscriptions",
+      inspectPrompt: "Check my subscriptions and report unavailable sources and affected subscriptions. Make no changes.",
+      change: "Create a subscription",
+      changePrompt: "Ask which sources and client I want. Check access and preview the plan. Wait for my confirmation before saving a new subscription."
+    },
+    sources: {
+      title: "Sources",
+      inspect: "Review who can use my sources",
+      inspectPrompt: "List my sources and their sharing settings. Explain who has access without changing anything.",
+      change: "Add a private source",
+      changePrompt: "Use the URL I supply privately on my machine. Confirm before adding a private source. Check synchronization and report failures without logging the URL."
     },
     assets: {
       title: "Routing library",
-      permissions:
-        "Use your key to upload and test personal scripts with sources available to you. Review the result before applying it to your subscriptions.",
-      prompt:
-        "Read the skill and instance capabilities. For an existing plan, fetch the exact recipe_id and version I provide. Check the script or template locally. Add a description for the plan and each parameter, with examples and default behavior. Upload a new version and preview with my selected sources. Show results and omissions. Wait for my confirmation before applying and keep the subscription link.",
+      inspect: "Explain a routing script",
+      inspectPrompt: "Ask for the recipe_id and version from the routing library. Read that version and explain its parameters, defaults and source aliases. Make no changes.",
+      change: "Edit and preview a script",
+      changePrompt: "Ask for recipe_id, version, desired changes and sources. Edit locally. Add descriptions for the script and parameters, including examples and defaults. Test locally, upload a new version and preview it. Report omissions and await confirmation before applying. Preserve the subscription link."
     },
     machines: {
-      title: "Endpoints",
-      permissions:
-        "Use your key to manage servers and DNS connections you own.",
-      prompt:
-        "Inspect the selected server’s heartbeat, applied configuration, node traffic and certificate observations. Distinguish stale data from zero. Explain impact before authorized changes and check Agent ACK afterwards. Saved configuration is not proof of application; do not claim unavailable issuance or renewal flows work.",
-    },
+      title: "Servers",
+      inspect: "Check server health",
+      inspectPrompt: "Review heartbeats, traffic and certificate status. Distinguish missing or stale observations from zero. Make no changes.",
+      change: "Check if configuration took effect",
+      changePrompt: "Compare the saved configuration with the server agent’s latest acknowledgement. Report any discrepancy and suggest a fix without changing anything."
+    }
   },
 
   keyResources: {
@@ -125,26 +125,36 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
 
   automationGuide: {
-    download: "Download skill",
-    verifyInstall: "Ask your agent to read palsproxy/SKILL.md and report the instance URL and available operations without making changes. If it cannot load the skill, provide the extracted SKILL.md path explicitly.",
-    neverUsed: "No record",
-    lastUsed:
-      "Last authenticated request: {{date}}; this does not imply operation success",
-    title: "Connect your coding agent",
-    description:
-      "Your agent and the website use the same APIs. Check which operations this instance supports before connecting.",
-    capabilities: "Instance capabilities",
-    install:
-      "Download and extract the skill archive. Place the entire palsproxy folder in the skill directory supported by your agent; keep references beside SKILL.md. Reload the agent’s skills if required.",
-    configure:
-      "Set the instance URL and create a key. Your key uses your current account permissions.",
-    discover:
-      "Ask your agent to read capabilities and OpenAPI first to confirm supported actions, parameters and version requirements.",
-    review:
-      "Preview and review results before explicitly applying them. Re-read the current version after conflicts; check grants after authorization failures instead of blindly resubmitting.",
-    secret:
-      "The Key is shown only once. Supply it through private local configuration; do not paste it into chat, commit it to Git or log it.",
-    resources: "{{count}} selected resources",
+    title: "Connect your AI assistant",
+    description: "Use an AI assistant to manage subscriptions, write routing scripts or check your servers. You can also use the API directly.",
+    install: "Load the PalsProxy Skill",
+    installHint: "Send these instructions to your assistant. It can read the guides online without a manual download.",
+    installCopy: "Copy setup prompt",
+    installPrompt: "Use {{origin}} as PALSPROXY_BASE_URL. Read {{skill}} and follow its relative links as needed. Check /api/v1/capabilities and /api/v1/openapi.json at this site without credentials. Explain how to set PALSPROXY_API_KEY privately in your environment. Do not ask me to paste secrets in chat, make changes or claim account access yet.",
+    configure: "Set up an API key",
+    configureHint: "Save a new or existing key as PALSPROXY_API_KEY in your assistant’s private settings. Keep it out of chat.",
+    create: "Create API key",
+    verify: "Verify account access",
+    verifyHint: "Ask your assistant to list your subscriptions. A successful empty list also confirms access.",
+    verifyCopy: "Copy test prompt",
+    verifyPrompt: "Use the PalsProxy Skill at {{skill}}. Read PALSPROXY_API_KEY from private settings and send it as a Bearer token only to {{origin}}. Only list my subscription names. Report an empty list or an authentication error explicitly. Never print secrets or subscription URLs, and make no changes.",
+    never: "Never expires",
+    warning: "This key will keep your account permissions until revoked. Revoke it when you stop using the tool or if the key is exposed.",
+    created: "API key created",
+    how: "How to configure your assistant",
+    save: "Save this key as PALSPROXY_API_KEY in your assistant’s private settings. Never paste it into chat.",
+    docs: "Developer reference and manual setup",
+    local: "Set these variables in the private environment of the process running your assistant or script.",
+    keyValue: "The secret you copied when creating the key",
+    restart: "Reload the assistant after changing its settings. Keep secrets out of chat, Git and logs.",
+    auth: "For your own client, send Authorization: Bearer <key> only to this site. Check supported operations and request formats below.",
+    manual: "Install the Skill manually",
+    manualHint: "If your assistant cannot read online guides, extract the archive into its skills directory. Keep the entire palsproxy folder and reload the assistant.",
+    capabilities: "Supported operations",
+    download: "Download Skill archive",
+    copyFailed: "Clipboard unavailable. Select the text below and copy it manually.",
+    neverUsed: "No activity",
+    lastUsed: "Last authorized at {{date}}. The operation may not have completed."
   },
 
   keyPresets: {
@@ -2555,8 +2565,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     firstPage: "First page",
     nextPage: "Next page",
     createKey: "Create key",
-    keyHint:
-      "Your key has your current account permissions. Give it to a trusted tool and choose an expiration.",
+    keyHint: "Keys have your current account permissions. Only share them with trusted tools.",
     keyVerify: "Verify with GitHub",
     keyVerifyHint: "Creating a key requires a sign-in within the last 10 minutes. Verify with GitHub, then review your saved name and expiry and confirm creation.",
     keyMismatch: "Use the GitHub account linked to this member.",
@@ -2567,8 +2576,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     keyPermissionsChanged: "Configured",
     keyRetryHint: "Retry this form with the same details. If you closed it, check your key list before creating another.",
     keyCopyFailed: "Could not copy the key. Select the key above and copy it manually.",
-    keyOnce:
-      "Save the key now; the list never displays its secret. The same request can be retried for 24 hours while authorized, until expiry or revocation.",
+    keyOnce: "Save the secret now. You cannot view it again in the key list.",
     keyValue: "Key secret",
     copyKey: "Copy key",
     done: "Done",

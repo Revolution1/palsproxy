@@ -1,4 +1,5 @@
 import { keySchema, type KeyInput } from "@palsproxy/contracts";
+import { UNBOUNDED_KEY_EXPIRY } from "../repositories/circle.ts";
 import type { Bindings } from "../types.ts";
 import {
   credentialStore,
@@ -27,9 +28,15 @@ export class CredentialService {
       cursor,
     );
     return {
-      items: rows.slice(0, 50).map((r) =>
-        keySchema.parse(r),
-      ),
+      items: rows
+        .slice(0, 50)
+        .map((r) =>
+          keySchema.parse({
+            ...r,
+            expires_at:
+              r.expires_at === UNBOUNDED_KEY_EXPIRY ? null : r.expires_at,
+          }),
+        ),
       next_cursor: rows.length > 50 ? rows[49].id : null,
     };
   }
@@ -47,7 +54,10 @@ export class CredentialService {
       input,
       async (prepare) => {
         const a = await credentialPolicy(this.env, this.p);
-        if (!a || input.expires_in_days > a.key_days)
+        if (
+          !a ||
+          (input.expires_in_days !== null && input.expires_in_days > a.key_days)
+        )
           throw new AppError(
             "invalid_input",
             400,
@@ -62,7 +72,10 @@ export class CredentialService {
               id,
               name: input.name,
               created_at: now,
-              expires_at: now + input.expires_in_days * 86400,
+              expires_at:
+                input.expires_in_days === null
+                  ? null
+                  : now + input.expires_in_days * 86400,
               revoked_at: null,
               last_used_at: null,
             },

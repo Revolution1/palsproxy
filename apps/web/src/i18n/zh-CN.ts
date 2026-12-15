@@ -31,7 +31,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
  governance:{"adminReleaseNext": "管理员可解除隔离，随后由来源所有者检查并恢复提供。", "ownerReviewNext": "等待来源所有者检查内容并恢复提供。", "recordState": "来源记录：{{state}}","title":"资源治理","hint":"查看来源的共享状态与异常，隔离有问题的来源并通知所有者处理。","search":"搜索来源或所有者","state":"治理状态","all":"全部状态","searchButton":"搜索","source":"节点源","owner":"所有者","sharing":"分享范围","actions":"操作","empty":"没有符合条件的来源。","quarantine":"隔离来源","release":"解除隔离","states":{"quarantined":"已隔离","review":"待所有者检查","clear":"未隔离"},"boundary":"这里只展示治理所需的来源信息，不展示私人订阅地址、节点凭证或配置。隔离无法收回已经下载的第三方节点凭证；自建节点权限在 Agent 同步后生效。","target":"来源：{{name}}","quarantineImpact":"隔离会暂停刷新与分发、取消待执行同步，并使依赖此来源的订阅重新检查。所有者仍可检查和修复来源。","releaseImpact":"解除后仍保持暂停，由所有者检查后恢复；不会自动恢复分享或旧凭证的可用性。","changed":"来源状态已变化，请关闭后重新选择操作。","reason":"处理原因","reasonHint":"请说明原因与需要采取的行动。该说明对来源所有者可见，最多 500 字。","ownerQuarantined":"管理员已暂停此来源的刷新和分发。请根据原因修复，并联系管理员解除隔离。","ownerURLReview":"隔离已解除。请先恢复刷新并完成一次新的同步，检查内容后再恢复分发。","ownerReview":"隔离已解除，但分发仍暂停。请检查节点及分享范围，再确认恢复分发。"},
  usageSettings:{"title":"用量与限制","description":"查看 PalsProxy 的实际用量，管理资源数量和执行预算。","refresh":"刷新用量","day":"每日预算按 UTC 00:00 重置；失败执行也计次。","sampled":"采样时间：{{time}}","current":"来源 {{sources}} · 订阅 {{subscriptions}} · 有效构建任务 {{builds}} · 内容存储 {{bytes}} 字节","observation":"这些是本实例记录的用量，不是 Cloudflare 账单、上游流量或在线设备数。","groups":{"resources":"资源与刷新","execution":"执行与请求预算","storage":"内容存储"},"metrics":{"builds":"今日构建","fetches":"今日抓取","scripts":"今日脚本","requests":"今日业务请求"},"fields":{"sources_per_member":"每人来源上限","subscriptions_per_member":"每人订阅上限","refresh_minutes":"自动刷新最短间隔（分钟）","concurrent_builds":"并发构建任务上限","daily_builds":"每日构建次数","daily_fetches":"每日抓取次数","daily_scripts":"每日脚本次数","daily_requests":"每日业务请求次数","content_bytes":"内容存储上限（MiB）"},"notes":{"sources_per_member":"未删除的手动及URL来源，归档仍占用；托管节点来源不计入。","subscriptions_per_member":"所有保存的订阅，暂停仍占用；删除才释放数量。","refresh_minutes":"同一来源的自动任务从最近一次抓取开始计时。手动刷新可以立即发起。","concurrent_builds":"当前有效任务租约的上限，不是所有 Worker 实例的总并发。降低不取消已领取任务。","daily_builds":"成功领取后台生成任务才计次，失败不退回额度。","daily_fetches":"准备发起一次上游抓取计一次，失败也计入。","daily_scripts":"所有预览、生成、下载中的隔离脚本调用；纯模板不计入。","daily_requests":"通过身份和scope检查的业务API与有效订阅下载。预算拒绝不计次，后续执行失败不退款。","content_bytes":"1 MiB = 1,048,576 字节。统计加密快照、资产版本和生成内容，包括保留历史，不含元数据和索引开销。"},"reduced":"正在降低限制，请确认影响","impactTitle":"保存后的影响","impact":"降低预算不会删除已有资源或中断已领取的任务。已用量超过新额度时，后续新增或执行会受限；归档、暂停和失败不会退回额度。","recovery":"每日次数于 UTC 次日重置。可提高预算恢复准入；登录与管理入口不受业务请求预算阻断。"},
  notices:{"adminTitle":"通知与公告","title":"圈内公告","adminHint":"准备草稿、选择受众，再发布到站内。","readerHint":"仅显示当前可见的已发布公告，每两秒刷新；撤下后下次刷新移除。","refresh":"刷新公告","create":"新建公告","edit":"编辑草稿","editorHint":"仅保存草稿，不自动发布。正文按纯文本显示，最多3000字。","titleField":"公告标题","bodyField":"公告正文","audience":"受众","all":"全体成员","groups":"指定分组","selected":"已选 {{count}} 个分组","saveDraft":"保存草稿","draft":"草稿","published":"已发布","withdrawn":"已撤下","neverPublished":"尚未发布","publishedAt":"发布时间：{{time}}","withdrawToEdit":"先撤下，再编辑；保存后需再次发布。","withdraw":"撤下","publish":"发布","withdrawHint":"撤下后，成员的新请求将看不到这则公告。已读取内容无法收回。","publishHint":"发布后所选受众即可在站内查看完整正文。请确认内容和受众。","empty":"当前没有可显示的公告。"},
- accessSettings:{"title":"注册与访问","description":"管理朋友如何加入，以及新会话和密钥的有效期。","inviteOnly":"公开注册关闭，仅限邀请加入。","members":"当前成员 {{count}} 人。","readOnly":"只有站点所有者可以修改这些策略。","invitation_days":"新邀请有效期（天）","member_limit":"成员上限","session_days":"新会话有效期（天）","key_days":"新 API Key 最长有效期（天）","invitations_enabled":"接受邀请加入","member_invitations":"允许普通成员创建自己的邀请","password_allowed":"允许邮箱密码登录","github_allowed":"允许 GitHub 登录","environmentBlocked":"部署配置已关闭或尚未配置此登录方式，面板不能覆盖。","impactTitle":"保存后的影响","impact":"期限只影响新建邀请、会话和 Key；不会延长旧凭证。降低成员上限不移除现有成员，满额后停止接受加入。关闭登录方式会使对应旧会话失效。","recovery":"不能关闭当前会话使用的登录方式或最后一个所有者可用的登录方式；请先通过另一方式登录。部署错误需由部署管理员恢复。","invitesDisabled":"当前策略不允许你创建邀请。已有邀请仍可查看和撤销。"},
+ accessSettings:{"title":"注册与访问","description":"管理朋友如何加入，以及新会话和密钥的有效期。","inviteOnly":"公开注册关闭，仅限邀请加入。","members":"当前成员 {{count}} 人。","readOnly":"只有站点所有者可以修改这些策略。","invitation_days":"新邀请有效期（天）","member_limit":"成员上限","session_days":"新会话有效期（天）","key_days":"定期 API 密钥最长有效期（天）","invitations_enabled":"接受邀请加入","member_invitations":"允许普通成员创建自己的邀请","password_allowed":"允许邮箱密码登录","github_allowed":"允许 GitHub 登录","environmentBlocked":"部署配置已关闭或尚未配置此登录方式，面板不能覆盖。","impactTitle":"保存后的影响","impact":"期限仅影响新建邀请、会话和定期密钥。成员也可选择永不过期。降低成员上限不移除现有成员，满额后停止接受加入。关闭登录方式会使对应旧会话失效。","recovery":"不能关闭当前会话使用的登录方式或最后一个所有者可用的登录方式；请先通过另一方式登录。部署错误需由部署管理员恢复。","invitesDisabled":"当前策略不允许你创建邀请。已有邀请仍可查看和撤销。"},
  adminAudit: {"chooseMember":"按成员筛选","chooseMemberHint":"搜索昵称，选择要查看操作记录的成员。","selectedMember":"已选择成员","clearMember":"清除成员筛选",task:"关联任务",revision:"资源版本",filter:"筛选","title":"操作审计","description":"查看朋友圈内的操作记录，追踪操作人和对象。事件结果不代表任务当前状态。","actor":"操作人 ID","system":"系统或历史账号","onlyActor":"只看此操作人","allResults":"全部结果","details":"查看详情","safeDetails":"只读脱敏记录，不包含凭证、原始配置或私人订阅内容。未记录的请求编号不会由事件编号推测。","event":"事件编号","object":"对象编号","action":"操作","request":"关联请求编号","error":"错误代码","unrecorded":"未记录"},
  adminOverview: {"inventory":"站点统计","recentFailures":"最近同步失败","failureWindow":"最近 24 小时内的五条最新失败记录；数量按任务计算，不代表不同来源。","noFailures":"最近 24 小时没有记录到同步失败。","inspectTask":"查看任务","title":"管理概览","hint":"查看需要处理的来源、服务器与任务。","refresh":"刷新统计","sampled":"采样时间：{{time}}","manage":"管理入口","active_members":"有效成员","suspended_members":"已停用成员","active_invitations":"可用邀请","sources":"节点源","subscriptions":"订阅","machines":"服务器记录","paired_machines":"已配对服务器","sync_pending":"待处理同步","sync_failed_24h":"24 小时同步失败","notes":{"active_members":"当前状态为有效的成员，不代表在线人数。","suspended_members":"当前已停用的成员。","active_invitations":"未使用、未撤销、未过期；管理员仅统计自己创建的邀请，所有者统计全部。","sources":"未删除的来源，包括暂停或归档记录。","subscriptions":"当前保存的订阅，包括暂停状态。","machines":"全部服务器记录，包括未配对与已撤销。","paired_machines":"仅表示凭证配对完成，不证明心跳、监听或协议健康。","sync_pending":"当前排队或运行中的来源同步任务。","sync_failed_24h":"最近24小时结束且状态失败的同步任务数，不是失败来源数。"}},
 
@@ -64,35 +64,37 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     allRoles: "全部角色", allStates: "全部状态" },
 
   automationTasks: {
-    title: "可以交给 agent 的任务",
-    sources: {
-    dynamicGroupsHint: "分享覆盖选中分组当前及以后加入的成员，排除成员优先。",
-      title: "来源",
-      permissions: "密钥可以添加、维护自己的来源，并管理分享范围。",
-      prompt:
-        "先读取本实例 capabilities 和 OpenAPI。把我在本地提供的订阅地址添加为仅自己可用的节点源；检查同步结果，失败时保留来源并说明原因。不要把地址或节点凭证写入日志。",
-    },
+    title: "试试让助手做这些事",
+    copy: "复制指令",
+    prefix: "请按 {{skill}} 的说明操作，仅向 {{origin}} 发送本地配置的密钥。不要展示密钥、订阅链接或节点凭证。",
     subscriptions: {
-    revoked: "已撤销",
       title: "订阅",
-      permissions: "使用当前可见的来源创建自己的订阅、领取默认链接。",
-      prompt:
-        "从我指定的来源创建一份订阅。先确认当前可用客户端格式和来源权限，普通路径一次提交并生成默认链接。已有订阅先展示来源变更影响，等我确认再保存。链接通过安全方式交付。",
+      inspect: "检查订阅是否正常",
+      inspectPrompt: "检查我的订阅，列出不可用的来源和受影响的订阅，说明可能的原因。只检查，不做修改。",
+      change: "从已有来源创建订阅",
+      changePrompt: "先问我想用哪些来源和客户端，检查可用来源并预览订阅。等我确认后再创建订阅。"
+    },
+    sources: {
+      title: "来源",
+      inspect: "查看谁能使用我的来源",
+      inspectPrompt: "列出我的来源和分享范围，说明哪些成员能够使用。只检查，不修改分享设置。",
+      change: "添加仅自己可用的来源",
+      changePrompt: "从我在本地私下提供的地址读取订阅，等我确认后添加为仅自己可用的来源。检查同步结果，失败时说明原因，不记录原始地址。"
     },
     assets: {
       title: "分流方案库",
-      permissions:
-        "你可以用密钥上传个人脚本，用当前可用的来源试运行。检查结果后，可将脚本应用到自己的订阅。",
-      prompt:
-        "读取 skill 和实例能力。修改已有方案时按我提供的 recipe_id 和 version 读取源码。在本地检查脚本或模板，为方案和每个参数补充 description，写明用途、示例和留空效果。上传新版本后，用指定来源试运行，展示结果和省略原因。等我确认后再应用，保留原订阅链接。",
+      inspect: "解释脚本和参数的作用",
+      inspectPrompt: "请向我询问分流方案库里的脚本 ID（recipe_id）和版本号（version），读取对应源码，解释参数用途、默认值和来源别名，并举一个填写示例。不要修改。",
+      change: "修改脚本并试运行",
+      changePrompt: "先向我确认脚本 ID（recipe_id）、版本号（version）、修改目标和试运行来源。在本地修改脚本，为脚本和每个参数补充 description，写清示例和留空效果。本地测试通过后上传新版本并试运行，展示结果和省略原因。等我确认后再应用，保留原订阅链接。"
     },
     machines: {
-      title: "代理入口",
-      permissions:
-        "密钥可以管理你自己的服务器和 DNS 连接。",
-      prompt:
-        "检查指定服务器的心跳、配置应用状态、节点流量与证书观测，区分过期数据和零值。需要修改时先说明影响，再按我授权的动作执行并检查 Agent ACK。不要把配置已保存称为节点已生效，也不要宣称未开放的签发或续期流程可用。",
-    },
+      title: "自建服务器",
+      inspect: "检查服务器运行状态",
+      inspectPrompt: "检查我的服务器心跳、节点流量和证书状态。区分数据过期、暂无上报和真实零值，只检查不修改。",
+      change: "核对配置是否生效",
+      changePrompt: "对照已保存的配置和服务器 Agent 最近确认的版本，列出未生效的变更及处理建议，不修改配置。"
+    }
   },
 
   keyResources: {
@@ -122,24 +124,36 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   },
 
   automationGuide: {
-    download: "下载 skill",
-    verifyInstall: "让 agent 读取 palsproxy/SKILL.md，仅报告实例地址与可用操作，不修改资源。若未加载技能，明确提供解压后的 SKILL.md 路径。",
+    title: "连接 AI 助手",
+    description: "让 AI 助手管理订阅、编写分流脚本、检查服务器，也可以通过 API 接入自己的程序。",
+    install: "加载 PalsProxy Skill",
+    installHint: "把接入指令发给 AI 助手，让它在线阅读使用说明，无需手动下载。",
+    installCopy: "复制接入指令",
+    installPrompt: "请接入 {{origin}}，将它作为 PALSPROXY_BASE_URL。在线读取 {{skill}} ，按需访问其中的相对链接。无需密钥，先检查本站的 /api/v1/capabilities 和 /api/v1/openapi.json。告诉我在你当前的运行环境中，如何私下配置 PALSPROXY_API_KEY。不要让我把密钥发到聊天里，不修改任何资源，暂不验证账户。",
+    configure: "配置 API 密钥",
+    configureHint: "将新建或已有的密钥存到助手的私密配置中，变量名为 PALSPROXY_API_KEY。不要发到聊天里。",
+    create: "创建 API 密钥",
+    verify: "验证账户访问",
+    verifyHint: "让助手列出你的订阅名称。成功返回空列表也表示验证通过。",
+    verifyCopy: "复制验证指令",
+    verifyPrompt: "请按 {{skill}} 的说明，从本地私密配置读取 PALSPROXY_API_KEY，仅向 {{origin}} 发送 Bearer 认证请求。只读取我的订阅名称。请区分列表为空和认证失败，不输出密钥、订阅链接或节点信息，不修改资源。",
+    never: "永不过期",
+    warning: "密钥将持续拥有你的账户权限。停用工具或怀疑密钥泄露时，请立即撤销。",
+    created: "API 密钥已创建",
+    how: "查看配置方法",
+    save: "将密钥保存到助手的私密配置中，变量名为 PALSPROXY_API_KEY。不要把密钥发到聊天里。",
+    docs: "开发者文档与手动安装",
+    local: "在运行助手或脚本的本地环境中设置两个变量。站点地址决定请求发往哪里，密钥用于验证你的身份。",
+    keyValue: "创建时复制的密钥原文",
+    restart: "保存后重新加载助手。不要把密钥发到聊天、提交到 Git 或写入日志。",
+    auth: "自行调用 API 时，仅向本站发送 Authorization: Bearer <密钥> 请求头。可在下方查询支持的操作和请求格式。",
+    manual: "手动安装 Skill",
+    manualHint: "如果助手不能在线读取说明，请解压安装包，将完整的 palsproxy 文件夹放入助手的技能目录，再重新加载。",
+    capabilities: "查看支持的操作",
+    download: "下载 Skill 压缩包",
+    copyFailed: "无法访问剪贴板，请手动选择并复制下方指令。",
     neverUsed: "暂无记录",
-    lastUsed: "最近通过身份与操作权限校验：{{date}}；不代表业务操作成功",
-    title: "连接你的 coding agent",
-    description:
-      "网页和自动化使用同一套业务 API。接入前可以查看本实例支持的操作。",
-    capabilities: "查看实例能力",
-    install:
-      "下载并解压 skill 包，将完整 palsproxy 文件夹放入你的 agent 支持的技能目录；保留 SKILL.md 旁的 references 目录，按需重新加载技能。",
-    configure: "配置实例地址并创建密钥。密钥使用你当前的账户权限。",
-    discover:
-      "让 agent 先读取 capabilities 和 OpenAPI，确认当前支持的操作、参数与版本要求。",
-    review:
-      "先试运行并检查结果，再明确应用。遇到冲突重新读取当前版本；权限不足时检查授权，不重复盲目提交。",
-    secret:
-      "Key 仅在创建时显示一次。通过本地私密配置提供给 agent，不要粘贴到聊天、提交到 Git 或写入日志。",
-    resources: "已选择 {{count}} 个资源",
+    lastUsed: "最近通过身份与操作权限校验的时间为 {{date}}，不代表业务操作成功。"
   },
 
   keyPresets: {
@@ -2387,8 +2401,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     firstPage: "回到第一页",
     nextPage: "下一页",
     createKey: "创建密钥",
-    keyHint:
-      "密钥拥有你当前的全部账户权限。请仅交给可信工具，并设置有效期。",
+    keyHint: "密钥拥有你当前的账户权限，请仅交给可信工具。",
     keyVerify: "通过 GitHub 验证身份",
     keyVerifyHint: "创建密钥需要在最近 10 分钟内登录。验证后会返回这里，保留名称和有效期，由你确认创建。",
     keyMismatch: "请使用当前账号绑定的 GitHub 账户。",
@@ -2399,8 +2412,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     keyPermissionsChanged: "已配置",
     keyRetryHint: "保留原输入并重试即可。如果已关闭表单，请先查看密钥列表。",
     keyCopyFailed: "无法复制密钥。请选中上方密钥原文并手动复制。",
-    keyOnce:
-      "请现在保存密钥，列表不会显示原文。相同请求在 24 小时内可安全重试，过期或撤销后不可取回。",
+    keyOnce: "请现在保存密钥，关闭后无法从列表查看原文。",
     keyValue: "密钥原文",
     copyKey: "复制密钥",
     done: "完成",

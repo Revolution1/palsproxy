@@ -7,7 +7,17 @@ import {
   TableCell,
   TableRow,
 } from "../../components/ui/table";
-import { AutomationGuide } from "./automation-guide";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../../components/ui/collapsible";
+import {
+  AutomationGuide,
+  AutomationTasks,
+  AutomationDocs,
+  KeySetup,
+} from "./automation-guide";
 import { useContext, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuthState, useGithubLogin } from "../auth/hooks";
@@ -43,7 +53,7 @@ function resumeDraft(
       saved?.actor === actor &&
       saved.until > Date.now() &&
       typeof saved.name === "string" &&
-      /^[1-9]\d*$/.test(saved.days)
+      (saved.days === "never" || /^[1-9]\d*$/.test(saved.days))
     ) {
       return { name: saved.name, days: saved.days, result };
     }
@@ -71,18 +81,24 @@ export function ApiKeys() {
     query = useCircleQuery("/api-keys", keysResponseSchema, cursor),
     action = useCircleCommand(okSchema);
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <Heading
         title={t("shell.automation")}
-        description={t("circle.keyHint")}
-        action={
-          <Button onClick={() => setCreating(true)}>
+        description={t("automationGuide.description")}
+      />
+      <AutomationGuide createKey={() => setCreating(true)} />
+      <section className="space-y-3 rounded-lg border px-5 py-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2>{t("circle.keys")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("circle.keyHint")}
+            </p>
+          </div>
+          <Button size="sm" onClick={() => setCreating(true)}>
             <KeyRound aria-hidden="true" /> {t("circle.createKey")}
           </Button>
-        }
-      />
-      <section className="panel space-y-4">
-        <h2>{t("circle.keys")}</h2>
+        </div>
         <Feedback error={action.error} />
         <QueryView query={query}>
           {query.data?.items.length ? (
@@ -103,13 +119,17 @@ export function ApiKeys() {
               </TableHeader>
               <TableBody>
                 {query.data.items.map((k) => {
-                  const expired = k.expires_at * 1000 <= Date.now();
+                  const expired =
+                    k.expires_at !== null && k.expires_at * 1000 <= Date.now();
                   const revoked = k.revoked_at !== null;
                   const remove = revoked || expired;
                   const label = t(
                     remove ? "circle.deleteKey" : "circle.revoke",
                   );
-                  const expiry = formatDate(k.expires_at);
+                  const expiry =
+                    k.expires_at === null
+                      ? t("automationGuide.never")
+                      : formatDate(k.expires_at);
                   return (
                     <TableRow key={k.id}>
                       <TableCell
@@ -155,7 +175,9 @@ export function ApiKeys() {
                           })}
                           confirmLabel={label}
                           description={
-                            t("circle.keyExpires", { date: expiry }) +
+                            (k.expires_at === null
+                              ? expiry
+                              : t("circle.keyExpires", { date: expiry })) +
                             " · " +
                             t(
                               remove
@@ -199,7 +221,9 @@ export function ApiKeys() {
               </TableBody>
             </Table>
           ) : (
-            <p>{t("circle.emptyKeys")}</p>
+            <p className="rounded-md bg-muted/50 p-3 text-sm text-muted-foreground">
+              {t("circle.emptyKeys")}
+            </p>
           )}
           <Pager
             cursor={cursor}
@@ -208,7 +232,8 @@ export function ApiKeys() {
           />
         </QueryView>
       </section>
-      <AutomationGuide />
+      <AutomationTasks />
+      <AutomationDocs />
       {creating && !params.has("keyAuth") && (
         <KeyCreator
           draft={draft}
@@ -234,7 +259,11 @@ function KeyCreator({ close, draft }: { close: () => void; draft?: KeyDraft }) {
   const access = useCircleQuery("/me/access", personalAccessSchema);
   const maximumDays = access.data?.key_days;
   const effectiveDays =
-    maximumDays === undefined ? undefined : Math.min(Number(days), maximumDays);
+    maximumDays === undefined
+      ? undefined
+      : days === "never"
+        ? "never"
+        : Math.min(Number(days), maximumDays);
   const [name, setName] = useState(draft?.name ?? "");
   const needsAuth = () =>
     auth.methods.data?.github.ready &&
@@ -254,12 +283,14 @@ function KeyCreator({ close, draft }: { close: () => void; draft?: KeyDraft }) {
       onOpenChange={(v) => {
         if (!v && !busy) guard.discard(close);
       }}
-      title={t("circle.createKey")}
-      description={t("circle.keyCreateHint")}
+      title={t(mutation.data ? "automationGuide.created" : "circle.createKey")}
+      description={t(mutation.data ? "circle.keyOnce" : "circle.keyCreateHint")}
     >
       {mutation.data ? (
-        <div className="instance-form">
-          <p role="status">{t("circle.keyOnce")}</p>
+        <div className="grid min-w-0 gap-3">
+          <p className="text-sm" role="status">
+            {t("automationGuide.save")}
+          </p>
           <Input
             aria-label={t("circle.keyValue")}
             readOnly
@@ -285,6 +316,16 @@ function KeyCreator({ close, draft }: { close: () => void; draft?: KeyDraft }) {
             {t(copied ? "common.copied" : "circle.copyKey")}
           </Button>
           {copyFailed && <p role="alert">{t("circle.keyCopyFailed")}</p>}
+          <Collapsible>
+            <CollapsibleTrigger asChild>
+              <Button variant="link" className="px-0">
+                {t("automationGuide.how")}
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <KeySetup />
+            </CollapsibleContent>
+          </Collapsible>
           <Button variant="outline" onClick={close}>
             {t("circle.done")}
           </Button>
@@ -318,7 +359,8 @@ function KeyCreator({ close, draft }: { close: () => void; draft?: KeyDraft }) {
               path: "/api-keys",
               input: {
                 name: name.trim(),
-                expires_in_days: effectiveDays,
+                expires_in_days:
+                  effectiveDays === "never" ? null : effectiveDays,
               },
             });
           }}
@@ -359,10 +401,16 @@ function KeyCreator({ close, draft }: { close: () => void; draft?: KeyDraft }) {
                         {t("circle.days", { count: value })}
                       </option>
                     ))}
+                  <option value="never">{t("automationGuide.never")}</option>
                 </SelectField>
               )}
             </QueryView>
           </div>
+          {effectiveDays === "never" && (
+            <p role="status" className="rounded-md bg-muted p-3 text-sm">
+              {t("automationGuide.warning")}
+            </p>
+          )}
           {needsAuth() ? (
             <div className="space-y-2 text-sm">
               {draft && draft.result !== "ok" && (
