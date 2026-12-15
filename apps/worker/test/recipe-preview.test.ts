@@ -339,6 +339,15 @@ test("client trials preserve upstream groups and identify incompatible nodes", a
           sni: "ech.example.invalid",
           ech_dns: {},
         },
+        {
+          name: "Fingerprint route",
+          protocol: "anytls",
+          server: "anytls.example.invalid",
+          port: 443,
+          password: "synthetic-never-output",
+          sni: "anytls.example.invalid",
+          client_fingerprint: "firefox",
+        },
       ],
     },
     { "If-Match": '"1"' },
@@ -365,7 +374,7 @@ test("client trials preserve upstream groups and identify incompatible nodes", a
   assert.equal(surge.status, 200, await surge.clone().text());
   const result = await surge.json();
   assert.equal(result.target, "surge");
-  assert.equal(result.nodes.length, 1);
+  assert.deepEqual(result.nodes.map((node: { name: string }) => node.name), ["Safe name", "Fingerprint route"]);
   assert.deepEqual(result.nodes[0].upstream_groups, ["AI"]);
   assert.deepEqual(result.nodes[0].tags, ["altlayer-infra"]);
   assert.equal(result.groups[1].name, "AI candidates");
@@ -382,7 +391,7 @@ test("client trials preserve upstream groups and identify incompatible nodes", a
   assert.equal(template.status, 200, await template.clone().text());
   const composed = await template.json();
   assert.equal(composed.target, "sing-box");
-  assert.equal(composed.nodes.length, 3);
+  assert.equal(composed.nodes.length, 4);
   assert.deepEqual(composed.incompatible.map((n: { name: string; unsupported_option?: string }) => [n.name, n.unsupported_option]), [
     ["VLESS XHTTP", "XHTTP"],
   ]);

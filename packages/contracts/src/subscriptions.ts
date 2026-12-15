@@ -120,7 +120,7 @@ export const subscriptionConfigurationRequestSchema = z.object({
   target: subscriptionTargetSchema.optional(),
 }).strict();
 
-export const incompatibleOptionSchema = z.enum(["XHTTP", "ECH"]);
+export const incompatibleOptionSchema = z.enum(["XHTTP", "ECH", "idle-session-check-interval", "idle-session-timeout", "min-idle-session"]);
 export const incompatibleNodesSchema = z.array(z.object({
   node_id: z.uuid(), source_id: z.uuid(), name: z.string(), protocol: z.string(),
   unsupported_option: incompatibleOptionSchema.optional(),

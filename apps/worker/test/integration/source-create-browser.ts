@@ -303,18 +303,41 @@ test("paste subscription content inline, recover from bad input and use the resu
       await dialog.getByRole("alert").filter({ hasText: /128 KiB/ }).waitFor();
       assert.equal(writes, 0);
     }
-    const pasted = en ? btoa(uri) : [
-      "ipv6: true",
-      "port: 7890",
-      "proxies:",
-      "  - {name: Travel, type: ss, server: edge.example.invalid, port: 443, cipher: aes-128-gcm, password: synthetic-paste}",
-      "proxy-groups: [{name: Japan, type: select, proxies: [Travel]}]",
-      "rules:",
-      "  - DOMAIN-SUFFIX,local-only.example.invalid,DIRECT\n".repeat(12000),
-    ].join("\n");
-    if (!en) assert.ok(pasted.length > 262144);
-    if (en) await content.fill(pasted);
-    else {
+    const invalid = "anytls://synthetic@edge.example.invalid:443?idle-session-timeout=-1";
+    const skip = dialog.getByRole("checkbox", { name: en ? /Skip these nodes/ : /跳过这些节点/ });
+    await content.fill(invalid);
+    await save.click();
+    await dialog.getByRole("alert").filter({ hasText: /#1 · anytls · idle-session-timeout/ }).waitFor();
+    assert.equal(await skip.count(), 0);
+    // Imported names can share connection parameters. Keep all aliases when saving.
+    const valid = en ? Array.from({ length: 51 }, (_, i) =>
+      `trojan://synthetic-paste@edge${i % 49}.example.invalid:443?peer=tls.example.invalid&sni=tls.example.invalid&allowInsecure=1&udp=1#Travel${i}`,
+    ) : [uri];
+    const headers = ["REMARKS=synthetic-note", "STATUS=synthetic-status", "# synthetic-comment"];
+    await content.fill(btoa([...headers, valid[0], invalid, ...valid.slice(1)].join("\r\n")));
+    await save.click();
+    await dialog.getByRole("alert").filter({ hasText: /#2 · anytls · idle-session-timeout/ }).waitFor();
+    assert.equal(writes, 0);
+    assert.equal(await skip.isChecked(), false);
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `source-paste-review-${lang}.png`),
+        mask: [content],
+        maskColor: "#eee",
+        animations: "disabled",
+      });
+    await skip.check();
+    if (!en) {
+      const pasted = [
+        "ipv6: true",
+        "port: 7890",
+        "proxies:",
+        "  - {name: Travel, type: anytls, server: edge.example.invalid, port: 443, password: synthetic-paste, client-fingerprint: chrome, idle-session-check-interval: 30, idle-session-timeout: 30, min-idle-session: 0, tfo: false}",
+        "proxy-groups: [{name: Japan, type: select, proxies: [Travel]}]",
+        "rules:",
+        "  - DOMAIN-SUFFIX,local-only.example.invalid,DIRECT\n".repeat(12000),
+      ].join("\n");
+      assert.ok(pasted.length > 262144);
       const inserted = await content.evaluate((field: HTMLTextAreaElement, text: string) => {
         field.select();
         const clipboardData = new DataTransfer();
@@ -323,6 +346,7 @@ test("paste subscription content inline, recover from bad input and use the resu
         return field.value.length;
       }, pasted);
       assert.equal(inserted, pasted.length);
+      await skip.waitFor({ state: "detached" });
     }
     const created = page.waitForResponse((res: any) =>
       res.url().endsWith("/api/v1/sources") && res.request().method() === "POST" && res.status() === 201);
@@ -331,13 +355,14 @@ test("paste subscription content inline, recover from bad input and use the resu
     const input = response.request().postDataJSON();
     assert.equal(writes, 1);
     assert.equal(input.kind, "imported_nodes");
-    assert.equal(input.nodes.length, 1);
-    assert.ok(response.request().postData().length < 2048);
+    assert.equal(input.nodes.length, valid.length);
+    assert.ok(response.request().postData().length < (en ? 16384 : 2048));
     assert.ok(!response.request().postData().includes("local-only.example.invalid"));
-    for (const field of ["url", "content", "upstream_headers", "refresh_interval_seconds", "input_format"])
+    for (const header of headers) assert.ok(!response.request().postData().includes(header));
+    for (const field of ["url", "content", "upstream_headers", "refresh_interval_seconds", "input_format", "issues"])
       assert.equal(field in input, false);
     const source = await response.json();
-    assert.equal(source.nodes.length, 1);
+    assert.equal(source.nodes.length, valid.length);
     if (!en) assert.deepEqual(source.nodes[0].upstream_groups, ["Japan"]);
     await dialog.waitFor({ state: "hidden" });
     await page.locator('[role="checkbox"][aria-checked="true"]').first().waitFor();
@@ -351,7 +376,16 @@ test("paste subscription content inline, recover from bad input and use the resu
     const link = await (await f.request(path + "/link", "alice")).json();
     const download = await f.dispatch(link.url, { method: "GET", headers: {} });
     assert.equal(download.status, 200);
-    assert.ok((await download.text()).includes("synthetic-paste"));
+    const config = await download.text();
+    assert.ok(config.includes("synthetic-paste"));
+    if (en) {
+      assert.equal(config.match(/skip-cert-verify: true/g)?.length, valid.length);
+      assert.equal(config.match(/udp: true/g)?.length, valid.length);
+    } else {
+      for (const option of ["client-fingerprint: chrome", "idle-session-check-interval: 30",
+        "idle-session-timeout: 30", "min-idle-session: 0", "tfo: false"])
+        assert.ok(config.includes(option), option);
+    }
     await context.close();
   }
 });

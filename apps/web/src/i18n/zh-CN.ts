@@ -865,6 +865,8 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   sourceCreate: {
     content: "订阅内容",
     contentPlaceholder: "粘贴 Clash/Mihomo 配置、Base64 文本或节点链接（每行一个）",
+    rejected: "有 {{rejected}} 个节点无法导入，请检查下列节点的协议和参数。",
+    skipInvalid: "跳过这些节点，只导入可用的 {{available}} 个节点",
     contentHint: "浏览器本地解析，最多导入 100 个节点。只提交节点和分组、分流信息，保存后不会自动刷新。",
     syncHint: "保存后立即抓取节点。成功后即可用于订阅。",
     urlHint: "填写公网 HTTPS 订阅链接，链接加密保存。",

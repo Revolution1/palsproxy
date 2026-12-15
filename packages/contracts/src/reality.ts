@@ -40,10 +40,10 @@ export function validRealityClient(value: {
       (value.network === undefined || value.network === "tcp")
     );
   }
-  const ordinaryVlessTLS = value.protocol === "vless" && value.security !== "none";
+  const ordinaryTLS = value.security !== "none";
   return (
     value.reality_public_key === undefined &&
     value.reality_short_id === undefined &&
-    (ordinaryVlessTLS || (value.client_fingerprint === undefined && !value.skip_cert_verify))
+    (ordinaryTLS || (value.client_fingerprint === undefined && !value.skip_cert_verify))
   );
 }
