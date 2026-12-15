@@ -1,6 +1,6 @@
 # 数据库部署配置与写入保护
 
-2026-11-12。默认实现是D1。用户明确允许预留Supabase/Neon等托管数据库的可选路径，控制面计算与调度仍在Cloudflare；不创建外置中央服务。见[ADR0015](decisions/0015-database-budget-and-providers.md)。
+当前[一键部署和本地发布](self-hosting.md)使用 Supabase。D1 行写入准入关闭，不根据 D1 参考读写量或请求量限制配对。需要限制 Agent 数时，可在 DATABASE_LIMITS_JSON 中显式配置 agent_limit。下文 D1 配额表仅用于历史部署。
 
 ## 当前目标与现存代码的区别
 

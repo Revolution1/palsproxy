@@ -1,6 +1,6 @@
 ---
 name: palsproxy-deploy
-description: 安装、自托管、升级、验证、排障、备份恢复或卸载 Cloudflare Workers + D1 上的 PalsProxy，配置域名、OAuth 和 Workers Builds。适用于实例部署者。成员管理订阅、来源或编写合并脚本请使用 palsproxy 业务 Skill。
+description: 安装、自托管、升级、验证、排障、备份恢复或卸载 Cloudflare Workers + Supabase 上的 PalsProxy，配置域名、OAuth 和 Workers Builds。适用于实例部署者。成员管理订阅、来源或编写合并脚本请使用 palsproxy 业务 Skill。
 ---
 
 # PalsProxy 实例维护
@@ -17,15 +17,15 @@ description: 安装、自托管、升级、验证、排障、备份恢复或卸�
 
 ## 选择路径
 
-- 选择 Supabase 时按所选版本的 docs/supabase-self-hosting.md 准备独立项目、迁移和 Worker，跳过下方 D1 安装步骤。已有站点按实际数据库类型升级。
+- 新站点按所选版本的 docs/supabase-self-hosting.md 准备独立 Supabase 项目，先迁移和安装 RPC，再发布 Worker。已有 D1 站点须单独转换数据。
 
 - 新装默认使用本地按版本发布，无需 Fork，部署后不用保留本地进程。读 [首次安装](references/install.md)。
 - 想随分支自动发布时，按所选源码的 docs/self-hosting.md 配置 Fork 和 Workers Builds。切换前停用旧发布触发器，保留同一账户、DB、Worker、域名和秘密。非生产分支关闭，先 dry-run。不要伪造 WORKERS_CI_BRANCH。
 - 升级、改域名或认证方式、排障、备份恢复及卸载读 [实例维护](references/maintenance.md)。只诊断时不执行迁移、发布或初始化。
-- 控制面使用 Workers、Supabase 或 D1、Durable Objects、静态资源和 Cron。节点 Agent 配对另行处理。勿隐式升级付费计划、开启脚本、切换存储或添加外部服务。
+- 控制面使用 Workers、Supabase、Durable Objects、静态资源和 Cron。节点 Agent 配对另行处理。勿隐式升级付费计划、开启脚本、切换存储或添加外部服务。
 
 ## 交付与验证
 
-从所选源码根目录执行 `node skills/palsproxy-deploy/scripts/verify.mjs "$ORIGIN" "$MODE"`，MODE 为 github、password 或 both。核对 Worker 版本、路由、DB、两个 DO、四个 Cron 和待迁移项。首次站点要求用户在自己的浏览器完成初始化和绑定，再运行验证并确认真实登录。升级时抽查原订阅，避免输出链接或配置。状态接口成功不能证明登录、订阅或 Free 额度通过。
+从所选源码根目录执行 `node skills/palsproxy-deploy/scripts/verify.mjs "$ORIGIN" "$MODE"`，MODE 为 github、password 或 both。核对 Worker 版本、路由、Supabase RPC、BACKGROUND_RUNNER 和四个 Cron 和待迁移项。首次站点要求用户在自己的浏览器完成初始化和绑定，再运行验证并确认真实登录。升级时抽查原订阅，避免输出链接或配置。状态接口成功不能证明登录、订阅或 Free 额度通过。
 
 交付站点地址、代码版本、部署版本、已验证项、待完成动作、私有配置保存位置和回退方式。报告部分成功，如迁移已应用但 Worker 未发布。用户只需通过站点和本地安全渠道处理秘密。

@@ -2,3 +2,4 @@ DATA_ENCRYPTION_KEY= # Generate 32 random bytes as 64 lowercase hex characters. 
 SETUP_SECRET= # Generate a separate random secret for first owner setup.
 GITHUB_CLIENT_ID= # GitHub OAuth App client ID
 GITHUB_CLIENT_SECRET= # GitHub OAuth App client secret
+SUPABASE_SECRET_KEY= # Supabase project Secret key (sb_secret_...), never a database password.

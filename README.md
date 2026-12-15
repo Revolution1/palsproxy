@@ -5,11 +5,11 @@
   </picture>
 </h1>
 
-把朋友分享的代理资源、自建节点和个人订阅放在一个独立站点里。每个朋友圈使用自己的 Cloudflare 账号、数据库和密钥。控制面运行在 Cloudflare Workers 和 Durable Objects 上，业务数据可存入 Supabase 或 D1。只有自建节点需要另装节点 Agent。
+把朋友分享的代理资源、自建节点和个人订阅放在一个独立站点里。每个朋友圈使用自己的 Cloudflare 账号、数据库和密钥。控制面运行在 Cloudflare Workers 和 Durable Objects 上，业务数据存入 Supabase。只有自建节点需要另装节点 Agent。
 
 ## 首次部署
 
-推荐阅读[Cloudflare + Supabase 自托管指南](docs/supabase-self-hosting.md)，按步骤申请账号、配置域名和 GitHub 登录、初始化 PostgreSQL 并发布。下方一键按钮走 D1。
+推荐阅读[Cloudflare + Supabase 自托管指南](docs/supabase-self-hosting.md)，按步骤申请账号、配置域名和 GitHub 登录、初始化 PostgreSQL 并发布。使用下方按钮前，请先按指南第 1–3 步准备 Supabase 项目、表和 RPC。
 
 ## 让 AI Agent 帮你部署
 
@@ -27,7 +27,7 @@
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)
 
-按钮要求上游仓库公开且默认分支包含部署配置。新账号端到端安装和 Free 额度仍待实测。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
+按钮使用已初始化的 Supabase 项目，不创建 D1。填写 APP_ORIGIN、SUPABASE_URL 和[五项 Worker Secrets](docs/self-hosting.md#首次安装)。按钮要求上游仓库公开且默认分支包含部署配置。新账号端到端安装和 Free 额度仍待实测。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
 
 ## 接入自建服务器
 

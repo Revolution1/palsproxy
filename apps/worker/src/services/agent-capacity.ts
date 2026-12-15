@@ -35,7 +35,7 @@ export class AgentCapacityService {
         config.mode === "enforce"
           ? 2 * limits.reference_agent_daily_requests
           : 0,
-      basis: "daily_quota_estimate",
+      basis: config.provider === "postgres" ? "configured_limit" : "daily_quota_estimate",
       paired_agents: paired,
       reserved_agents: reserved,
       recommended_max_agents: cap,

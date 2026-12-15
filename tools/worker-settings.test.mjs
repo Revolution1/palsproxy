@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { inheritWorker } from "./worker-settings.mjs";
+import { configureProject, inheritWorker } from "./worker-settings.mjs";
 
 const template = () =>
   JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url)));
@@ -23,6 +23,16 @@ const bindings =
   async () =>
     ok({ bindings: items });
 
+const pg = [
+  origin,
+  { name: "SUPABASE_SECRET_KEY", type: "secret_text" },
+  { name: "DATABASE_PROVIDER", type: "plain_text", text: "postgres" },
+  {
+    name: "SUPABASE_URL",
+    type: "plain_text",
+    text: "https://circle.supabase.co",
+  },
+];
 test("connected build inherits the exact DB and runtime settings without copying secrets", async () => {
   const config = template();
   const vars = {
@@ -38,8 +48,7 @@ test("connected build inherits the exact DB and runtime settings without copying
     return ok({
       bindings: [
         { ...db, name: "OTHER", database_id: "other" },
-        db,
-        origin,
+        ...pg,
         ...Object.entries(vars).map(([name, text]) => ({
           name,
           type: "plain_text",
@@ -51,7 +60,7 @@ test("connected build inherits the exact DB and runtime settings without copying
     });
   });
   assert.equal(config.name, "circle");
-  assert.equal(config.d1_databases[0].database_id, id);
+  assert.equal(config.d1_databases, undefined);
   assert.equal(config.vars.APP_ORIGIN, origin.text);
   assert.equal(revision, "7");
   for (const [key, value] of Object.entries(vars))
@@ -73,7 +82,7 @@ test("tag lookup requires an exact match, explicit name cannot redirect a build"
           { id: "wrong", tag: "other" },
           { id: "circle", tag: "expected" },
         ])
-      : ok({ bindings: [db, origin] }),
+      : ok({ bindings: pg }),
   );
   assert.equal(config.name, "circle");
   await assert.rejects(
@@ -92,7 +101,7 @@ test("tag lookup requires an exact match, explicit name cannot redirect a build"
   );
 });
 
-test("stop on denied reads, missing or conflicting bindings and non-D1 instances", async () => {
+test("reject incompatible, incomplete or redirected installations", async () => {
   await assert.rejects(
     inheritWorker(
       template(),
@@ -101,61 +110,57 @@ test("stop on denied reads, missing or conflicting bindings and non-D1 instances
     ),
     /403/,
   );
+  for (const list of [
+    [...pg, db],
+    pg.filter((b) => b.type !== "secret_text"),
+    [origin],
+    [],
+  ])
+    await assert.rejects(inheritWorker(template(), env, bindings(...list)));
   await assert.rejects(
     inheritWorker(
       template(),
-      { ...env, INSTANCE_D1_ID: "wrong" },
-      bindings(db, origin),
+      { ...env, INSTANCE_SUPABASE_URL: "https://other.supabase.co" },
+      bindings(...pg),
     ),
     /conflicts/,
   );
-  for (const list of [
-    [db],
-    [origin],
-    [db, db, origin],
-    [{ ...db, type: "kv_namespace" }, origin],
-    [
-      db,
-      origin,
-      { name: "DATABASE_PROVIDER", type: "plain_text", text: "supabase" },
-    ],
-  ])
-    await assert.rejects(inheritWorker(template(), env, bindings(...list)));
 });
-
-test("empty Worker needs explicit install values", async () => {
+test("button template uses only Supabase, with secrets outside tracked config", () => {
   const config = template();
-  await assert.rejects(
-    inheritWorker(template(), env, bindings()),
-    /INSTANCE_D1_ID/,
-  );
-  await inheritWorker(
-    config,
-    { ...env, INSTANCE_D1_ID: id, INSTANCE_ORIGIN: origin.text },
-    bindings(),
-  );
-  assert.equal(config.d1_databases[0].database_id, id);
-  assert.equal(config.vars.SCRIPT_EXECUTION_ENABLED, "false");
-});
-
-test("production Supabase redeploy keeps the RPC entry without attaching D1", async () => {
-  const config = template();
-  const args = [
-    origin,
-    { name: "SUPABASE_SECRET_KEY", type: "secret_text" },
-    ...Object.entries({
-      DATABASE_PROVIDER: "postgres",
-      DATABASE_WRITE_BUDGET_MODE: "off",
-      POSTGRES_FEATURE_SET: "identity-preview",
-      SUPABASE_URL: "https://example.supabase.co",
-    }).map(([name, text]) => ({ name, text, type: "plain_text" })),
-  ];
-  await inheritWorker(config, env, bindings(...args));
   assert.equal(config.main, "apps/worker/src/entry-supabase.ts");
+  assert.equal(config.vars.DATABASE_WRITE_BUDGET_MODE, "off");
   assert.equal(config.d1_databases, undefined);
   assert.equal(config.vars.SUPABASE_SECRET_KEY, undefined);
-  await assert.rejects(
-    inheritWorker(template(), env, bindings(...args, db)),
-    /Invalid Supabase/,
+  assert.match(
+    readFileSync(new URL("../.dev.vars.example", import.meta.url), "utf8"),
+    /^SUPABASE_SECRET_KEY=/m,
   );
+  assert.throws(() => configureProject(config, {}), /SUPABASE_URL/);
+  config.vars.APP_ORIGIN = origin.text;
+  config.vars.SUPABASE_URL = "https://circle.supabase.co";
+  configureProject(config, {});
+  for (const url of [
+    "https://circle.supabase.co.evil.com",
+    "https://user@circle.supabase.co",
+    "http://circle.supabase.co",
+  ])
+    assert.throws(
+      () => configureProject(template(), { INSTANCE_SUPABASE_URL: url }),
+      /SUPABASE_URL/,
+    );
+});
+test("empty fork uses explicit project and origin", async () => {
+  const config = template();
+  await inheritWorker(
+    config,
+    {
+      ...env,
+      INSTANCE_ORIGIN: origin.text,
+      INSTANCE_SUPABASE_URL: "https://circle.supabase.co",
+    },
+    bindings(),
+  );
+  assert.equal(config.vars.APP_ORIGIN, origin.text);
+  assert.equal(config.vars.SUPABASE_URL, "https://circle.supabase.co");
 });

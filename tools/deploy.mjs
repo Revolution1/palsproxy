@@ -1,15 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import {
-  readFileSync,
-  readdirSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { experimental_readRawConfig } from "wrangler";
 
-import { inheritWorker } from "./worker-settings.mjs";
+import { configureProject, inheritWorker } from "./worker-settings.mjs";
 import { parseArgs } from "node:util";
 const { values: args } = parseArgs({
   options: {
@@ -47,16 +41,10 @@ if (
     "Remote deployment requires the configured Workers Builds production branch",
   );
 const settings = local ? readJson(args.instance) : process.env;
-const { INSTANCE_NAME, INSTANCE_ORIGIN, INSTANCE_D1_ID } = settings;
+const { INSTANCE_NAME } = settings;
 const { rawConfig: config } = experimental_readRawConfig({
   config: "wrangler.jsonc",
 });
-const db = config.d1_databases.find((item) => item.binding === "DB");
-
-// The deploy button fills the cloned config. Forks keep the upstream file unchanged.
-const fork = [INSTANCE_NAME, INSTANCE_ORIGIN, INSTANCE_D1_ID].some(
-  (v) => v !== undefined,
-);
 if (local) {
   if (
     !/^[a-f0-9]{32}$/i.test(settings.CLOUDFLARE_ACCOUNT_ID) ||
@@ -66,19 +54,26 @@ if (local) {
     throw new Error("Missing or conflicting Cloudflare account ID");
   config.account_id = settings.CLOUDFLARE_ACCOUNT_ID;
 }
-// A Deploy button clone already has a concrete database and site configuration.
+// Button clones have concrete project settings. Generic forks inherit the connected Worker.
 let activeRevision;
-if (!local && WORKERS_CI_BRANCH && !db.database_id) {
+if (
+  !local &&
+  WORKERS_CI_BRANCH &&
+  config.vars.SUPABASE_URL === "https://replace-project-reference.supabase.co"
+) {
   activeRevision = await inheritWorker(config, settings);
-} else if (fork || local) {
-  if (!INSTANCE_NAME || !INSTANCE_ORIGIN || !INSTANCE_D1_ID)
+} else {
+  if (
+    local &&
+    (!INSTANCE_NAME ||
+      !settings.INSTANCE_ORIGIN ||
+      !settings.INSTANCE_SUPABASE_URL)
+  )
     throw new Error(
-      "Set INSTANCE_NAME, INSTANCE_ORIGIN and INSTANCE_D1_ID together",
+      "Set INSTANCE_NAME, INSTANCE_ORIGIN and INSTANCE_SUPABASE_URL together",
     );
-  config.name = INSTANCE_NAME;
-  config.vars.APP_ORIGIN = INSTANCE_ORIGIN;
-  db.database_id = INSTANCE_D1_ID;
-  delete db.database_name;
+  config.name = INSTANCE_NAME ?? config.name;
+  configureProject(config, settings);
 }
 const {
   AUTH_GITHUB_ENABLED: previousGithub,
@@ -106,13 +101,14 @@ if (secrets) {
   if (process.platform !== "win32" && statSync(secrets).mode & 0o077)
     throw new Error("Install secrets must be private (chmod 600)");
   const data = readJson(secrets);
-  const keys = ["DATA_ENCRYPTION_KEY", "SETUP_SECRET"];
+  const keys = ["DATA_ENCRYPTION_KEY", "SETUP_SECRET", "SUPABASE_SECRET_KEY"];
   if (config.vars.AUTH_GITHUB_ENABLED === "true")
     keys.push("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET");
   if (
     !data ||
     Object.keys(data).length !== keys.length ||
     keys.some((k) => typeof data[k] !== "string" || !data[k].trim()) ||
+    !data.SUPABASE_SECRET_KEY.startsWith("sb_secret_") ||
     !/^[a-f0-9]{64}$/.test(data.DATA_ENCRYPTION_KEY) ||
     data.SETUP_SECRET.length < 32 ||
     data.SETUP_SECRET.length > 256 ||
@@ -142,20 +138,15 @@ if (
   settings.WRANGLER_CI_OVERRIDE_NAME !== config.name
 )
   throw new Error("Worker name differs from the connected Worker");
-const supabase = config.main === "apps/worker/src/entry-supabase.ts";
+
 const origin = new URL(config.vars.APP_ORIGIN);
 if (
   origin.protocol !== "https:" ||
   origin.origin !== config.vars.APP_ORIGIN ||
   origin.hostname.endsWith(".example.com") ||
-  !/^[a-z0-9][a-z0-9-]*$/.test(config.name) ||
-  (!supabase &&
-    (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(db.database_id) ||
-      db.database_id === "00000000-0000-0000-0000-000000000000"))
+  !/^[a-z0-9][a-z0-9-]*$/.test(config.name)
 )
-  throw new Error(
-    "Configure a Worker name, canonical HTTPS APP_ORIGIN and D1 database ID",
-  );
+  throw new Error("Configure a Worker name and canonical HTTPS APP_ORIGIN");
 if (!origin.hostname.endsWith(".workers.dev")) {
   config.workers_dev = false;
   config.routes = [{ pattern: origin.hostname, custom_domain: true }];
@@ -163,17 +154,6 @@ if (!origin.hostname.endsWith(".workers.dev")) {
   throw new Error("Worker name does not match workers.dev origin");
 }
 
-// Review new migrations before admitting them to unattended upgrades.
-const reviewed = "0143_machine_lifecycle.sql";
-if (!supabase) {
-  const files = readdirSync(db.migrations_dir)
-    .filter((name) => name.endsWith(".sql"))
-    .sort();
-  if (files.at(-1) !== reviewed)
-    throw new Error(
-      "Review D1 migrations before enabling automatic deployment",
-    );
-}
 const path = `.instance-${randomUUID()}.jsonc`;
 function run(...command) {
   const result = spawnSync("wrangler", [...command, "--config", path], {
@@ -186,7 +166,6 @@ writeFileSync(path, JSON.stringify(config), { mode: 0o600, flag: "wx" });
 try {
   run("deploy", "--dry-run");
   if (!dry) {
-    if (!supabase) run("d1", "migrations", "apply", "DB", "--remote");
     run("deploy", ...(secrets ? ["--secrets-file", secrets] : []));
   }
 } finally {

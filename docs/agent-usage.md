@@ -261,7 +261,7 @@ managed常态每60秒交换一次，版本/core/运行epoch变化后补报。POS
 
 配置不跨轮缓存为授权。任务负提示最多90秒，只减少空查询；已有探测身份仍做known清理，本地缺证书覆盖负提示恢复领取，新待办唤醒与失败退避保留。用量默认约300秒发送，未知回执保持原batch_id/内容耐久重放。最新累计值从原批次按采样时间索引派生，历史汇总保持十进制字节精度。
 
-GET `/api/v1/machines/capacity` 的basis为daily_quota_estimate，同时返回每Agent每日写行、读行、请求包络及实例固定预留。默认1节点/4成员下，当前Free建议4Agent；这是每日额度估算，CPU、长期存储与云端整日/真实Free仍待验证。离线配对占名额，临时预留过期才释放，撤销可释放；后台事务对并发配对执行同一限制。
+Supabase 的 GET `/api/v1/machines/capacity` 返回 configured_limit，仅应用部署者显式设置的 agent_limit，默认上限为 null。历史 D1 实例的 basis 为 daily_quota_estimate，同时返回每Agent每日写行、读行、请求包络及实例固定预留。默认1节点/4成员下，当前Free建议4Agent；这是每日额度估算，CPU、长期存储与云端整日/真实Free仍待验证。离线配对占名额，临时预留过期才释放，撤销可释放；后台事务对并发配对执行同一限制。
 
 ## 按存储水位自动保留
 

@@ -25,7 +25,13 @@ test("deployment variants use the same four distinct background lanes", () => {
       text,
       /"BackgroundTaskRunner"\s*:\s*\{\s*"type"\s*:\s*"durable-object",\s*"storage"\s*:\s*"sqlite"/,
     );
-    if (name.endsWith("wrangler.jsonc") || name === "wrangler.deploy.example.jsonc") {
+    if (name === "../../wrangler.jsonc") {
+      const root = JSON.parse(text);
+      assert.equal(root.vars.DATABASE_WRITE_BUDGET_MODE,"off");
+      assert.equal(root.vars.DATABASE_PROVIDER,"postgres");
+      assert.equal(root.d1_databases,undefined);
+      assert.doesNotMatch(text, /"DATABASE_BUDGET"/);
+    } else if (name.endsWith("wrangler.jsonc") || name === "wrangler.deploy.example.jsonc") {
       assert.match(text, /"name"\s*:\s*"DATABASE_BUDGET"/);
       assert.match(
         text,

@@ -17,7 +17,7 @@ export function budgetProfile(env: Bindings) {
 export function agentSlotLimit(env: Bindings) {
   const config = databaseConfig(env),
     v = config.limits;
-  if (budgetProfile(env) !== "free") return v.agent_limit;
+  if (config.provider === "postgres" || budgetProfile(env) !== "free") return v.agent_limit;
   const cap = Math.max(
     0,
     Math.min(

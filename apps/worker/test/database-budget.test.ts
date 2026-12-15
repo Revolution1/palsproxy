@@ -15,6 +15,14 @@ const limits = {
   max_pending_reservations: 2,
 };
 test("database deployment configuration is strict and capacity uses the same envelope", () => {
+  const postgres = {
+    DATABASE_PROVIDER: "postgres",
+    POSTGRES_FEATURE_SET: "identity-preview",
+    DATABASE_WRITE_BUDGET_MODE: "off",
+    DEPLOYMENT_RESOURCE_PROFILE: "free",
+  } as const;
+  assert.equal(agentSlotLimit(postgres), null);
+  assert.equal(agentSlotLimit({ ...postgres, DATABASE_LIMITS_JSON: '{"agent_limit":9}' }), 9);
   const defaults = databaseConfig({});
   assert.equal(agentSlotLimit({ DEPLOYMENT_RESOURCE_PROFILE: "free" }), 4);
   assert.equal(poolLimits(defaults.limits).ordinary, 38600);

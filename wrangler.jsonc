@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "palsproxy",
-  "main": "apps/worker/src/entry.ts",
+  "main": "apps/worker/src/entry-supabase.ts",
   "compatibility_date": "2026-08-06",
   "workers_dev": true,
   "rules": [
@@ -19,18 +19,10 @@
       {
         "name": "BACKGROUND_RUNNER",
         "class_name": "BackgroundTaskRunner"
-      },
-      {
-        "name": "DATABASE_BUDGET",
-        "class_name": "DatabaseBudget"
       }
     ]
   },
   "exports": {
-    "DatabaseBudget": {
-      "type": "durable-object",
-      "storage": "sqlite"
-    },
     "BackgroundTaskRunner": {
       "type": "durable-object",
       "storage": "sqlite"
@@ -48,8 +40,8 @@
     "enabled": false
   },
   "vars": {
-    "DATABASE_PROVIDER": "d1",
-    "DATABASE_WRITE_BUDGET_MODE": "enforce",
+    "DATABASE_PROVIDER": "postgres",
+    "DATABASE_WRITE_BUDGET_MODE": "off",
     "DATABASE_LIMITS_JSON": "{}",
     "DEPLOYMENT_RESOURCE_PROFILE": "free",
     "BACKGROUND_EXECUTION_MODE": "durable",
@@ -58,7 +50,11 @@
     "AUTH_EMAIL_PASSWORD_ENABLED": "false",
     "AUTH_CONFIG_REVISION": "1",
     "DISTRIBUTION_IP_MODE": "cloudflare",
-    "SCRIPT_EXECUTION_ENABLED": "false"
+    "SCRIPT_EXECUTION_ENABLED": "false",
+    "POSTGRES_FEATURE_SET": "identity-preview",
+    "SUPABASE_URL": "https://replace-project-reference.supabase.co",
+    "SUPABASE_IDENTITY_FUNCTION": "palsproxy_identity_v1",
+    "POSTGRES_OPTIONS_JSON": "{\"transport\":\"supabase_rpc\"}"
   },
   "assets": {
     "directory": "apps/web/dist",
@@ -67,12 +63,5 @@
     "run_worker_first": [
       "/api/*"
     ]
-  },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "palsproxy",
-      "migrations_dir": "packages/database/migrations"
-    }
-  ]
+  }
 }
