@@ -1,5 +1,7 @@
 # 项目状态
 
+[一键部署配置](records/2026-12-15-supabase-button.md)已改用 Supabase，默认不按 D1 额度限制 Agent，未在全新账号执行按钮安装。
+
 [2026-12-15 正式站点已迁至 Supabase](records/2026-12-15-supabase-production.md)。Worker 已解除 D1 绑定，原库只作恢复参考。下方历史 D1 生产记录已被本次切换取代。
 
 [2026-12-15 节点可用性与托管 TLS](records/2026-12-15-node-availability.md) 记录了临时失联时保留监听、自动签发与运行配置分离、生产预算设置和验证范围。

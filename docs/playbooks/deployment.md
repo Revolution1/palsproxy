@@ -15,11 +15,9 @@
 
 ## Workers Builds 持续部署
 
-[自托管与升级](../self-hosting.md) 覆盖一键安装和 Fork。现有生产实例按 Fork 路径配置，使用原有 Worker 名称、APP_ORIGIN、DB 的 database_id 和原账号，保留原秘密。已有 Worker 接入标准仓库时先留空实例构建变量，自动读取 DB 和当前运行参数。确认目标为 palsproxy-production、域名正确且 SCRIPT_EXECUTION_ENABLED 继承为 true。无法定位时只补 INSTANCE_NAME；设置读取失败时检查令牌权限。核对当前域名、运行变量、资源档位、D1 迁移及可恢复点，先用 `pnpm run deploy --dry-run` 对照绑定。开启后每次生产分支更新都会尝试应用待执行迁移，再发布 Worker。下文私有配置路径仅用于手动操作。
+[自托管与升级](../self-hosting.md) 覆盖按钮与 Fork。根模板使用 Supabase HTTPS RPC。升级前核对项目 URL、实际 schema、RPC、Worker 名称、域名与 Secret 名称。对目标 schema 先应用 PostgreSQL 迁移并更新分发函数，确认版本与回退边界。按钮安装的副本从仓库读项目 URL，通用 Fork 从连接的 Worker 读取。构建过程不接触数据库密码，不执行 D1 命令。
 
-维护者新增 D1 迁移时先检查对旧 Worker 的兼容性、恢复方式及空库安装。只有可自动执行的迁移才能推进 tools/deploy.mjs 的 reviewed 上界。破坏性操作先单独安排维护和备份，不能靠推进上界放行。保持迁移文件按编号追加，不修改已发布的 SQL。
-
-[本地预检记录](../records/2026-12-14-workers-builds.md)
+下方 D1 专用步骤只用于维护历史版本，不适用于当前一键部署。见[按钮切换记录](../records/2026-12-15-supabase-button.md)。
 
 ## 预检
 

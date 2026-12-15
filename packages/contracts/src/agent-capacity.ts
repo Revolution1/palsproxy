@@ -5,7 +5,7 @@ export const agentCapacitySchema = z
     reference_daily_ledger_write_rows: z.number().int().nonnegative(),
     reference_daily_ledger_requests: z.number().int().nonnegative(),
     profile: z.enum(["free", "paid", "unconfigured"]),
-    basis: z.literal("daily_quota_estimate"),
+    basis: z.enum(["daily_quota_estimate", "configured_limit"]),
     paired_agents: z.number().int().nonnegative(),
     reserved_agents: z.number().int().nonnegative(),
     recommended_max_agents: z.number().int().nonnegative().nullable(),

@@ -61,6 +61,10 @@ node apps/worker/tools/postgres-migrate.ts --schema palsproxy --supabase-identit
 
 ## 4. 发布 Worker
 
+**一键发布**可直接转到[部署按钮填写说明](self-hosting.md#首次安装)，使用前面准备的项目 URL 和五个密钥，完成后跳到第 5 步。按钮会创建仓库副本并发布 Worker，不需要重复运行下面的本地命令。
+
+**本地发布**适用于不需要自动部署的站点。
+
 ```bash
 CFG=apps/worker/wrangler.supabase.local.jsonc
 cp -n apps/worker/wrangler.supabase.example.jsonc "$CFG"
@@ -76,14 +80,16 @@ cp -n apps/worker/wrangler.supabase.example.jsonc "$CFG"
 | vars.APP_ORIGIN | https://panel.example.org，末尾不加斜杠 |
 | vars.SUPABASE_URL | https://你的项目编号.supabase.co，末尾不加路径 |
 
-保留模板中的 `DATABASE_PROVIDER=postgres`、`POSTGRES_FEATURE_SET=identity-preview`、`DATABASE_WRITE_BUDGET_MODE=off`、RPC 名称、Durable Object 和定时任务。这里的 off 仅关闭应用的 D1 写入预算。Cloudflare 和 Supabase 各自仍有套餐限制。
+保留模板中的 `DATABASE_PROVIDER=postgres`、`POSTGRES_FEATURE_SET=identity-preview`、`DATABASE_WRITE_BUDGET_MODE=off`、RPC 名称、Durable Object 和定时任务。这里的 off 仅关闭应用的 D1 写入预算。Cloudflare 和 Supabase 各自仍有套餐限制。默认不限制 Agent 数量。如需限制，把 DATABASE_LIMITS_JSON 设为 JSON 字符串，例如 `{"agent_limit":10}`。
+
+[Supabase 套餐](https://supabase.com/pricing)列出的 API 请求次数不限。Free 仍有 500 MB 数据库容量、5 GB 常规出站流量和共享计算资源限制。关注数据库大小和出站流量，保留历史清理任务。
 
 ```bash
 pnpm exec wrangler deploy --config "$CFG" --dry-run
 pnpm exec wrangler deploy --config "$CFG" --secrets-file "$DIR/worker.json"
 ```
 
-第一条只预检打包。确认目标账号和域名后再运行第二条。等待域名和 HTTPS 证书生效。此流程不使用根目录 D1 部署按钮或 D1 安装参数。
+第一条只预检打包。确认目标账号和域名后再运行第二条。等待域名和 HTTPS 证书生效。两条发布路径只选一条，避免重复部署。
 
 ## 5. 初始化和验证
 
@@ -99,4 +105,4 @@ node skills/palsproxy-deploy/scripts/verify.mjs https://panel.example.org github
 
 ## 6. 后续升级
 
-备份数据库并确认可恢复，保留原目录、密钥、域名和 schema。切换到目标代码版本，重新安装依赖并构建，按第 3 步检查和执行迁移，再核对新模板与本地副本的差异。复用原 Worker，执行第 4 步预检后用 `pnpm exec wrangler deploy --config "$CFG"` 发布，保留已有 Secrets。重新验证登录与原订阅。若接入 Workers Builds，先手动完成 PostgreSQL 迁移，构建脚本只继承已接入的 Supabase Worker 设置。
+按钮安装的站点按[自动发布说明](self-hosting.md#升级与恢复)升级。使用本地发布时，备份数据库并确认可恢复，保留原目录、密钥、域名和 schema。切换到目标代码版本，重新安装依赖并构建，按第 3 步检查和执行迁移，再核对新模板与本地副本的差异。复用原 Worker，执行第 4 步预检后用 `pnpm exec wrangler deploy --config "$CFG"` 发布，保留已有 Secrets。重新验证登录与原订阅。若接入 Workers Builds，先手动完成 PostgreSQL 迁移，构建脚本只继承已接入的 Supabase Worker 设置。

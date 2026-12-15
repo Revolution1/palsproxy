@@ -288,7 +288,7 @@ Site DNS authority is internal and exact-node; it does not appear in member DNS 
 
 当前首版Agent协议：机器身份POST /api/v1/agent/exchange，输入heartbeat与可选presence，响应accepted、presence_status、configuration及tasks。匹配当前版本的heartbeat/presence共用同一个原子观测行；configuration_changed应先应用当前配置再报告，ignored不是新鲜在线确认。配置发布和观测不是整体事务，失败可能保留先前合法配置发布。状态变化即时补报用POST /agent/telemetry，仅返回accepted；证书独立流程用GET /agent/control-snapshot读取配置和任务提示。无404或其他错误降级，不支持旧存储/旧Agent协议。通过实时OpenAPI核对部署能力。
 
-任务提示不是授权；证书领取仍经原服务端校验。负提示最多90秒，本地缺证书必须恢复领取，失败退避保留。用量未知ACK保留原batch_id和内容，不合并已发送批次。capacity的daily_quota_estimate同时考虑写行、读行与请求；建议4仅为默认负载的每日额度估算，不能当已通过真实Free/CPU/长期存储验收。
+任务提示不是授权；证书领取仍经原服务端校验。负提示最多90秒，本地缺证书必须恢复领取，失败退避保留。用量未知ACK保留原batch_id和内容，不合并已发送批次。Supabase 的 capacity 返回 configured_limit，recommended_max_agents 为 null 时没有配置名额上限。仅历史 D1 的 daily_quota_estimate同时考虑写行、读行与请求；建议4仅为默认负载的每日额度估算，不能当已通过真实Free/CPU/长期存储验收。
 
 流量曲线GET /machines/{id}/traffic检查当前成员拥有服务器，时间窗口最多24小时且左闭右开。默认300秒用量相邻采样可形成平均速率，超过390秒标gap，epoch/版本/成员冲突不合并；此阈值不改变90秒在线新鲜度。窗口前390秒只用于基线，不能把跨边界区间称为窗口内精确总量。超过2000候选或8MiB报traffic_range_too_large，缩小窗口，不截断造完整曲线。
 

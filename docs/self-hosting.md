@@ -1,36 +1,38 @@
 # 在 Cloudflare 自托管 PalsProxy
 
-推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。下文的本地安装和一键创建步骤适用于 D1。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
+推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。首次安装先初始化 Supabase，再选择[一键部署](#首次安装)或本地发布。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
 
 ## 本地按版本发布
 
 默认推荐[部署 Skill](../skills/palsproxy-deploy/SKILL.md)。把仓库地址和 Skill 路径交给能运行本地命令的 Agent，或直接在仓库中指定该文件。需要长期使用时可将整个 `skills/palsproxy-deploy` 目录复制到客户端的 Skills 目录。安装 Skill 本身不会部署站点。
 
 1. 用 Git 检出可信版本，安装 Node 24、pnpm 11.25.0 和[构建工具](#linux-agent-安装包)。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
-2. 按[首次安装说明](../skills/palsproxy-deploy/references/install.md)创建 D1，在仓库外保存实例配置和首次密钥。以下 DIR 为该目录的绝对路径。
-3. 新装预检用 `pnpm run deploy --instance "$DIR/instance.json" --install-secrets "$DIR/install.json"`。核对账号、域名、D1 和密钥备份后，追加 `--apply` 才会远程迁移及发布。上传首次密钥可能覆盖同名值，只用于全新实例。
+2. 按[首次安装说明](../skills/palsproxy-deploy/references/install.md)准备 Supabase，在仓库外保存实例配置和首次密钥。以下 DIR 为该目录的绝对路径。
+3. 新装预检用 `pnpm run deploy --instance "$DIR/instance.json" --install-secrets "$DIR/install.json"`。核对账号、域名、Supabase 项目和密钥备份后，追加 `--apply` 才会发布 Worker。上传首次密钥可能覆盖同名值，只用于全新实例。
 4. 升级时在目标版本重新安装依赖、构建，使用 `pnpm run deploy --instance "$DIR/instance.json"` 预检，确认后追加 `--apply`。不传密钥文件。切换发布方式时先停掉旧触发器。
 5. 用 `node skills/palsproxy-deploy/scripts/verify.mjs "$ORIGIN" "$MODE"` 检查站点和登录配置。首次按页面提示完成初始化和所有者绑定，再实际登录。部署者电脑无需常驻。
 
 | INSTANCE_AUTH | 首次密钥文件所需字段 |
 | --- | --- |
-| github（默认） | DATA_ENCRYPTION_KEY、SETUP_SECRET、GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET |
-| password | DATA_ENCRYPTION_KEY、SETUP_SECRET |
+| github（默认） | DATA_ENCRYPTION_KEY、SETUP_SECRET、SUPABASE_SECRET_KEY、GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET |
+| password | DATA_ENCRYPTION_KEY、SETUP_SECRET、SUPABASE_SECRET_KEY |
 | both | 同 github，同时开启密码登录 |
 
 密码登录无需 GitHub OAuth App，需实测当前套餐 CPU 预算。登录方式变化需同步递增 INSTANCE_AUTH_REVISION，先确保所有者不会失去登录方式。Fork 模式同样支持这两个构建变量。以下按钮流程以默认 GitHub 方式为例。
 
 ## 首次安装
 
-1. 先确定地址，如 `https://my-circle.<你的子域>.workers.dev`。也可使用同账号 Cloudflare 托管的空闲自定义域名，部署脚本会绑定它并关闭 workers.dev。不要填写末尾斜杠。
-2. 在 GitHub 创建 OAuth App，Homepage URL 填站点地址，Authorization callback URL 填站点地址后接 `/api/v1/auth/github/callback`。
-3. 分别执行两次 `openssl rand -hex 32`，把两个不同的结果存入密码管理器。第一份作为 DATA_ENCRYPTION_KEY，与数据库一起长期备份。第二份作为 SETUP_SECRET，仅用于初始化及首次绑定。另备 OAuth App 的 GITHUB_CLIENT_ID 和 GITHUB_CLIENT_SECRET。
-4. 从仓库首页点击 [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)，选择自己的 Git 账号和 Cloudflare 账号。填写 Worker 名、为 DB 创建独立 D1、把 APP_ORIGIN 换成实际站点地址，填写以上四个 Worker Secrets。保留其余默认值。核对下表后部署。
-5. 打开站点，用 SETUP_SECRET 初始化，按页面提示用预定的 GitHub 账号和已验证主邮箱完成所有者绑定。确认可重新登录后移除 SETUP_SECRET。密钥不要写入 Git 或构建日志。
+1. 完成 [Supabase 指南第 1–3 步](supabase-self-hosting.md)。如果只用按钮发布，本地可跳过构建 Agent 和 Wrangler 登录，保留安装依赖、生成密钥、数据库迁移和安装 RPC。确认 `rpc_installed` 为 true。Cloudflare 按钮不会为你创建 Supabase 项目或运行 PostgreSQL 迁移。
+2. 确定站点地址，例如 `https://my-circle.<你的账号子域>.workers.dev`。也可以用 Cloudflare 同账号的空闲自定义域名。GitHub OAuth 回调地址为站点地址加 `/api/v1/auth/github/callback`。
+3. 点击 [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)，选择 Git 和 Cloudflare 账号。填写 Worker 名、`APP_ORIGIN`（站点 HTTPS 地址，无尾斜杠）和 `SUPABASE_URL`（项目 HTTPS 地址，无路径）。保留 postgres、supabase_rpc、identity-preview 和 off。不要把数据库连接串填进项目 URL。
+4. 将 worker.json 中的 **SUPABASE_SECRET_KEY、DATA_ENCRYPTION_KEY、SETUP_SECRET、GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET** 分别填入同名 Worker Secrets。不要将秘密填入普通变量、仓库或构建命令。确认下表的构建和部署命令后发布。
+5. 打开站点，用 SETUP_SECRET 初始化，按提示使用预定的 GitHub 账号完成所有者绑定。退出再登录，检查订阅下载。确认可重新登录后再移除 SETUP_SECRET。
+
+如出现 D1 创建提示，请检查是否选中了旧版仓库。旧库不会自动迁移。已运行的 D1 实例需要先[备份和转换数据](records/2026-12-15-supabase-production.md)，不要把空的 Supabase 项目直接绑定到旧站点。
 
 ## Fork 与已有实例
 
-希望跟随上游更新时优先 Fork。新实例先在 Cloudflare 创建 D1 和 Worker 并设置上述四个运行时 Secrets。已有实例使用原资源。进入 Worker → Settings → Builds → GitHub，连接自己的仓库。只启用生产分支，关闭其他分支构建。检查构建令牌具备读取目标 Worker 设置、发布、D1 迁移和所需域名权限。
+希望跟随上游更新时优先 Fork。新实例先完成数据库初始化，在 Cloudflare 创建 Worker 并配置上述五个 Secrets。进入 Worker → Settings → Builds → GitHub，连接自己的仓库并只启用生产分支。构建令牌需要读取目标 Worker 设置、发布和所需的域名权限。
 
 | Workers Builds 设置 | 值 |
 |---|---|
@@ -40,15 +42,13 @@
 | 部署命令 | `pnpm run deploy`，首次核对可追加 `--dry-run` |
 | 生产分支 | 默认 main，另选分支时同步设置构建变量 INSTANCE_BRANCH |
 
-**已有 PalsProxy 实例**直接连接现有 Worker，先不填实例构建变量。根配置没有固定库 ID 时，脚本从 Workers Builds 提供的 Worker 名称或唯一匹配的脚本标签定位站点，并用构建凭据读取当前设置。若环境未提供名称且无法按标签定位，补填 `INSTANCE_NAME`。构建令牌无法列出脚本时也可填名称以改用单站点查询。仍无法读取该站点设置时应检查权限，切勿把运行时 Secrets 复制到构建环境。
-
-- 自动使用名为 DB 的 D1 绑定、APP_ORIGIN、登录方式和版本、个人脚本开关、资源档位及预算等模板声明的普通变量。其他普通变量由 Wrangler keep_vars 保留。Worker Secrets 保持原样。自定义域名按 APP_ORIGIN 生成，额外路由、其他资源绑定和 Cron 不在自动继承范围，发布前核对。
-- `INSTANCE_ORIGIN`、`INSTANCE_SCRIPT_EXECUTION_ENABLED` 和 `INSTANCE_AUTH` 可显式覆盖。变更登录方式须同时提高 `INSTANCE_AUTH_REVISION`。已设置的构建变量会持续覆盖线上值，建议删除不再需要的覆盖项。若填写 `INSTANCE_D1_ID` 必须与 DB 一致，不能用它切库。目标不匹配、读取失败或已有站点缺少 DB 时在迁移前停止。
-- **新建空 Worker** 还没有可继承的值，设置 `INSTANCE_ORIGIN` 和 `INSTANCE_D1_ID`，必要时补 Worker 名。部署按钮已经写入具体库 ID 的副本沿用其仓库配置。本地 --instance 部署仍使用实例文件。
+- **按钮生成的副本**使用仓库中已填写的 Worker 名、站点地址和 Supabase URL。升级前核对副本中的配置，避免用上游占位值覆盖。
+- **从上游 Fork 的仓库**保留模板 URL 占位符时，构建脚本根据 Worker 名或唯一脚本标签继承线上普通变量，保留原有 Secrets。无法定位时设置 `INSTANCE_NAME`。新空 Worker 需设置 `INSTANCE_ORIGIN` 和 `INSTANCE_SUPABASE_URL`。二者与已有实例不符时发布会中止。
+- 使用 `INSTANCE_AUTH` 切换登录方式时同步提高 `INSTANCE_AUTH_REVISION`。构建变量会在后续发布持续生效。不要设置 INSTANCE_D1_ID。
 
 ## 升级与恢复
 
-生产分支每次推送会先打包预检，再按 DB 绑定执行 D1 增量迁移，最后发布。迁移失败会阻止新 Worker 上线，已完成的迁移不会自动撤销。升级前记录 Worker 版本、D1 Time Travel 恢复点并确认有原加密密钥。升级后检查登录、订阅、Cron 和绑定。若新代码异常且数据库仍兼容，可回滚 Worker。涉及数据恢复请先停止写入并按[部署手册](playbooks/deployment.md)核对恢复范围。
+生产分支推送会触发 Worker 发布。请在推送前记录版本、备份 Supabase 和密钥，按[第 3 步](supabase-self-hosting.md#3-创建数据库和-rpc)应用目标版本的迁移并更新 RPC。发布脚本不持有数据库密码。验证登录、原订阅、Cron 和 Agent 心跳。只有旧 Worker 仍兼容当前 SQL 结构时才可单独回滚代码。恢复数据库前停止写入并核对增量。
 
 - 跟随开发版的 Fork 可在核对差异后 Sync fork。同步生产分支会直接触发发布。
 - 只跟稳定版时，在自己的 Fork 创建独立生产分支，例如 production。等上游发布 GitHub Release 后，将该分支快进到选定标签对应的提交再推送。不要将自动同步的 main 设为生产分支。

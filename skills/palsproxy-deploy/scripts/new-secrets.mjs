@@ -16,6 +16,7 @@ writeFileSync(
   path,
   JSON.stringify(
     {
+      SUPABASE_SECRET_KEY: "",
       DATA_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
       SETUP_SECRET: randomBytes(32).toString("hex"),
     },

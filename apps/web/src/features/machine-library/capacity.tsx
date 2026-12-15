@@ -40,6 +40,18 @@ export function AgentCapacityNotice({
       </Alert>
     );
   const c = q.data!;
+  if (c.basis === "configured_limit") {
+    if (c.recommended_max_agents === null) return null;
+    return (
+      <Alert className="mb-4" variant={c.remaining_agents === 0 ? "destructive" : "default"}>
+        <AlertTitle>{t("agentCapacity.configured", {
+          max: n.format(c.recommended_max_agents),
+          remaining: n.format(c.remaining_agents!),
+        })}</AlertTitle>
+        {c.remaining_agents === 0 && <AlertDescription>{t("agentCapacity.full")}</AlertDescription>}
+      </Alert>
+    );
+  }
   return (
     <Alert
       className="mb-4"
