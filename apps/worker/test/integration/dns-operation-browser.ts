@@ -470,21 +470,21 @@ for (const mode of [
         if (mode === "replacement-access") {
           await activateWithKeyboard(page
             .getByRole("button", {
-              name: en ? "Archive node" : "归档节点",
+              name: en ? "Archive endpoint" : "归档入口",
               exact: true,
             }));
           await dialog
             .getByText(
               en
-                ? "This node has an unfinished DNS operation. Cancel an unsubmitted operation or reconcile a submitted result before archiving."
-                : "此节点仍有未完成的 DNS 操作。请先取消尚未提交的操作，或核对已提交结果，再归档。",
+                ? "This endpoint has an unfinished DNS operation. Cancel an unsubmitted operation or reconcile a submitted result before archiving."
+                : "此入口仍有未完成的 DNS 操作。请先取消尚未提交的操作，或核对已提交结果，再归档。",
               { exact: true },
             )
             .waitFor();
           assert(
             await dialog
               .getByRole("button", {
-                name: en ? "Archive node" : "归档节点",
+                name: en ? "Archive endpoint" : "归档入口",
                 exact: true,
               })
               .isDisabled(),
@@ -580,7 +580,7 @@ for (const mode of [
         if (mode === "replacement-access") {
           await activateWithKeyboard(page
             .getByRole("button", {
-              name: en ? "Archive node" : "归档节点",
+              name: en ? "Archive endpoint" : "归档入口",
               exact: true,
             }));
           const checkbox = dialog.getByRole("checkbox", {
@@ -593,7 +593,7 @@ for (const mode of [
           assert(
             await dialog
               .getByRole("button", {
-                name: en ? "Archive node" : "归档节点",
+                name: en ? "Archive endpoint" : "归档入口",
                 exact: true,
               })
               .isDisabled(),
@@ -608,15 +608,15 @@ for (const mode of [
           await checkbox.check();
           await activateWithKeyboard(dialog
             .getByRole("button", {
-              name: en ? "Archive node" : "归档节点",
+              name: en ? "Archive endpoint" : "归档入口",
               exact: true,
             }));
           await dialog.waitFor({ state: "hidden" });
           await page
             .getByText(
               en
-                ? "Archived node. Settings and usage are historical records; this page does not indicate that the remote process has stopped."
-                : "节点已归档。这里保留历史配置和用量，不代表远端进程已确认停止。",
+                ? "Archived endpoints retain settings and usage history. The remote listener stops after the Agent syncs."
+                : "归档后保留历史配置和用量。远端停止时间取决于 Agent 同步进度。",
               { exact: true },
             )
             .waitFor();

@@ -21,7 +21,7 @@ export function MachineResources({
   const gib = (value: string) =>
     number.format(Number(value) / 1024 ** 3) + " GiB";
   return (
-    <section className="rounded-lg border p-4 space-y-3 mb-4">
+    <section className="border-t pt-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <h3>{t("resources.title")}</h3>

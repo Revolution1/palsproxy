@@ -238,15 +238,15 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     affectedMembers_one: "{{count}} member may be affected.",
     affectedMembers_other: "{{count}} members may be affected.",
     changed:
-      "The node or server changed. Close and refresh before checking again.",
+      "The endpoint or server changed. Close and refresh before checking again.",
     pending:
-      "This node has an unfinished DNS operation. Cancel an unsubmitted operation or reconcile a submitted result before archiving.",
+      "This endpoint has an unfinished DNS operation. Cancel an unsubmitted operation or reconcile a submitted result before archiving.",
     resolve: "Open connection and certificate settings",
     retained:
       "Archiving detaches the active binding and keeps evidence of {{count}} DNS records. Provider records will not be deleted.",
     acknowledge: "I understand that archiving does not delete DNS records",
     unavailable:
-      "The node cannot be archived in its current state. Refresh its details.",
+      "The endpoint cannot be archived in its current state. Refresh its details.",
   },
   dnsRecovery: {
     previewUnavailable:
@@ -1418,10 +1418,11 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     sending: "Sending…",
   },
   certificates: {
+    summary: "Certificates are reported by the Agent. Verify public TLS separately.",
     retained:
       "The latest certificate reload failed validation. This report uses the previously loaded certificate, revalidated before use. Check the local certificate, key files and renewal task. The new certificate has not been deployed.",
     title: "Domain and loaded certificate",
-    hint: "Agent-reported loaded certificate, not public TLS verification. Report freshness and certificate dates are separate. Certificate requests use the site’s configured CA environment; automatic renewal can be enabled after the first completed deployment.",
+    hint: "The Agent reports locally loaded certificates. Check report freshness and certificate dates separately, then verify public TLS in a client.",
     current: "Current report",
     stale: "Report expired",
     unavailable: "Report unavailable",
@@ -1438,7 +1439,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     fingerprint: "SHA-256 fingerprint",
     localHint:
       "Local CA trust does not imply ordinary clients trust this certificate. This does not replace client or public TLS verification.",
-    missing: "No certificate report matches the current node revision.",
+    missing: "No certificate report matches the current endpoint revision.",
   },
   presenceHistory: {
     title: "Presence history",
@@ -1454,7 +1455,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     download: "Download",
     title: "Traffic history",
     hint: "Client-direction average rates over sampled intervals, not instantaneous rates. Gaps and restarts break lines. Chart values are approximate; the table preserves exact interval bytes.",
-    node: "Monitored node",
+    node: "Monitored endpoint",
     range: "Time range",
     hours: "Last {{count}} hours",
     hours_one: "Last {{count}} hour",
@@ -1466,22 +1467,24 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
   machinePresence: {
     title: "Presence observations",
-    hint: "Core-observed active IPs per node, not device counts; loopback is excluded. Zero means no active IP was observed, not proof that a member is offline. Refreshes every 30 seconds; expired counts are hidden.",
+    hint: "Core-observed active IPs per endpoint, not device counts; loopback is excluded. Zero means no active IP was observed, not proof that a member is offline. Refreshes every 30 seconds; expired counts are hidden.",
     current: "Current observation",
     stale: "Observation expired; refresh to update",
     unavailable: "Presence data unavailable",
     empty: "No member observations on this page.",
-    node: "Node",
+    node: "Endpoint",
     member: "Member",
     ips: "Observed active IPs",
     sampled: "Sampled at",
   },
   machineUsage: {
+    allEndpoints: "All endpoints",
+    sourceNode: "Node",
     title: "Reported cumulative traffic",
-    hint: "Recorded traffic by node and member, including past runs and archived nodes. These are not monthly totals or online counts; unreported traffic is excluded. The latest sample does not indicate current presence.",
+    hint: "Recorded traffic by endpoint and member, including past runs and archived endpoints. These are not monthly totals or online counts; unreported traffic is excluded. The latest sample does not indicate current presence.",
     empty:
       "No reported traffic yet. Waiting for the Agent to report actual usage.",
-    node: "Node",
+    node: "Endpoint",
     member: "Member",
     upload: "Upload total",
     download: "Download total",
@@ -1494,23 +1497,23 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     protocol: "Protocol",
     cipher: "Encryption method",
     shadowsocksHint: "Shadowsocks does not require a TLS certificate. Each member receives independent credentials.",
-    title: "Managed nodes",
-    hint: "These are desired settings. Compare the Agent applied revision to check synchronization; applied configuration does not prove proxy health.",
-    add: "Add node",
-    edit: "Edit node",
-    archive: "Archive node",
+    title: "Proxy endpoints",
+    hint: "Use different protocols or ports on this server. Each endpoint is a subscription node and inherits access from the server’s source.",
+    add: "Add proxy endpoint",
+    edit: "Edit endpoint",
+    archive: "Archive endpoint",
     archiveTitle: "Archive “{{name}}”?",
     archiveHint:
-      "Remove this node from desired configuration and retain usage history. The remote listener stops after Agent synchronization; restoration is not available.",
-    empty: "No nodes yet. Pair the server before adding its first node.",
-    pairFirst: "Pair the Agent before adding nodes.",
+      "Remove this endpoint from desired configuration and retain usage history. The remote listener stops after Agent synchronization; restoration is not available.",
+    empty: "No proxy endpoints on this server yet.",
+    pairFirst: "Pair the Agent in Overview first.",
     versions: "Desired revision {{desired}} · Agent applied {{applied}}",
     membersCount: "Authorized members: {{count}}",
     inactive:
       "Disabled members will be removed according to current source sharing on the next Agent sync.",
     editorHint:
-      "Saving sends the configuration to the Agent. Updates restart the node group and interrupt active connections.",
-    name: "Node name",
+      "The Agent applies saved settings on this server. Restarting proxy services interrupts active connections.",
+    name: "Endpoint name",
     listen: "Listen IP",
     port: "Listen port",
     server: "Client connection domain / IP",
@@ -1521,36 +1524,40 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Configure this alias and its certificate files on the Agent first. This form does not upload private keys or create DNS records.",
     members: "Authorized members",
     memberHint:
-      "Select members allowed to use this node. Selection persists across pages. Removed members get new passwords when re-added. No selection means no member access.",
+      "Select members allowed to use this endpoint. Selection persists across pages. Removed members get new passwords when re-added. No selection means no member access.",
     removeInactive: "Remove suspended members",
     invalid: "Check the name, IP, ports, domain and certificate alias.",
     sharingManaged:
-      "Source sharing determines access. New nodes join the server source, which is private when first created. Manage sharing in the source library.",
+      "New endpoints join this server’s source and inherit its sharing settings. New sources are private by default. Manage access in the source library.",
   },
   nodeState: {
-    pause: "Pause node",
-    resume: "Resume node",
+    pause: "Pause endpoint",
+    resume: "Resume endpoint",
     pauseTitle: "Pause “{{name}}”?",
     resumeTitle: "Resume “{{name}}”?",
     pauseHint:
       "Stop future subscription distribution and request removal from the Agent runtime. Configuration and the reserved port are retained. Existing connections may continue until the Agent applies the new configuration; offline servers cannot confirm a stop.",
     resumeHint:
-      "Make this node available for distribution again and request its current configuration on the Agent. Saving does not confirm it is running. Current sharing permissions still apply.",
+      "Make this endpoint available for distribution again and request its current configuration on the Agent. Saving does not confirm it is running. Current sharing permissions still apply.",
     pausedIntent: "Paused in panel",
     waitingStop: "Pause requested; Agent stop unconfirmed",
     stopped: "Pause acknowledged by Agent",
   },
   nodeDetail: {
+    actions: { view: "View", edit: "Edit", archive: "Archive" },
+    statusTitle: "Endpoint status",
+    back: "Back to endpoints",
+    parent: "Server · {{name}}",
     ownerAction: "The server owner handles this.",
-    archivedEmpty: "No archived nodes.",
+    archivedEmpty: "No archived endpoints.",
     archivedHint:
-      "Archived node. Settings and usage are historical records; this page does not indicate that the remote process has stopped.",
-    list: { active: "Current nodes", archived: "Archived nodes" },
+      "Archived endpoints retain settings and usage history. The remote listener stops after the Agent syncs.",
+    list: { active: "Current endpoints", archived: "Archived endpoints" },
 
-    open: "View node",
-    title: "Node details",
+    open: "View endpoint",
+    title: "Proxy endpoint details",
     missing:
-      "This node is unavailable or archived. Return to the server to view its current nodes.",
+      "This endpoint is unavailable or archived. Return to the server to view its current endpoints.",
     tabs: {
       overview: "Overview",
       usage: "Usage",
@@ -1558,9 +1565,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       events: "Events",
     },
     appliedHint:
-      "Configuration acknowledgment is reported for the whole server. It does not verify this node’s listener, TLS handshake or outbound connection.",
+      "Revisions track server-wide sync. Check the listener, TLS handshake and outbound connectivity separately.",
     eventsHint:
-      "Panel actions for this node. Agent runtime logs are not collected here yet.",
+      "Panel actions for this endpoint. Agent runtime logs are not collected here yet.",
   },
   adminSourceAttention: {"title":"Sources needing attention","viewAll":"View all {{count}} sources","hint":"Current resource state, ordered by issue priority. Up to five sources are shown.","inspect":"View resource","empty":"No sources need attention.","filter":"Issue filter","allStates":"All resource states","anyIssue":"Needs attention","showAllResources":"Show all resources","reasons":{"quarantined":"Quarantined","review":"Awaiting owner review","refresh_blocked":"Periodic refresh blocked","sync_failed":"Latest sync failed","awaiting_first_sync":"Awaiting first sync"}},
   adminMachineAttention: {"title":"Servers needing attention","hint":"Current control and runtime reports, showing up to five servers with failures first. Server owners manage repairs. Independently verified connectivity and certificate issues are available on each owned server.","inspect":"View server","owner":"View owner","empty":"No server setup or runtime issues recorded."},
@@ -1568,10 +1575,10 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   machineAttention: {
     refreshItems: "Refresh issues",
     summary: {"unknown_settings":"TLS settings awaiting verification · {{count}}","unknown":"Certificate observations unavailable · {{count}}","expired":"Expired certificates · {{count}}","expiring":"Certificates expiring within 7 days · {{count}}","retained":"Previous certificates retained after reload failure · {{count}}","not_yet_valid":"Certificates not yet valid · {{count}}"},
-    checks: "Node & certificate checks",
+    checks: "Endpoint & certificate checks",
     inspect: "Inspect issues for {{name}}",
     clearControl: "No control or configuration issue observed",
-    onDemand: "Node and certificate details load when opened. Open a listed issue to handle it.",
+    onDemand: "Endpoint and certificate details load when opened. Open a listed issue to handle it.",
     title: "Needs attention",
     hint: "Based on configuration, control reports and loaded certificates. This does not verify DNS, protocol handshakes or outbound connectivity.",
     empty:
@@ -1599,7 +1606,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
   usageSummary: {
     title: "Received usage",
-    hint: "Deduplicated upload + download, grouped by when the panel received it (UTC). Includes delayed reports and archived nodes; not exact traffic time, billing or your recorded allowance.",
+    hint: "Deduplicated upload + download, grouped by when the panel received it (UTC). Includes delayed reports and archived endpoints; not exact traffic time, billing or your recorded allowance.",
     day: "Received today · UTC",
     month: "Received this month · UTC",
     empty: "No usage reports received in this period.",
@@ -1608,9 +1615,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
   machineInventory: {
     countHint:
-      "Current includes paused nodes and excludes archived nodes. These counts do not indicate connectivity or healthy nodes.",
-    idle: "No active nodes; stop acknowledged",
-    nodes: "Nodes",
+      "Current includes paused endpoints and excludes archived endpoints. These counts do not indicate connectivity or healthy endpoints.",
+    idle: "No active endpoints. Stop acknowledged",
+    nodes: "Endpoints",
     runtime: "Configuration report",
     counts: "{{current}} current · {{paused}} paused · {{archived}} archived",
     unknown: "Count unavailable",
@@ -1631,7 +1638,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     hint: "All servers you can manage, independent of list filters. Control connection is not proxy health. Known online members are deduplicated across fresh observations and exclude loopback traffic; missing observations are unknown.",
     servers: "Servers",
     connected: "Control connected: {{count}}",
-    nodes: "Configured nodes",
+    nodes: "Configured endpoints",
     paused: "Paused: {{count}}",
     online: "Known online members",
     coverage: "Fresh observations: {{current}} / {{total}} servers",
@@ -1652,7 +1659,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       unknown: "Not enough current evidence to confirm operation.",
       maintenance:
         "Pause requested. Check configuration acknowledgement before assuming the listener has stopped.",
-      archived: "Archived node; no current health claim.",
+      archived: "Archived endpoint; no current health claim.",
       expired: "Evidence expired. Refresh before using these observations.",
     },
     layers: {
@@ -1679,16 +1686,16 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       control: "A received Agent heartbeat proves control communication only.",
       configuration:
         "Compares the applied server configuration version with the desired version.",
-      core: "Agent-reported process state for the server. This is not an independent test of this node listener.",
+      core: "Agent-reported process state for the server. This is not an independent test of this endpoint listener.",
       certificate:
-        "Agent-reported leaf certificate for this node version. It does not prove that the public endpoint serves the same certificate.",
+        "Agent-reported leaf certificate for this endpoint version. It does not prove that the public endpoint serves the same certificate.",
       listener:
         "No independent public TCP/UDP listener observation is available.",
       handshake:
         "No independent authenticated protocol handshake observation is available.",
       egress:
         "No restricted probe through this proxy to a fixed test target is available.",
-      dns: "Stored DNS resolution for this node version. Resolved addresses do not prove they match the intended server or that it is reachable.",
+      dns: "Stored DNS resolution for this endpoint version. Resolved addresses do not prove they match the intended server or that it is reachable.",
     },
   },
   machineListMonitor: {
@@ -1702,32 +1709,38 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     open: "Monitor {{name}}",
   },
   machineDetail: {
+    scope: {
+      nodes: "Configure protocols and listening ports on this server and inspect certificates loaded by the Agent.",
+      usage: "Member traffic and presence across this server’s endpoints.",
+      events: "Server activity. Open an endpoint for its individual history.",
+      settings: "Manage the server name, cost records and Agent connection.",
+    },
     monitoring: "Monitoring",
     metrics: {
       traffic: "Traffic",
       presence: "Online members",
       resources: "System resources",
     },
-    nodeSummary: "Node overview",
-    manageNodes: "Manage nodes",
-    configured: "Configured nodes: {{count}} (not a connectivity check)",
+    nodeSummary: "Endpoint overview",
+    manageNodes: "Manage endpoints",
+    configured: "Endpoints on this page · {{count}}",
 
     tabs: {
       overview: "Overview",
-      nodes: "Nodes",
+      nodes: "Proxy endpoints",
       usage: "Usage",
-      events: "Events",
+      events: "Activity",
       settings: "Server settings",
     },
     eventsHint:
-      "Control-panel actions for this server. Agent runtime logs and node-specific events are not included yet.",
+      "Control-panel actions for this server. Agent runtime logs and endpoint activity are not included yet.",
   },
   machineSetup: {
     pendingHint: "Prepare the Agent on a server you manage, then generate a pairing token.",
     uncertain:
       "Creation is unconfirmed and the name is preserved. Retry verifies the same request without creating a duplicate server.",
     title: "Connect and run the server",
-    hint: "Pairing establishes identity; a heartbeat only confirms the control connection. The core must apply the current configuration, then a real proxy connection must be verified.",
+    hint: "The Agent syncs settings and reports heartbeats. Test the proxy in your client to confirm connectivity.",
     guide: "View setup steps",
     install: "Prepare the Agent",
     installHint:
@@ -1739,8 +1752,8 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     configHint:
       "Save this content as /var/lib/palsproxy/managed.json. The machine ID is filled in; directories must match enrollment.",
     certHint:
-      "Nodes using local TLS certificates need a certificate mapping. For certificate_ref main, place a valid fullchain.pem and privkey.pem in the certificates directory with private key permissions 0600. Other aliases need matching local mappings. Check the node form and compatibility matrix for supported protocols and transports. An empty node configuration can start; add nodes and then verify actual connections.",
-    nodes: "Configure nodes and connections",
+      "Endpoints using local TLS certificates need a certificate mapping. For certificate_ref main, place a valid fullchain.pem and privkey.pem in the certificates directory with private key permissions 0600. Other aliases need matching local mappings. Check the endpoint form and compatibility matrix for supported protocols and transports. An empty endpoint configuration can start; add endpoints and then verify actual connections.",
+    nodes: "Configure endpoints and connections",
     start: "Start and wait for actual reports",
     startHint:
       "Keep the same panel environment variable and first check startup in the foreground. The control command only sends diagnostic heartbeats; managed runs the core. Refresh to verify a fresh heartbeat and applied revision. Process supervision and public proxy connectivity require separate verification.",
@@ -1793,15 +1806,15 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     revokeTitle: "Revoke credentials for “{{name}}”?",
     revokeHint:
       "The Agent will no longer be able to report, and existing pairing tokens will become invalid. This does not confirm the remote proxy has stopped.",
-    revokeRecovery: "You can pair again in Server settings. Nodes and usage history are kept.",
+    revokeRecovery: "You can pair again in Server settings. Endpoints and usage history are kept.",
     reset: "Pair again",
     resetTitle: "Pair “{{name}}” again?",
-    resetHint: "Old credentials and pairing tokens expire immediately. Server ID, nodes and usage are kept. Uninstall the old Agent before reinstalling on the same host.",
+    resetHint: "Old credentials and pairing tokens expire immediately. Server ID, endpoints and usage are kept. Uninstall the old Agent before reinstalling on the same host.",
     resetConfirm: "Confirm pairing reset",
     deleteServer: "Delete server",
     deleteTitle: "Delete “{{name}}”?",
     deleteHint: "The server and its managed source will be removed. Credentials expire immediately. Usage and audit history are kept. The panel will leave the Agent and external DNS records in place.",
-    deleteImpact: "Nodes to archive: {{nodes}}. Potentially affected subscriptions: {{subs}}. Nodes with DNS records: {{dns}}.",
+    deleteImpact: "Endpoints to archive: {{nodes}}. Potentially affected subscriptions: {{subs}}. Endpoints with DNS records: {{dns}}.",
     deleteAck: "I understand this is permanent and subscriptions will lose access to this source.",
     previewChanged: "Server details have changed. Refresh the page and review the impact again.",
     dnsPending: "Resolve pending DNS operations, then reopen this dialog.",
@@ -1813,7 +1826,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     detail: "Server details",
     save: "Save name",
     title: "My servers",
-    hint: "These are servers you manage. Control connection status does not prove proxy availability or measure online users. Refresh to retrieve the latest report.",
+    hint: "Pair the Agent to run multiple proxy endpoints on one server. Manage node sharing in the source library.",
     refresh: "Refresh",
     create: "Add server",
     name: "Server name",
@@ -1829,7 +1842,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     empty: "No servers yet",
     emptyHint: "Add a server and pair its Agent when you want to contribute your own lines. You can already use imported or shared lines.",
     createHint:
-      "Choose a recognizable name. Adding a record does not install an Agent or start a proxy.",
+      "Name your existing server, then install and pair the Agent to add proxy endpoints.",
   },
   usage: {
     actions: "Actions",

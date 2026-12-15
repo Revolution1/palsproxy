@@ -19,7 +19,7 @@ test('Managed protocol creation and connection pages use protocol-specific setti
   const en=lang==='en',machine=await sharedManagedSource(f),context=await spaContext(browser,f,origin,lang),page=await context.newPage();
   try {
    await page.goto(origin+`/#/machines/${machine}?tab=nodes`);
-   await page.getByRole('button',{name:en?'Add node':'添加节点',exact:true}).click();
+   await page.getByRole('button',{name:en?'Add proxy endpoint':'新增代理入口',exact:true}).click();
    const dialog=page.getByRole('dialog');
    await dialog.locator('#node-name').fill(title);
    await dialog.locator('#node-protocol').click();
@@ -89,13 +89,13 @@ test('Managed protocol creation and connection pages use protocol-specific setti
    if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,`${cipher.startsWith("2022-")?cipher:protocol}${reality?"-reality":""}${h2?"-h2":xhttp?"-xhttp":upgrade?"-httpupgrade":grpc?"-grpc":ws?"-ws":""}-connection-${lang}.png`),fullPage:true,animations:'disabled'});
    await page.reload();await page.getByRole('heading',{name:title,exact:true,level:1}).waitFor();
    if(xhttp&&advanced){
-    await page.getByRole('button',{name:en?'Edit node':'编辑节点',exact:true}).click();const editor=page.getByRole('dialog');await storedXHTTPExtra(editor,en);
+    await page.getByRole('button',{name:en?'Edit endpoint':'编辑入口',exact:true}).click();const editor=page.getByRole('dialog');await storedXHTTPExtra(editor,en);
     await editor.getByRole('button',{name:en?'Clear advanced parameters':'清除高级参数',exact:true}).click();await editor.getByRole('status').filter({hasText:en?'will be removed':'将清除高级参数'}).waitFor();
     await editor.getByRole('button',{name:en?'Keep saved parameters':'保留已保存参数',exact:true}).click();await storedXHTTPExtra(editor,en);
     await editor.getByRole('button',{name:en?'Cancel':'取消',exact:true}).click();await editor.waitFor({state:'hidden'});assert.equal((await(await f.request('/machines/'+machine+'/nodes/'+node.node_id,'alice')).json()).node.xhttp_extra_configured,true);
    }
    if(encrypted){
-    await page.getByRole('button',{name:en?'Edit node':'编辑节点',exact:true}).click();
+    await page.getByRole('button',{name:en?'Edit endpoint':'编辑入口',exact:true}).click();
     const editor=page.getByRole('dialog'),toggle=editor.getByRole('checkbox',{name:en?'Enable VLESS additional encryption':'启用 VLESS 额外加密',exact:true});
     assert.equal(await toggle.isChecked(),true);assert.equal(await editor.getByLabel(en?'Client padding (optional)':'客户端填充（可选）',{exact:true}).inputValue(),'100-35-80');
     await toggle.uncheck();assert.equal(await editor.getByRole('combobox',{name:en?'Encryption mode':'加密模式',exact:true}).count(),0);
@@ -103,12 +103,12 @@ test('Managed protocol creation and connection pages use protocol-specific setti
     assert.deepEqual((await(await f.request('/machines/'+machine+'/nodes/'+node.node_id,'alice')).json()).node.settings.encryption,node.settings.encryption);
    }
    if(grpc&&process.env.PALSPROXY_BROWSER_GRPC_SERVICE){
-    await page.getByRole('button',{name:en?'Edit node':'编辑节点',exact:true}).click();const editor=page.getByRole('dialog'),field=editor.getByLabel(en?'gRPC service name':'gRPC 服务名',{exact:true});assert.equal(await field.inputValue(),grpcService);
+    await page.getByRole('button',{name:en?'Edit endpoint':'编辑入口',exact:true}).click();const editor=page.getByRole('dialog'),field=editor.getByLabel(en?'gRPC service name':'gRPC 服务名',{exact:true});assert.equal(await field.inputValue(),grpcService);
     const transport=editor.getByRole('combobox',{name:en?'Transport':'传输方式',exact:true});await transport.click();await page.getByRole('option',{name:'WebSocket',exact:true}).click();await field.waitFor({state:'hidden'});await transport.click();await page.getByRole('option',{name:'gRPC',exact:true}).click();assert.equal(await field.inputValue(),'GunService');
     await editor.getByRole('button',{name:en?'Cancel':'取消',exact:true}).click();await editor.waitFor({state:'hidden'});assert.equal((await(await f.request('/machines/'+machine+'/nodes/'+node.node_id,'alice')).json()).node.settings.grpc_service_name,grpcService);
    }
    if(cipher.startsWith('2022-')){
-    await page.getByRole('button',{name:en?'Edit node':'编辑节点',exact:true}).click();
+    await page.getByRole('button',{name:en?'Edit endpoint':'编辑入口',exact:true}).click();
     const editor=page.getByRole('dialog');await editor.locator('#node-cipher').click();await page.getByRole('option',{name:'aes-256-gcm',exact:true}).click();
     await editor.getByRole('status').filter({hasText:en?'rotates every member':'所有成员'}).waitFor();
     const unchanged=await(await f.request('/machines/'+machine+'/nodes/'+node.node_id,'alice')).json();assert.equal(unchanged.node.settings.cipher,cipher);

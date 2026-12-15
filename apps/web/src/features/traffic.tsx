@@ -78,11 +78,11 @@ export function TrafficPanel({ target }: { target: string }) {
   const item = query.data?.items[0];
   return (
     <QueryView query={query}>
-      {!query.isError && item && <Breakdown key={item.id} item={item} />}
+      {!query.isError && item && <Breakdown key={item.id} item={item} server={target.startsWith("machine_id=")} />}
     </QueryView>
   );
 }
-function Breakdown({ item }: { item: Traffic }) {
+function Breakdown({ item, server }: { item: Traffic; server: boolean }) {
   const { t, i18n } = useTranslation();
   const [node, setNode] = useState("all"),
     [member, setMember] = useState("all"),
@@ -124,11 +124,11 @@ function Breakdown({ item }: { item: Traffic }) {
           ))}
         </SelectField>
         <SelectField
-          aria-label={t("machineUsage.node")}
+          aria-label={t(server ? "machineUsage.node" : "machineUsage.sourceNode")}
           value={node}
           onChange={(e) => setNode(e.target.value)}
         >
-          <option value="all">{t("traffic.nodes")}</option>
+          <option value="all">{t(server ? "machineUsage.allEndpoints" : "traffic.nodes")}</option>
           {[...new Map(item.rows.map((r) => [r.node, r.name]))].map(
             ([id, name]) => (
               <option key={id} value={id}>

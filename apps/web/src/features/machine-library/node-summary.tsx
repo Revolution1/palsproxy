@@ -5,10 +5,7 @@ import { useTranslation } from "react-i18next";
 import { nodesResponseSchema, type Machine } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { SetupStateBadge } from "./setup-state-badge";
-import { machineSetupState } from "./setup-model";
 export function MachineNodeSummary({
   statusText,
   machine,
@@ -40,22 +37,21 @@ export function MachineNodeSummary({
       <QueryView query={query}>
         {query.data && !query.isError && (
           <>
-            <p className="text-sm text-muted-foreground">
-              {t("machineDetail.configured", {
-                count: query.data.items.length,
-              })}
-            </p>
-            {statusText ? <Badge variant="outline">{statusText}</Badge> : <SetupStateBadge state={machineSetupState({
-              ...machine, desired_revision: query.data.desired_revision,
-            }, now)} />}
-            <p className="text-sm text-muted-foreground">
-              {t("nodes.versions", {
-                desired: number.format(query.data.desired_revision),
-                applied: machine.heartbeat
-                  ? number.format(machine.heartbeat.applied_revision)
-                  : t("machines.never"),
-              })}
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground">
+                {t("machineDetail.configured", {
+                  count: query.data.items.length,
+                })}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {t("nodes.versions", {
+                  desired: number.format(query.data.desired_revision),
+                  applied: machine.heartbeat
+                    ? number.format(machine.heartbeat.applied_revision)
+                    : t("machines.never"),
+                })}
+              </p>
+            </div>
             {query.data.items.length === 0 ? (
               <p>{t("nodes.empty")}</p>
             ) : (
@@ -63,11 +59,11 @@ export function MachineNodeSummary({
                 {query.data.items.map((node) => (
                   <li
                     key={node.node_id}
-                    className="flex flex-wrap justify-between gap-2 rounded-md border p-3"
+                    className="flex flex-wrap justify-between gap-2 border-t pt-3"
                   >
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <Link
-                        className="font-medium break-words underline-offset-4 hover:underline"
+                        className="font-medium [overflow-wrap:anywhere] underline-offset-4 hover:underline"
                         to={`/machines/${machine.id}/nodes/${node.node_id}`}
                       >
                         {node.name}

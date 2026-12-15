@@ -72,7 +72,7 @@ export function MachineCertificates({
           {t("machines.refresh")}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{t("certificates.hint")}</p>
+      <p className="text-sm text-muted-foreground">{t("certificates.summary")}</p>
       {node && <CertificateApplication machineId={machineId} node={node} />}
       {nodeId && (
         <CertificateDeployment machineId={machineId} nodeId={nodeId} />
@@ -103,10 +103,10 @@ export function MachineCertificates({
             return (
               <article
                 key={item.node_id}
-                className="min-w-0 space-y-3 rounded-lg border p-3"
+                className="min-w-0 space-y-3 border-t pt-4"
               >
-                <h4 className="font-medium break-words">{item.node_name}</h4>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="font-medium [overflow-wrap:anywhere]">{item.node_name}</h4>
                   <Badge variant="outline">{t("certificates." + state)}</Badge>
                   <Badge
                     variant={validity === "expired" ? "destructive" : "outline"}
@@ -123,7 +123,7 @@ export function MachineCertificates({
                 )}
                 {cert ? (
                   <>
-                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-sm">
+                    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm [&_dt]:text-muted-foreground">
                       <dt>{t("certificates.name")}</dt>
                       <dd className="break-all">{cert.server_name}</dd>
                       <dt>{t("certificates.from")}</dt>

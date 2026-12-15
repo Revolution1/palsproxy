@@ -59,7 +59,7 @@ test("ECH server and source controls preserve drafts and save in Chinese and Eng
       const open = async () => {
         await activateWithKeyboard(
           page.getByRole("button", {
-            name: en ? "Edit node" : "编辑节点",
+            name: en ? "Edit endpoint" : "编辑入口",
             exact: true,
           }),
         );

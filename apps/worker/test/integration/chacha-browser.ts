@@ -119,7 +119,7 @@ test("member port capacity is visible, cancellable and expanded with one save in
     const open = async () => {
       await activateWithKeyboard(
         page.getByRole("button", {
-          name: en ? "Edit node" : "编辑节点",
+          name: en ? "Edit endpoint" : "编辑入口",
           exact: true,
         }),
       );

@@ -40,7 +40,7 @@ export function MachineFleetSummary() {
       <QueryView query={query}>
         {data && !query.isError && (
           <>
-            <dl className="grid grid-cols-2 gap-5 lg:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4 [&>div]:rounded-lg [&>div]:bg-muted/50 [&>div]:p-3">
               <div>
                 <dt className="text-sm text-muted-foreground">
                   {t("fleet.servers")}

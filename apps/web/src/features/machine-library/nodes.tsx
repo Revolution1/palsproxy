@@ -1,3 +1,4 @@
+import { Plus, RefreshCw, Network, UsersRound } from "lucide-react";
 import { nodeProtocolLabel, nodeEndpoint } from "./node-protocol";
 import { Link, useSearchParams } from "react-router-dom";
 import { useState } from "react";
@@ -45,27 +46,17 @@ export function MachineNodes({ machine }: { machine: Machine }) {
   } | null>(null);
   const number = new Intl.NumberFormat(i18n.language);
   return (
-    <section className="space-y-4 mt-6 border-t pt-4">
-      <div className="flex gap-2">
-        {(["active", "archived"] as const).map((value) => (
-          <Button
-            key={value}
-            variant={status === value ? "secondary" : "ghost"}
-            aria-pressed={status === value}
-            onClick={() => change("node_status", value)}
-          >
-            {t("nodeDetail.list." + value)}
-          </Button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <section className="min-w-0 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="flex items-center gap-2">
-          {t(status === "archived" ? "nodeDetail.list.archived" : "nodes.title")}
-          <HelpTip label={t(status === "archived" ? "nodeDetail.list.archived" : "nodes.title")}>{t(status === "archived" ? "nodeDetail.archivedHint" : "nodes.hint")}</HelpTip>
+          <Network className="size-4 text-muted-foreground" aria-hidden />
+          {t("nodes.title")}
+          <HelpTip label={t("nodes.title")}>
+            {t("nodeDetail.appliedHint")}
+          </HelpTip>
         </h3>
         {status === "active" && (
           <Button
-            variant="outline"
             disabled={
               !query.data ||
               query.isError ||
@@ -74,6 +65,7 @@ export function MachineNodes({ machine }: { machine: Machine }) {
             }
             onClick={() => setEditor({ snapshot: query.data! })}
           >
+            <Plus aria-hidden />
             {t("nodes.add")}
           </Button>
         )}
@@ -84,26 +76,45 @@ export function MachineNodes({ machine }: { machine: Machine }) {
       {machine.enrollment_state === "pending" && (
         <p className="text-sm">{t("nodes.pairFirst")}</p>
       )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+          {(["active", "archived"] as const).map((value) => (
+            <Button
+              key={value}
+              size="sm"
+              variant={status === value ? "outline" : "ghost"}
+              aria-pressed={status === value}
+              onClick={() => change("node_status", value)}
+            >
+              {t("nodeDetail.list." + value)}
+            </Button>
+          ))}
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {status === "active" && query.data && !query.isError && (
+            <p className="text-sm text-muted-foreground">
+              {t("nodes.versions", {
+                desired: number.format(query.data.desired_revision),
+                applied: machine.heartbeat
+                  ? number.format(machine.heartbeat.applied_revision)
+                  : t("machines.never"),
+              })}
+            </p>
+          )}
+          <Button
+            size="icon"
+            variant="ghost"
+            aria-label={t("machines.refresh")}
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            <RefreshCw aria-hidden />
+          </Button>
+        </div>
+      </div>
       <QueryView query={query}>
         {query.data && !query.isError && (
           <>
-            {status === "active" && (
-              <p className="text-sm text-muted-foreground">
-                {t("nodes.versions", {
-                  desired: number.format(query.data.desired_revision),
-                  applied: machine.heartbeat
-                    ? number.format(machine.heartbeat.applied_revision)
-                    : t("machines.never"),
-                })}
-              </p>
-            )}
-            <Button
-              variant="ghost"
-              disabled={query.isFetching}
-              onClick={() => void query.refetch()}
-            >
-              {t("machines.refresh")}
-            </Button>
             {query.data.items.length === 0 && (
               <p className="text-sm">
                 {t(
@@ -116,45 +127,56 @@ export function MachineNodes({ machine }: { machine: Machine }) {
             {query.data.items.map((node) => (
               <article
                 key={node.node_id}
-                className="rounded-lg border p-4 space-y-3"
+                className="flex flex-wrap items-center justify-between gap-3 border-t pt-4"
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="font-medium">{node.name}</h4>
-                  <Badge variant="outline">{nodeProtocolLabel(node.settings)}</Badge>
-                  {node.archived_at && (
-                    <Badge variant="outline">{t("sources.archived")}</Badge>
-                  )}
-                  {node.paused && !node.archived_at && (
-                    <Badge variant="secondary">
-                      {t("nodeState.pausedIntent")}
+                <div className="min-w-0 flex-1 basis-72 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h4 className="font-medium [overflow-wrap:anywhere]">
+                      {node.name}
+                    </h4>
+                    <Badge variant="outline">
+                      {nodeProtocolLabel(node.settings)}
                     </Badge>
+                    {node.archived_at && (
+                      <Badge variant="outline">{t("sources.archived")}</Badge>
+                    )}
+                    {node.paused && !node.archived_at && (
+                      <Badge variant="secondary">
+                        {t("nodeState.pausedIntent")}
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="break-all font-mono text-xs text-muted-foreground">
+                    {nodeEndpoint(node.settings)}
+                  </p>
+                  {!node.archived_at && (
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <UsersRound className="size-3.5" aria-hidden />
+                      {t("nodes.membersCount", {
+                        count: number.format(node.member_ids.length),
+                      })}
+                    </p>
+                  )}
+                  {!node.archived_at && node.inactive_member_ids.length > 0 && (
+                    <p role="status" className="text-sm">
+                      {t("nodes.inactive")}
+                    </p>
                   )}
                 </div>
-                <p className="break-all text-sm">
-                  {nodeEndpoint(node.settings)}
-                </p>
-                {!node.archived_at && (
-                  <p className="text-sm text-muted-foreground">
-                    {t("nodes.membersCount", {
-                      count: number.format(node.member_ids.length),
-                    })}
-                  </p>
-                )}
-                {!node.archived_at && node.inactive_member_ids.length > 0 && (
-                  <p role="status" className="text-sm">
-                    {t("nodes.inactive")}
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-2">
-                  <Button asChild variant="outline">
-                    <Link to={`/machines/${machine.id}/nodes/${node.node_id}?node_status=${status}`}>
-                      {t("nodeDetail.open")}
+                <div className="flex flex-wrap gap-1">
+                  <Button asChild size="sm" variant="outline">
+                    <Link aria-label={t("nodeDetail.open")}
+                      to={`/machines/${machine.id}/nodes/${node.node_id}?node_status=${status}`}
+                    >
+                      {t("nodeDetail.actions.view")}
                     </Link>
                   </Button>
                   {!node.archived_at && (
                     <>
                       <Button
-                        variant="outline"
+                        aria-label={t("nodes.edit")}
+                        size="sm"
+                        variant="ghost"
                         disabled={
                           machine.enrollment_state !== "paired" ||
                           query.isFetching
@@ -163,16 +185,18 @@ export function MachineNodes({ machine }: { machine: Machine }) {
                           setEditor({ snapshot: query.data!, node })
                         }
                       >
-                        {t("nodes.edit")}
+                        {t("nodeDetail.actions.edit")}
                       </Button>
                       <Button
-                        variant="outline"
+                        aria-label={t("nodes.archive")}
+                        size="sm"
+                        variant="ghost"
                         disabled={query.isFetching}
                         onClick={() =>
                           setArchiving({ snapshot: query.data!, node })
                         }
                       >
-                        {t("nodes.archive")}
+                        {t("nodeDetail.actions.archive")}
                       </Button>
                     </>
                   )}
@@ -188,7 +212,7 @@ export function MachineNodes({ machine }: { machine: Machine }) {
         />
       </QueryView>
       {editor && (
-        <NodeEditor
+        <NodeEditor machineName={machine.name}
           machineId={machine.id}
           {...editor}
           close={() => setEditor(null)}

@@ -90,7 +90,7 @@ export function MachineDetail({
       className="machine-detail-page"
       backTo="/machines"
       title={machine?.name ?? t("machines.detail")}
-      description=""
+      description={machine && tab !== "overview" ? t("machineDetail.scope." + tab) : ""}
       action={
         machine && (
           <div className="flex flex-wrap items-center gap-3">
@@ -144,36 +144,40 @@ export function MachineDetail({
                 />
                 {machine.enrollment_state !== "pending" && (
                   <>
-                    <MachineAttention
-                      statusText={statusText}
-                      machine={machine}
-                      now={now}
-                      refreshMachine={query.refetch}
-                    />
-                    <MachineNodeSummary statusText={statusText} machine={machine} now={now} />
-                    <MachineUsageSummary machineId={machine.id} />
-                    <section className="panel">
-                      <dl className="grid grid-cols-2 gap-3 text-sm mb-6">
-                        <dt>{t("machines.last")}</dt>
-                        <dd>
-                          {machine.last_received_at
-                            ? date.format(new Date(machine.last_received_at))
-                            : t("machines.never")}
-                        </dd>
-                        <dt>{t("machines.agent")}</dt>
-                        <dd>
-                          {machine.heartbeat?.agent_version ??
-                            t("machines.never")}
-                        </dd>
-                      </dl>
-                      <MachineResources statusText={statusText} machine={machine} now={now} />
-                    </section>
+                    <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+                      <MachineAttention
+                        statusText={statusText}
+                        machine={machine}
+                        now={now}
+                        refreshMachine={query.refetch}
+                      />
+                      <MachineNodeSummary statusText={statusText} machine={machine} now={now} />
+                    </div>
+                    <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+                      <MachineUsageSummary machineId={machine.id} />
+                      <section className="panel">
+                        <dl className="grid grid-cols-2 gap-3 text-sm mb-6">
+                          <dt>{t("machines.last")}</dt>
+                          <dd>
+                            {machine.last_received_at
+                              ? date.format(new Date(machine.last_received_at))
+                              : t("machines.never")}
+                          </dd>
+                          <dt>{t("machines.agent")}</dt>
+                          <dd>
+                            {machine.heartbeat?.agent_version ??
+                              t("machines.never")}
+                          </dd>
+                        </dl>
+                        <MachineResources statusText={statusText} machine={machine} now={now} />
+                      </section>
+                    </div>
                     <MachineMonitoring machineId={machine.id} />
                   </>
                 )}
               </TabsContent>
               <TabsContent value="usage">
-                <section className="panel min-w-0 flex flex-col gap-6">
+                <section className="panel min-w-0 flex flex-col gap-4">
                   <TrafficPanel target={"machine_id=" + machine.id} />
                   <MachinePresence machineId={machine.id} />
                   <MachineUsage machineId={machine.id} />
@@ -225,7 +229,7 @@ export function MachineDetail({
                   )}
                 </section>
                 <MachineRecord machine={machine} compact />
-                <section className="panel xl:col-span-2">
+                <section className="panel xl:col-span-2 border-destructive/25!">
                   <h3 className="mb-2 flex items-center gap-2">
                     <ShieldOff
                       aria-hidden
