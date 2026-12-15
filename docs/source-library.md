@@ -30,6 +30,29 @@ AnyTLS 支持导入客户端指纹、空闲会话检查间隔、超时时间、�
 
 分组分享以[产品规则](product-rules.md)为准。保存后对选中分组的当前及未来有效成员生效，显式排除优先。
 
+## 重新粘贴更新节点
+
+1. 在自己拥有的启用中手动来源打开“概览”，点“更新节点”。粘贴完整 Clash / Mihomo 配置、Base64 或逐行节点链接，点“预览更新”。浏览器在本地解析，只发送节点和对应的上游线索。大小与数量限制同添加来源。
+2. 核对节点数、原名、更新后的名称与受影响的订阅。对不支持的条目，先修正或明确勾选跳过。更新会替换整个列表，缺失和跳过的节点不会保留。
+3. 默认按保存顺序应用此来源的重命名规则。取消勾选仅本次停用。如需清空，再勾选“确认更新时同时删除所有已保存的规则”。取消更新不会写入。
+4. 点“确认更新”后，来源名称、分享、记录和订阅链接保留。连接未变且能唯一匹配的节点保留 ID 与标注，同连接多别名需要名称也匹配。连接或密码变化可能使固定选择失效，请检查受影响的订阅。客户端下次更新订阅时获取新内容。
+
+见[更新验证](records/2026-12-15-paste-update.md)。URL 来源继续使用刷新功能。
+
+## 批量重命名节点
+
+在自己拥有的启用中手动来源（含粘贴导入）打开“节点”，按名称或协议筛选，点“批量重命名”。默认勾选筛选结果，预览中可全选或逐行取消勾选。例如可以先去掉流量和到期时间两行的勾选。
+
+- 只加前缀或后缀时，留空“查找”。普通查找会按字面替换所有匹配项，“替换为”留空可删除匹配文本。
+- 勾选“使用正则表达式”后，查找 `香港 (\d+)` 并替换为 `HK-$1`，可将 `香港 01` 改成 `HK-01`。使用 JavaScript 正则语法，直接填表达式，无需两侧斜杠。
+- 先执行替换，再为所有勾选项添加前后缀。预览原名称和新名称，确认订阅影响后点“确认重命名”。如果新名称会被原搜索词隐藏，保存后会清除该搜索词，保留协议筛选。
+
+默认勾选保存规则。全选筛选结果时，后续更新会对匹配同一搜索词与协议的节点生效，包括新增节点。手动取消部分勾选时，仅对勾选的原名与协议生效，同名同协议按出现次序区分。规则每次从新粘贴的原名开始，按保存顺序依次处理。逐个编辑或只保存最终名称的历史操作无法推导规则。每个来源最多 32 条规则，合计 64 KiB。
+
+每批最多 100 个节点。名称去除首尾空白后须为 1–80 个字符，同一连接的多个别名须保持不同。固定选择仍引用原节点，按名称或推断地区筛选的结果可能变化。URL 同步来源与自建节点沿用各自的管理入口。
+
+API 先读取 `getSource` 和同版本的 `getSourceImpact`，再调用 `renameSourceNodes`（`PATCH /api/v1/sources/{id}/nodes`），带来源版本 `If-Match`、来源级 `impact_token` 及 `renames` 数组，每项仅含 `id`、`name`。来源或引用已变时重新核对。见[验证记录](records/2026-12-15-batch-rename.md)。
+
 ## Naive 来源与自建节点（2026-11-07）
 
 Naive 已接手动来源、naive+https URI 及 Base64 URI 导入、自建节点和 sing-box JSON 输出。来源字段包含用户名、密码、服务器、端口与 SNI，TLS必需，udp默认false；设置udp=true启用UDP-over-TCP v2。可选 quic 布尔字段选择 HTTP/3，省略时沿用 HTTP/1.1、HTTP/2。URI可带单个sni、quic=true/false及udp-over-tcp=true/false参数，默认端口443；重复/未知参数、明文 scheme、关闭验证及缺失身份会被拒绝。HTTP/3 使用同端口UDP承载TCP连接；来源预算身份继续按服务器与账号关联，切换传输保留原名额。Clash/Mihomo目标拒绝输出Naive。UDP-over-TCP在已认证的HTTP1/2/3连接内承载UDP目标流量，需上游支持；自建节点通过udp_over_tcp=true明确启用。
@@ -78,7 +101,7 @@ budget 只含共同生效的上游账户策略与去重窗口 IP 数；不返回
 
 创建/整体替换手动来源时为 1–100 个节点，逐项删除最后一个节点可留下空来源；每次来源写入最多 128 KiB。未知协议/参数、重复连接和非法端口会被拒绝，不静默丢弃。名称相同但连接不同允许存在；节点 ID 为随机引用。单来源替换时只改名称保留 ID，连接参数或密码变化产生新 ID。不同来源不合并节点 ID；账户关联与共同 IP 预算另按分发规则处理。
 
-复制订阅链接或生成二维码时可以选择 Clash/Mihomo、sing-box 或 Surge。各格式支持的协议、传输和 TLS 参数见[客户端兼容矩阵](client-compatibility.md)。自建节点运行能力还取决于 Agent 和服务器配置。
+复制订阅链接或生成二维码时可以选择[通用订阅、客户端完整配置或节点列表](subscriptions.md#选择输出格式)。各格式支持的协议、传输和 TLS 参数见[客户端兼容矩阵](client-compatibility.md)。自建节点运行能力还取决于 Agent 和服务器配置。
 
 字段参考 [Mihomo Shadowsocks](https://wiki.metacubex.one/en/config/proxies/ss/) 和 [Trojan](https://wiki.metacubex.one/en/config/proxies/trojan/)，只用于核对参数；未复制上游实现。
 
@@ -118,7 +141,9 @@ listSources 支持 view=all/mine/friends/shared、q（名称字面包含，最�
 | 创建来源（手动、粘贴或 URL） | POST /api/v1/sources | 有效成员，Idempotency-Key |
 | 修改元数据/分享/状态 | PATCH /api/v1/sources/{id}        | 所有者；If-Match                      |
 | 独立保存成本/流量记录 | PUT /api/v1/sources/{id}/record | 所有者；If-Match |
-| 整体替换手动节点     | PUT /api/v1/sources/{id}/nodes    | 所有者；If-Match                      |
+| 读取重命名规则 | GET /api/v1/sources/{id}/rename-rules | 手动来源所有者 |
+| 批量改名与可选保存规则 | PATCH /api/v1/sources/{id}/nodes | 所有者，If-Match 与 impact_token |
+| 整体替换手动节点 | PUT /api/v1/sources/{id}/nodes | 所有者，If-Match，粘贴更新另带 impact_token |
 | 刷新 URL 来源        | POST /api/v1/sources/{id}/refresh | 所有者；If-Match；JSON {}             |
 | 更换上游 URL         | PUT /api/v1/sources/{id}/upstream | 所有者；If-Match；JSON {url}          |
 | 保存导入设置 | PUT /api/v1/sources/{id}/import-settings | 所有者，If-Match，提供 input_format |

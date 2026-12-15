@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
+  isNodeListTarget,
   recipePreviewSchema,
   configurationPreviewSchema,
   type SubscriptionInput,
@@ -123,7 +124,7 @@ export function ProcessingTrial({
           mutation.mutate();
         }}
       >
-        {t(mutation.isPending ? "recipes.running" : "recipes.run")}
+        {t(mutation.isPending ? "recipes.running" : isNodeListTarget(target) ? "recipes.previewNodes" : "recipes.run")}
       </Button>
       <Feedback error={mutation.error} />
       {mutation.isSuccess && (

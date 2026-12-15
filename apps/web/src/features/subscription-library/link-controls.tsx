@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Copy, Eye, QrCode } from "lucide-react";
 import { LinkCompatibility } from "./format-compatibility";
-import { OutputFormat } from "./output-format";
+import { OutputFormat, outputLabel } from "./output-format";
 import {
   subscriptionLinkSchema,
   type SubscriptionTarget,
@@ -132,12 +132,7 @@ export function SubscriptionLinkControls({
             ? t("subscriptions.copied")
             : more
               ? t("detail.copy", {
-                  format:
-                    target === "clash-meta"
-                      ? "Mihomo"
-                      : target === "surge"
-                        ? "Surge"
-                        : target,
+                  format: outputLabel(target,t("configurationPreview.auto")),
                 })
               : t(
                   expanded ? "subscriptions.copyLink" : "subscriptionList.copy",

@@ -8,6 +8,10 @@ import {
   manualNodeSettingsSchema,
   type ManualNode,
   type Source,
+  type SourceNodeRename,
+  type SourceRenameRule,
+  type SourcePasteUpdate,
+  sourceRenameRulesSchema,
   type ManualNodeEdit,
 } from "@palsproxy/contracts";
 import { unseal, secretDigest } from "../crypto/secrets.ts";
@@ -16,7 +20,7 @@ import { idempotent } from "./idempotency.ts";
 import type { SourceImpactSnapshot } from "../repositories/source-lifecycle.ts";
 import { AppError } from "./errors.ts";
 
-type StoredNode = ManualNode & { id: string };
+import { snapshotContent, type StoredNode } from "./source-content.ts";
 export class SourceNodeService extends SourceService {
   async readAll(id: string, writing = false) {
     const source = await this.owned(id);
@@ -29,15 +33,34 @@ export class SourceNodeService extends SourceService {
     const snapshot = await this.repo.snapshot(source.snapshot_id, id);
     if (!snapshot)
       throw new AppError("storage_unavailable", 503, "来源快照不可用。");
-    const nodes = JSON.parse(
+    const { nodes, rules } = snapshotContent(
       await unseal(
         this.env.DATA_ENCRYPTION_KEY,
         snapshot.sealed_nodes,
         JSON.stringify(["source", id, snapshot.id]),
       ),
-    ) as StoredNode[];
+    );
     await this.repo.assertNodeRead(this.p, source, writing);
-    return { source, nodes };
+    return { source, nodes, rules };
+  }
+  async renameRules(id: string) {
+    const { source, rules } = await this.readAll(id);
+    return sourceRenameRulesSchema.parse({ revision: source.revision, rules });
+  }
+  async updateFromPaste(id: string, revision: number, input: SourcePasteUpdate) {
+    const { source, nodes, rules } = await this.readAll(id, true);
+    if (source.revision !== revision || source.status !== "active")
+      throw new AppError("revision_conflict", 409, "来源已改变或归档。");
+    const snapshot = await new SourceLifecycleService(this.env, this.p)
+      .confirmImpact(id, revision, input.impact_token);
+    await this.saveNodes(
+      source, input.nodes, nodes, input.clear_rename_rules ? [] : rules,
+      "source.node_updated", { snapshot }, {
+        upstreamGroups: new Map(input.upstream_groups),
+        upstreamRoutes: new Map(input.upstream_routes),
+        originalNames: input.upstream_names ?? input.nodes.map(node => node.name),
+      },
+    );
   }
   async getNode(id: string, nodeId: string) {
     const { source, nodes } = await this.readAll(id),
@@ -84,11 +107,13 @@ export class SourceNodeService extends SourceService {
     source: Source,
     nodes: ManualNode[],
     previous: StoredNode[],
+    rules: SourceRenameRule[],
     action: "source.node_added" | "source.node_updated" | "source.node_deleted",
-    impact?: { nodeId: string; snapshot: SourceImpactSnapshot },
+    impact?: { nodeId?: string; snapshot: SourceImpactSnapshot },
+    metadata: Parameters<SourceService["snapshot"]>[3] = source.nodes,
   ) {
     const { id, revision } = source;
-    const snapshot = await this.snapshot(id, nodes, previous, source.nodes);
+    const snapshot = await this.snapshot(id, nodes, previous, metadata, rules);
     await this.repo.replace(
       this.p,
       id,
@@ -114,7 +139,7 @@ export class SourceNodeService extends SourceService {
       key,
       { revision, node },
       async (prepare) => {
-        const { source, nodes } = await this.readAll(id, true);
+        const { source, nodes, rules } = await this.readAll(id, true);
         if (source.revision !== revision || source.status !== "active")
           throw new AppError("revision_conflict", 409, "来源已改变或归档。");
         if (nodes.length >= 100)
@@ -127,7 +152,7 @@ export class SourceNodeService extends SourceService {
           ...nodes.map(({ id: _id, ...n }) => n),
           manualNodeSchema.parse(node),
         ];
-        const snapshot = await this.snapshot(id, next, nodes, source.nodes),
+        const snapshot = await this.snapshot(id, next, nodes, source.nodes, rules),
           safe = JSON.parse(snapshot.safe_nodes) as { id: string }[];
         const result = {
           ok: true as const,
@@ -157,6 +182,36 @@ export class SourceNodeService extends SourceService {
       },
     );
   }
+  async renameNodes(id: string, revision: number, input: SourceNodeRename) {
+    const { source, nodes, rules } = await this.readAll(id, true);
+    if (source.revision !== revision || source.status !== "active")
+      throw new AppError("revision_conflict", 409, "来源已改变或归档。");
+
+    const names = new Map(input.renames.map(row => [row.id, row.name]));
+    const next = nodes.map(node => {
+      const name = names.get(node.id);
+      names.delete(node.id);
+      return name === undefined ? node : { ...node, name };
+    });
+    if (names.size) throw new AppError("not_found", 404, "节点不存在。");
+    const snapshot = await new SourceLifecycleService(this.env, this.p)
+      .confirmImpact(id, revision, input.impact_token);
+    if (next.every((node, index) => node.name === nodes[index].name)) return;
+
+    const savedRules = input.rule ? [...rules, input.rule] : rules;
+    if (savedRules.length > 32 || new TextEncoder().encode(JSON.stringify(savedRules)).length > 65536)
+      throw new AppError("source_rename_rule_limit", 409, "重命名规则已达上限。");
+    // Match against the renamed identities so even aliases sharing a connection
+    // keep their original IDs when their names are swapped.
+    await this.saveNodes(
+      source,
+      next.map(({ id: _id, ...node }) => node),
+      next,
+      savedRules,
+      "source.node_updated",
+      { snapshot },
+    );
+  }
   async updateNode(
     id: string,
     nodeId: string,
@@ -164,7 +219,7 @@ export class SourceNodeService extends SourceService {
     input: ManualNodeEdit,
     token: string,
   ) {
-    const { source, nodes } = await this.readAll(id, true),
+    const { source, nodes, rules } = await this.readAll(id, true),
       index = nodes.findIndex((n) => n.id === nodeId);
     if (index < 0) throw new AppError("not_found", 404, "节点不存在。");
     const impact = await this.confirmImpact(id, nodeId, revision, token);
@@ -184,6 +239,7 @@ export class SourceNodeService extends SourceService {
       source,
       next,
       nodes,
+      rules,
       "source.node_updated",
       impact,
     );
@@ -199,7 +255,7 @@ export class SourceNodeService extends SourceService {
     revision: number,
     token: string,
   ) {
-    const { source, nodes } = await this.readAll(id, true);
+    const { source, nodes, rules } = await this.readAll(id, true);
     if (!nodes.some((n) => n.id === nodeId))
       throw new AppError("not_found", 404, "节点不存在。");
     const impact = await this.confirmImpact(id, nodeId, revision, token);
@@ -209,6 +265,7 @@ export class SourceNodeService extends SourceService {
       source,
       nodes.filter((n) => n.id !== nodeId).map(({ id: _id, ...n }) => n),
       nodes,
+      rules,
       "source.node_deleted",
       impact,
     );

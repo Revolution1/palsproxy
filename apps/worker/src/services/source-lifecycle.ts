@@ -76,6 +76,19 @@ export class SourceLifecycleService {
       impact_token: token,
     });
   }
+  async confirmImpact(id: string, revision: number, token: string) {
+    const { snapshot } = await this.inspect(id, true);
+    if (
+      snapshot.revision !== revision ||
+      token !== (await this.token(id, snapshot))
+    )
+      throw new AppError(
+        "source_impact_changed",
+        409,
+        "引用或来源已改变，请重新查看影响。",
+      );
+    return snapshot;
+  }
   async update(
     id: string,
     revision: number,
@@ -98,16 +111,7 @@ export class SourceLifecycleService {
         409,
         "自建来源由服务器节点管理，请在服务器内归档节点。",
       );
-    const { snapshot } = await this.inspect(id, true);
-    if (
-      snapshot.revision !== revision ||
-      token !== (await this.token(id, snapshot))
-    )
-      throw new AppError(
-        "source_impact_changed",
-        409,
-        "引用或来源已改变，请重新查看影响。",
-      );
+    const snapshot = await this.confirmImpact(id, revision, token);
     const changed =
       action === "archive"
         ? source.status === "active"

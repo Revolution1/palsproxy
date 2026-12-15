@@ -49,6 +49,7 @@ import {
 } from "../../components/ui/tabs";
 import { ResourceRecordSummary } from "../../components/resource-record-summary";
 import { ResourceRecordEditor } from "../../components/resource-record-editor";
+import { PasteUpdate } from "./paste-update";
 import { SourceNodes } from "./nodes";
 import { SourceSyncStatus, isSyncing, syncPollInterval } from "./sync-status";
 import { SourceLifecycleActions } from "./lifecycle";
@@ -84,6 +85,8 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
     s = queryAccessDenied(query) ? undefined : query.data,
     owner = s?.owner_id === actor;
   const [editing, setEditing] = useState(false),
+    [updating, setUpdating] = useState(false),
+    [updated, setUpdated] = useState<number | null>(null),
     [importBusy, setImportBusy] = useState(false),
     [using, setUsing] = useState(false),
     [changingURL, setChangingURL] = useState(false),
@@ -92,6 +95,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
   useEffect(() => {
     if (!denied) return;
     setEditing(false);
+    setUpdating(false);
     setUsing(false);
     setChangingURL(false);
   }, [denied]);
@@ -386,10 +390,13 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                         {t(
                           s.kind === "managed"
                             ? "sources.managedHint"
-                            : "sourceDetail.manualSnapshot",
+                            : owner ? "sourceDetail.manualSnapshot" : "pasteUpdate.readOnly",
                         )}
                       </p>
                     )}
+                    {updated === s.revision && <p role="status" className="text-sm">
+                      {t("pasteUpdate.saved", { total: formatNumber(s.nodes.length) })}
+                    </p>}
                     <Feedback
                       error={refresh.error}
                       messageVisibleElsewhere={refresh.error instanceof ApiError &&
@@ -399,6 +406,20 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                   </div>
                   {owner && (
                     <div className="flex flex-wrap gap-2">
+                      {s.kind === "manual" && <>
+                        <Button variant="outline" disabled={s.status !== "active"} onClick={() => {
+                          setUpdated(null);
+                          setUpdating(true);
+                        }}>
+                          <RefreshCw aria-hidden="true" />
+                          {t("pasteUpdate.title")}
+                        </Button>
+                        {updating && <PasteUpdate key={s.id} source={s} close={() => setUpdating(false)}
+                          saved={revision => {
+                            setUpdating(false);
+                            setUpdated(revision);
+                          }} />}
+                      </>}
                       <Button
                         variant="outline"
                         onClick={() => setEditing(true)}

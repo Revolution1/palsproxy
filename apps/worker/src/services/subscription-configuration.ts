@@ -109,6 +109,7 @@ export class SubscriptionConfigurationService {
             specific_rules: plan.rules.length - 1, // Validated plans end with exactly one MATCH.
           };
         },
+        (count) => { routing = { nodes:count, groups:0, specific_rules:0 }; },
       );
     } catch (error) {
       const compatibility = clientCompatibilityError(error);
