@@ -1,3 +1,4 @@
+import type { Source } from "@palsproxy/contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { OutputInputs } from "@palsproxy/contracts";
@@ -14,11 +15,13 @@ import {
 export function OutputAliases({
   input,
   nodes,
+  nodeLabel,
   disabled,
   onChange,
 }: {
   input: OutputInputs[number];
-  nodes: readonly { id: string; name: string; protocol: string }[];
+  nodes: Source["nodes"];
+  nodeLabel: (node: Source["nodes"][number]) => string;
   disabled: boolean;
   onChange: (input: OutputInputs[number]) => void;
 }) {
@@ -68,7 +71,7 @@ export function OutputAliases({
             >
               {t("subscriptionAliases.label", { name: node.name })}
               <span className="ml-2 text-muted-foreground">
-                {node.protocol}
+                {nodeLabel(node)}
               </span>
             </Label>
             <Input

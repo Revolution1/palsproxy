@@ -83,6 +83,22 @@ export class DatabaseBudget {
         "DELETE FROM budget_reservations WHERE day<?",
         new Date(now - 86400000).toISOString().slice(0, 10),
       );
+      // A mid-day pool split can leave the previous allocation already spent
+      // today. Share only uncommitted rows until the next UTC reset.
+      if (input.action === "status" || (input.action === "reserve" && (input.pool === "ordinary" || input.pool === "reads"))) {
+        const over = sql.exec<{ spent: number }>(
+          "SELECT spent FROM budget_pools WHERE pool='ordinary' AND spent>?", limits.ordinary,
+        ).toArray()[0];
+        if (over) {
+          const reads = sql.exec<{ committed: number }>(
+            "SELECT spent+held AS committed FROM budget_pools WHERE pool='reads'",
+          ).one();
+          const floor = Math.max(reads.committed, config.limits.reads_reservation_rows * 16);
+          const transfer = Math.max(0, limits.reads - floor);
+          limits.ordinary += transfer;
+          limits.reads -= transfer;
+        }
+      }
       if (input.action === "status") {
         const pools = sql
           .exec<{ pool: string; spent: number; held: number; tripped: number }>(

@@ -1,6 +1,6 @@
 # 在 Cloudflare 自托管 PalsProxy
 
-一个朋友圈使用一个独立 Worker、一个 D1 库和一组独立密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
+推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。下文的本地安装和一键创建步骤适用于 D1。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
 
 ## 本地按版本发布
 

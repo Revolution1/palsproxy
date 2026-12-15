@@ -1,3 +1,4 @@
+import { useNodeDescriptions } from "../source-library/use-node-label";
 import { useState } from "react";
 import { Checkbox } from "../../components/ui/checkbox";
 import type { RoutingPreview } from "./routing-preview";
@@ -44,6 +45,7 @@ export function SubscriptionNodes({
   const queries = useSubscriptionSources(
     inputs.map((input) => input.source_id),
   );
+  const describe = useNodeDescriptions(queries.map(q => q.isError ? undefined : q.data));
   const { search: params, updateSearch } = useSearchUpdate();
   const { search, sourceId, protocol, region, inclusion, page } =
     readNodeView(params);
@@ -107,6 +109,7 @@ export function SubscriptionNodes({
         row.originalName,
         row.sourceName,
         row.protocol ?? "",
+        describe(row.id, row.protocol),
         row.metadata?.region ?? "",
         ...(row.metadata?.tags ?? []),
       ].some((value) => value.toLocaleLowerCase(i18n.language).includes(q)),
@@ -311,7 +314,7 @@ export function SubscriptionNodes({
                     <TableCell className="max-w-48 break-words">
                       {row.sourceName}
                     </TableCell>
-                    <TableCell>{row.protocol ?? "—"}</TableCell>
+                    <TableCell className="whitespace-normal break-all">{describe(row.id, row.protocol)}</TableCell>
                     <TableCell>
                       {t("subscriptionNodes." + row.reason)}
                     </TableCell>
@@ -339,7 +342,7 @@ export function SubscriptionNodes({
                   </p>
                 )}
                 <p className="text-sm">
-                  {row.sourceName} · {row.protocol ?? "—"}
+                  {row.sourceName} · {describe(row.id, row.protocol)}
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {t("subscriptionNodes." + row.reason)}

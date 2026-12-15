@@ -2,9 +2,11 @@
 
 从仓库根目录执行 `pnpm run build` 默认同时构建面板与 Linux 双架构 Agent，发布后安装包可公开下载。构建依赖、Workers Builds 配置及 systemd 接入见[自托管指南](self-hosting.md#linux-agent-安装包)。
 
+新站点参见[Supabase 环境申请与部署](supabase-self-hosting.md)。正式站点已[切换至 Supabase](records/2026-12-15-supabase-production.md)，以下 D1 版本信息仅作历史记录。
+
 2026-11-27 正式试用入口为 https://palsproxy.revol.one。Cloudflare 已将全部流量切到 `fbc10a21-cd6e-4444-a6f3-1579d3ef8c08`，绑定 APAC 新库 `palsproxy-production-20261127`。原 Owner 继续用 GitHub 登录。[本次部署及回退基线](records/2026-11-27-production-manual-trial.md)
 
-2026-11-12 数据库部署参数与写入保护见[配置与边界](database-deployment.md)：私有SQLite预算DO、三池准入、Cron同步与可选PostgreSQL边界；当前只有D1可用。
+2026-11-12 数据库部署参数与写入保护见[配置与边界](database-deployment.md)：私有SQLite预算DO、三池准入、Cron同步与可选PostgreSQL边界；Supabase 部署按上方指南执行。
 **部署硬边界（2026-11-11）**：遵循[项目目标与约束](project-constraints.md)。下文外部fetcher/issuer/probe配置描述现存实现和历史验收，不能作为符合目标的默认生产部署教程。Cloudflare原生替代尚未完成时，明确记为实现缺口，不要求用户购买或长期维护外部中央服务。sub2api仅测试。
 
 可复用的操作顺序见 [部署 Playbook](playbooks/deployment.md)；本页保留配置说明和各时间点的部署证据，历史版本不代表当前线上版本。

@@ -142,14 +142,16 @@ if (
   settings.WRANGLER_CI_OVERRIDE_NAME !== config.name
 )
   throw new Error("Worker name differs from the connected Worker");
+const supabase = config.main === "apps/worker/src/entry-supabase.ts";
 const origin = new URL(config.vars.APP_ORIGIN);
 if (
   origin.protocol !== "https:" ||
   origin.origin !== config.vars.APP_ORIGIN ||
   origin.hostname.endsWith(".example.com") ||
   !/^[a-z0-9][a-z0-9-]*$/.test(config.name) ||
-  !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(db.database_id) ||
-  db.database_id === "00000000-0000-0000-0000-000000000000"
+  (!supabase &&
+    (!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(db.database_id) ||
+      db.database_id === "00000000-0000-0000-0000-000000000000"))
 )
   throw new Error(
     "Configure a Worker name, canonical HTTPS APP_ORIGIN and D1 database ID",
@@ -163,12 +165,15 @@ if (!origin.hostname.endsWith(".workers.dev")) {
 
 // Review new migrations before admitting them to unattended upgrades.
 const reviewed = "0143_machine_lifecycle.sql";
-const files = readdirSync(db.migrations_dir)
-  .filter((name) => name.endsWith(".sql"))
-  .sort();
-if (files.at(-1) !== reviewed)
-  throw new Error("Review D1 migrations before enabling automatic deployment");
-
+if (!supabase) {
+  const files = readdirSync(db.migrations_dir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+  if (files.at(-1) !== reviewed)
+    throw new Error(
+      "Review D1 migrations before enabling automatic deployment",
+    );
+}
 const path = `.instance-${randomUUID()}.jsonc`;
 function run(...command) {
   const result = spawnSync("wrangler", [...command, "--config", path], {
@@ -181,7 +186,7 @@ writeFileSync(path, JSON.stringify(config), { mode: 0o600, flag: "wx" });
 try {
   run("deploy", "--dry-run");
   if (!dry) {
-    run("d1", "migrations", "apply", "DB", "--remote");
+    if (!supabase) run("d1", "migrations", "apply", "DB", "--remote");
     run("deploy", ...(secrets ? ["--secrets-file", secrets] : []));
   }
 } finally {

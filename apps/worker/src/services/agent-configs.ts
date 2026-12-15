@@ -49,14 +49,14 @@ export class AgentConfigService {
     }
   }
   async read(authorization: string | undefined) {
-    return this.load(authorization, true);
+    return this.load(authorization, "control");
   }
   // Only exchange calls this after shared telemetry admission. Authorization
   // and final audience checks remain identical to the public configuration API.
   async readForExchange(authorization: string | undefined) {
-    return this.load(authorization, false);
+    return this.load(authorization, "exchange");
   }
-  private async load(authorization: string | undefined, rateLimit: boolean) {
+  private async load(authorization: string | undefined, mode: "control" | "exchange") {
     if (!authorization || !/^Bearer pm_[a-f0-9]{64}$/.test(authorization))
       throw new AppError("authentication_required", 401, "需要有效机器凭证。");
     const { repo, audience, publication } = agentConfigStores(this.env);
@@ -64,7 +64,7 @@ export class AgentConfigService {
     const identity = await repo.machineIdentity(hash);
     if (!identity)
       throw new AppError("authentication_required", 401, "机器凭证已失效。");
-    if (rateLimit)
+    if (mode === "control")
       await repo.limit(
         await digest("machine-configuration:" + identity.machine_id),
         Math.floor(Date.now() / 1000),
@@ -161,7 +161,11 @@ export class AgentConfigService {
     const response = agentConfigurationSchema.safeParse({
       machine_id: snapshot.id,
       revision: snapshot.desired_revision,
-      nodes: nodes.map(({ pending_member_ids: _pending, ...node }) => node),
+      // CSR preparation runs independently. Selection advances the machine
+      // revision, so a pending listener never blocks unrelated live nodes.
+      nodes: nodes
+        .filter(node => mode === "control" || !node.await_site_certificate || node.issued_certificate)
+        .map(({ pending_member_ids: _pending, await_site_certificate: _waiting, ...node }) => node),
     });
     if (!response.success)
       throw new AppError(

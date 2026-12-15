@@ -5,13 +5,17 @@
   </picture>
 </h1>
 
-把朋友分享的代理资源、自建节点和个人订阅放在一个独立站点里。每个朋友圈使用自己的 Cloudflare 账号、数据库和密钥。控制面运行在 Workers、D1 和 Durable Objects 上。只有自建节点需要另装节点 Agent。
+把朋友分享的代理资源、自建节点和个人订阅放在一个独立站点里。每个朋友圈使用自己的 Cloudflare 账号、数据库和密钥。控制面运行在 Cloudflare Workers 和 Durable Objects 上，业务数据可存入 Supabase 或 D1。只有自建节点需要另装节点 Agent。
+
+## 首次部署
+
+推荐阅读[Cloudflare + Supabase 自托管指南](docs/supabase-self-hosting.md)，按步骤申请账号、配置域名和 GitHub 登录、初始化 PostgreSQL 并发布。下方一键按钮走 D1。
 
 ## 让 AI Agent 帮你部署
 
 将下面这段话发给可以读取仓库、运行命令的 coding agent。无需预先安装 Skill，也不用 Fork 仓库。
 
-> 请读取 https://github.com/Revolution1/palsproxy 仓库的 skills/palsproxy-deploy/SKILL.md ，按它在我的 Cloudflare 账户部署 PalsProxy。优先使用稳定版，找不到时先告诉我。先确认有没有旧实例，帮我选择域名和登录方式。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
+> 请读取 https://github.com/Revolution1/palsproxy 仓库的 skills/palsproxy-deploy/SKILL.md ，按它在我的 Cloudflare 账户部署 PalsProxy。优先使用稳定版，找不到时先告诉我。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
 
 你需要完成 Cloudflare 授权、选择登录方式，并在站点上绑定首位管理员。已有站点请直接说明地址和目标版本，避免重复安装。
 

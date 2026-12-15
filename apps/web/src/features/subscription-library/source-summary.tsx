@@ -1,3 +1,4 @@
+import { useNodeLabel } from "../source-library/use-node-label";
 import { UpstreamUsage } from "../source-library/upstream-usage";
 import { matchesNodeSelector } from "@palsproxy/subscriptions/selection";
 import { useTranslation } from "react-i18next";
@@ -13,6 +14,7 @@ export function SourceSummary({
 }) {
   const { t } = useTranslation(),
     query = useCircleQuery("/sources/" + input.source_id, sourceSchema);
+  const label = useNodeLabel(query.data);
   return (
     <li className="rounded-lg border p-3">
       <QueryView query={query}>
@@ -48,7 +50,7 @@ export function SourceSummary({
               .filter((n) => matchesNodeSelector(input.selector, n))
               .map((n) => (
                 <li key={n.id}>
-                  {input.output_aliases?.[n.id] ?? n.name} · {n.protocol}
+                  {input.output_aliases?.[n.id] ?? n.name} · {label(n)}
                 </li>
               ))}
           </ul>

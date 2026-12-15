@@ -12,8 +12,8 @@ import (
 )
 
 // Sync applies one authenticated snapshot, then reports the actual core state.
-// Any failure stops listeners. This deliberately favors authorization freshness
-// over availability; it is not an offline authorization lease.
+// Transient panel failures keep the last applied runtime alive during backoff.
+// Explicit authorization failures still close all listeners.
 func Sync(ctx context.Context, panel *control.Panel, reporter *control.Reporter, fleet *core.Fleet, machineID string, queue *usagequeue.Queue) error {
 	return syncOnce(ctx, panel, reporter, fleet, machineID, queue)
 }
@@ -36,6 +36,18 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 		}
 		return err
 	}
+	panelFailure := func(err error) error {
+		var request *control.RequestError
+		if ctx.Err() != nil || !errors.As(err, &request) || !request.Retryable {
+			return stop(err)
+		}
+		if fleet.State().CoreState == "running" {
+			if captureErr := Capture(fleet, queue); captureErr != nil {
+				return stop(captureErr)
+			}
+		}
+		return err
+	}
 	before := fleet.State()
 	observationHeartbeat, observationPresence, err := currentObservation(reporter, fleet)
 	if err != nil {
@@ -43,7 +55,7 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 	}
 	snapshot, err := panel.Exchange(ctx, machineID, observationHeartbeat, observationPresence)
 	if err != nil {
-		return stop(err)
+		return panelFailure(err)
 	}
 	if err = Capture(fleet, queue); err != nil {
 		return stop(err)
@@ -136,7 +148,7 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 			observation = &presence
 		}
 		if _, err = panel.Report(ctx, heartbeat, observation); err != nil {
-			return stop(err)
+			return panelFailure(err)
 		}
 	}
 

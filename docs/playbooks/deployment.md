@@ -1,5 +1,7 @@
 # Cloudflare 部署 Playbook
 
+正式站点已按[生产切换记录](../records/2026-12-15-supabase-production.md)使用 Supabase。对已连接的 postgres Worker，先核对项目、schema、RPC 与 Secret 绑定，沿用现有设置，跳过下文 D1 迁移步骤。切换后先比对原订阅链接，再核对新心跳、用量和真实代理请求。不要直接回退到停止同步的旧库。
+
 生产构建使用根目录 `pnpm run build`，包含[双架构 Agent](../self-hosting.md#linux-agent-安装包)。发布前在 apps/web/dist/downloads/agent 下执行 `sha256sum -c SHA256SUMS`（macOS 用 `shasum -a 256 -c SHA256SUMS`）。发布后核对线上文件摘要、HTTPS 配对入口和实际心跳。仅构建页面用 `pnpm run build:web`，不会提供安装命令。
 
 用户自托管与本地按版本发布优先走[部署 Skill](../../skills/palsproxy-deploy/SKILL.md)，无需模拟 CI 环境变量。已有站点先核对[接管参数](../../skills/palsproxy-deploy/references/maintenance.md)。

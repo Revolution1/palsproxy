@@ -17,10 +17,12 @@ description: 安装、自托管、升级、验证、排障、备份恢复或卸�
 
 ## 选择路径
 
+- 选择 Supabase 时按所选版本的 docs/supabase-self-hosting.md 准备独立项目、迁移和 Worker，跳过下方 D1 安装步骤。已有站点按实际数据库类型升级。
+
 - 新装默认使用本地按版本发布，无需 Fork，部署后不用保留本地进程。读 [首次安装](references/install.md)。
 - 想随分支自动发布时，按所选源码的 docs/self-hosting.md 配置 Fork 和 Workers Builds。切换前停用旧发布触发器，保留同一账户、DB、Worker、域名和秘密。非生产分支关闭，先 dry-run。不要伪造 WORKERS_CI_BRANCH。
 - 升级、改域名或认证方式、排障、备份恢复及卸载读 [实例维护](references/maintenance.md)。只诊断时不执行迁移、发布或初始化。
-- 控制面使用 Workers、D1、Durable Objects、静态资源和 Cron。节点 Agent 配对另行处理。勿隐式升级付费计划、开启脚本、切换存储或添加外部服务。
+- 控制面使用 Workers、Supabase 或 D1、Durable Objects、静态资源和 Cron。节点 Agent 配对另行处理。勿隐式升级付费计划、开启脚本、切换存储或添加外部服务。
 
 ## 交付与验证
 

@@ -1,6 +1,6 @@
 # 文档入口
 
-[Agent 辅助部署与自托管](self-hosting.md) · [部署 Skill](../skills/palsproxy-deploy/SKILL.md)
+[Supabase 自托管](supabase-self-hosting.md) · [Agent 辅助部署与自托管](self-hosting.md) · [部署 Skill](../skills/palsproxy-deploy/SKILL.md)
 
 当前整改以[综合进度](frontend-review-summary.md#实施进度)为准。2026-11-27 起优先设计和验收桌面网页，1440 × 1000 为主视口，手机保留基础可用性检查。下列日期条目及逐页原始结论保留历史职责，不能覆盖当前状态。
 

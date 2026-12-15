@@ -1,3 +1,4 @@
+import { useNodeLabel } from "../source-library/use-node-label";
 import { useTranslation } from "react-i18next";
 import { sourceSchema, type OutputInputs } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
@@ -23,6 +24,7 @@ export function SelectedSource({
 }) {
   const { t } = useTranslation(),
     query = useCircleQuery("/sources/" + input.source_id, sourceSchema);
+  const label = useNodeLabel(query.data);
   const exclusions =
     input.selector.mode !== "fixed" && input.selector.excluded_node_ids?.length
       ? { excluded_node_ids: input.selector.excluded_node_ids }
@@ -123,7 +125,7 @@ export function SelectedSource({
                   />
                   <span className="min-w-0 break-words">{node.name}</span>
                   <span className="text-xs text-muted-foreground">
-                    {node.protocol}
+                    {label(node)}
                   </span>
                 </Label>
               ))}
@@ -133,6 +135,7 @@ export function SelectedSource({
           </div>
         )}
         <OutputAliases
+          nodeLabel={label}
           input={input}
           nodes={query.data?.nodes ?? []}
           disabled={disabled}

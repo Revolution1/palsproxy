@@ -137,3 +137,25 @@ test("empty Worker needs explicit install values", async () => {
   assert.equal(config.d1_databases[0].database_id, id);
   assert.equal(config.vars.SCRIPT_EXECUTION_ENABLED, "false");
 });
+
+test("production Supabase redeploy keeps the RPC entry without attaching D1", async () => {
+  const config = template();
+  const args = [
+    origin,
+    { name: "SUPABASE_SECRET_KEY", type: "secret_text" },
+    ...Object.entries({
+      DATABASE_PROVIDER: "postgres",
+      DATABASE_WRITE_BUDGET_MODE: "off",
+      POSTGRES_FEATURE_SET: "identity-preview",
+      SUPABASE_URL: "https://example.supabase.co",
+    }).map(([name, text]) => ({ name, text, type: "plain_text" })),
+  ];
+  await inheritWorker(config, env, bindings(...args));
+  assert.equal(config.main, "apps/worker/src/entry-supabase.ts");
+  assert.equal(config.d1_databases, undefined);
+  assert.equal(config.vars.SUPABASE_SECRET_KEY, undefined);
+  await assert.rejects(
+    inheritWorker(template(), env, bindings(...args, db)),
+    /Invalid Supabase/,
+  );
+});

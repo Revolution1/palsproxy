@@ -25,3 +25,4 @@ apps/worker/wrangler.deploy.jsonc
 /apps/worker/work/
 /.instance-*.jsonc
 !/.dev.vars.example
+/apps/worker/wrangler.supabase.local.jsonc

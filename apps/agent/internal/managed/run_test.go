@@ -25,7 +25,7 @@ import (
 	"palsproxy/agent/internal/usagequeue"
 )
 
-func TestManagedSyncStopsOnControlFailure(t *testing.T) {
+func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 	certificateServer := httptest.NewTLSServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	leaf := certificateServer.Certificate()
 	pair := certificateServer.TLS.Certificates[0]
@@ -60,7 +60,7 @@ func TestManagedSyncStopsOnControlFailure(t *testing.T) {
 	deliveries := make(chan string, 32)
 	configStatus.Store(200)
 	heartbeatStatus.Store(200)
-	heartbeats := make(chan control.Heartbeat, 8)
+	heartbeats := make(chan control.Heartbeat, 16)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer pm_"+strings.Repeat("a", 64) {
 			w.WriteHeader(401)
@@ -182,16 +182,22 @@ func TestManagedSyncStopsOnControlFailure(t *testing.T) {
 			t.Fatal("listener survived failure")
 		}
 	}
-	configStatus.Store(503)
-	err = Sync(context.Background(), panel, reporter, fleet, machine, queue)
-	var requestError *control.RequestError
-	if !errors.As(err, &requestError) || !requestError.Retryable {
-		t.Fatal("transient error not retryable")
+	for _, status := range []int32{429, 503} {
+		configStatus.Store(status)
+		err = Sync(context.Background(), panel, reporter, fleet, machine, queue)
+		var requestError *control.RequestError
+		if !errors.As(err, &requestError) || !requestError.Retryable {
+			t.Fatal("transient error not retryable")
+		}
+		c, err := tls.DialWithDialer(&net.Dialer{Timeout: time.Second}, "tcp", fmt.Sprintf("127.0.0.1:%d", port), &tls.Config{RootCAs: roots, ServerName: leaf.DNSNames[0], MinVersion: tls.VersionTLS12})
+		if err != nil {
+			t.Fatal("listener lost during panel outage", err)
+		}
+		c.Close()
 	}
-	stopped()
 	gaps, err := queue.Gaps()
-	if err != nil || len(gaps) == 0 || gaps[0].Reason != "shutdown_tail" {
-		t.Fatal("control failure did not record gap")
+	if err != nil || len(gaps) != 0 {
+		t.Fatal("unexpected gap during panel outage")
 	}
 	configStatus.Store(200)
 	if err := Sync(context.Background(), panel, reporter, fleet, machine, queue); err != nil {
@@ -236,6 +242,7 @@ func TestManagedSyncStopsOnControlFailure(t *testing.T) {
 	usageStatus.Store(401)
 	rejectCtx, cancelReject := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelReject()
+	var requestError *control.RequestError
 	err = Run(rejectCtx, panel, reporter, fleet, machine, queue)
 	if !errors.As(err, &requestError) || requestError.Status != 401 {
 		t.Fatalf("usage rejection not propagated: %v", err)
