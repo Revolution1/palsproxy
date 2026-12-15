@@ -944,7 +944,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   sourceCreate: {
     content: "Subscription content",
     contentPlaceholder: "Paste a Clash/Mihomo config, Base64 text or node links (one per line)",
-    contentHint: "Format is detected automatically. Up to 100 nodes are saved as a manual source. You can edit them individually. They won’t refresh automatically.",
+    contentHint: "Parsed in your browser. Only nodes (up to 100), groups and routing hints are sent. This source won’t refresh automatically.",
     syncHint:
       "Saving starts the first fetch immediately. You can use the nodes in a subscription once it succeeds.",
     urlHint:
@@ -2819,7 +2819,10 @@ reauthenticateGithubHint: "Sensitive operations require a recent sign-in. Verify
     source_headers_origin_changed:
       "The new URL uses another upstream origin. Explicitly clear or re-enter headers before retrying. The saved URL and nodes are retained.",
     source_refresh_paused: "Resume refresh before requesting upstream nodes.",
-    source_node_limit: "A manual source can contain at most 100 nodes.",
+    source_paste_too_large: "The config exceeds 4 MiB or has too many entries. Shorten the rules list and try again.",
+    source_import_too_large: "Parsed nodes and source details exceed 128 KiB. Split the nodes across multiple sources.",
+    source_parser_unavailable: "Could not load the local parser. Check your connection and try again.",
+    source_node_limit: "Import up to 100 nodes per source. Split larger lists across multiple sources.",
     source_kind_mismatch: "This operation does not apply to this source type.",
     duplicate_node: "A source cannot contain duplicate connections.",
     encryption_not_configured:

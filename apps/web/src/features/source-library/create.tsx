@@ -16,6 +16,7 @@ import {
   type SourceInput,
   type Source,
 } from "@palsproxy/contracts";
+import { errorKey } from "../../i18n";
 import { isUnconfirmedMutation } from "../../lib/api";
 import { useVersionedForm } from "../../lib/use-versioned-form";
 import { Modal } from "../../components/ui/common";
@@ -66,7 +67,8 @@ export function SourceCreateEditor({
     mutation = useCreateSource();
   const value = state.form.watch(),
     errors = state.form.formState.errors;
-  const fieldsDisabled = mutation.isPending || uncertain !== null;
+  const pending = state.form.formState.isSubmitting || mutation.isPending;
+  const fieldsDisabled = pending || uncertain !== null;
   const setOptions = {
     shouldDirty: true,
     shouldValidate: state.form.formState.isSubmitted,
@@ -77,7 +79,7 @@ export function SourceCreateEditor({
       focusTitle
       className="flex flex-col overflow-hidden sm:max-w-[680px] max-sm:inset-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:p-4"
       onOpenChange={(open) => {
-        if (!open && !mutation.isPending) state.discard(close);
+        if (!open && !pending) state.discard(close);
       }}
       title={t("sources.add")}
       description={t("sources.createHint")}
@@ -87,7 +89,14 @@ export function SourceCreateEditor({
         className="source-create-form flex min-h-0 flex-col max-w-3xl max-sm:flex-1"
         onSubmit={state.form.handleSubmit(
           async (draft) => {
-            const input = uncertain ?? sourceCreateInput(draft);
+            let input: SourceInput;
+            try {
+              input = uncertain ?? await sourceCreateInput(draft);
+            } catch (error) {
+              const code = error instanceof Error ? error.message : "source_parser_unavailable";
+              state.form.setError("content", { type: "parse", message: code }, { shouldFocus: true });
+              return;
+            }
             try {
               const saved = await mutation.save(input);
               state.accept(blankSourceDraft(), () =>
@@ -132,6 +141,7 @@ export function SourceCreateEditor({
                     e.target.value as typeof value.kind,
                     setOptions,
                   );
+                  state.form.clearErrors("content");
                   mutation.reset();
                 }}
               >
@@ -184,6 +194,16 @@ export function SourceCreateEditor({
                 {...state.form.register("content", {
                   onChange: () => { if (mutation.error) mutation.reset(); },
                 })}
+                onPaste={(event) => {
+                  const text = event.clipboardData.getData("text/plain");
+                  // Avoid very slow multiline editing in Chromium for large rulesets.
+                  if (text.length < 65536 || fieldsDisabled) return;
+                  event.preventDefault();
+                  const field = event.currentTarget;
+                  field.setRangeText(text, field.selectionStart, field.selectionEnd, "end");
+                  state.form.setValue("content", field.value, setOptions);
+                  if (mutation.error) mutation.reset();
+                }}
                 id="source-content"
                 className="field-sizing-fixed h-40 resize-y font-mono"
                 placeholder={t("sourceCreate.contentPlaceholder")}
@@ -197,7 +217,13 @@ export function SourceCreateEditor({
               <p id="source-content-hint" className="hint">
                 {t("sourceCreate.contentHint")}
               </p>
-              <FieldError id="source-content-error" invalid={errors.content} />
+              {errors.content?.type === "parse" ? (
+                <p id="source-content-error" role="alert" className="text-sm text-destructive">
+                  {t(errorKey(errors.content.message))}
+                </p>
+              ) : (
+                <FieldError id="source-content-error" invalid={errors.content} />
+              )}
             </div>
           ) : (
             <NodeFields
@@ -280,7 +306,7 @@ export function SourceCreateEditor({
         <div className="grid shrink-0 gap-3 border-t border-border bg-background pt-3">
           <Feedback
             error={uncertain ? null : mutation.error}
-            pending={mutation.isPending}
+            pending={pending}
           />
           {uncertain && (
             <p role="alert" className="hint">
@@ -291,12 +317,12 @@ export function SourceCreateEditor({
             <Button
               type="button"
               variant="outline"
-              disabled={mutation.isPending}
+              disabled={pending}
               onClick={() => state.discard(close)}
             >
               {t("interaction.cancel")}
             </Button>
-            <Button disabled={mutation.isPending}>
+            <Button disabled={pending}>
               <Save aria-hidden="true" />
               {t(uncertain ? "sourceCreate.retrySame" : "sourceCreate.save")}
             </Button>

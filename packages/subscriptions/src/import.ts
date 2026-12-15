@@ -320,7 +320,7 @@ const clashNode=z.union([
  ...clashECH,name:z.string(),type:z.literal("vless"),encryption:z.string().optional(),server:z.string(),port:z.number(),uuid:z.uuid(),flow:z.enum(["","xtls-rprx-vision"]).default(""),
  tls:z.boolean().default(false),servername:z.string().optional(),alpn:z.array(z.string()).optional(),...clashTransport,udp:z.boolean().optional(),"skip-cert-verify":z.boolean().optional(),
 }).strict().refine(p=>!p["reality-opts"] || p.tls)]);
-function fromClash(raw: string) {
+function fromClash(raw: string, local: boolean) {
   const doc = parseDocument(raw, {
     schema: "core",
     uniqueKeys: true,
@@ -329,7 +329,9 @@ function fromClash(raw: string) {
   if (doc.errors.length || doc.warnings.length) throw invalid();
   let count = 0;
   visit(doc, (_key, value, path) => {
-    if (isAlias(value) || ++count > 10000 || path.length > 64) throw invalid();
+    if (isAlias(value) || path.length > 64) throw invalid();
+    if (++count > (local ? 150000 : 10000))
+      throw local ? new SubscriptionParseError("source_paste_too_large") : invalid();
   });
   const root = doc.toJS({ maxAliasCount: 0 }) as unknown;
   if (
@@ -339,7 +341,8 @@ function fromClash(raw: string) {
     !Array.isArray(root.proxies)
   )
     throw invalid();
-  if (root.proxies.length < 1 || root.proxies.length > 100) throw invalid();
+  if (root.proxies.length < 1) throw invalid();
+  if (root.proxies.length > 100) throw new SubscriptionParseError("source_node_limit");
   const nodes = root.proxies.map((raw) => {
     const parsed = clashNode.safeParse(raw);
     if (!parsed.success) throw unsupported();
@@ -412,15 +415,25 @@ function fromClash(raw: string) {
 export function parseSubscription(
   text: string,
   inputFormat: SourceImportFormat = "auto",
-): {
+) {
+  return parseContent(text, inputFormat, false);
+}
+
+// Local files can include large rule lists that never enter the source request.
+export function parsePastedSubscription(text: string) {
+  return parseContent(text, "auto", true);
+}
+
+function parseContent(text: string, inputFormat: SourceImportFormat, local: boolean): {
   nodes: ManualNode[];
   format: "clash" | "uri" | "base64-uri";
   upstreamGroups?: ReadonlyMap<string, string[]>;
   upstreamRoutes?: ReadonlyMap<string, UpstreamRoute[]>;
 } {
   try {
-    if (new TextEncoder().encode(text).byteLength > 262144)
-      throw new SubscriptionParseError("source_response_too_large");
+    const maxBytes = local ? 4 * 1024 * 1024 : 262144;
+    if (text.length > maxBytes || new TextEncoder().encode(text).byteLength > maxBytes)
+      throw new SubscriptionParseError(local ? "source_paste_too_large" : "source_response_too_large");
     let raw = text.replace(/^\uFEFF/, "").trim();
     if (!raw) throw invalid();
     sourceImportFormatSchema.parse(inputFormat);
@@ -431,7 +444,7 @@ export function parseSubscription(
     const mismatch = () => new SubscriptionParseError("source_format_mismatch");
     if (inputFormat === "clash") {
       if (looksURI(raw) || looksBase64(raw)) throw mismatch();
-      return { ...fromClash(raw), format: "clash" };
+      return { ...fromClash(raw, local), format: "clash" };
     }
     if (inputFormat === "uri" && !looksURI(raw)) throw mismatch();
     if (inputFormat === "base64-uri") {
@@ -450,10 +463,11 @@ export function parseSubscription(
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter((s) => s && !s.startsWith("#"));
-      if (lines.length < 1 || lines.length > 100) throw invalid();
+      if (lines.length < 1) throw invalid();
+      if (lines.length > 100) throw new SubscriptionParseError("source_node_limit");
       return { nodes: lines.map(fromURI), format };
     }
-    return { ...fromClash(raw), format: "clash" };
+    return { ...fromClash(raw, local), format: "clash" };
   } catch (error) {
     if (error instanceof SubscriptionParseError) throw error;
     throw invalid();

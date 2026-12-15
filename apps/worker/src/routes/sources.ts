@@ -8,6 +8,7 @@ import {
   sourceImportSettingsSchema,
   z,
   sourceCreateSchema,
+  sourceBodyBytes,
   sourceEditSchema,
   sourceRecordSchema,
   sourceListFiltersSchema,
@@ -44,7 +45,7 @@ for (const path of ["/sources", "/sources/*"])
   sourceRoutes.use(
     path,
     bodyLimit({
-      maxSize: 131072,
+      maxSize: sourceBodyBytes,
       onError: () => {
         throw new AppError("request_too_large", 413, "请求超过 128 KB。");
       },
