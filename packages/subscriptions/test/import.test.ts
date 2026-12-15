@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseSubscription, SubscriptionParseError } from "../src/import.ts";
+import { parsePastedSubscription, parseSubscription, SubscriptionParseError } from "../src/import.ts";
 const ss =
   "ss://" +
   btoa("aes-128-gcm:synthetic:ss-secret") +
@@ -200,4 +200,22 @@ test("domain suggestions use complete group memberships even after the node labe
   assert.deepEqual(result.upstreamGroups?.get("JP"), localGroups.map(group => group.name));
   assert.deepEqual(names.map(name => result.upstreamRoutes?.get(name)?.map(route => route.hostname)),
     [["ai.example"], ["ai.example"], ["hk.example"]]);
+});
+
+test("local paste accepts large rule lists without relaxing remote parsing or node limits", () => {
+  const config = [
+    "proxies: [{name: Test, type: http, server: edge.example.invalid, port: 443}]",
+    "proxy-groups: [{name: AI, type: select, proxies: [Test]}]",
+    "rules:",
+    "  - DOMAIN,ai.example,AI",
+    "  - DOMAIN-SUFFIX,sample.invalid,DIRECT\n".repeat(12000),
+  ].join("\n");
+  assert.throws(() => parseSubscription(config), { code: "source_response_too_large" });
+  const parsed = parsePastedSubscription(config);
+  assert.equal(parsed.nodes.length, 1);
+  assert.deepEqual(parsed.upstreamGroups?.get("Test"), ["AI"]);
+  assert.deepEqual(parsed.upstreamRoutes?.get("Test"), [{ hostname: "ai.example", purpose: "ai" }]);
+  assert.throws(() => parsePastedSubscription("a".repeat(4 * 1024 * 1024 + 1)), { code: "source_paste_too_large" });
+  assert.throws(() => parsePastedSubscription(Array(101).fill(ss).join("\n")), { code: "source_node_limit" });
+  assert.throws(() => parsePastedSubscription("proxies: &a [*a]"), { code: "source_invalid_content" });
 });

@@ -469,3 +469,44 @@ test("pasted subscriptions create private manual snapshots without fetching or s
   for (const secret of ["synthetic-import-settings", "edge.example.invalid", btoa(uri)])
     assert.ok(!JSON.stringify(rows).includes(secret));
 });
+
+test("locally parsed imports revalidate credentials and hints and keep the same source semantics", async (t) => {
+  const f = await circleFixture(t);
+  const fetch = t.mock.method(SourceFetcher.prototype, "fetch", async () => uri);
+  const { token } = await f.createKey("alice");
+  const node = {
+    name: "Local", protocol: "ss", cipher: "aes-128-gcm",
+    server: "edge.example.invalid", password: "synthetic-local-only", port: 443,
+  };
+  const route = { hostname: "ai.example", purpose: "ai" };
+  const input = {
+    name: "Parsed", kind: "imported_nodes",
+    nodes: [node, { ...node, name: "Alias" }],
+    upstream_groups: [["Local", ["AI"]]],
+    upstream_routes: [["Local", [route]]],
+  };
+  for (const extra of [
+    { content: "not accepted" }, { nodes: [{ ...node, port: 0 }] },
+    { nodes: new Array(101).fill(node) },
+    { upstream_groups: [["Local", ["https://example.invalid"]]] },
+    { upstream_routes: [["Local", [{ ...route, hostname: "*" }]]] },
+  ]) {
+    assert.equal((await f.request("/sources", token, "POST", { ...input, ...extra })).status, 400);
+  }
+  const headers = { "Idempotency-Key": crypto.randomUUID() };
+  const create = () => f.request("/sources", token, "POST", input, headers);
+  const response = await create();
+  assert.equal(response.status, 201);
+  const source = sourceSchema.parse(await response.json());
+  assert.equal(source.kind, "manual");
+  assert.equal(source.remote, null);
+  assert.equal(source.sharing.visibility, "private");
+  assert.equal(source.nodes.length, 2);
+  assert.deepEqual(source.nodes[0].upstream_groups, ["AI"]);
+  assert.deepEqual(source.nodes[0].upstream_routes, [route]);
+  assert.equal(source.nodes[1].upstream_routes, undefined);
+  assert.ok(!JSON.stringify(source).includes(node.password));
+  assert.deepEqual(await (await create()).json(), source);
+  assert.equal((await f.request("/sources/" + source.id, "bob")).status, 404);
+  assert.equal(fetch.mock.callCount(), 0);
+});

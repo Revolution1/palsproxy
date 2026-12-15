@@ -252,6 +252,10 @@ test("paste subscription content inline, recover from bad input and use the resu
     await draft.fill("Draft " + lang);
     await page.getByRole("button", { name: en ? "Add source" : "添加来源", exact: true }).click();
     const dialog = page.getByRole("dialog");
+    let writes = 0;
+    page.on("request", (req: any) => {
+      if (req.method() === "POST" && req.url().endsWith("/api/v1/sources")) writes++;
+    });
     const sourceName = en ? "Travel" : "旅行";
     await dialog.getByRole("textbox", { name: en ? "Source name" : "来源名称", exact: true }).fill(sourceName);
     await dialog.locator("#upstream-url").fill("https://example.invalid/inactive");
@@ -279,19 +283,62 @@ test("paste subscription content inline, recover from bad input and use the resu
     await save.click();
     await dialog.getByText(en ? /Could not recognize the subscription/ : /无法识别订阅内容/).waitFor();
     assert.equal(await content.inputValue(), "broken: [");
-    await content.fill(en
-      ? btoa("ss://" + btoa("aes-128-gcm:synthetic-paste") + "@edge.example.invalid:443#Travel")
-      : "proxies:\n  - {name: Travel, type: ss, server: edge.example.invalid, port: 443, cipher: aes-128-gcm, password: synthetic-paste}");
+    assert.equal(writes, 0);
+    const uri = "ss://" + btoa("aes-128-gcm:synthetic-paste") + "@edge.example.invalid:443#Travel";
+    await content.fill(Array(101).fill(uri).join("\n"));
+    await save.click();
+    await dialog.getByRole("alert").filter({ hasText: /100/ }).waitFor();
+    assert.equal(writes, 0);
+    if (en) {
+      const manyHints = JSON.stringify({
+        proxies: Array.from({ length: 100 }, (_, i) => ({
+          name: "Proxy " + i, type: "http", server: "edge.example.invalid", port: 8000 + i,
+        })),
+        "proxy-groups": Array.from({ length: 16 }, (_, i) => ({
+          name: "G".repeat(76) + i, type: "select", "include-all": true,
+        })),
+      });
+      await content.fill(manyHints);
+      await save.click();
+      await dialog.getByRole("alert").filter({ hasText: /128 KiB/ }).waitFor();
+      assert.equal(writes, 0);
+    }
+    const pasted = en ? btoa(uri) : [
+      "ipv6: true",
+      "port: 7890",
+      "proxies:",
+      "  - {name: Travel, type: ss, server: edge.example.invalid, port: 443, cipher: aes-128-gcm, password: synthetic-paste}",
+      "proxy-groups: [{name: Japan, type: select, proxies: [Travel]}]",
+      "rules:",
+      "  - DOMAIN-SUFFIX,local-only.example.invalid,DIRECT\n".repeat(12000),
+    ].join("\n");
+    if (!en) assert.ok(pasted.length > 262144);
+    if (en) await content.fill(pasted);
+    else {
+      const inserted = await content.evaluate((field: HTMLTextAreaElement, text: string) => {
+        field.select();
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", text);
+        field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+        return field.value.length;
+      }, pasted);
+      assert.equal(inserted, pasted.length);
+    }
     const created = page.waitForResponse((res: any) =>
       res.url().endsWith("/api/v1/sources") && res.request().method() === "POST" && res.status() === 201);
     await save.click();
     const response = await created;
     const input = response.request().postDataJSON();
-    assert.equal(input.kind, "subscription_text");
-    for (const field of ["url", "nodes", "upstream_headers", "refresh_interval_seconds", "input_format"])
+    assert.equal(writes, 1);
+    assert.equal(input.kind, "imported_nodes");
+    assert.equal(input.nodes.length, 1);
+    assert.ok(response.request().postData().length < 2048);
+    assert.ok(!response.request().postData().includes("local-only.example.invalid"));
+    for (const field of ["url", "content", "upstream_headers", "refresh_interval_seconds", "input_format"])
       assert.equal(field in input, false);
     const source = await response.json();
     assert.equal(source.nodes.length, 1);
+    if (!en) assert.deepEqual(source.nodes[0].upstream_groups, ["Japan"]);
     await dialog.waitFor({ state: "hidden" });
     await page.locator('[role="checkbox"][aria-checked="true"]').first().waitFor();
     assert.equal(await page.getByRole("checkbox", { name: new RegExp(sourceName) }).isChecked(), true);

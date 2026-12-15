@@ -865,7 +865,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   sourceCreate: {
     content: "订阅内容",
     contentPlaceholder: "粘贴 Clash/Mihomo 配置、Base64 文本或节点链接（每行一个）",
-    contentHint: "自动识别格式，最多导入 100 个节点。保存为手动来源，可逐个编辑，不会自动刷新。",
+    contentHint: "浏览器本地解析，最多导入 100 个节点。只提交节点和分组、分流信息，保存后不会自动刷新。",
     syncHint: "保存后立即抓取节点。成功后即可用于订阅。",
     urlHint: "填写公网 HTTPS 订阅链接，链接加密保存。",
     advanced: "高级同步设置",
@@ -2629,7 +2629,10 @@ reauthenticateGithubHint: "敏感操作需要最近登录。重新验证后可�
     source_headers_origin_changed:
       "新链接属于另一个上游站点，请明确清空或重新填写请求头后重试。原链接和节点仍保留。",
     source_refresh_paused: "请先恢复刷新，再同步上游节点。",
-    source_node_limit: "每个手动来源最多 100 个节点。",
+    source_paste_too_large: "配置超过 4 MiB 或条目过多，请精简规则列表后重试。",
+    source_import_too_large: "解析后的节点和来源信息超过 128 KiB，请分成多个来源保存。",
+    source_parser_unavailable: "无法加载本地解析器，请检查网络后重试。",
+    source_node_limit: "每个来源最多导入 100 个节点，请分成多个来源。",
     source_kind_mismatch: "此操作不适用于当前来源类型。",
     duplicate_node: "同一来源不能重复添加相同的连接。",
     encryption_not_configured: "请联系部署者配置数据加密密钥。",
