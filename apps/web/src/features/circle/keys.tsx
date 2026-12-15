@@ -1,4 +1,12 @@
-import { Ban, Check, Copy, KeyRound } from "lucide-react";
+import { Trash2, Ban, Check, Copy, KeyRound } from "lucide-react";
+import {
+  Table,
+  TableHeader,
+  TableHead,
+  TableBody,
+  TableCell,
+  TableRow,
+} from "../../components/ui/table";
 import { AutomationGuide } from "./automation-guide";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -24,7 +32,7 @@ export function ApiKeys() {
     [cursor, setCursor] = useState(""),
     [creating, setCreating] = useState(false),
     query = useCircleQuery("/api-keys", keysResponseSchema, cursor),
-    revoke = useCircleCommand(okSchema);
+    action = useCircleCommand(okSchema);
   return (
     <div className="space-y-6">
       <Heading
@@ -38,52 +46,124 @@ export function ApiKeys() {
       />
       <section className="panel space-y-4">
         <h2>{t("circle.keys")}</h2>
-        <Feedback error={revoke.error} />
+        <Feedback error={action.error} />
         <QueryView query={query}>
-          <div className="grid gap-3">
-            {query.data?.items.map((k) => (
-              <article className="rounded-lg border p-4" key={k.id}>
-                <div className="flex items-center justify-between gap-3">
-                  <strong>{k.name}</strong>
-                  <ConfirmAction
-                    title={t("circle.revoke")}
-                    description={t("interaction.revokeKeyHint")}
-                    error={<Feedback error={revoke.error} />}
-                    disabled={revoke.isPending || k.revoked_at !== null}
-                    onConfirm={() =>
-                      revoke.mutateAsync({
-                        path: "/api-keys/" + k.id + "/revoke",
-                      })
-                    }
-                    trigger={
-                      <Button
-                        variant="outline"
-                        disabled={revoke.isPending || k.revoked_at !== null}
+          {query.data?.items.length ? (
+            <Table
+              className="responsive-table api-key-table"
+              aria-label={t("circle.keys")}
+            >
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("circle.keyName")}</TableHead>
+                  <TableHead>{t("circle.keyStatus")}</TableHead>
+                  <TableHead>{t("circle.keyLastCheck")}</TableHead>
+                  <TableHead>{t("circle.keyExpiry")}</TableHead>
+                  <TableHead className="text-right">
+                    {t("circle.keyAction")}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {query.data.items.map((k) => {
+                  const expired = k.expires_at * 1000 <= Date.now();
+                  const revoked = k.revoked_at !== null;
+                  const remove = revoked || expired;
+                  const label = t(
+                    remove ? "circle.deleteKey" : "circle.revoke",
+                  );
+                  const expiry = formatDate(k.expires_at);
+                  return (
+                    <TableRow key={k.id}>
+                      <TableCell
+                        data-label={t("circle.keyName")}
+                        className="whitespace-normal [overflow-wrap:anywhere] font-medium"
                       >
-                        <Ban aria-hidden="true" />
+                        {k.name}
+                      </TableCell>
+                      <TableCell data-label={t("circle.keyStatus")}>
                         {t(
-                          k.revoked_at === null
-                            ? "circle.revoke"
-                            : "circle.revoked",
+                          revoked
+                            ? "circle.revoked"
+                            : expired
+                              ? "circle.keyExpired"
+                              : "circle.keyActive",
                         )}
-                      </Button>
-                    }
-                  />
-                </div>
-                <p className="hint">
-                  {k.last_used_at === null
-                    ? t("automationGuide.neverUsed")
-                    : t("automationGuide.lastUsed", {
-                        date: formatDate(k.last_used_at),
-                      })}
-                </p>
-                <p className="hint">
-                  {t("circle.keyExpires", { date: formatDate(k.expires_at) })}
-                </p>
-              </article>
-            ))}
-          </div>
-          {!query.data?.items.length && <p>{t("circle.emptyKeys")}</p>}
+                      </TableCell>
+                      <TableCell
+                        data-label={t("circle.keyLastCheck")}
+                        title={
+                          k.last_used_at === null
+                            ? undefined
+                            : t("automationGuide.lastUsed", {
+                                date: formatDate(k.last_used_at),
+                              })
+                        }
+                      >
+                        {k.last_used_at === null
+                          ? t("automationGuide.neverUsed")
+                          : formatDate(k.last_used_at)}
+                      </TableCell>
+                      <TableCell data-label={t("circle.keyExpiry")}>
+                        {expiry}
+                      </TableCell>
+                      <TableCell
+                        data-label={t("circle.keyAction")}
+                        className="text-right"
+                      >
+                        <ConfirmAction
+                          title={t("circle.keyConfirm", {
+                            action: label,
+                            name: k.name,
+                          })}
+                          confirmLabel={label}
+                          description={
+                            t("circle.keyExpires", { date: expiry }) +
+                            " · " +
+                            t(
+                              remove
+                                ? "interaction.deleteKeyHint"
+                                : "interaction.revokeKeyHint",
+                            )
+                          }
+                          error={<Feedback error={action.error} />}
+                          disabled={action.isPending}
+                          onConfirm={async () => {
+                            await action.mutateAsync(
+                              remove
+                                ? {
+                                    path: "/api-keys/" + k.id,
+                                    method: "DELETE",
+                                  }
+                                : { path: "/api-keys/" + k.id + "/revoke" },
+                            );
+                            if (remove && query.data?.items.length === 1)
+                              setCursor("");
+                          }}
+                          trigger={
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={action.isPending}
+                            >
+                              {remove ? (
+                                <Trash2 aria-hidden="true" />
+                              ) : (
+                                <Ban aria-hidden="true" />
+                              )}
+                              {label}
+                            </Button>
+                          }
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          ) : (
+            <p>{t("circle.emptyKeys")}</p>
+          )}
           <Pager
             cursor={cursor}
             next={query.data?.next_cursor}
@@ -92,9 +172,7 @@ export function ApiKeys() {
         </QueryView>
       </section>
       <AutomationGuide />
-      {creating && (
-        <KeyCreator close={() => setCreating(false)} />
-      )}
+      {creating && <KeyCreator close={() => setCreating(false)} />}
     </div>
   );
 }
@@ -106,9 +184,12 @@ function KeyCreator({ close }: { close: () => void }) {
     [copyFailed, setCopyFailed] = useState(false);
   const access = useCircleQuery("/me/access", personalAccessSchema);
   const maximumDays = access.data?.key_days;
-  const effectiveDays = maximumDays === undefined ? undefined : Math.min(Number(days), maximumDays);
+  const effectiveDays =
+    maximumDays === undefined ? undefined : Math.min(Number(days), maximumDays);
   const [name, setName] = useState("");
-  const guard = useUnsavedChanges(!mutation.data && (name !== "" || days !== "7"));
+  const guard = useUnsavedChanges(
+    !mutation.data && (name !== "" || days !== "7"),
+  );
   return (
     <Modal
       open
@@ -139,7 +220,11 @@ function KeyCreator({ close }: { close: () => void }) {
               }
             }}
           >
-            {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            {copied ? (
+              <Check aria-hidden="true" />
+            ) : (
+              <Copy aria-hidden="true" />
+            )}
             {t(copied ? "common.copied" : "circle.copyKey")}
           </Button>
           {copyFailed && <p role="alert">{t("circle.keyCopyFailed")}</p>}
@@ -163,7 +248,9 @@ function KeyCreator({ close }: { close: () => void }) {
           }}
         >
           <div className="grid gap-2">
-            <Label className="m-0!" htmlFor="key-name">{t("circle.keyName")}</Label>
+            <Label className="m-0!" htmlFor="key-name">
+              {t("circle.keyName")}
+            </Label>
             <Input
               id="key-name"
               name="name"
@@ -176,7 +263,9 @@ function KeyCreator({ close }: { close: () => void }) {
             />
           </div>
           <div className="grid gap-2">
-            <Label className="m-0!" htmlFor="key-validity">{t("circle.validity")}</Label>
+            <Label className="m-0!" htmlFor="key-validity">
+              {t("circle.validity")}
+            </Label>
             <QueryView query={access}>
               {maximumDays !== undefined && (
                 <SelectField
@@ -200,7 +289,9 @@ function KeyCreator({ close }: { close: () => void }) {
           </div>
           <Feedback error={mutation.error} />
           {isUnconfirmedMutation(mutation.error) && (
-            <p className="text-sm text-muted-foreground">{t("circle.keyRetryHint")}</p>
+            <p className="text-sm text-muted-foreground">
+              {t("circle.keyRetryHint")}
+            </p>
           )}
           <Button
             type="submit"

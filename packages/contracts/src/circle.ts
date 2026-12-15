@@ -342,6 +342,12 @@ export const circleOperations = [
     authentication: "session",
   },
   {
+    id: "deleteApiKey",
+    method: "DELETE",
+    path: "/api/v1/api-keys/{id}",
+    authentication: "session",
+  },
+  {
     id: "revokeApiKey",
     method: "POST",
     path: "/api/v1/api-keys/{id}/revoke",
@@ -425,6 +431,7 @@ export const circleResponseNames: Record<string, string> = {
   setGroupMembers: "Ok",
   listApiKeys: "ApiKeys",
   createApiKey: "ApiKeyCreated",
+  deleteApiKey: "Ok",
   revokeApiKey: "Ok",
 };
 

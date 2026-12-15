@@ -179,6 +179,10 @@ circleRoutes.post("/api-keys", async (c) => {
     201,
   );
 });
+circleRoutes.delete("/api-keys/:id", async (c) => {
+  await new CredentialService(c.env, await businessPrincipal(c)).deleteKey(id(c));
+  return c.json({ ok: true });
+});
 circleRoutes.post("/api-keys/:id/revoke", async (c) => {
   const s = new CredentialService(c.env,await businessPrincipal(c));
   await body(c, z.object({}).strict());

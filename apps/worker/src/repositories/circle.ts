@@ -426,7 +426,7 @@ export class CircleRepository extends AuthRepository {
   async keys(memberId: string, cursor: string) {
     return (
       await this.statement(
-        "SELECT id,name,created_at,expires_at,revoked_at,last_used_at FROM api_keys WHERE member_id=? AND id>? ORDER BY id LIMIT 51",
+        "SELECT id,name,created_at,expires_at,revoked_at,last_used_at FROM api_keys WHERE member_id=? AND deleted_at IS NULL AND id>? ORDER BY id LIMIT 51",
         memberId,
         cursor,
       ).all<KeyRow>()
@@ -456,10 +456,24 @@ export class CircleRepository extends AuthRepository {
       ...this.guard(),
     ]);
   }
+  deleteKey(p: Principal, id: string) {
+    const now = nowSeconds();
+    return this.write(p, "api_key.deleted", id, [
+      this.statement(
+        "UPDATE api_keys SET deleted_at=? WHERE id=? AND member_id=? AND deleted_at IS NULL AND (revoked_at IS NOT NULL OR expires_at<=?)",
+        now, id, p.id, now,
+      ),
+      ...this.guard(),
+      this.statement(
+        "UPDATE operation_receipts SET response_sealed=NULL WHERE resource_kind='api_key' AND resource_id=?",
+        id,
+      ),
+    ]);
+  }
   revokeKey(p: Principal, id: string) {
     return this.write(p, "api_key.revoked", id, [
       this.statement(
-        "UPDATE api_keys SET revoked_at=COALESCE(revoked_at,?) WHERE id=? AND member_id=?",
+        "UPDATE api_keys SET revoked_at=COALESCE(revoked_at,?) WHERE id=? AND member_id=? AND deleted_at IS NULL",
         nowSeconds(),
         id,
         p.id,
