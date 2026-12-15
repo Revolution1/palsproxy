@@ -88,15 +88,16 @@ export class SubscriptionDownload {
         ip,
         true,
         undefined,
-        template || script
+        template || script || routing?.custom
           ? (nodes) =>
               compileStoredRecipe(
                 this.env,
-                (template ?? script)!,
+                template ?? script,
                 nodes,
                 template ? script : undefined,
                 template ? templateParams : scriptParams,
                 scriptParams,
+                { custom: routing?.custom, target: requestedTarget ?? target },
               )
           : undefined,
         authorization,

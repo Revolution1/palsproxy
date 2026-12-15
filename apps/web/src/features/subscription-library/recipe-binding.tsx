@@ -31,7 +31,9 @@ export function RecipeBinding({
   value,
   onChange,
   disabled,
+  inlineMapping,
 }: {
+  inlineMapping?:boolean;
   value: NonNullable<SubscriptionInput["template"]>;
   onChange: (value: NonNullable<SubscriptionInput["template"]>) => void;
   disabled: boolean;
@@ -43,7 +45,7 @@ export function RecipeBinding({
     recipeVersionContentSchema,
   );
   const data = query.isError ? undefined : query.data;
-  const aliases = data?.bundle.payload.kind === "template"
+  const aliases = !inlineMapping && data?.bundle.payload.kind === "template"
     ? templateAliases(parseTemplateSource(data.bundle.payload)) : [];
   return (
     <QueryView query={query}>

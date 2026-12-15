@@ -22,7 +22,7 @@ export function SubscriptionChangeSummary({
     changes.added.length + changes.removed.length + changes.changed.length >
       0 || changes.order;
   const changed =
-    inputsChanged || changes.name || changes.template || changes.parameters;
+    inputsChanged || changes.name || changes.template || changes.parameters || changes.target;
   return (
     <section
       aria-label={title ?? t("subscriptionChanges.title")}
@@ -56,7 +56,8 @@ export function SubscriptionChangeSummary({
           {changes.name && (
             <li>{t("subscriptionChanges.name", { name: draft.name })}</li>
           )}
-          {changes.parameters && <li>{t("subscriptionChanges.parameters")}</li>}
+          {changes.parameters && <li>{t(saved.routing?.custom||draft.routing?.custom?"composer.local":"subscriptionChanges.parameters")}</li>}
+          {changes.target && <li>{t("configurationPreview.outputFormat")} · {draft.target}</li>}
           {changes.template && <li>{t("subscriptionChanges.template")}</li>}
         </ul>
       ) : (

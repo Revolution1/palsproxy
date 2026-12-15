@@ -33,8 +33,8 @@ function sameBinding(a: OutputInputs[number], b: OutputInputs[number]) {
 }
 
 function sameParameters(
-  a: Record<string, string | number | boolean | string[]> = {},
-  b: Record<string, string | number | boolean | string[]> = {},
+  a: Record<string, unknown> = {},
+  b: Record<string, unknown> = {},
 ) {
   return (
     Object.keys(a).length === Object.keys(b).length &&

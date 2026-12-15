@@ -1,3 +1,4 @@
+import { FitPlan } from "./fit-plan";
 import { templateAliases } from "./template-aliases";
 import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
 import { BookOpen, Code2, FlaskConical, History, Layers } from "lucide-react";
@@ -68,6 +69,7 @@ export function RecipeDetail() {
       action={
         data && (draftOnly ? <span>{t("plans.draftOnly")}</span> : data.version === latestVersion ? (
           <div className="flex flex-wrap gap-2">
+            {template!==undefined && <FitPlan fit={id+":"+data.version} name={data.name}/>}
             <Button asChild variant={tab === "test" ? "outline" : "default"}>
               <Link to={recipeVersionHref(id, data.version).concat("/apply")}>
                 <Layers aria-hidden="true" />

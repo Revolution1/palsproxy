@@ -36,7 +36,7 @@ export const outputAliasesSchema = z
   .record(z.uuid(), z.string().trim().min(1).max(80))
   .refine((aliases) => Object.keys(aliases).length <= 100);
 import { nodeSelectorSchema } from "./node-selection.ts";
-export const sourceAliasSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/);
+import { sourceAliasSchema, recipeTemplateSchema } from "./recipe-template.ts";
 export const subscriptionSourceLimit = 50;
 export const outputInputsSchema = z
   .array(
@@ -75,11 +75,15 @@ export const smartRoutingSchema = z.object({
   youtube: nodeRegionSchema.optional(), gaming: nodeRegionSchema.optional(),
 }).strict();
 export type SmartRouting = z.infer<typeof smartRoutingSchema>;
+// Groups are local to this subscription. Omitted rules inherit the pinned template.
+export const customRoutingSchema = recipeTemplateSchema.pick({ groups: true, rules: true }).partial({ rules: true });
+export type CustomRouting = z.infer<typeof customRoutingSchema>;
+export const subscriptionRoutingSchema = smartRoutingSchema.extend({ custom: customRoutingSchema.optional() });
 const subscriptionFields = z
   .object({
     name: z.string().trim().min(1).max(80),
     inputs: outputInputsSchema,
-    routing: smartRoutingSchema.optional(),
+    routing: subscriptionRoutingSchema.optional(),
     target: subscriptionDefaultTargetSchema.optional(),
     template: subscriptionTemplateSchema.nullable().optional(),
     script: subscriptionTemplateSchema.nullable().optional(),
@@ -88,8 +92,11 @@ const subscriptionFields = z
 export const subscriptionInputSchema = subscriptionFields.refine(
   input => !(input.template && input.script),
   { path: ["script"], message: "invalid_input" },
+).refine(
+  input => !input.routing?.custom || (!input.script && !!(input.template || input.routing.custom.rules)),
+  { path: ["routing", "custom"], message: "invalid_input" },
 ).meta({
-  description: "Choose one routing plan. Set template and script to null for official routing.",
+  description: "One plan. routing.custom overrides groups and optionally rules of a pinned structured template. Without a template supply both. Scripts cannot use overrides. Clear overrides with routing: {}.",
   not: {
     required: ["template", "script"],
     properties: { template: { type: "object" }, script: { type: "object" } },
@@ -104,6 +111,7 @@ export const subscriptionSummarySchema = subscriptionFields
   .omit({ inputs: true, target: true })
   .extend({
     target: subscriptionDefaultTargetSchema,
+    has_custom_routing: z.boolean().optional(),
     base_node_count: z.number().int().min(1).max(1000).nullable().default(null),
     base_generated_at: z.iso.datetime().nullable().default(null),
     source_count: z.number().int().nonnegative().optional(),

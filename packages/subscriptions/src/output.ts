@@ -1,4 +1,3 @@
-import { listProtocol } from "./list-compatibility.ts";
 import { renderNodeList } from "./node-list.ts";
 import { renderSurge, renderRedactedSurge } from "./surge.ts";
 import {
@@ -14,33 +13,7 @@ import {
 } from "./render.ts";
 import { renderSingBox, renderRedactedSingBox } from "./sing-box.ts";
 
-const surgeProtocols = new Set([
-  "ss",
-  "http",
-  "socks",
-  "vmess",
-  "trojan",
-  "anytls",
-  "hysteria2",
-]);
-
-/** Protocol support only. Renderers still reject unsupported transport and settings. */
-export function supportsNodeProtocol(
-  target: SubscriptionTarget,
-  protocol: RenderNode["node"]["protocol"],
-) {
-  if (isNodeListTarget(target)) return listProtocol(target, protocol);
-  switch (target) {
-    case "clash-meta":
-      return protocol !== "naive";
-    case "sing-box":
-      return protocol !== "mieru";
-    case "surge-mac":
-    case "surge":
-      return surgeProtocols.has(protocol);
-  }
-}
-
+export { supportsNodeProtocol } from "./selection.ts";
 /** SDK v1 plans use the existing reference-only IR; the subscription chooses its final encoding. */
 export function renderSubscription(
   target: SubscriptionTarget,

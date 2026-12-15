@@ -31,6 +31,7 @@ export function useRoutingPreview(
     !!id &&
     !input.template &&
     !input.script &&
+    !input.routing?.custom &&
     !!input.inputs.length &&
     body === settled;
   const query = useQuery({
