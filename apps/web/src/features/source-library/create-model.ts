@@ -1,3 +1,4 @@
+import type { PasteIssue } from "@palsproxy/subscriptions/import";
 import {
   z,
   manualSourceCreateSchema,
@@ -69,10 +70,23 @@ type ImportedNodes = Pick<
   "nodes" | "upstream_groups" | "upstream_routes"
 >;
 
-function parsePaste(text: string): Promise<ImportedNodes> {
+type PasteResult = ImportedNodes & { issues: PasteIssue[] };
+
+export class PasteReview extends Error {
+  readonly issues: PasteIssue[];
+  readonly available: number;
+
+  constructor(issues: PasteIssue[], available: number) {
+    super("source_unsupported_node");
+    this.issues = issues;
+    this.available = available;
+  }
+}
+
+function parsePaste(text: string): Promise<PasteResult> {
   const worker = new Worker(new URL("./paste.worker.ts", import.meta.url), { type: "module" });
-  return new Promise<ImportedNodes>((resolve, reject) => {
-    worker.onmessage = ({ data }: MessageEvent<ImportedNodes | { error: string }>) => {
+  return new Promise<PasteResult>((resolve, reject) => {
+    worker.onmessage = ({ data }: MessageEvent<PasteResult | { error: string }>) => {
       if ("error" in data) reject(new Error(data.error));
       else resolve(data);
     };
@@ -81,7 +95,7 @@ function parsePaste(text: string): Promise<ImportedNodes> {
   }).finally(() => worker.terminate());
 }
 
-export async function sourceCreateInput(value: SourceCreateDraft): Promise<SourceInput> {
+export async function sourceCreateInput(value: SourceCreateDraft, skipInvalid = false): Promise<SourceInput> {
   const { name, sharing, record, distribution } = value;
   const common = {
     name,
@@ -90,7 +104,9 @@ export async function sourceCreateInput(value: SourceCreateDraft): Promise<Sourc
     ...(distribution === undefined ? {} : { distribution }),
   };
   if (value.kind === "subscription_text") {
-    const parsed = await parsePaste(value.content);
+    const { issues, ...parsed } = await parsePaste(value.content);
+    if (issues.length && (!skipInvalid || !parsed.nodes.length))
+      throw new PasteReview(issues, parsed.nodes.length);
     const input = { ...common, kind: "imported_nodes" as const, ...parsed };
     if (new TextEncoder().encode(JSON.stringify(input)).length > sourceBodyBytes)
       throw new Error("source_import_too_large");

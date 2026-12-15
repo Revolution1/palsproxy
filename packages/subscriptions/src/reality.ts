@@ -1,9 +1,9 @@
 import type { ManualNode } from "@palsproxy/contracts";
 
-type ClientSecurity = Extract<ManualNode, { protocol: "vless" | "trojan" }>;
+type ClientSecurity = Extract<ManualNode, { protocol: "vless" | "trojan" | "anytls" }>;
 
 export function mihomoClientTLS(node: ClientSecurity) {
-  if (node.security !== "reality") {
+  if (node.protocol === "anytls" || node.security !== "reality") {
     return node.client_fingerprint ? { "client-fingerprint": node.client_fingerprint } : {};
   }
   return {
@@ -16,7 +16,7 @@ export function mihomoClientTLS(node: ClientSecurity) {
 }
 
 export function singBoxClientTLS(node: ClientSecurity) {
-  const reality = node.security === "reality";
+  const reality = node.protocol !== "anytls" && node.security === "reality";
   const fingerprint = node.client_fingerprint ?? (reality ? "chrome" : undefined);
   return {
     ...(fingerprint ? { utls: { enabled: true, fingerprint } } : {}),
@@ -31,7 +31,7 @@ export function singBoxClientTLS(node: ClientSecurity) {
 }
 
 export function redactedReality(node: ClientSecurity) {
-  if (node.security !== "reality") {
+  if (node.protocol === "anytls" || node.security !== "reality") {
     return node.client_fingerprint ? { client_fingerprint: node.client_fingerprint } : {};
   }
   return {

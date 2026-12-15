@@ -40,6 +40,12 @@ node --test --test-timeout=240000 apps/worker/test/integration/managed-agent.ts
 
 ## 可复现的浏览器验收
 
+Surge 默认指纹可固定节点 ID，对比指定指纹与未指定指纹的预览和下载，检查输出一致、兼容性清单无额外条目，另查 Mihomo 与 sing-box 是否保留原值。客户端离线检查使用合成配置。
+
+Base64 与节点别名需分别核对解码条数、唯一连接数、实际保存和下载的条数。说明行放在合成节点列表开头，分别检查原文、Base64、强制格式和粘贴路径，确认说明不占节点序号且不随网页创建请求发送。用同参数不同名称的合成节点检查别名保留，核对未指定、显式关闭和显式启用证书校验的差异。上游参考代码不接触真实正文。
+
+混合订阅与客户端参数用合成配置同时覆盖全部失败、部分失败和全量可用。检查未确认时没有创建请求、改动正文后清除跳过选择、确认后请求中没有诊断数据。对照下载配置检查显式 0、false 和时间单位。截图前遮盖正文。验证用户文件时用离线浏览器加载已构建的 Web Worker，只读取计数和字段比对结果，不连接节点。
+
 本地解析粘贴内容使用 `apps/worker/test/integration/source-create-browser.ts`。从创建订阅页添加来源，检查无效输入恢复、切换后的草稿隔离、保存后自动选择和下载内容。大规则表用合成 ClipboardEvent 触发实际粘贴处理，核对插入长度、创建请求体和下载结果，避免用逐字输入模拟粘贴。截图留在输入前，避免保留正文。数据库专项使用 `source-import-settings.test.ts` 和 `source-nodes-contract.ts`。本地隔离 PostgreSQL 运行迁移时需预建 Supabase 的 anon、authenticated、service_role 角色。
 
 运行 `pnpm install --frozen-lockfile` 后，用 `pnpm exec playwright install chromium` 安装浏览器，再执行 `pnpm test:browser`。Playwright 版本已在开发依赖及锁文件固定，命令先构建真实 SPA，再使用临时本地 Worker 与 D1 依次验证来源创建、个人脚本、密钥签发和成员治理。测试使用合成账号，结束后销毁临时实例。

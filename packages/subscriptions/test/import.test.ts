@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parsePastedSubscription, parseSubscription, SubscriptionParseError } from "../src/import.ts";
+import { inspectPastedSubscription, parsePastedSubscription, parseSubscription, SubscriptionParseError } from "../src/import.ts";
 const ss =
   "ss://" +
   btoa("aes-128-gcm:synthetic:ss-secret") +
@@ -27,13 +27,13 @@ test("URI, legacy/base64 subscription and Clash YAML normalize to the same stric
 test("untrusted formats reject unsupported security/transports, partial input, YAML expansion and oversized content without secrets in errors", () => {
   for (const input of [
     ss + "\nvless://synthetic-secret@edge.example.invalid:443",
-    trojan.replace("#Test", "&allowInsecure=1#Test"),
-    "trojan://secret@edge.example.invalid:443?allowInsecure=1",
+    trojan.replace("#Test", "&allowInsecure=1&allowInsecure=0#Test"),
+    "trojan://secret@edge.example.invalid:443?allowInsecure=invalid",
     ss.replace("#Test%20SS", "?plugin=unsupported-plugin#Test"),
     "<html>synthetic-secret</html>",
     "proxies: &a [*a]",
     "proxies: []\nproxies: []",
-    "proxies:\n - name: n\n   type: trojan\n   server: example.com\n   port: 443\n   password: secret\n   skip-cert-verify: true",
+    "proxies:\n - name: n\n   type: trojan\n   server: example.com\n   port: 443\n   password: secret\n   skip-cert-verify: 'true'",
     "x".repeat(262145),
   ]) {
     assert.throws(
@@ -218,4 +218,26 @@ test("local paste accepts large rule lists without relaxing remote parsing or no
   assert.throws(() => parsePastedSubscription("a".repeat(4 * 1024 * 1024 + 1)), { code: "source_paste_too_large" });
   assert.throws(() => parsePastedSubscription(Array(101).fill(ss).join("\n")), { code: "source_node_limit" });
   assert.throws(() => parsePastedSubscription("proxies: &a [*a]"), { code: "source_invalid_content" });
+});
+
+test("URI and Base64 feeds recognize subscription headers before format and node checks", () => {
+  const header = "REMARKS=合成示例\r\nSTATUS=Traffic: 1 / 2\r\n# https://ignored.invalid\r\n\r\n";
+  const link = "anytls://synthetic@edge.example.invalid:443?fp=firefox&security=tls&type=tcp&tfo=0&udp=1";
+  const text = header + link + "\r\n" + trojan;
+  const encoded = Buffer.from(text).toString("base64");
+  const expected = parseSubscription(link + "\n" + trojan).nodes;
+  for (const [format, input] of [["uri", text], ["base64-uri", encoded]] as const) {
+    assert.deepEqual(parseSubscription(input, format), { format, nodes: expected });
+    assert.deepEqual(parseSubscription(input), { format, nodes: expected });
+    assert.deepEqual(inspectPastedSubscription(input), { format, nodes: expected, issues: [] });
+    assert.throws(() => parseSubscription(input, "clash"), { code: "source_format_mismatch" });
+  }
+  assert.equal(parseSubscription(header + Array(100).fill(link).join("\n")).nodes.length, 100);
+  assert.throws(() => inspectPastedSubscription(header + Array(101).fill(link).join("\n")), { code: "source_node_limit" });
+  assert.throws(() => parseSubscription(header));
+  assert.throws(() => parseSubscription("UNKNOWN=1\n" + link));
+  const mixed = text + "\nSTATUS=misplaced\n" + link;
+  assert.throws(() => parseSubscription(mixed));
+  assert.deepEqual(inspectPastedSubscription(mixed).issues, [{ index: 3 }]);
+  assert.equal(parseSubscription("# comment\nproxies: [{name: One, type: http, server: edge.example.invalid, port: 80}]").format, "clash");
 });
