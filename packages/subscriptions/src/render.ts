@@ -92,7 +92,17 @@ export function renderMihomo(
     }
     if(node.protocol === "hysteria2")return {...base,...hopping,sni:node.sni,alpn:node.alpn,"skip-cert-verify":false,...(node.obfs_enabled?{obfs:"salamander","obfs-password":node.obfs_password}:{})};
     if(node.protocol === "tuic")return {...base,uuid:node.uuid,sni:node.sni,alpn:node.alpn.length?node.alpn:["h3"],"congestion-controller":node.congestion_control,...(node.udp_relay_mode?{"udp-relay-mode":node.udp_relay_mode}:{}),"skip-cert-verify":false};
-    if(node.protocol === "anytls")return {...base,sni:node.sni,alpn:node.alpn,"skip-cert-verify":node.skip_cert_verify ?? false};
+    if (node.protocol === "anytls") return {
+      ...base,
+      sni: node.sni,
+      alpn: node.alpn,
+      "skip-cert-verify": node.skip_cert_verify ?? false,
+      ...mihomoClientTLS(node),
+      "idle-session-check-interval": node.idle_session_check_interval,
+      "idle-session-timeout": node.idle_session_timeout,
+      "min-idle-session": node.min_idle_session,
+      tfo: node.tfo,
+    };
     if(node.protocol === "socks") {const {password,...connection}=base;return {...connection,type:"socks5",...(node.username?{username:node.username,password}:{}),tls:node.tls,"skip-cert-verify":false};}
     if(node.protocol === "http") {const {password,...connection}=base;return {...connection,...(node.username?{username:node.username,password}:{}),tls:node.tls,...(node.tls?{sni:node.sni??node.server,"skip-cert-verify":false}:{})};}
     if(node.protocol === "vless") {
@@ -105,7 +115,7 @@ export function renderMihomo(
     }
     return node.protocol === "ss"
       ? { ...base, cipher: node.cipher }
-      : { ...base, ...mihomoClientTLS(node), sni: node.sni, alpn: node.alpn, "skip-cert-verify": false };
+      : { ...base, ...mihomoClientTLS(node), sni: node.sni, alpn: node.alpn, "skip-cert-verify": node.skip_cert_verify ?? false };
   });
   const options = recipeSettingsSchema.safeParse(settings);
   if (!options.success) throw new RenderError("invalid_recipe_settings");
@@ -174,12 +184,12 @@ export function redactRenderNodes(input: readonly RenderNode[]): RenderNode[] {
     ...metadata,
     node: node.protocol === "naive" ? {...node,server:"redacted.invalid",port:1,sni:"redacted.invalid",username:"REDACTED",password:"REDACTED"} : node.protocol === "mieru" ? {...node,traffic_pattern:undefined,server:"redacted.invalid",port:1,username:"REDACTED",password:"REDACTED",...(node.port_range?{port_range:"1-2"}:{})} : node.protocol === "hysteria" ? {...node,server:"redacted.invalid",port:1,password:"REDACTED",sni:"redacted.invalid",...(node.ports?{ports:"1-2"}:{}),...(node.obfs_enabled?{obfs_password:"REDACTED"}:{})} : node.protocol === "hysteria2" ? {...node,server:"redacted.invalid",port:1,password:"REDACTED",sni:"redacted.invalid",...(node.ports?{ports:"1-2"}:{}),...(node.obfs_enabled?{obfs_password:"REDACTED"}:{})} : node.protocol === "tuic" ? {...node,server:"redacted.invalid",port:1,password:"REDACTED",uuid:"00000000-0000-4000-8000-000000000000",sni:"redacted.invalid"} : node.protocol === "ss" ? {
       name:node.name,protocol:"ss",server:"redacted.invalid",port:1,password:shadowsocksKeySize(node.cipher)?btoa("0".repeat(shadowsocksKeySize(node.cipher))):"REDACTED",udp:node.udp,cipher:node.cipher,...(node.plugin?{plugin:redactPlugin(node.plugin)}:{}),...((node.plugin?.type==="shadow-tls"||node.plugin?.type==="restls")?{plugin_password:"REDACTED"}:{}),
-    } : node.protocol === "anytls" ? {name:node.name,protocol:"anytls",skip_cert_verify:node.skip_cert_verify,server:"redacted.invalid",port:1,password:"REDACTED",sni:"redacted.invalid",alpn:node.alpn,udp:node.udp} : node.protocol === "socks" ? {name:node.name,protocol:"socks",server:"redacted.invalid",port:1,password:node.username?"REDACTED":"",username:node.username?"REDACTED":"",tls:node.tls,udp:node.udp} : node.protocol === "http" ? {name:node.name,protocol:"http",server:"redacted.invalid",port:1,password:node.username?"REDACTED":"",username:node.username?"REDACTED":"",tls:node.tls,udp:false,...(node.tls?{sni:"redacted.invalid"}:{})} : node.protocol === "vless" ? {
+    } : node.protocol === "anytls" ? {...node,server:"redacted.invalid",port:1,password:"REDACTED",sni:"redacted.invalid"} : node.protocol === "socks" ? {name:node.name,protocol:"socks",server:"redacted.invalid",port:1,password:node.username?"REDACTED":"",username:node.username?"REDACTED":"",tls:node.tls,udp:node.udp} : node.protocol === "http" ? {name:node.name,protocol:"http",server:"redacted.invalid",port:1,password:node.username?"REDACTED":"",username:node.username?"REDACTED":"",tls:node.tls,udp:false,...(node.tls?{sni:"redacted.invalid"}:{})} : node.protocol === "vless" ? {
  multiplex:node.multiplex,...redactedECH(node),...(node.encryption&&node.encryption!=="none"?{encryption:redactedVlessEncryption(node.encryption)}:{}),...(node.security==="none"?{security:"none" as const}:{}),...redactedReality(node),skip_cert_verify:node.skip_cert_verify,network:node.network,...(node.network==="h2"?{h2_path:"/",h2_host:"redacted.invalid"}:{}),...(node.network==="xhttp"?{xhttp_path:"/",xhttp_host:"redacted.invalid",xhttp_mode:node.xhttp_mode}:{}),...(node.network==="httpupgrade"?{httpupgrade_path:"/",httpupgrade_host:"redacted.invalid"}:{}),...(node.network==="grpc"?{grpc_service_name:"redacted"}:{}),...(node.network==="ws"?{ws_path:"/",ws_host:"redacted.invalid"}:{}),name:node.name,protocol:"vless",server:"redacted.invalid",port:1,password:"00000000-0000-4000-8000-000000000000",udp:node.udp,flow:node.flow,...(node.security!=="none"?{sni:"redacted.invalid"}:{}),alpn:node.alpn,
  } : node.protocol === "vmess" ? {
  multiplex:node.multiplex,...redactedECH(node),network:node.network,...(node.network==="h2"?{h2_path:"/",h2_host:"redacted.invalid"}:{}),...(node.network==="xhttp"?{xhttp_path:"/",xhttp_host:"redacted.invalid",xhttp_mode:node.xhttp_mode}:{}),...(node.network==="httpupgrade"?{httpupgrade_path:"/",httpupgrade_host:"redacted.invalid"}:{}),...(node.network==="grpc"?{grpc_service_name:"redacted"}:{}),...(node.network==="ws"?{ws_path:"/",ws_host:"redacted.invalid"}:{}),name:node.name,protocol:"vmess",server:"redacted.invalid",port:1,password:"00000000-0000-4000-8000-000000000000",udp:node.udp,security:node.security,...(node.tls===false?{tls:false}:{sni:"redacted.invalid"}),alpn:node.alpn,
  } : {
-      multiplex:node.multiplex,...redactedECH(node),network:node.network,...(node.network==="h2"?{h2_path:"/",h2_host:"redacted.invalid"}:{}),...(node.network==="xhttp"?{xhttp_path:"/",xhttp_host:"redacted.invalid",xhttp_mode:node.xhttp_mode}:{}),...(node.network==="httpupgrade"?{httpupgrade_path:"/",httpupgrade_host:"redacted.invalid"}:{}),...(node.network==="grpc"?{grpc_service_name:"redacted"}:{}),...(node.network==="ws"?{ws_path:"/",ws_host:"redacted.invalid"}:{}),...redactedReality(node),name:node.name,protocol:"trojan",server:"redacted.invalid",port:1,password:"REDACTED",udp:node.udp,sni:"redacted.invalid",alpn:node.alpn,
+      multiplex:node.multiplex,...redactedECH(node),network:node.network,...(node.network==="h2"?{h2_path:"/",h2_host:"redacted.invalid"}:{}),...(node.network==="xhttp"?{xhttp_path:"/",xhttp_host:"redacted.invalid",xhttp_mode:node.xhttp_mode}:{}),...(node.network==="httpupgrade"?{httpupgrade_path:"/",httpupgrade_host:"redacted.invalid"}:{}),...(node.network==="grpc"?{grpc_service_name:"redacted"}:{}),...(node.network==="ws"?{ws_path:"/",ws_host:"redacted.invalid"}:{}),...redactedReality(node),skip_cert_verify:node.skip_cert_verify,name:node.name,protocol:"trojan",server:"redacted.invalid",port:1,password:"REDACTED",udp:node.udp,sni:"redacted.invalid",alpn:node.alpn,
     },
   }));
 }

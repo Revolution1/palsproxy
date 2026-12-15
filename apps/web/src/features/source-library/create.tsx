@@ -16,11 +16,12 @@ import {
   type SourceInput,
   type Source,
 } from "@palsproxy/contracts";
-import { errorKey } from "../../i18n";
+import { errorKey, formatNumber } from "../../i18n";
 import { isUnconfirmedMutation } from "../../lib/api";
 import { useVersionedForm } from "../../lib/use-versioned-form";
 import { Modal } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import { Textarea } from "../../components/ui/textarea";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
@@ -41,6 +42,7 @@ import { SourceURLField } from "./url-field";
 import { SourceImportFields } from "./import-fields";
 import { SourceHeaderFields } from "./header-fields";
 import {
+  PasteReview,
   blankSourceDraft,
   sourceCreateDraftSchema,
   sourceCreateInput,
@@ -60,6 +62,7 @@ export function SourceCreateEditor({
     [advancedOpen, setAdvancedOpen] = useState(false),
     [policyOpen, setPolicyOpen] = useState(false),
     [recordOpen, setRecordOpen] = useState(false);
+  const [review, setReview] = useState<{ error: PasteReview; skip: boolean }>();
   const state = useVersionedForm({
       values: initial,
       schema: sourceCreateDraftSchema,
@@ -69,6 +72,10 @@ export function SourceCreateEditor({
     errors = state.form.formState.errors;
   const pending = state.form.formState.isSubmitting || mutation.isPending;
   const fieldsDisabled = pending || uncertain !== null;
+  const resetPaste = () => {
+    setReview(undefined);
+    if (mutation.error) mutation.reset();
+  };
   const setOptions = {
     shouldDirty: true,
     shouldValidate: state.form.formState.isSubmitted,
@@ -91,8 +98,9 @@ export function SourceCreateEditor({
           async (draft) => {
             let input: SourceInput;
             try {
-              input = uncertain ?? await sourceCreateInput(draft);
+              input = uncertain ?? await sourceCreateInput(draft, review?.skip);
             } catch (error) {
+              setReview(error instanceof PasteReview ? { error, skip: false } : undefined);
               const code = error instanceof Error ? error.message : "source_parser_unavailable";
               state.form.setError("content", { type: "parse", message: code }, { shouldFocus: true });
               return;
@@ -142,7 +150,7 @@ export function SourceCreateEditor({
                     setOptions,
                   );
                   state.form.clearErrors("content");
-                  mutation.reset();
+                  resetPaste();
                 }}
               >
                 <option value="subscription_url">{t("sources.fromURL")}</option>
@@ -192,7 +200,7 @@ export function SourceCreateEditor({
               <Label htmlFor="source-content">{t("sourceCreate.content")}</Label>
               <Textarea
                 {...state.form.register("content", {
-                  onChange: () => { if (mutation.error) mutation.reset(); },
+                  onChange: resetPaste,
                 })}
                 onPaste={(event) => {
                   const text = event.clipboardData.getData("text/plain");
@@ -202,7 +210,7 @@ export function SourceCreateEditor({
                   const field = event.currentTarget;
                   field.setRangeText(text, field.selectionStart, field.selectionEnd, "end");
                   state.form.setValue("content", field.value, setOptions);
-                  if (mutation.error) mutation.reset();
+                  resetPaste();
                 }}
                 id="source-content"
                 className="field-sizing-fixed h-40 resize-y font-mono"
@@ -211,13 +219,36 @@ export function SourceCreateEditor({
                 autoCapitalize="none"
                 spellCheck={false}
                 disabled={fieldsDisabled}
-                aria-invalid={!!errors.content}
+                aria-invalid={!!errors.content && !review?.skip}
                 aria-describedby="source-content-hint source-content-error"
               />
               <p id="source-content-hint" className="hint">
                 {t("sourceCreate.contentHint")}
               </p>
-              {errors.content?.type === "parse" ? (
+              {review ? (
+                <div id="source-content-error" className="grid gap-2 text-sm">
+                  <div role="alert" className="grid gap-1 text-destructive">
+                    <p>{t("sourceCreate.rejected", { rejected: formatNumber(review.error.issues.length) })}</p>
+                    <ul className="max-h-24 overflow-y-auto break-words font-mono text-xs">
+                      {review.error.issues.map(({ index, protocol, field }) => (
+                        <li key={index}>
+                          {["#" + formatNumber(index), protocol, field].filter(Boolean).join(" · ")}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  {review.error.available > 0 && (
+                    <Label className="flex items-center gap-2">
+                      <Checkbox
+                        disabled={fieldsDisabled}
+                        checked={review.skip}
+                        onCheckedChange={(checked) => setReview({ ...review, skip: checked === true })}
+                      />
+                      {t("sourceCreate.skipInvalid", { available: formatNumber(review.error.available) })}
+                    </Label>
+                  )}
+                </div>
+              ) : errors.content?.type === "parse" ? (
                 <p id="source-content-error" role="alert" className="text-sm text-destructive">
                   {t(errorKey(errors.content.message))}
                 </p>

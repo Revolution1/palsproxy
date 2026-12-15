@@ -79,7 +79,7 @@ test('ordinary VLESS TLS retains explicit client settings in downloads and previ
     { security: 'none', sni: undefined, skip_cert_verify: true },
     { security: 'none', sni: undefined, client_fingerprint: 'chrome' },
     { security: 'reality', reality_public_key: 'A'.repeat(43), skip_cert_verify: true },
-    { protocol: 'trojan', skip_cert_verify: true },
+    { protocol: 'trojan', security: 'reality', reality_public_key: 'A'.repeat(43), skip_cert_verify: true },
   ]) assert.equal(manualNodeSchema.safeParse({ ...base, ...change }).success, false);
 });
 

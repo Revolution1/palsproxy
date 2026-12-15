@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import {
   renderSubscription,
   renderRedactedSubscription,
+  incompatibleNodeOption,
   configurationContent,
 } from "../src/output.ts";
 import { recipeNodeRef, builtinRecipe } from "../src/recipe.ts";
@@ -102,6 +103,24 @@ test("Surge projects the Xboard protocol set, quoted values, verified TLS and st
   assert.match(custom, /loglevel = verbose/);
   assert.match(custom, /DOMAIN-SUFFIX,example.com,DIRECT/);
   assert(!custom.includes("vmess,"));
+});
+test("Surge keeps AnyTLS and Trojan with the default fingerprint in previews and downloads", () => {
+  const plain = [
+    make({ ...base, protocol: "anytls", sni: "tls.invalid", tfo: false }),
+    make({ ...base, protocol: "trojan", sni: "tls.invalid", skip_cert_verify: true }),
+  ];
+  const nodes = plain.map(({ node, ...ids }) => {
+    assert(node.protocol === "anytls" || node.protocol === "trojan");
+    return { ...ids, node: { ...node, client_fingerprint: "firefox" as const } };
+  });
+  for (const { node } of nodes) assert.equal(incompatibleNodeOption("surge", node), undefined);
+  for (const render of [renderSubscription, renderRedactedSubscription]) {
+    assert.equal(render("surge", nodes), render("surge", plain));
+  }
+  assert.equal(renderSubscription("clash-meta", nodes).match(/client-fingerprint: firefox/g)?.length, 2);
+  const outbounds = JSON.parse(renderSubscription("sing-box", nodes)).outbounds;
+  assert.equal(outbounds.filter((o: { tls?: { utls?: { fingerprint: string } } }) =>
+    o.tls?.utls?.fingerprint === "firefox").length, 2);
 });
 test("Surge rejects incompatible protocols, transports, UDP semantics and injection without dropping nodes", () => {
   for (const node of [

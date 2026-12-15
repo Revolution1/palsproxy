@@ -60,7 +60,16 @@ function outbound(node: ManualNode, tag: string) {
     case "anytls":
       // This outbound cannot express the source's UDP-disable flag in 1.14.4.
       if (!node.udp) throw new RenderError("sing_box_unsupported_transport");
-      return { ...base, type: "anytls", ...password, tls: { ...tls(node), ...(node.skip_cert_verify ? { insecure: true } : {}) } };
+      return {
+        ...base,
+        type: "anytls",
+        ...password,
+        tls: { ...tls(node), ...singBoxClientTLS(node) },
+        idle_session_check_interval: node.idle_session_check_interval && node.idle_session_check_interval + "s",
+        idle_session_timeout: node.idle_session_timeout && node.idle_session_timeout + "s",
+        min_idle_session: node.min_idle_session,
+        tcp_fast_open: node.tfo,
+      };
     case "tuic":
       return {
         ...base,
@@ -130,7 +139,6 @@ function outbound(node: ManualNode, tag: string) {
         ...(node.security==="none"?{}:{tls: {
           ...tls(node),
           ...singBoxClientTLS(node),
-          ...(node.skip_cert_verify ? { insecure: true } : {}),
         }}),
         ...transport(node),
       };
@@ -140,12 +148,14 @@ function outbound(node: ManualNode, tag: string) {
 function tls(node: {
   sni?: string;
   alpn: string[];
+  skip_cert_verify?: boolean;
   ech_config_list?: string;
   ech_dns?: ECHDNS;
 }) {
   return {
     enabled: true,
     server_name: node.sni,
+    ...(node.skip_cert_verify ? { insecure: true } : {}),
     ...singBoxECH(node),
     ...(node.alpn.length ? { alpn: node.alpn } : {}),
   };
