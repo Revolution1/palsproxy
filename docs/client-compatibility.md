@@ -11,14 +11,14 @@
 | SS三种AEAD、SS2022 | 支持 | 支持 | AEAD、2022 AES；不含2022 ChaCha或超过两段密钥链 | 来源及自建已有TCP/UDP、用量/撤权证据；ChaCha自建使用独立成员端口 |
 | SS simple-obfs、v2ray-plugin WS/WSS | 支持 | 支持 | 仅simple-obfs | 六cipher×六模式×两客户端的72组合分段通过，首轮夹具失败保留 |
 | SS ShadowTLS 2/3、Restls TLS1.3 | 支持 | 本产品SS插件投影拒绝 | 拒绝 | 18/18 Mihomo实际组合；独立插件密码不会随安全设置读取返回 |
-| Trojan、VMess、VLESS TCP/WS | 支持，受安全模式约束 | 支持，受安全模式约束 | VMess TCP/WS、Trojan TCP；拒绝VLESS | 双成员、逐人用量、撤权及来源/自建页面按各章节验收；Vision不支持WS |
+| Trojan、VMess、VLESS TCP/WS | 支持，受安全模式约束 | 支持，受安全模式约束 | VMess TCP/WS、Trojan TCP；拒绝VLESS | 双成员、逐人用量、撤权及来源/自建页面按各章节验收；Vision不支持WS。[Trojan 普通 TLS](records/2026-12-15-trojan-import.md) 保留显式证书校验设置，Surge 使用默认客户端指纹 |
 | gRPC、HTTPUpgrade | 三协议支持，按已测路径 | 三协议支持；gRPC自定义路径有限制 | 拒绝 | 嵌套gRPC路径不能在sing-box表达时明确拒绝，不改写路径 |
 | H2/H2C | VMess支持；Trojan拒绝；VLESS仅TCP且无复用 | 三协议TLS H2；VMess/VLESS明文H2拒绝 | 拒绝 | VLESS/Mihomo的UDP或复用已知失败继续未签收；不静默关UDP |
 | XHTTP与extra | 仅VLESS | 拒绝 | 拒绝 | 自建三协议运行与客户端输出范围不同；高级参数已测范围见对应章节 |
 | Reality、ECH、VLESS额外加密、复用 | 按对应协议/传输投影 | 额外加密拒绝；其余按对应协议/传输投影 | 拒绝 | 不能做任意交叉积推断；Linux tcp-brutal真实内核运行待验 |
 | Hysteria 1/2 | 支持含已测混淆/跳端口 | 支持含对应参数投影 | 仅标准单端口Hysteria2 | v1/v2实际客户端、端口范围与恢复证据见下文；不把Surge输出当作连接验证 |
 | TUIC v5 | 支持 | 支持 | 拒绝 | 两UDP模式、ALPN、拥塞控制已有两客户端本地证据；不扩展TUIC旧版本 |
-| AnyTLS | 支持 | 要求UDP启用 | 要求UDP启用 | 保留上游节点显式指定的证书校验设置，未指定时校验证书 |
+| AnyTLS | 支持 | 要求 UDP 启用 | 要求 UDP 启用，使用默认指纹，拒绝空闲会话参数 | 默认校验证书，保留上游显式设置。Mihomo 与 sing-box 支持指纹、空闲会话参数和 TFO，Surge 可保留 TFO。[离线校验](records/2026-12-15-anytls-import.md) |
 | SOCKS5、HTTP | 明文/TLS | SOCKS仅明文；HTTP含TLS | 明文/TLS | 凭证、信任及逐人用量按来源/自建证据；HTTP不是UDP代理 |
 | Naive、Mieru | 仅Mieru | 仅Naive | 拒绝 | Naive HTTP2/3与UoT、Mieru多端口/流量模式已有本地证据；公网转发待验 |
 

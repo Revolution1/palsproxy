@@ -7,6 +7,11 @@ type TLSNode = Extract<ManualNode, { protocol: "trojan" | "vmess" | "vless" }>;
 
 /** Connection options that cannot be represented at all in this target. */
 export function incompatibleNodeOption(target: SubscriptionTarget, node: ManualNode) {
+  if (target === "surge" && node.protocol === "anytls") {
+    if (node.idle_session_check_interval !== undefined) return "idle-session-check-interval";
+    if (node.idle_session_timeout !== undefined) return "idle-session-timeout";
+    if (node.min_idle_session !== undefined) return "min-idle-session";
+  }
   if ("network" in node && node.network === "xhttp" && (target !== "clash-meta" || node.protocol !== "vless"))
     return "XHTTP";
   if (target === "surge" && (("ech_config_list" in node && node.ech_config_list) || ("ech_dns" in node && node.ech_dns)))

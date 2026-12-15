@@ -972,6 +972,8 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   sourceCreate: {
     content: "Subscription content",
     contentPlaceholder: "Paste a Clash/Mihomo config, Base64 text or node links (one per line)",
+    rejected: "Check the protocol and settings for the following nodes ({{rejected}} rejected).",
+    skipInvalid: "Skip these nodes and import only valid ones ({{available}})",
     contentHint: "Parsed in your browser. Only nodes (up to 100), groups and routing hints are sent. This source won’t refresh automatically.",
     syncHint:
       "Saving starts the first fetch immediately. You can use the nodes in a subscription once it succeeds.",

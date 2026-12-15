@@ -4,7 +4,8 @@ import {parse} from 'yaml';
 import {renderSingBox} from '../src/sing-box.ts';
 import {renderSurge} from '../src/surge.ts';
 import {manualNodeEditSchema,manualNodeSettingsSchema} from '@palsproxy/contracts';
-import {parseSubscription} from '../src/import.ts';
+import {incompatibleNodeOption} from '../src/transport.ts';
+import {inspectPastedSubscription,parsePastedSubscription,parseSubscription} from '../src/import.ts';
 import {renderMihomo,renderRedactedMihomo} from '../src/render.ts';
 
 test('AnyTLS URI and Clash round trip with verified TLS and credential redaction',()=>{
@@ -38,4 +39,72 @@ test('AnyTLS managed padding bounds library frame allocations',async()=>{
  const input={name:'AnyTLS',settings:{protocol:'anytls',listen:'127.0.0.1',port:443,server:'example.invalid',server_port:443,server_name:'example.invalid',certificate_ref:'main'}};
  for(const scheme of ['','stop=0','stop=8\n0=30-30\n1=100-400,c,500-1000','stop=2\n0=65535-1'])assert(nodeProvisionSchema.safeParse({...input,settings:{...input.settings,padding_scheme:scheme?scheme.split('\n'):[]}}).success);
  for(const scheme of ['stop=-1','stop=129','stop=01','stop=2\nstop=3','0=30-30','stop=2\n0=999999999-999999999','stop=2\n0=65535-65535,1-1','stop=2\n0=0-1','stop=2\n128=1-1','stop=2\n0=1-1\n0=2-2','stop=2\n0=nope'])assert(!nodeProvisionSchema.safeParse({...input,settings:{...input.settings,padding_scheme:scheme.split('\n')}}).success);
+});
+
+const extended = {
+  name: "Travel", type: "anytls", server: "edge.example.invalid", port: 443, password: "synthetic",
+  "client-fingerprint": "chrome", "idle-session-check-interval": 30, "idle-session-timeout": 45,
+  "min-idle-session": 0, tfo: false,
+};
+const uri = "anytls://synthetic@edge.example.invalid?fp=chrome&idle_session_check_interval=30&idle-session-timeout=45&min_idle_session=0&tfo=false&insecure=0&udp=1#Travel";
+
+test("AnyTLS preserves session, TLS and TCP options through import, editing and client output", () => {
+  const yaml = JSON.stringify({ proxies: [extended] });
+  const [node] = parsePastedSubscription(yaml).nodes;
+  assert.equal(node.protocol, "anytls");
+  for (const source of [yaml, uri, btoa(uri)])
+    assert.deepEqual(parseSubscription(source).nodes, [node]);
+  const { password, ...settings } = node;
+  assert.deepEqual(manualNodeEditSchema.parse(manualNodeSettingsSchema.parse(settings)), settings);
+  const items = [{ source_id: crypto.randomUUID(), node_id: crypto.randomUUID(), node }];
+  const text = renderMihomo(items);
+  assert.deepEqual({ ...parseSubscription(text).nodes[0], name: node.name }, node);
+  for (const output of [text, renderRedactedMihomo(items)]) {
+    const proxy = parse(output).proxies[0];
+    for (const key of ["client-fingerprint", "idle-session-check-interval", "idle-session-timeout", "min-idle-session", "tfo"] as const)
+      assert.equal(proxy[key], extended[key]);
+  }
+  const outbound = JSON.parse(renderSingBox(items)).outbounds.find((n: { type: string }) => n.type === "anytls");
+  assert.deepEqual(outbound.tls.utls, { enabled: true, fingerprint: "chrome" });
+  assert.equal(outbound.idle_session_check_interval, "30s");
+  assert.equal(outbound.idle_session_timeout, "45s");
+  assert.equal(outbound.min_idle_session, 0);
+  assert.equal(outbound.tcp_fast_open, false);
+  assert.equal(incompatibleNodeOption("surge", node), "idle-session-check-interval");
+  assert.throws(() => renderSurge(items), { code: "surge_unsupported_transport" });
+  const basic = parseSubscription("anytls://synthetic@edge.example.invalid:443?tfo=1").nodes[0];
+  assert.match(renderSurge([{ ...items[0], node: basic }]), /tfo=true/);
+});
+
+test("AnyTLS rejects ambiguous, invalid and unknown options without relaxing TLS", () => {
+  for (const query of ["tfo=yes", "tfo=0&tfo=true", "insecure=false&skip-cert-verify=true",
+    "fp=chrome&client-fingerprint=safari", "idle-session-timeout=0", "idle-session-timeout=10s",
+    "min-idle-session=-1", "min-idle-session=101", "client-fingerprint=bogus", "network=ws",
+    "security=none", "server=other.invalid", "unknown-option=1"])
+    assert.throws(() => parseSubscription("anytls://synthetic@edge.example.invalid:443?" + query),
+      { code: "source_unsupported_node" });
+  for (const extra of [{ "skip-cert-verify": null }, { idle_session_timeout: 1 }, { "idle-session-timeout": 1.5 }])
+    assert.throws(() => parseSubscription(JSON.stringify({ proxies: [{ ...extended, ...extra }] })),
+      { code: "source_unsupported_node" });
+});
+
+test("only explicit paste review isolates rejected entries, never YAML or size errors", () => {
+  const mixed = JSON.stringify({
+    proxies: [extended, { ...extended, name: "Rejected", "unknown-option": "synthetic" }, { type: "unknown" },
+      { type: "http", name: "Bad port", port: "invalid", server: "edge.example.invalid" }],
+    "proxy-groups": [{ name: "Japan", type: "select", proxies: ["Travel", "Rejected"] }],
+  });
+  for (const parse of [parsePastedSubscription, parseSubscription])
+    assert.throws(() => parse(mixed), { code: "source_unsupported_node" });
+  const review = inspectPastedSubscription(mixed);
+  assert.equal(review.nodes.length, 1);
+  assert.deepEqual(review.issues, [{ index: 2, protocol: "anytls", field: "unknown-option" },
+    { index: 3, field: "type" }, { index: 4, protocol: "http", field: "port" }]);
+  assert.equal(review.upstreamGroups?.size ?? 0, 0);
+  const list = btoa(["# comment", "unknown://synthetic@edge.example.invalid", uri, "vmess://eA=="].join("\n"));
+  const result = inspectPastedSubscription(list);
+  assert.equal(result.nodes.length, 1);
+  assert.deepEqual(result.issues, [{ index: 1 }, { index: 3, protocol: "vmess" }]);
+  assert.throws(() => inspectPastedSubscription("proxies: &a [*a]"), { code: "source_invalid_content" });
+  assert.throws(() => inspectPastedSubscription(Array(101).fill(uri).join("\n")), { code: "source_node_limit" });
 });

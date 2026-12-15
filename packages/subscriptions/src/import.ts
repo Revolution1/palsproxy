@@ -12,6 +12,7 @@ import {
   manualNodeSchema,
   portSetSchema,
   sourceImportFormatSchema,
+  sourceProtocolNames,
   type SourceImportFormat,
   type UpstreamRoute,
   type ManualNode,
@@ -19,16 +20,25 @@ import {
 } from "@palsproxy/contracts";
 export class SubscriptionParseError extends Error {
   readonly code: string;
-  constructor(code = "source_invalid_content") {
+  readonly field?: string;
+  constructor(code = "source_invalid_content", field?: string) {
     super(code);
     this.code = code;
+    if (field && /^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(field))
+      this.field = field.replaceAll("_", "-").replace(/[A-Z]/g, c => "-" + c.toLowerCase());
   }
 }
 const invalid = () => new SubscriptionParseError();
-const unsupported = () => new SubscriptionParseError("source_unsupported_node");
+const unsupported = (field?: string) =>
+  new SubscriptionParseError("source_unsupported_node", field);
+function unsupportedOption(error: z.ZodError) {
+  const issue = error.issues[0];
+  const field = issue.path[0] ?? (issue.code === "unrecognized_keys" ? issue.keys[0] : undefined);
+  return unsupported(typeof field === "string" ? field : undefined);
+}
 const node = (value: unknown) => {
   const result = manualNodeSchema.safeParse(value);
-  if (!result.success) throw unsupported();
+  if (!result.success) throw unsupportedOption(result.error);
   return result.data;
 };
 const decode64 = (text: string) => {
@@ -118,6 +128,98 @@ const vmessURI = z.object({
  mode:z.string().optional(),host:z.string().optional(),path:z.string().optional(),tls:z.enum(["tls","none",""]).optional(),sni:z.string().optional(),
  alpn:z.string().optional(),scy:z.enum(["auto","aes-128-gcm","chacha20-poly1305"]).optional(),
 }).strict();
+function subscriptionFlag(value: unknown, field: string): boolean {
+  if (value === true || value === "1" || value === "true") return true;
+  if (value === false || value === "0" || value === "false") return false;
+  throw unsupported(field);
+}
+
+const commonTLSKeys = ["sni", "peer", "alpn", "allowInsecure", "udp", "type", "security", "fp"];
+const transportKeys = ["path", "host", "serviceName", "mode", "extra", "pbk", "sid", "ech"];
+const tlsURIKeys = {
+  anytls: new Set([...commonTLSKeys, "network", "tfo", "idle-session-check-interval", "idle-session-timeout", "min-idle-session"]),
+  trojan: new Set([...commonTLSKeys, ...transportKeys]),
+  vless: new Set([...commonTLSKeys, ...transportKeys, "encryption", "flow"]),
+};
+
+// Normalize only supported aliases, then enforce each protocol's own allowlist.
+// Some exporters emit both peer and sni. Never resolve conflicting TLS settings by order.
+function tlsQuery(params: URLSearchParams, protocol: keyof typeof tlsURIKeys) {
+  const query = new URLSearchParams();
+  for (const [key, value] of params) {
+    let field = key.replaceAll("_", "-");
+    switch (field) {
+      case "client-fingerprint":
+        field = "fp";
+        break;
+      case "insecure":
+      case "skip-cert-verify":
+        field = "allowInsecure";
+        break;
+    }
+    if (!tlsURIKeys[protocol].has(field) || query.has(field)) throw unsupported(field);
+    query.set(field, value);
+  }
+  const peer = query.get("peer");
+  if (peer !== null) {
+    if (peer && query.get("sni") && peer !== query.get("sni")) throw unsupported("sni");
+    if (!query.get("sni")) query.set("sni", peer);
+    query.delete("peer");
+  }
+  return query;
+}
+
+// Only normalize recognized connection settings. Never copy arbitrary query
+// parameters into the node or let them override the authority or credentials.
+function anyTLSNode(
+  connection: { name: unknown; server: unknown; port: unknown; password: unknown },
+  entries: Iterable<[string, unknown]>,
+) {
+  const options: Record<string, unknown> = {};
+  const uri = entries instanceof URLSearchParams;
+  const seen = new Set<string>();
+  for (const [rawKey, rawValue] of entries) {
+    let key = rawKey.replaceAll("-", "_");
+    if (uri && key === "type") key = "network";
+    if (uri && key === "fp") key = "client_fingerprint";
+    if (uri && key === "allowInsecure") key = "skip_cert_verify";
+    if (seen.has(key)) throw unsupported(key);
+    seen.add(key);
+    let value = rawValue;
+    switch (key) {
+      case "sni":
+        if (uri && value === "") continue;
+        break;
+      case "client_fingerprint":
+        break;
+      case "alpn":
+        if (uri && typeof value === "string") value = value.split(",");
+        break;
+      case "udp":
+      case "tfo":
+      case "skip_cert_verify":
+        value = subscriptionFlag(value, key);
+        if (key === "skip_cert_verify" && !value) continue;
+        break;
+      case "idle_session_check_interval":
+      case "idle_session_timeout":
+      case "min_idle_session":
+        if (typeof value === "string" && /^\d+$/.test(value)) value = Number(value);
+        break;
+      case "network":
+        if (value === "tcp") continue;
+        throw unsupported(key);
+      case "security":
+        if (uri && value === "tls") continue;
+        throw unsupported(key);
+      default:
+        throw unsupported(key);
+    }
+    options[key] = value;
+  }
+  return node({ ...connection, protocol: "anytls", sni: connection.server, ...options });
+}
+
 function fromURI(line: string, index: number): ManualNode {
  if(line.startsWith("vmess://")) {
   const parsed=vmessURI.safeParse(JSON.parse(decode64(line.slice(8))));
@@ -200,23 +302,18 @@ function fromURI(line: string, index: number): ManualNode {
     return node({...connection,protocol:"hysteria2",password:authentication,...(q.get("mport")?{ports:q.get("mport")} : {}),...(q.has("obfs-password")?{obfs_enabled:true,obfs_password:q.get("obfs-password")}:{})});
   }
   if (u.protocol === "anytls:") {
-    const q=u.searchParams;
-    if(u.password)throw unsupported();
-    for(const key of q.keys())if(!["sni","insecure","alpn"].includes(key)||q.getAll(key).length!==1)throw unsupported();
-    const insecure = q.get("insecure");
-    if (insecure !== null && insecure !== "0" && insecure !== "1") throw unsupported();
-    return node({...common,protocol:"anytls",...(insecure === "1" ? {skip_cert_verify:true} : {}),password:decodeURIComponent(u.username),sni:q.get("sni")||common.server,alpn:q.has("alpn")?q.get("alpn")!.split(","):[]});
+    if (u.password) throw unsupported();
+    return anyTLSNode({
+      name, server: common.server, port: Number(u.port || 443),
+      password: decodeURIComponent(u.username),
+    }, tlsQuery(u.searchParams, "anytls"));
   }
   if (u.protocol === "vless:") {
     if (u.password) throw unsupported();
-    const q = u.searchParams;
+    const q = tlsQuery(u.searchParams, "vless");
     const security = q.get("security") ?? "none";
     const allowInsecure = q.get("allowInsecure");
     const network = q.get("type");
-    for (const key of q.keys()) {
-      if (!["security", "type", "encryption", "sni", "alpn", "flow", "path", "host", "serviceName", "mode", "extra", "pbk", "sid", "fp", "ech", "allowInsecure"].includes(key) || q.getAll(key).length !== 1)
-        throw unsupported();
-    }
     if (!["none", "tls", "reality"].includes(security)
       || (network !== null && !["tcp", "ws", "grpc", "httpupgrade", "xhttp", "h2", "http"].includes(network))
       || (allowInsecure !== null && (security !== "tls" || (allowInsecure !== "0" && allowInsecure !== "1"))))
@@ -224,6 +321,7 @@ function fromURI(line: string, index: number): ManualNode {
 
     return node({
       ...common, ...uriTransport(q, "vless"), protocol: "vless",
+      udp: subscriptionFlag(q.get("udp") ?? true, "udp"),
       password: decodeURIComponent(u.username), flow: q.get("flow") ?? "",
       alpn: q.has("alpn") ? q.get("alpn")!.split(",") : [],
       ...(security !== "tls" ? { security } : {}),
@@ -254,29 +352,25 @@ function fromURI(line: string, index: number): ManualNode {
   }
   if (u.protocol === "trojan:") {
     if (u.password) throw unsupported();
-    const q = u.searchParams;
-    for (const key of q.keys())
-      if (
-        !["sni", "peer", "alpn", "allowInsecure", "type", "security", "path", "host", "serviceName", "mode", "extra", "pbk", "sid", "fp", "ech"].includes(
-          key,
-        ) ||
-        q.getAll(key).length !== 1
-      )
-        throw unsupported();
-    if (
-      (q.has("allowInsecure") && q.get("allowInsecure") !== "0") ||
-      (q.has("type") && !["tcp","ws","grpc","httpupgrade","xhttp","h2","http"].includes(q.get("type")!)) ||
-      (q.has("security") && !["tls","reality"].includes(q.get("security")!)) ||
-      (q.has("sni") && q.has("peer") && q.get("sni") !== q.get("peer"))
-    )
-      throw unsupported();
+    const q = tlsQuery(u.searchParams, "trojan");
+    const security = q.get("security") ?? "tls";
+    if (security !== "tls" && security !== "reality") throw unsupported("security");
+    const insecure = subscriptionFlag(q.get("allowInsecure") ?? false, "allow-insecure");
+    if (insecure && security === "reality") throw unsupported("allow-insecure");
     return node({
       ...common,
       ...uriTransport(q, "trojan"),
       protocol: "trojan",
-      ...(q.has("ech")?{ech_config_list:q.get("ech")} : {}),...(q.get("security")==="reality"?{security:"reality"}:{}),...(q.has("pbk")?{reality_public_key:q.get("pbk")} : {}),...(q.has("sid")?{reality_short_id:q.get("sid")} : {}),...(q.has("fp")?{client_fingerprint:q.get("fp")} : {}),
+      port: Number(u.port || 443),
+      udp: subscriptionFlag(q.get("udp") ?? true, "udp"),
+      ...(insecure ? { skip_cert_verify: true } : {}),
+      ...(q.has("ech") ? { ech_config_list: q.get("ech") } : {}),
+      ...(security === "reality" ? { security } : {}),
+      ...(q.has("pbk") ? { reality_public_key: q.get("pbk") } : {}),
+      ...(q.has("sid") ? { reality_short_id: q.get("sid") } : {}),
+      ...(q.has("fp") ? { client_fingerprint: q.get("fp") } : {}),
       password: decodeURIComponent(u.username),
-      sni: q.get("sni") ?? q.get("peer") ?? common.server,
+      sni: q.get("sni") || common.server,
       alpn: q.has("alpn") ? q.get("alpn")!.split(",") : [],
     });
   }
@@ -300,17 +394,17 @@ const legacyClashNode = z
     sni: z.string().optional(),
     alpn: z.array(z.string()).optional(),
     ...clashTransport,
-    "skip-cert-verify": z.literal(false).optional(),
+    "skip-cert-verify": z.boolean().optional(),
   })
   .strict();
 const clashQUICBase = {name:z.string(),server:z.string(),port:z.number(),password:z.string(),sni:z.string().optional(),alpn:z.array(z.string()).optional(),udp:z.boolean().optional(),"skip-cert-verify":z.literal(false).optional()};
 const clashHopping={ports:z.string().max(4096).optional(),"hop-interval":z.number().int().min(1).max(2147483647).optional()};
 const clashMbps=z.union([z.number().positive(),z.string().regex(/^\d+(?:\.\d+)?(?: Mbps)?$/)]).transform(value=>Number(String(value).replace(" Mbps","")));
-const clashNode=z.union([
+const clashNode = z.discriminatedUnion("type", [
  z.object({name:z.string(),type:z.literal("mieru"),server:z.string(),port:z.number().int().min(1).max(65535).optional(),username:mieruUsernameSchema,password:z.string().min(1).max(512),transport:z.enum(["TCP","UDP"]).default("TCP"),"port-range":mieruClientFields.port_range,multiplexing:mieruClientFields.multiplexing,"handshake-mode":mieruClientFields.handshake_mode,"traffic-pattern":mieruClientFields.traffic_pattern,udp:z.boolean().optional()}).strict().refine(value=>(value.port!==undefined)!==(value["port-range"]!==undefined)),
  z.object({...clashQUICBase,password:z.never().optional(),type:z.literal("hysteria"),...clashHopping,obfs:z.string().max(512).optional(),"auth-str":z.string(),up:clashMbps,down:clashMbps,protocol:z.literal("udp").optional()}).strict(),
  z.object({...clashQUICBase,type:z.literal("hysteria2"),...clashHopping,obfs:z.literal("salamander").optional(),"obfs-password":z.string().min(1).max(512).optional()}).strict().refine(p=>Boolean(p.obfs)===Boolean(p["obfs-password"])),
- z.object({...clashQUICBase,type:z.literal("tuic"),uuid:z.uuid(),"udp-relay-mode":z.enum(["native","quic"]).optional(),"congestion-controller":z.enum(["cubic","new_reno","bbr"]).optional()}).strict(),z.object({name:z.string(),type:z.literal("anytls"),server:z.string(),port:z.number(),password:z.string(),sni:z.string().optional(),alpn:z.array(z.string()).optional(),udp:z.boolean().optional(),"skip-cert-verify":z.boolean().optional()}).strict(),z.object({name:z.string(),type:z.literal("socks5"),server:z.string(),port:z.number(),username:z.string().default(""),password:z.string().default(""),tls:z.boolean().default(false),udp:z.boolean().default(true),"skip-cert-verify":z.literal(false).optional()}).strict(),z.object({name:z.string(),type:z.literal("http"),server:z.string(),port:z.number(),username:z.string().default(""),password:z.string().default(""),tls:z.boolean().default(false),sni:z.string().optional(),udp:z.literal(false).optional(),"skip-cert-verify":z.literal(false).optional()}).strict(),legacyClashNode,z.object({
+ z.object({...clashQUICBase,type:z.literal("tuic"),uuid:z.uuid(),"udp-relay-mode":z.enum(["native","quic"]).optional(),"congestion-controller":z.enum(["cubic","new_reno","bbr"]).optional()}).strict(),z.object({name:z.string(),type:z.literal("socks5"),server:z.string(),port:z.number(),username:z.string().default(""),password:z.string().default(""),tls:z.boolean().default(false),udp:z.boolean().default(true),"skip-cert-verify":z.literal(false).optional()}).strict(),z.object({name:z.string(),type:z.literal("http"),server:z.string(),port:z.number(),username:z.string().default(""),password:z.string().default(""),tls:z.boolean().default(false),sni:z.string().optional(),udp:z.literal(false).optional(),"skip-cert-verify":z.literal(false).optional()}).strict(),legacyClashNode,z.object({
  ...clashECH,name:z.string(),type:z.literal("vmess"),server:z.string(),port:z.number(),uuid:z.uuid(),
  alterId:z.literal(0),cipher:z.enum(["auto","aes-128-gcm","chacha20-poly1305"]),
  tls:z.boolean().default(false),servername:z.string().optional(),alpn:z.array(z.string()).optional(),
@@ -320,7 +414,41 @@ const clashNode=z.union([
  ...clashECH,name:z.string(),type:z.literal("vless"),encryption:z.string().optional(),server:z.string(),port:z.number(),uuid:z.uuid(),flow:z.enum(["","xtls-rprx-vision"]).default(""),
  tls:z.boolean().default(false),servername:z.string().optional(),alpn:z.array(z.string()).optional(),...clashTransport,udp:z.boolean().optional(),"skip-cert-verify":z.boolean().optional(),
 }).strict().refine(p=>!p["reality-opts"] || p.tls)]);
-function fromClash(raw: string, local: boolean) {
+export type PasteIssue = { index: number; protocol?: string; field?: string };
+
+// Only the browser's explicit review flow can collect rejected nodes.
+// Subscription refresh and ordinary parsing remain atomic.
+function parseNodes<T>(
+  entries: T[],
+  parse: (entry: T, index: number) => ManualNode,
+  issues?: PasteIssue[],
+): ManualNode[] {
+  if (!issues) return entries.map(parse);
+  const nodes: ManualNode[] = [];
+  entries.forEach((entry, index) => {
+    try {
+      nodes.push(parse(entry, index));
+    } catch (error) {
+      // URI decoding, URL construction, base64 and VMess JSON can also
+      // fail before a node reaches schema validation.
+      if (!(error instanceof SubscriptionParseError) && !(typeof entry === "string" &&
+        (error instanceof URIError || error instanceof TypeError ||
+         error instanceof DOMException || error instanceof SyntaxError))) throw error;
+      const type = typeof entry === "string" ? entry.split(":", 1)[0] :
+        entry && typeof entry === "object" && "type" in entry ? entry.type : undefined;
+      const protocol = sourceProtocolNames.find((name) => name === type);
+      const field = error instanceof SubscriptionParseError ? error.field : undefined;
+      issues.push({
+        index: index + 1,
+        ...(protocol && { protocol }),
+        ...(field && { field }),
+      });
+    }
+  });
+  return nodes;
+}
+
+function fromClash(raw: string, local: boolean, issues?: PasteIssue[]) {
   const doc = parseDocument(raw, {
     schema: "core",
     uniqueKeys: true,
@@ -343,15 +471,18 @@ function fromClash(raw: string, local: boolean) {
     throw invalid();
   if (root.proxies.length < 1) throw invalid();
   if (root.proxies.length > 100) throw new SubscriptionParseError("source_node_limit");
-  const nodes = root.proxies.map((raw) => {
+  const nodes = parseNodes(root.proxies, (raw) => {
+    if (raw?.type === "anytls") {
+      const { type, name, server, port, password, ...options } = raw;
+      return anyTLSNode({ name, server, port, password }, Object.entries(options));
+    }
     const parsed = clashNode.safeParse(raw);
-    if (!parsed.success) throw unsupported();
+    if (!parsed.success) throw unsupportedOption(parsed.error);
     const p = parsed.data;
     if(p.type==="mieru")return node({name:p.name,protocol:"mieru",server:p.server,port:p.port??Number(p["port-range"]!.split("-")[0]),username:p.username,password:p.password,transport:p.transport.toLowerCase(),...(p["port-range"]?{port_range:p["port-range"]}:{}),...(p.multiplexing?{multiplexing:p.multiplexing}:{}),...(p["handshake-mode"]?{handshake_mode:p["handshake-mode"]}:{}),...(p["traffic-pattern"]?{traffic_pattern:p["traffic-pattern"]}:{}),udp:p.udp??true});
     if(p.type==="hysteria") return node({name:p.name,protocol:p.type,...(p.ports?{ports:p.ports}:{}),...(p["hop-interval"]!==undefined?{hop_interval:p["hop-interval"]}:{}),...(p.obfs?{obfs_enabled:true,obfs_password:p.obfs}:{}),server:p.server,port:p.port,password:p["auth-str"],sni:p.sni??p.server,alpn:p.alpn??["hysteria"],udp:p.udp??true,up_mbps:p.up,down_mbps:p.down});
     if(p.type==="hysteria2") return node({name:p.name,protocol:p.type,...(p.ports?{ports:p.ports}:{}),...(p["hop-interval"]!==undefined?{hop_interval:p["hop-interval"]}:{}),server:p.server,port:p.port,password:p.password,sni:p.sni??p.server,alpn:p.alpn??[],udp:p.udp??true,...(p.obfs?{obfs_enabled:true,obfs_password:p["obfs-password"]}:{})});
     if(p.type==="tuic") return node({name:p.name,protocol:p.type,server:p.server,port:p.port,password:p.password,uuid:p.uuid,sni:p.sni??p.server,alpn:p.alpn??["h3"],udp:p.udp??true,congestion_control:p["congestion-controller"]??"cubic",...(p["udp-relay-mode"]?{udp_relay_mode:p["udp-relay-mode"]}:{})});
-    if(p.type==="anytls")return node({...(p["skip-cert-verify"] ? {skip_cert_verify:true} : {}),name:p.name,protocol:"anytls",server:p.server,port:p.port,password:p.password,sni:p.sni??p.server,alpn:p.alpn??[],udp:p.udp??true});
     if(p.type==="socks5")return node({name:p.name,protocol:"socks",server:p.server,port:p.port,username:p.username,password:p.password,tls:p.tls,udp:p.udp});
     if(p.type === "http") return node({name:p.name,protocol:"http",server:p.server,port:p.port,username:p.username,password:p.password,tls:p.tls,...(p.sni?{sni:p.sni}:{}),udp:false});
     if (p.type === "vless") {
@@ -374,7 +505,6 @@ function fromClash(raw: string, local: boolean) {
         ...(p["skip-cert-verify"] ? { skip_cert_verify: true } : {}),
       });
     }
-    if(p.type === "trojan")return node({...fromClashMux(p.smux),...fromClashTransport(p),...p["ech-opts"],name:p.name,protocol:"trojan",server:p.server,port:p.port,password:p.password,sni:p.sni??p.server,alpn:p.alpn??[],udp:p.udp??true,...(p["reality-opts"]?{security:"reality",reality_public_key:p["reality-opts"]["public-key"],...(p["reality-opts"]["short-id"]!==undefined?{reality_short_id:p["reality-opts"]["short-id"]}:{})}:{}),...(p["client-fingerprint"]?{client_fingerprint:p["client-fingerprint"]}:{})});
     if(p.type === "vmess") return node({...fromClashMux(p.smux),...fromClashTransport(p),...p["ech-opts"],name:p.name,protocol:"vmess",server:p.server,port:p.port,password:p.uuid,security:p.cipher,...(p.tls?{sni:p.servername??p.server}:{tls:false,...(p.servername!==undefined?{sni:p.servername}:{})}),alpn:p.alpn??[],udp:p.udp??true});
     const common = {
       ...fromClashMux(p.smux),...fromClashTransport(p),
@@ -397,13 +527,21 @@ function fromClash(raw: string, local: boolean) {
       return node({ ...common, protocol: "ss", cipher: p.cipher,...(plugin??{}) });
     }
     if (p.cipher !== undefined || p.plugin !== undefined || p["plugin-opts"] !== undefined) throw unsupported();
+    const reality = p["reality-opts"];
     return node({
       ...common,
       protocol: "trojan",
+      ...(reality ? {
+        security: "reality",
+        reality_public_key: reality["public-key"],
+        ...(reality["short-id"] !== undefined ? { reality_short_id: reality["short-id"] } : {}),
+      } : {}),
+      ...(p["client-fingerprint"] ? { client_fingerprint: p["client-fingerprint"] } : {}),
+      ...(p["skip-cert-verify"] ? { skip_cert_verify: true } : {}),
       sni: p.sni ?? p.server,
       alpn: p.alpn ?? [],
     });
-  });
+  }, issues);
   const upstream = importUpstreamMetadata(
     "proxy-groups" in root ? root["proxy-groups"] : undefined,
     "rules" in root ? root.rules : undefined,
@@ -424,7 +562,24 @@ export function parsePastedSubscription(text: string) {
   return parseContent(text, "auto", true);
 }
 
-function parseContent(text: string, inputFormat: SourceImportFormat, local: boolean): {
+export function inspectPastedSubscription(text: string) {
+  const issues: PasteIssue[] = [];
+  const parsed = parseContent(text, "auto", true, issues);
+  return { ...parsed, issues };
+}
+
+// URI exports can start with subscription notes. Only skip known headers
+// before the first node. Never strip lines from a Clash document.
+function uriListBody(text: string) {
+  while (/^(?:#|(?:REMARKS|STATUS)[ \t]*=)/i.test(text)) {
+    const end = text.indexOf("\n");
+    if (end === -1) return "";
+    text = text.slice(end + 1).trimStart();
+  }
+  return text;
+}
+
+function parseContent(text: string, inputFormat: SourceImportFormat, local: boolean, issues?: PasteIssue[]): {
   nodes: ManualNode[];
   format: "clash" | "uri" | "base64-uri";
   upstreamGroups?: ReadonlyMap<string, string[]>;
@@ -442,32 +597,26 @@ function parseContent(text: string, inputFormat: SourceImportFormat, local: bool
     const looksBase64 = (value: string) =>
       !value.includes("://") && /^[A-Za-z0-9+/_=\s-]+$/.test(value);
     const mismatch = () => new SubscriptionParseError("source_format_mismatch");
-    if (inputFormat === "clash") {
-      if (looksURI(raw) || looksBase64(raw)) throw mismatch();
-      return { ...fromClash(raw, local), format: "clash" };
-    }
-    if (inputFormat === "uri" && !looksURI(raw)) throw mismatch();
-    if (inputFormat === "base64-uri") {
-      if (!looksBase64(raw)) throw mismatch();
-      raw = decode64(raw).trim();
-      if (!looksURI(raw)) throw mismatch();
-    }
-    let format: "clash" | "uri" | "base64-uri" = "uri";
-    if (inputFormat === "base64-uri") format = "base64-uri";
-    else if (inputFormat === "auto" && looksBase64(raw)) {
-      raw = decode64(raw).trim();
-      format = "base64-uri";
-    }
-    if (looksURI(raw)) {
-      const lines = raw
+    const encoded = looksBase64(raw);
+    if (inputFormat === "base64-uri" && !encoded) throw mismatch();
+    if (encoded && (inputFormat === "uri" || inputFormat === "clash")) throw mismatch();
+    if (encoded) raw = decode64(raw).trim();
+
+    const body = uriListBody(raw);
+    const uri = looksURI(body);
+    if (inputFormat === "clash" && uri) throw mismatch();
+    if ((inputFormat === "uri" || inputFormat === "base64-uri") && !uri) throw mismatch();
+    // An unknown scheme can precede valid links in a pasted list.
+    if (uri || (issues && /^[a-z][a-z0-9+.-]*:\/\//i.test(body))) {
+      const lines = body
         .split(/\r?\n/)
         .map((s) => s.trim())
         .filter((s) => s && !s.startsWith("#"));
       if (lines.length < 1) throw invalid();
       if (lines.length > 100) throw new SubscriptionParseError("source_node_limit");
-      return { nodes: lines.map(fromURI), format };
+      return { nodes: parseNodes(lines, fromURI, issues), format: encoded ? "base64-uri" : "uri" };
     }
-    return { ...fromClash(raw, local), format: "clash" };
+    return { ...fromClash(raw, local, issues), format: "clash" };
   } catch (error) {
     if (error instanceof SubscriptionParseError) throw error;
     throw invalid();

@@ -23,6 +23,7 @@ function value(text: string): string {
 function label(text: string) {
   return text.replace(/[,=\[\]#;"\\\u0000-\u001f\u007f\u0085\u2028\u2029]/g, " ").trim();
 }
+// Omit uTLS fingerprint names so Surge uses its own default ClientHello.
 function tls(node: { sni?: string; alpn?: string[]; skip_cert_verify?: boolean }) {
   if (node.sni?.toLowerCase() === "off")
     throw new RenderError("surge_unsupported_value");
@@ -111,7 +112,7 @@ function proxy(node: ManualNode): string {
       );
     case "anytls":
       if (!node.udp) throw new RenderError("surge_unsupported_transport");
-      return ["anytls", ...address, password, ...tls(node)].join(", ");
+      return ["anytls", ...address, password, ...(node.tfo === undefined ? [] : [`tfo=${node.tfo}`]), ...tls(node)].join(", ");
     case "hysteria2":
       if (
         !node.udp ||

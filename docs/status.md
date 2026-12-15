@@ -8,6 +8,12 @@
 
 [创建密钥时验证身份](records/2026-12-15-key-reauth.md)支持通过 GitHub 验证后返回创建弹窗，保留名称和有效期，仍需本人确认创建。
 
+[Surge 默认指纹](records/2026-12-15-trojan-import.md#surge-默认指纹)在预览和下载中保留含有不支持指纹的 AnyTLS 与普通 TLS Trojan 节点，不显示指纹提示。Mihomo 和 sing-box 仍保留来源指纹。已本地验证，尚未部署。
+
+[URI 和 Base64 来源导入](records/2026-12-15-trojan-import.md)支持带 REMARKS、STATUS 和注释的节点列表，识别 Trojan 的 UDP 和显式证书选项，统一 Trojan、AnyTLS、VLESS URI 的常见字段别名。离线浏览器已验证，尚未部署。
+
+[AnyTLS 订阅导入](records/2026-12-15-anytls-import.md)保留指纹、会话与 TFO 参数。网页粘贴时可查看失败节点并确认跳过。已在本地验证，尚未部署。
+
 [粘贴订阅内容](records/2026-12-15-local-paste.md)改为浏览器本地解析，保存时仅提交节点、分组及用途线索和表单设置。支持较大的 Clash/Mihomo 规则表，保留原有链接抓取和请求限制。此修复未部署。
 
 [自建服务器界面](records/2026-12-15-server-endpoints.md)区分服务器、代理入口和订阅节点。入口详情显示所属服务器，新增时标明来源分享范围。
