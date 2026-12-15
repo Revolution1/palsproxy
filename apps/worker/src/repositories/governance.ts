@@ -17,6 +17,7 @@ export const governanceActions = [
   "keys_list",
   "key_policy",
   "key_create",
+  "key_delete",
   "key_revoke",
   "key_receipt",
   "key_clean_receipts",
@@ -28,6 +29,7 @@ export type CredentialStore = Pick<
   CircleRepository,
   | "keys"
   | "createKey"
+  | "deleteKey"
   | "revokeKey"
   | "findKey"
   | "recordKeyUse"
@@ -178,6 +180,13 @@ class PgGovernance implements CredentialStore, SiteStore {
       z.null(),
     );
   }
+  async deleteKey(p: Principal, id: string) {
+    await call(this.env, p, "key_delete", {
+      id,
+      audit_id: crypto.randomUUID(),
+      created_at: new Date().toISOString(),
+    }, z.null());
+  }
   async revokeKey(p: Principal, id: string) {
     await call(
       this.env,
@@ -229,7 +238,7 @@ class D1Credentials extends CircleRepository {
       .batch([
         ...this.principalGuard(this.principal),
         this.statement(
-          "SELECT id,name,created_at,expires_at,revoked_at,last_used_at FROM api_keys WHERE member_id=? AND id>? ORDER BY id LIMIT 51",
+          "SELECT id,name,created_at,expires_at,revoked_at,last_used_at FROM api_keys WHERE member_id=? AND deleted_at IS NULL AND id>? ORDER BY id LIMIT 51",
           memberId,
           cursor,
         ),

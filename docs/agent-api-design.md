@@ -4,7 +4,7 @@
 
 1. 登录自己的站点，在「API 与自动化」创建有期限的 API Key。列表不能再次显示完整密钥。按需下载该站点的 `/downloads/palsproxy-skill.tar.gz`，解压后将整个 `palsproxy` 目录放入工具的 Skills 目录。
 2. 在工具的私密配置中设置 `PALSPROXY_BASE_URL`（例如 `https://panel.example.org`，不带 `/api/v1`）和 `PALSPROXY_API_KEY`。只把 Key 作为 Bearer 凭证发给这个站点。不要粘贴到聊天、提交到仓库或写入订阅模板。
-3. 先做一次只读检查。可以告诉 Agent「列出我能使用的来源和各自的节点数，不修改任何配置，不显示订阅地址。」成功后再请求创建或更新订阅。任务结束后可在原页面撤销密钥。
+3. 先做一次只读检查。可以告诉 Agent「列出我能使用的来源和各自的节点数，不修改任何配置，不显示订阅地址。」成功后再请求创建或更新订阅。任务结束后可在原页面撤销密钥。已撤销或已过期的密钥可从列表删除，审计记录保留。删除接口 `DELETE /api/v1/api-keys/{id}` 仅支持本人登录会话。
 
 搭建或升级站点请使用[部署 Skill](../skills/palsproxy-deploy/SKILL.md)。服务器上运行的节点 Agent 只用配对取得的机器凭证。
 

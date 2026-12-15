@@ -129,6 +129,7 @@ export const identityActions = [
   "keys_list",
   "key_policy",
   "key_create",
+  "key_delete",
   "key_revoke",
   "key_receipt",
   "key_clean_receipts",

@@ -73,6 +73,10 @@ export class CredentialService {
       },
     );
   }
+  deleteKey(id: string) {
+    this.session();
+    return credentialStore(this.env, this.p).deleteKey(this.p, id);
+  }
   revokeKey(id: string) {
     this.session();
     return credentialStore(this.env, this.p).revokeKey(this.p, id);

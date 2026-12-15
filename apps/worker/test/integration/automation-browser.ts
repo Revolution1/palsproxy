@@ -148,6 +148,16 @@ for (const lang of ["zh-CN", "en"]) {
     assert.equal(Object.hasOwn(key, "scopes"), false);
     assert.equal(Object.hasOwn(key, "resource_policy"), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    const row = page.getByRole("row").filter({ hasText: "Pending key" });
+    await page.getByRole("table").screenshot({
+      path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR || "/tmp", `keys-${lang}.png`),
+    });
+    for (const label of lang === "en" ? ["Revoke", "Delete"] : ["撤销", "删除"]) {
+      await activateWithKeyboard(row.getByRole("button", { name: label, exact: true }));
+      await activateWithKeyboard(page.getByRole("alertdialog").getByRole("button", { name: label, exact: true }));
+    }
+    await row.waitFor({ state: "detached" });
+    assert.equal((await (await f.request("/api-keys", "alice")).json()).items.some((item: {id: string}) => item.id === key.id), false);
     assert.deepEqual(errors, []);
     await assertAuditSurface(page);
     await context.close();
