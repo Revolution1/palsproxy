@@ -1,9 +1,11 @@
 import { Copy } from "lucide-react";
 import { useState } from "react";
 import { AssetCode } from "./asset-code";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { recipeShareContentSchema, type z } from "@palsproxy/contracts";
+import { RecipeDescription } from "./recipe-reference";
+import { recipeListHref } from "./links";
 import { ResourcePage } from "../../components/resource-page";
 import { Button } from "../../components/ui/button";
 import { useCircleQuery } from "../circle/hooks";
@@ -17,14 +19,15 @@ export function SharedRecipeDetail() {
     "/recipe-shares/" + encodeURIComponent(id),
     recipeShareContentSchema,
   );
+  const [search] = useSearchParams();
   const [copying, setCopying] = useState<z.infer<
     typeof recipeShareContentSchema
   > | null>(null);
   const data = query.isError ? undefined : query.data;
   return (
     <ResourcePage
-      backTo="/recipes?catalog=shared"
-      title={data?.name ?? t("assetSharing.catalog")}
+      backTo={recipeListHref(search, "shared")}
+      title={data?.name ?? t("shell.recipeDetail")}
       description={t("assetSharing.copyHint")}
       action={
         data && (
@@ -43,6 +46,7 @@ export function SharedRecipeDetail() {
             </p>
             <section className="panel min-w-0 space-y-4">
               <h2>{t("assetLibrary.tabs.overview")}</h2>
+              <RecipeDescription text={data.bundle.payload.description} />
               <RecipeParameterSummary
                 definitions={data.bundle.payload.parameterDefinitions}
               />

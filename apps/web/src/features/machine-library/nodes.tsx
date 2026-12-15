@@ -11,6 +11,7 @@ import {
 } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, Pager } from "../circle/common";
+import { FilterSelect } from "../../components/list-filters";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
 import { HelpTip } from "../../components/help-tip";
@@ -76,20 +77,17 @@ export function MachineNodes({ machine }: { machine: Machine }) {
       {machine.enrollment_state === "pending" && (
         <p className="text-sm">{t("nodes.pairFirst")}</p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
+        <FilterSelect
+          label={t("nodeDetail.statusTitle")}
+          value={status}
+          className="w-full sm:w-56"
+          onChange={({ target }) => change("node_status", target.value)}
+        >
           {(["active", "archived"] as const).map((value) => (
-            <Button
-              key={value}
-              size="sm"
-              variant={status === value ? "outline" : "ghost"}
-              aria-pressed={status === value}
-              onClick={() => change("node_status", value)}
-            >
-              {t("nodeDetail.list." + value)}
-            </Button>
+            <option key={value} value={value}>{t("nodeDetail.list." + value)}</option>
           ))}
-        </div>
+        </FilterSelect>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {status === "active" && query.data && !query.isError && (
             <p className="text-sm text-muted-foreground">

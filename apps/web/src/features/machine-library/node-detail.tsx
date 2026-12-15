@@ -83,6 +83,7 @@ export default function NodeDetail() {
     <ResourcePage
       className="machine-detail-page"
       backTo={back}
+      parentTitle={valid ? machine.data.name : t("machines.detail")}
       backLabel={t("nodeDetail.back")}
       titleMeta={valid && node ? <Link className="text-sm text-muted-foreground hover:underline [overflow-wrap:anywhere]" to={back}>{t("nodeDetail.parent", {name: machine.data.name})}</Link> : undefined}
       title={valid && node ? node.name : t("nodeDetail.title")}

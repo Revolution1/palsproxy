@@ -8,7 +8,9 @@ import {
   TableRow,
 } from "../../components/ui/table";
 import { AutomationGuide } from "./automation-guide";
-import { useState } from "react";
+import { useContext, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useAuthState, useGithubLogin } from "../auth/hooks";
 import { useTranslation } from "react-i18next";
 import {
   personalAccessSchema,
@@ -16,21 +18,56 @@ import {
   keyCreatedSchema,
   okSchema,
 } from "@palsproxy/contracts";
-import { useCircleQuery, useCircleCommand } from "./hooks";
+import { ActorContext, useCircleQuery, useCircleCommand } from "./hooks";
 import { QueryView, Feedback, Pager } from "./common";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { isUnconfirmedMutation } from "../../lib/api";
+import { ApiError, isUnconfirmedMutation } from "../../lib/api";
 import { Label } from "../../components/ui/label";
 import { SelectField } from "../../components/fields";
 import { Heading, Modal } from "../../components/ui/common";
 import { formatDate } from "../../i18n";
 import { ConfirmAction } from "../../components/confirm-action";
 import { useUnsavedChanges } from "../../components/unsaved-changes";
+const draftKey = "palsproxy.apiKeyDraft";
+type KeyDraft = { name: string; days: string; result: string };
+
+function resumeDraft(
+  actor: string,
+  result: string | null,
+): KeyDraft | undefined {
+  if (!result) return;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? "null");
+    if (
+      saved?.actor === actor &&
+      saved.until > Date.now() &&
+      typeof saved.name === "string" &&
+      /^[1-9]\d*$/.test(saved.days)
+    ) {
+      return { name: saved.name, days: saved.days, result };
+    }
+  } catch {
+    // No draft to restore when browser storage is unavailable.
+  }
+}
+
 export function ApiKeys() {
+  const actor = useContext(ActorContext);
+  const [params, setParams] = useSearchParams();
+  const [draft, setDraft] = useState(() =>
+    resumeDraft(actor, params.get("keyAuth")),
+  );
+  useEffect(() => {
+    if (!params.has("keyAuth")) return;
+    try {
+      sessionStorage.removeItem(draftKey);
+    } catch {}
+    setParams({}, { replace: true });
+  }, [params, setParams]);
   const { t } = useTranslation(),
     [cursor, setCursor] = useState(""),
-    [creating, setCreating] = useState(false),
+    [creating, setCreating] = useState(!!draft),
     query = useCircleQuery("/api-keys", keysResponseSchema, cursor),
     action = useCircleCommand(okSchema);
   return (
@@ -172,30 +209,50 @@ export function ApiKeys() {
         </QueryView>
       </section>
       <AutomationGuide />
-      {creating && <KeyCreator close={() => setCreating(false)} />}
+      {creating && !params.has("keyAuth") && (
+        <KeyCreator
+          draft={draft}
+          close={() => {
+            setDraft(undefined);
+            setCreating(false);
+          }}
+        />
+      )}
     </div>
   );
 }
-function KeyCreator({ close }: { close: () => void }) {
+function KeyCreator({ close, draft }: { close: () => void; draft?: KeyDraft }) {
+  const github = useGithubLogin();
+  const auth = useAuthState(false);
+  const session = auth.session.data?.session;
+  const [storageFailed, setStorageFailed] = useState(false);
   const { t } = useTranslation(),
     mutation = useCircleCommand(keyCreatedSchema),
-    [days, setDays] = useState("7"),
+    [days, setDays] = useState(draft?.days ?? "7"),
     [copied, setCopied] = useState(false),
     [copyFailed, setCopyFailed] = useState(false);
   const access = useCircleQuery("/me/access", personalAccessSchema);
   const maximumDays = access.data?.key_days;
   const effectiveDays =
     maximumDays === undefined ? undefined : Math.min(Number(days), maximumDays);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(draft?.name ?? "");
+  const needsAuth = () =>
+    auth.methods.data?.github.ready &&
+    session &&
+    (Date.now() / 1000 - session.authenticated_at > 600 ||
+      (mutation.error instanceof ApiError &&
+        mutation.error.code === "reauthentication_required"));
+  const verifying = github.isPending || github.isSuccess;
+  const busy = mutation.isPending || verifying;
   const guard = useUnsavedChanges(
-    !mutation.data && (name !== "" || days !== "7"),
+    !verifying && !mutation.data && (name !== "" || days !== "7"),
   );
   return (
     <Modal
       open
       className="[&_[data-slot=dialog-header]]:text-left"
       onOpenChange={(v) => {
-        if (!v && !mutation.isPending) guard.discard(close);
+        if (!v && !busy) guard.discard(close);
       }}
       title={t("circle.createKey")}
       description={t("circle.keyCreateHint")}
@@ -238,6 +295,25 @@ function KeyCreator({ close }: { close: () => void }) {
           onSubmit={(e) => {
             e.preventDefault();
             if (access.isError || effectiveDays === undefined) return;
+            if (busy) return;
+            if (needsAuth() && session) {
+              try {
+                sessionStorage.setItem(
+                  draftKey,
+                  JSON.stringify({
+                    actor: session.member.id,
+                    name,
+                    days: String(effectiveDays),
+                    until: Date.now() + 600000,
+                  }),
+                );
+              } catch {
+                setStorageFailed(true);
+                return;
+              }
+              github.mutate({ reauthenticate: "api_key" });
+              return;
+            }
             mutation.mutate({
               path: "/api-keys",
               input: {
@@ -259,7 +335,7 @@ function KeyCreator({ close }: { close: () => void }) {
               onChange={(event) => setName(event.target.value)}
               maxLength={80}
               required
-              disabled={mutation.isPending}
+              disabled={busy}
             />
           </div>
           <div className="grid gap-2">
@@ -273,7 +349,7 @@ function KeyCreator({ close }: { close: () => void }) {
                   className="min-h-[44px]!"
                   value={String(effectiveDays)}
                   onChange={(e) => setDays(e.target.value)}
-                  disabled={mutation.isPending || access.isError}
+                  disabled={busy || access.isError}
                 >
                   {[...new Set([1, 7, 30, 90, maximumDays])]
                     .filter((value) => value <= maximumDays)
@@ -287,7 +363,28 @@ function KeyCreator({ close }: { close: () => void }) {
               )}
             </QueryView>
           </div>
-          <Feedback error={mutation.error} />
+          {needsAuth() ? (
+            <div className="space-y-2 text-sm">
+              {draft && draft.result !== "ok" && (
+                <p role="alert">
+                  {t(
+                    draft.result === "mismatch"
+                      ? "circle.keyMismatch"
+                      : "circle.keyVerifyFailed",
+                  )}
+                </p>
+              )}
+              <p className="text-muted-foreground">
+                {t("circle.keyVerifyHint")}
+              </p>
+              {storageFailed && (
+                <p role="alert">{t("circle.keyStorageFailed")}</p>
+              )}
+              <Feedback error={github.error} />
+            </div>
+          ) : (
+            <Feedback error={mutation.error} />
+          )}
           {isUnconfirmedMutation(mutation.error) && (
             <p className="text-sm text-muted-foreground">
               {t("circle.keyRetryHint")}
@@ -296,14 +393,10 @@ function KeyCreator({ close }: { close: () => void }) {
           <Button
             type="submit"
             className="min-h-11 w-full"
-            disabled={
-              mutation.isPending ||
-              !name.trim() ||
-              !access.data ||
-              access.isError
-            }
+            disabled={busy || !name.trim() || !access.data || access.isError}
           >
-            <KeyRound aria-hidden="true" /> {t("circle.createKey")}
+            <KeyRound aria-hidden="true" />{" "}
+            {t(needsAuth() ? "circle.keyVerify" : "circle.createKey")}
           </Button>
         </form>
       )}

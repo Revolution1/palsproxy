@@ -6,6 +6,7 @@ import {
   subscriptionSchema,
   type z,
 } from "@palsproxy/contracts";
+import { RecipeDescription } from "./recipe-reference";
 import { ResourcePage } from "../../components/resource-page";
 import { QueryView, queryAccessDenied } from "../circle/common";
 import { useCircleQuery } from "../circle/hooks";
@@ -26,6 +27,7 @@ export function RecipeApply() {
   return (
     <ResourcePage
       title={t("assetApply.open")}
+      parentTitle={!queryAccessDenied(asset) && asset.data ? asset.data.name : t("shell.recipeDetail")}
       description={t("assetApply.hint")}
       backTo={recipeVersionHref(id, version)}
     >
@@ -37,6 +39,7 @@ export function RecipeApply() {
               {t("recipes.version", { version: asset.data.version })} ·{" "}
               {t("assetLibrary.typeNames." + asset.data.kind)}
             </p>
+            <RecipeDescription text={asset.data.bundle.payload.description} />
             {subscription ? (
               <Target
                 key={subscription + ":" + id + ":" + version}

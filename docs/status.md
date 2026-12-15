@@ -1,5 +1,13 @@
 # 项目状态
 
+[桌面订阅与导航](records/2026-12-15-subscription-navigation.md)已改成紧凑列表，子页面显示资源名称、可返回的面包屑及浏览器标题。见链接中的本地验收记录。
+
+[个人空间与后台列表](records/2026-12-15-workspace-filters.md)已区分页签与筛选，统一来源选择，补充筛选字段名、隐私说明和无结果引导，修正审计及任务筛选的清除行为。见链接中的本地验收记录。
+
+[分流方案说明与 Agent 引用](records/2026-12-15-recipe-guidance.md)已支持版本说明、双语参数说明、声明查看和复制 ID 与版本。列表区分目录和类型筛选，新增带注释的内置示例版本。
+
+[创建密钥时验证身份](records/2026-12-15-key-reauth.md)支持通过 GitHub 验证后返回创建弹窗，保留名称和有效期，仍需本人确认创建。
+
 [Surge 默认指纹](records/2026-12-15-trojan-import.md#surge-默认指纹)在预览和下载中保留含有不支持指纹的 AnyTLS 与普通 TLS Trojan 节点，不显示指纹提示。Mihomo 和 sing-box 仍保留来源指纹。已本地验证，尚未部署。
 
 [URI 和 Base64 来源导入](records/2026-12-15-trojan-import.md)支持带 REMARKS、STATUS 和注释的节点列表，识别 Trojan 的 UDP 和显式证书选项，统一 Trojan、AnyTLS、VLESS URI 的常见字段别名。离线浏览器已验证，尚未部署。

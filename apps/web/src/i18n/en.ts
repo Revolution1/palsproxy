@@ -15,7 +15,7 @@ xhttpExtra:{"title":"XHTTP advanced parameters","configured":"Configured","hint"
 
 vlessEncryption:{"client":"Client encryption (optional)","sourceHint":"Paste the public encryption value supplied by the upstream. Leave blank or use none to disable. Never paste the server decryption value.","enabled":"Enable VLESS additional encryption","mode":"Encryption mode","rtt":"Handshake mode","authentications":"Authentication chain (in order)","authentication":"Authentication {{index}}","removeAuthentication":"Remove authentication {{index}}","addAuthentication":"Add authentication","managedHint":"The server generates and encrypts private keys. Ordinary edits preserve them; changing the authentication chain or re-enabling encryption creates new keys. Refresh client subscriptions after changes.","advanced":"Session and padding settings","reuse_seconds":"Minimum session reuse (seconds)","reuse_seconds_max":"Maximum session reuse (optional)","client_padding":"Client padding (optional)","server_padding":"Server padding (optional)","advancedHint":"Maximum must be at least the minimum, up to 86400 seconds. Leave padding blank for the core default. Padding uses probability-min-max segments separated by dots, alternating length and delay.","compatibility":"Requires a compatible Mihomo client; sing-box is unsupported. This is separate from TLS/Reality and does not replace either. 1-RTT is the default. With 0-RTT, the first request after a server reload may fail while the client resets its ticket; the next connection must handshake again.","summary":"VLESS additional encryption"},
 
-sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias starting with a letter (letters, digits, _ or - only).",required:"Required source aliases: {{aliases}}","title":"Source aliases","hint":"Optional names for reusable scripts and templates. Start with a letter; use letters, digits, _ or -. Each selected source needs a different alias.","label":"Source {{index}} alias"},
+sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias starting with a letter (letters, digits, _ or - only).",required:"Required source aliases: {{aliases}}","title":"Source aliases","hint":"An alias tells the plan which source to use. If it asks for daily, enter daily under the source you want. This does not rename the source or its nodes. Leave blank if the plan needs no alias.","label":"Source {{index}} alias"},
  mieru:{"trafficPattern":"Traffic pattern (optional)","patternHint":"Paste the Base64 traffic pattern exported by Mieru. Clients and server must use the same pattern. Leave blank for the default.",managedHint:"Mieru uses its own encrypted transport without a TLS certificate. Each member receives separate credentials.",listen_port_end:"Last listening port (optional)",server_port_end:"Last published port (optional)",managedRangeHint:"Leave blank for one port. Ranges start at the listening and published ports above, must contain the same number of ports, and allow at most 64 ports. Configure your firewall or port mapping for the entire range.","transportHint":"The transport between the client and Mieru server. Both TCP and UDP can carry application TCP and UDP requests.","udpHint":"Allow clients to forward application UDP requests through this node. Both server transports support this.","MULTIPLEXING_OFF":"Off","MULTIPLEXING_LOW":"Low","MULTIPLEXING_MIDDLE":"Medium","MULTIPLEXING_HIGH":"High","HANDSHAKE_STANDARD":"Standard handshake","HANDSHAKE_NO_WAIT":"Send immediately (0-RTT)","portRange":"Port range (optional)","rangeHint":"Use the upstream range. Its first port is recorded automatically; leave blank to use a single port.","multiplexing":"Multiplexing","handshake":"Handshake mode","default":"Client default"},
  naive:{http3:"Use HTTP/3 (QUIC)",udp:"Enable UDP over TCP",hint:"Naive uses TLS and individual accounts with a compatible sing-box client. HTTP/3 needs UDP access on the same port. UDP over TCP carries UDP destination traffic inside authenticated connections and requires server support."},
  reality:{noTLS:"No TLS",noTLSHint:"This connection uses no TLS layer. Match the upstream configuration; SNI, ALPN and certificates do not apply.","target":"Reality target address","managedHint":"Use a TLS 1.3 target and its SNI. The server generates and encrypts the key pair; clients receive the public key through their subscription.","security":"Connection security","publicKey":"Reality public key","shortID":"Short ID (optional)","fingerprint":"Client fingerprint","sourceHint":"Use the public key, Short ID and SNI supplied by the upstream. Reality uses TCP transport."},
@@ -68,7 +68,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     title: "Tasks for your agent",
     sources: {
     dynamicGroupsHint: "Sharing includes current and future members of selected groups. Exclusions take priority.",
-      title: "Add a source",
+      title: "Sources",
       permissions:
         "Use your key to add and maintain your sources, including their sharing settings.",
       prompt:
@@ -76,7 +76,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     },
     subscriptions: {
     revoked: "Revoked",
-      title: "Create subscription",
+      title: "Subscriptions",
       permissions:
         "Use sources you can currently access to create your own subscription and retrieve its default link.",
       prompt:
@@ -87,10 +87,10 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       permissions:
         "Use your key to upload and test personal scripts with sources available to you. Review the result before applying it to your subscriptions.",
       prompt:
-        "Read the skill and instance capabilities. Check my template or script locally, upload an immutable version, then preview with selected sources. Show results and omissions without applying. After confirmation, bind it to my selected subscription while preserving its link.",
+        "Read the skill and instance capabilities. For an existing plan, fetch the exact recipe_id and version I provide. Check the script or template locally. Add a description for the plan and each parameter, with examples and default behavior. Upload a new version and preview with my selected sources. Show results and omissions. Wait for my confirmation before applying and keep the subscription link.",
     },
     machines: {
-      title: "Manage nodes",
+      title: "Endpoints",
       permissions:
         "Use your key to manage servers and DNS connections you own.",
       prompt:
@@ -634,8 +634,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     code: "Redacted generated {{format}}",
   },
   assetBuiltins: {
+    plannerHint: "Start with build(ctx) at the end of the code. ctx.nodes contains the selected nodes. ctx.params sets a region for each service. For example, setting netflix to JP restricts Netflix to Japanese nodes and blocks it when none are available.",
     catalog: "Built-in examples",
-    hint: "Ordinary subscriptions need no example copies. To customize, copy a fixed version, then test and apply it from your own library.",
+    hint: "Adjust smart routing regions in your subscription. To try another example, copy it to My plans, then choose sources and set parameters.",
     copyHint:
       "Copy code and parameter definitions into a private asset. This does not create subscriptions or change existing configuration.",
     author: "PalsProxy examples",
@@ -781,6 +782,8 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Resume “{{name}}” and its enabled links. Individually disabled links stay disabled. Each download rechecks current sources, access and IP capacity.",
   },
   subscriptionList: {
+    copy: "Copy link",
+    details: "Details",
     firstTitle: "Create your first subscription",
     readyHint: "Choose the lines you want to use. You can choose the client format when you copy the link.",
     noSourcesHint: "Add a subscription URL or use lines a friend shares with you.",
@@ -846,9 +849,34 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     updatedHint:
       "This is when the subscription settings were last saved. Generation uses the sources' currently available nodes.",
   },
+  listFilters: {
+    search: "Search",
+    records: "Activity records",
+    byId: "Filter by actor ID",
+    nodeOrSource: "Node or source name",
+    sourceOrOwner: "Source or owner",
+    title: "Filter list",
+    sourceName: "Source name",
+    owner: "Source owner",
+    upstream: "Upstream subscription",
+    manual: "Manual nodes",
+    noSources: "No matching sources. Clear filters to see other sources.",
+    selectionHint: "Select the sources to include. Your selection stays in place when you search or change the owner filter.",
+    subscriptionHint: "Choose a format and copy the link. For Clash Verge Rev, select Mihomo.",
+    circleHint: "Find sources shared by friends, browse members by group or check access to your sources in My shares.",
+    nickname: "Nickname",
+    group: "Group",
+    result: "Result",
+    taskState: "Task status",
+    issue: "Source issues",
+    agentPrompt: "Example instructions for your agent",
+    machineHint: "Install and pair the Agent on your server, then add an endpoint for each protocol. Each endpoint provides one subscription node. Manage sharing in the source library.",
+    noInvites: "No invitations yet. After an invitation is created, its expiry and usage will appear here.",
+    draftHint: "Create a notice, save it as a draft and choose its audience before publishing.",
+    noticeHint: "Notices for the entire circle or your groups appear here automatically.",
+  },
   sourceCards: {
-    guide:
-      "Sources provide nodes; subscriptions combine them. Use a source in a new subscription, or review it before adding to an existing one.",
+    guide: "A source is a set of nodes you add or a friend shares. Select one or more sources to create a subscription or add them to an existing one.",
   },
   sourceHeaders: {
     title: "Optional: upstream headers",
@@ -1121,9 +1149,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     syncHint:
       "This describes the source snapshot, not proxy health or client connectivity.",
     synced: "Synced",
-    summaryAvailable: "Summary available",
+    summaryAvailable: "Node information loaded",
     noNodes: "No nodes yet",
-    all: "All available",
+    all: "All owners",
     mine: "My sources",
     friends: "Friends' shares",
     search: "Search source names",
@@ -1192,6 +1220,10 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Pool operations now live in Sources and My subscriptions. Select available sources, then create or update your subscription.",
   },
   shell: {
+    breadcrumb: "Breadcrumb",
+    subscriptionDetail: "Subscription details",
+    sourceDetail: "Source details",
+    recipeDetail: "Routing plan details",
     adminOverview: "Overview",
     adminPeople: "People & invitations",
     adminSite: "Site",
@@ -1265,13 +1297,28 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     binding: "{{kind}} · Version {{version}}",
   },
   assetLibrary: {
+    bindAliases: "Under Developer options → Source aliases, enter each required name next to the source it should refer to. Required names are {{aliases}}.",
+    filter: "Plan type",
+    filteredEmpty: "No plans match this filter. Choose All to see every type.",
+    previousVersion: "Older version",
+    scriptId: "Script ID",
+    templateId: "Template ID",
+    copyId: "Copy ID",
+    copyAgent: "Copy for agent",
+    agentCopied: "ID and version copied",
+    manualCopy: "Clipboard unavailable. Copy the ID and version above manually.",
+    declarations: "View parameter definitions (JSON)",
+    addParameters: "How do I add parameters?",
+    authorHint: "Edit locally and upload a new version via the API. Explain the plan in payload.description. In payload.parameterDefinitions, give each field a label and a description with an example and the effect of leaving it blank. Shared descriptions and defaults are visible to recipients. Keep credentials out.",
+    scriptHint: "For example, declare keyword and read it with ctx.params.keyword. Set a value in Plan settings for a test and check it again before applying.",
+    templateHint: "Use mixed-port: port in parameter_bindings to reference a declared port parameter. Supported settings are mixed-port, allow-lan and log-level.",
     draft: "Current draft",
     currentDraft: "View current draft",
     revisionDetails: "Revision details",
     draftHint: "Uploads become drafts. Run a trial and apply the content when you are ready.",
 
     typeNames: { template: "Templates", script: "Scripts" },
-    all: "All types",
+    all: "All",
     mine: "My plans",
     usage: "Subscription usage",
     usageHint:
@@ -1330,7 +1377,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     unavailable:
       "Templates and scripts support preview and subscription binding. Personal scripts require isolated execution.",
     readOnly:
-      "Read-only asset versions. Use the Test tab to try a saved version.",
+      "Test parameters with your own sources. Edit code and parameter definitions locally, then upload a new version via the API.",
     previous: "Previous version",
     next: "Next version",
     code: "Saved source code",
@@ -1421,6 +1468,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
   certificates: {
     summary: "Certificates are reported by the Agent. Verify public TLS separately.",
+    serverSummary: "This server’s certificate reports are independent of the endpoint status filter above. Verify public TLS separately.",
     retained:
       "The latest certificate reload failed validation. This report uses the previously loaded certificate, revalidated before use. Check the local certificate, key files and renewal task. The new certificate has not been deployed.",
     title: "Domain and loaded certificate",
@@ -2509,6 +2557,11 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     createKey: "Create key",
     keyHint:
       "Your key has your current account permissions. Give it to a trusted tool and choose an expiration.",
+    keyVerify: "Verify with GitHub",
+    keyVerifyHint: "Creating a key requires a sign-in within the last 10 minutes. Verify with GitHub, then review your saved name and expiry and confirm creation.",
+    keyMismatch: "Use the GitHub account linked to this member.",
+    keyVerifyFailed: "Verification was canceled or failed. Try again.",
+    keyStorageFailed: "Enable tab storage to retain your form during verification.",
     keyCreateHint: "The key has your current account permissions, including modifying or deleting your resources.",
     keyNameExample: "e.g. My assistant",
     keyPermissionsChanged: "Configured",
@@ -2528,6 +2581,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     allowedMembers: "Members this key may manage",
     validity: "Validity",
     days: "{{count}} days",
+    days_one: "{{count}} day",
     keyStatus: "Status",
     keyLastCheck: "Last authenticated",
     keyExpiry: "Expires",

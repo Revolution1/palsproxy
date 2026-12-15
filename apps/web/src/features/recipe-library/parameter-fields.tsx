@@ -1,3 +1,4 @@
+import { recipeText } from "./recipe-reference";
 import { ParameterConstraints } from "./parameter-constraints";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -38,7 +39,7 @@ export function ParameterFields({
       const field = definitions[key];
       return (
         field?.type === "string" &&
-        field.label === key &&
+        !field.description && !field.group && field.label === key &&
         !field.required &&
         field.default === undefined &&
         JSON.stringify(field.enum) === JSON.stringify(officialRouting.regions)
@@ -187,7 +188,7 @@ function ParameterField({
     <div className="min-w-0 space-y-2">
       <div className="flex items-start justify-between gap-2">
         <Label htmlFor={id} className="break-words leading-5">
-          {definition.label}
+          {recipeText(definition.label, i18n.language)}
           {definition.required ? " *" : ""}
         </Label>
         <Button
@@ -199,7 +200,7 @@ function ParameterField({
           disabled={disabled || !overridden}
           onClick={reset}
           aria-label={t("recipeParameters.resetField", {
-            label: definition.label,
+            label: recipeText(definition.label, i18n.language),
           })}
         >
           {t("recipeParameters.reset")}
@@ -209,7 +210,8 @@ function ParameterField({
         <div
           className="flex flex-wrap gap-4"
           role="group"
-          aria-label={definition.label}
+          aria-describedby={id + "-help"}
+          aria-label={recipeText(definition.label, i18n.language)}
         >
           {definition.enum.map((option) => (
             <Label key={option}>
@@ -302,7 +304,7 @@ function ParameterField({
         className="space-y-1 text-xs text-muted-foreground"
       >
         {definition.description && (
-          <p className="break-words">{definition.description}</p>
+          <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{recipeText(definition.description, i18n.language)}</p>
         )}
         {invalid && <ParameterConstraints definition={definition} />}
         {invalid && (

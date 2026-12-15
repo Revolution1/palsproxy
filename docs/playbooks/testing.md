@@ -21,7 +21,13 @@
 
 单文件专项设置与预期耗时匹配的 `--test-timeout`；没有进展时检查本轮进程和依赖，不无限等待或叠加新测试。中断记为 cancelled/未完成，不能算通过；只停止已确认属于本轮的进程。
 
+## 中文工作目录
+
+将文件 URL 用作 Vite 别名或传给子进程时使用 Node 的 fileURLToPath。直接取 URL.pathname 会保留中文和空格的百分号编码，文件存在也可能报告找不到模块。HTTP 路由仍按 URL 处理。见[本地构建和备份检查](../records/2026-12-15-recipe-guidance.md)。
+
 ## 常用定向入口
+
+列表筛选与选择保留可复用 `source-cards-browser.ts` 和 `subscription-list-browser.ts`。从列表进入订阅详情会触发只读的 `POST /api/v1/subscriptions/preview`。按路径和动作核对请求，单独断言列表筛选无写入。见[列表与页签复核](../records/2026-12-15-workspace-filters.md)。
 
 ```sh
 # 例：探测诊断、GitHub 诊断、备份恢复；按当前改动选文件

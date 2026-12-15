@@ -28,6 +28,7 @@ export function SubscriptionLinkControls({
   initialTarget = "clash-meta",
   disabled = false,
   expanded = false,
+  children,
   more,
 }: {
   id: string;
@@ -36,6 +37,7 @@ export function SubscriptionLinkControls({
   initialTarget?: SubscriptionTarget;
   disabled?: boolean;
   expanded?: boolean;
+  children?: React.ReactNode;
   more?: (show: React.ReactNode) => React.ReactNode;
 }) {
   const { t } = useTranslation();
@@ -104,8 +106,9 @@ export function SubscriptionLinkControls({
     </Button>
   );
   return (
-    <div className="grid min-w-0 gap-3">
+    <div className={expanded ? "grid min-w-0 gap-3" : "subscription-controls"}>
       <OutputFormat
+        compact={!expanded}
         value={target}
         disabled={unavailable}
         onChange={(next) => {
@@ -116,7 +119,9 @@ export function SubscriptionLinkControls({
           mutation.reset();
         }}
       />
-      <div className="flex flex-wrap gap-2">
+      <div
+        className={expanded ? "flex flex-wrap gap-2" : "subscription-buttons"}
+      >
         <Button
           type="button"
           disabled={unavailable}
@@ -134,8 +139,11 @@ export function SubscriptionLinkControls({
                         ? "Surge"
                         : target,
                 })
-              : t("subscriptions.copyLink")}
+              : t(
+                  expanded ? "subscriptions.copyLink" : "subscriptionList.copy",
+                )}
         </Button>
+        {children}
         {expanded && (
           <>
             {!more && showLink}

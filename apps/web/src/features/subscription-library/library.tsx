@@ -4,18 +4,24 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { Plus, ArrowRight, Link2 } from "lucide-react";
 import { Heading, Empty } from "../../components/ui/common";
 import { SubscriptionCard } from "./card";
-import { SelectField } from "../../components/fields";
+import {
+  ListFilters,
+  FilterSelect,
+  FilterSearch,
+} from "../../components/list-filters";
 import { useSearchParams } from "react-router-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { ResourcePage } from "../../components/resource-page";
 import { SubscriptionDetail } from "./detail";
 import { useTranslation } from "react-i18next";
-import { sourcesResponseSchema, subscriptionsResponseSchema } from "@palsproxy/contracts";
+import {
+  sourcesResponseSchema,
+  subscriptionsResponseSchema,
+} from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, Pager } from "../circle/common";
 import { SubscriptionEditor } from "./editor";
 import { Button } from "../../components/ui/button";
-import { UrlSearchInput as Input } from "../../components/url-search-input";
 
 export function SubscriptionLibrary() {
   const { t } = useTranslation();
@@ -86,67 +92,87 @@ function SubscriptionList() {
     { staleTime: 10_000 },
   );
   const items = query.data?.items ?? [];
-  const firstSubscription = !!query.data && !items.length && !filtered && !cursor;
-  const filter = (key: string, value: string) => updateSearch((next) => {
-    next.delete("cursor");
-    if (value && value !== "all") next.set(key, value);
-    else next.delete(key);
-  }, key === "q");
-  const setCursor = (value: string) => updateSearch((next) => {
-    if (value) next.set("cursor", value);
-    else next.delete("cursor");
-  });
+  const firstSubscription =
+    !!query.data && !items.length && !filtered && !cursor;
+  const filter = (key: string, value: string) =>
+    updateSearch((next) => {
+      next.delete("cursor");
+      if (value && (key === "q" || value !== "all")) next.set(key, value);
+      else next.delete(key);
+    }, key === "q");
+  const setCursor = (value: string) =>
+    updateSearch((next) => {
+      if (value) next.set("cursor", value);
+      else next.delete("cursor");
+    });
   return (
     <>
       <Heading
         title={t("subscriptions.title")}
-        help={t("subscriptions.hint")}
-        description={t("subscriptions.hint")}
-        action={!firstSubscription && (
-          <Button asChild>
-            <Link to="/subscriptions/new">
-              <Plus size={16} />
-              {t("subscriptions.create")}
-            </Link>
-          </Button>
-        )}
+        help={
+          t("subscriptions.hint") +
+          " " +
+          t("configurationPreview.clashFormatHint")
+        }
+        description={t("listFilters.subscriptionHint")}
+        action={
+          !firstSubscription && (
+            <Button asChild>
+              <Link to="/subscriptions/new">
+                <Plus size={16} />
+                {t("subscriptions.create")}
+              </Link>
+            </Button>
+          )
+        }
       />
       {!firstSubscription && (
-        <div className="toolbar subscription-list-toolbar">
-          <Input
-            className="max-w-sm"
-            aria-label={t("shell.searchSubscriptions")}
-            placeholder={t("shell.searchSubscriptions")}
-            maxLength={80}
-            value={search.get("q") ?? ""}
-            onChange={(e) => filter("q", e.target.value)}
-          />
-          <div className="w-full sm:w-40">
-            <SelectField
-              aria-label={t("subscriptionList.status")}
+        <div className="mb-4">
+          <ListFilters
+            className="border-b-0 pb-0"
+            onClear={
+              filtered
+                ? () =>
+                    updateSearch((next) => {
+                      for (const key of ["q", "status", "cursor"])
+                        next.delete(key);
+                    })
+                : undefined
+            }
+          >
+            <FilterSearch
+              label={t("subscriptions.name")}
+              aria-label={t("shell.searchSubscriptions")}
+              maxLength={80}
+              value={search.get("q") ?? ""}
+              onChange={(e) => filter("q", e.target.value)}
+            />
+            <FilterSelect
+              label={t("subscriptionList.status")}
               value={search.get("status") ?? "all"}
               onChange={(event) => filter("status", event.target.value)}
             >
               <option value="all">{t("subscriptionList.allStatuses")}</option>
               <option value="active">{t("subscriptions.active")}</option>
               <option value="paused">{t("subscriptions.paused")}</option>
-            </SelectField>
-          </div>
-          <Button asChild variant="ghost">
-            <Link to="/sources">
-              {t("shell.browseSources")}
-              <ArrowRight size={16} />
-            </Link>
-          </Button>
+            </FilterSelect>
+            <div className="col-span-2 flex items-center justify-between gap-3 sm:order-last sm:ml-auto">
+              <span role="status" className="text-sm text-muted-foreground">
+                {query.data?.total !== undefined &&
+                  t("subscriptionList.total", { count: query.data.total })}
+              </span>
+              <Button asChild variant="link" className="px-0!">
+                <Link to="/sources">
+                  {t("shell.browseSources")}
+                  <ArrowRight size={16} />
+                </Link>
+              </Button>
+            </div>
+          </ListFilters>
         </div>
       )}
       <QueryView query={query} layout="list">
-        {query.data?.total !== undefined && (
-          <p role="status" className="subscription-list-total text-sm text-muted-foreground">
-            {t("subscriptionList.total", { count: query.data.total })}
-          </p>
-        )}
-        <div className="subscription-grid">
+        <div className="subscription-rows divide-y divide-border rounded-xl border bg-card empty:hidden">
           {items.map((item) => (
             <SubscriptionCard key={item.id} item={item} />
           ))}
@@ -156,13 +182,10 @@ function SubscriptionList() {
           <Empty
             title={t(filtered ? "shell.noMatches" : "subscriptions.empty")}
           >
-            {filtered && (
-              <Button variant="outline" onClick={() => updateSearch((next) => { for (const key of [...next.keys()]) next.delete(key); })}>
-                {t("subscriptionList.clear")}
-              </Button>
-            )}
             <Button asChild>
-              <Link to="/subscriptions/new"><Plus aria-hidden="true" /> {t("subscriptions.create")}</Link>
+              <Link to="/subscriptions/new">
+                <Plus aria-hidden="true" /> {t("subscriptions.create")}
+              </Link>
             </Button>
           </Empty>
         )}
@@ -176,18 +199,22 @@ function SubscriptionList() {
   );
 }
 
-
 function FirstSubscription() {
   const { t } = useTranslation();
   const sources = useCircleQuery(
     "/sources?view=all&status=active",
     sourcesResponseSchema,
   );
-  const hasReadySource = sources.data?.items.some((source) =>
-    source.nodes.length > 0 && source.managed_ready !== false && !source.distribution_paused,
+  const hasReadySource = sources.data?.items.some(
+    (source) =>
+      source.nodes.length > 0 &&
+      source.managed_ready !== false &&
+      !source.distribution_paused,
   );
   const hasNoSources =
-    sources.isSuccess && sources.data.items.length === 0 && !sources.data.next_cursor;
+    sources.isSuccess &&
+    sources.data.items.length === 0 &&
+    !sources.data.next_cursor;
   const hint = hasReadySource
     ? "subscriptionList.readyHint"
     : hasNoSources
@@ -198,10 +225,10 @@ function FirstSubscription() {
       <span className="rounded-lg bg-muted p-2.5">
         <Link2 className="size-5" aria-hidden="true" />
       </span>
-      <h2 className="text-xl font-semibold">{t("subscriptionList.firstTitle")}</h2>
-      <p className="text-sm text-muted-foreground">
-        {t(hint)}
-      </p>
+      <h2 className="text-xl font-semibold">
+        {t("subscriptionList.firstTitle")}
+      </h2>
+      <p className="text-sm text-muted-foreground">{t(hint)}</p>
       <div className="flex flex-wrap gap-2">
         <Button asChild>
           <Link to={hasNoSources ? "/sources/new" : "/subscriptions/new"}>
@@ -210,7 +237,9 @@ function FirstSubscription() {
           </Link>
         </Button>
         <Button asChild variant="outline">
-          <Link to={hasNoSources ? "/sources?view=friends" : "/sources"}>{t("shell.browseSources")}</Link>
+          <Link to={hasNoSources ? "/sources?view=friends" : "/sources"}>
+            {t("shell.browseSources")}
+          </Link>
         </Button>
       </div>
     </section>

@@ -207,7 +207,7 @@ test("access policy conflict, cancel, readonly admin, member invitation and Key 
   const validity = mp.getByRole("combobox", { name: "Validity", exact: true });
   await activateWithKeyboard(validity);
   assert.deepEqual(await mp.getByRole("option").allTextContents(), [
-    "1 days",
+    "1 day",
     "2 days",
   ]);
   await mp.keyboard.press("Escape");

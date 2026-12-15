@@ -14,10 +14,10 @@ import { useTranslation } from "react-i18next";
 import { type OutputInputs } from "@palsproxy/contracts";
 import { useSubscriptionSources } from "./source-queries";
 import { Feedback } from "../circle/common";
-import { UrlSearchInput as Input } from "../../components/url-search-input";
+import { sourceProtocolLabels } from "../../lib/protocols";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { SelectField } from "../../components/fields";
+import { ListFilters, FilterSelect, FilterSearch } from "../../components/list-filters";
 import {
   Table,
   TableHeader,
@@ -124,7 +124,7 @@ export function SubscriptionNodes({
   const setFilter = (key: NodeViewKey, value: string) =>
     updateSearch((next) => {
       next.delete("node_page");
-      if (value && value !== "all") next.set(key, value);
+      if (value && (key === "node_q" || value !== "all")) next.set(key, value);
       else next.delete(key);
     }, true);
   const setPage = (page: number) =>
@@ -169,86 +169,90 @@ export function SubscriptionNodes({
       </div>
       <p className="text-sm text-muted-foreground">{t("detail.exclude")}</p>
       {(filtering || filtered) && (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <Input
-              aria-label={t("subscriptionNodes.search")}
-              placeholder={t("subscriptionNodes.search")}
-              maxLength={80}
-              value={search}
-              onChange={(event) => setFilter("node_q", event.target.value)}
-            />
-            <SelectField
-              aria-label={t("subscriptionNodes.source")}
-              value={sourceId}
-              onChange={(event) => setFilter("node_source", event.target.value)}
-            >
-              <option value="all">{t("subscriptionNodes.allSources")}</option>
-              {sourceId !== "all" &&
-                !inputs.some((input) => input.source_id === sourceId) && (
-                  <option value={sourceId}>
-                    {t("subscriptions.selectedSource")}
-                  </option>
-                )}
-              {inputs.map((input, index) => (
-                <option key={input.source_id} value={input.source_id}>
-                  {queries[index].isError
-                    ? t("subscriptions.selectedSource")
-                    : (queries[index].data?.name ??
-                      t("subscriptions.selectedSource"))}
+        <ListFilters>
+          <FilterSearch
+            label={t("listFilters.nodeOrSource")}
+            className="max-sm:col-span-full"
+            aria-label={t("subscriptionNodes.search")}
+            maxLength={80}
+            value={search}
+            onChange={(event) => setFilter("node_q", event.target.value)}
+          />
+          <FilterSelect
+            className="sm:w-40"
+            label={t("subscriptionNodes.source")}
+            value={sourceId}
+            onChange={(event) => setFilter("node_source", event.target.value)}
+          >
+            <option value="all">{t("subscriptionNodes.allSources")}</option>
+            {sourceId !== "all" &&
+              !inputs.some((input) => input.source_id === sourceId) && (
+                <option value={sourceId}>
+                  {t("subscriptions.selectedSource")}
+                </option>
+              )}
+            {inputs.map((input, index) => (
+              <option key={input.source_id} value={input.source_id}>
+                {queries[index].isError
+                  ? t("subscriptions.selectedSource")
+                  : (queries[index].data?.name ??
+                    t("subscriptions.selectedSource"))}
+              </option>
+            ))}
+          </FilterSelect>
+          <FilterSelect
+            className="sm:w-40"
+            label={t("sources.protocol")}
+            value={protocol}
+            onChange={(event) =>
+              setFilter("node_protocol", event.target.value)
+            }
+          >
+            <option value="all">{t("sourceNodes.allProtocols")}</option>
+            {Object.entries(sourceProtocolLabels).map(([value, name]) => (
+              <option key={value} value={value}>{name}</option>
+            ))}
+          </FilterSelect>
+          <FilterSelect
+            className="sm:w-40"
+            label={t("nodeMetadata.regions")}
+            value={region}
+            onChange={(event) => setFilter("node_region", event.target.value)}
+          >
+            <option value="all">{t("nodeMetadata.allRegions")}</option>
+            <option value="unknown">{t("nodeMetadata.unknown")}</option>
+            {[
+              ...new Set([
+                ...(region !== "all" && region !== "unknown" ? [region] : []),
+                ...rows.flatMap((row) =>
+                  row.metadata?.region ? [row.metadata.region] : [],
+                ),
+              ]),
+            ]
+              .sort()
+              .map((value) => (
+                <option key={value} value={value}>
+                  {value}
                 </option>
               ))}
-            </SelectField>
-            <SelectField
-              aria-label={t("sources.protocol")}
-              value={protocol}
-              onChange={(event) =>
-                setFilter("node_protocol", event.target.value)
-              }
-            >
-              <option value="all">{t("sourceNodes.allProtocols")}</option>
-              <option value="ss">Shadowsocks</option>
-              <option value="trojan">Trojan</option>
-            </SelectField>
-            <SelectField
-              aria-label={t("nodeMetadata.regions")}
-              value={region}
-              onChange={(event) => setFilter("node_region", event.target.value)}
-            >
-              <option value="all">{t("nodeMetadata.allRegions")}</option>
-              <option value="unknown">{t("nodeMetadata.unknown")}</option>
-              {[
-                ...new Set([
-                  ...(region !== "all" && region !== "unknown" ? [region] : []),
-                  ...rows.flatMap((row) =>
-                    row.metadata?.region ? [row.metadata.region] : [],
-                  ),
-                ]),
-              ]
-                .sort()
-                .map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-            </SelectField>
-            <SelectField
-              aria-label={t("subscriptionNodes.inclusion")}
-              value={inclusion}
-              onChange={(event) =>
-                setFilter("node_inclusion", event.target.value)
-              }
-            >
-              <option value="all">{t("subscriptionNodes.allNodes")}</option>
-              <option value="included">
-                {t("subscriptionNodes.included")}
-              </option>
-              <option value="excluded">
-                {t("subscriptionNodes.excluded")}
-              </option>
-            </SelectField>
-          </div>
-        </>
+          </FilterSelect>
+          <FilterSelect
+            className="sm:w-40"
+            label={t("subscriptionNodes.inclusion")}
+            value={inclusion}
+            onChange={(event) =>
+              setFilter("node_inclusion", event.target.value)
+            }
+          >
+            <option value="all">{t("subscriptionNodes.allNodes")}</option>
+            <option value="included">
+              {t("subscriptionNodes.included")}
+            </option>
+            <option value="excluded">
+              {t("subscriptionNodes.excluded")}
+            </option>
+          </FilterSelect>
+        </ListFilters>
       )}
       {fetching && <p role="status">{t("common.loading")}</p>}
       {queries.map(

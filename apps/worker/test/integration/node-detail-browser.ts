@@ -35,6 +35,10 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
     // Select the authoritative node ID; list order is not an identity contract.
     await page.goto(origin + `/#/machines/${id}/nodes/${node.node_id}`);
     await page.getByRole("heading", { name: node.name, exact: true }).waitFor();
+    const trail = page.getByRole("navigation", { name: en ? "Breadcrumb" : "面包屑导航" });
+    assert.equal(await trail.locator('[aria-current="page"]').innerText(), node.name);
+    assert.equal(await trail.getByRole("link", {name: "Travel server", exact: true}).getAttribute("href"), "#/machines/" + id + "?tab=nodes");
+    assert.ok((await page.title()).startsWith(node.name + " · Travel server · "));
     const inspect = page.getByRole("link", { name: en ? /Inspect issues for/ : /查看 .* 的问题/ });
     assert.equal(await inspect.getAttribute("href"), "#/machines/" + id + "?tab=overview&setup=1");
     await activateWithKeyboard(inspect);
@@ -257,8 +261,8 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
     const inventory = page
       .locator("section")
       .filter({
-        has: page.getByRole("button", {
-          name: en ? "Archived endpoints" : "已归档入口",
+        has: page.getByRole("combobox", {
+          name: en ? "Endpoint status" : "入口状态",
           exact: true,
         }),
       })

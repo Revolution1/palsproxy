@@ -21,8 +21,7 @@ import {
 import { useCircleQuery, useCircleCommand } from "../circle/hooks";
 import { QueryView, Feedback } from "../circle/common";
 import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { SelectField } from "../../components/fields";
+import { ListFilters, FilterSelect, FilterSearch } from "../../components/list-filters";
 import { Modal } from "../../components/ui/common";
 import {
   Table,
@@ -69,7 +68,7 @@ export function SourceNodes({
     setParams(
       (p) => {
         const next = new URLSearchParams(p);
-        if (value && value !== "all") next.set(key, value);
+        if (value && (key === "node_q" || value !== "all")) next.set(key, value);
         else next.delete(key);
         return next;
       },
@@ -109,25 +108,28 @@ export function SourceNodes({
         )}
       </p>
       {notice && <p role="status">{t("sourceNodes.identityChanged")}</p>}
-      <div className="flex flex-wrap gap-3">
-        <Input
-          className="sm:max-w-xs"
+      <ListFilters onClear={q || protocol !== "all" ? () => setParams((previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete("node_q");
+        next.delete("node_protocol");
+        return next;
+      }, { replace: true }) : undefined}>
+        <FilterSearch
+          label={t("sources.nodeName")}
           aria-label={t("sourceNodes.search")}
-          placeholder={t("sourceNodes.search")}
           maxLength={80}
           value={q}
           onChange={(e) => filter("node_q", e.target.value)}
         />
-        <SelectField
-          className="sm:max-w-48"
-          aria-label={t("sources.protocol")}
+        <FilterSelect
+          label={t("sources.protocol")}
           value={protocol}
           onChange={(e) => filter("node_protocol", e.target.value)}
         >
           <option value="all">{t("sourceNodes.allProtocols")}</option>
           {safeNodeSchema.shape.protocol.options.map(protocol=><option key={protocol} value={protocol}>{sourceProtocolLabels[protocol]}</option>)}
-        </SelectField>
-      </div>
+        </FilterSelect>
+      </ListFilters>
       <Table>
         <TableHeader>
           <TableRow>
