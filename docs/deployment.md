@@ -4,6 +4,27 @@
 
 新站点参见[Supabase 环境申请与部署](supabase-self-hosting.md)。正式站点已[切换至 Supabase](records/2026-12-15-supabase-production.md)，以下 D1 版本信息仅作历史记录。
 
+## 发布前核对
+
+- [按钮、Fork 和升级](self-hosting.md)使用根模板。手动 Wrangler 发布使用 [Supabase 示例](../apps/worker/wrangler.supabase.example.jsonc)。更新已有实例先核对 schema、RPC 名、域名、密钥和额外绑定，保留已创建的 Durable Object 类声明。
+- 保留模板的四条 Cron、`BACKGROUND_EXECUTION_MODE=durable` 和 `BACKGROUND_RUNNER`。检查账号下其他 Worker 已占的定时任务名额。
+- 默认关闭 D1 写入预算。未设置 `agent_limit` 时没有应用配对数量上限。实际可用容量还受平台套餐和负载影响。
+
+## 站点托管 DNS 配置
+
+只有希望站点为自建节点分配域名时才需要本节。仅发布面板或使用订阅可跳过。请在实际部署的 Worker 配置中保留以下变量，Secret 通过 Cloudflare 的秘密管理功能写入。
+
+1. 设置 `SITE_DNS_ENABLED=true`，为站点生成并长期保留独立 UUID 作为 `SITE_DNS_INSTANCE_ID`。设置 `SITE_DNS_ZONE_ID`（32 位小写十六进制）、`SITE_DNS_ZONE_NAME`（例如 `example.org`）及 `SITE_DNS_TEMPLATE`（例如 `*.n.example.org`）。
+2. 用仅限目标区域、具有 Zone Read 和 DNS Edit 权限的令牌设置 Secret `SITE_DNS_TOKEN`。该权限可修改区域内的 DNS 记录，请先核对区域。
+3. 如需自动签发，按[账户命令](../apps/agent/README.md#受控签发账户命令)准备对应环境的 ACME 账户，并[导出到 Worker](../apps/agent/README.md#将已有acme账户迁移到原生worker)。配置好下列字段后设置 `SITE_DNS_CERTIFICATES_ENABLED=true`。staging 证书仅供测试，正式环境使用独立 production 账户。
+4. 创建节点后依次检查域名解析、签发状态、Agent 加载确认和客户端实际连接。另行检查续期策略。关闭自动派发只阻止新任务，已有任务需单独管理。
+
+自动证书直接在Worker执行原生ACME，无执行器模式开关。配置 `CERTIFICATE_ISSUER_ENVIRONMENT`（默认 staging，正式环境显式 production）、稳定 `CERTIFICATE_ISSUER_ID`、`CERTIFICATE_ISSUER_ACCOUNT_URL` 与 `CERTIFICATE_ISSUER_ACCOUNT_KEY_SHA256`；`APP_ORIGIN` 是持久执行器来源身份。账户 P-256 私钥 JWK 以 `CERTIFICATE_ISSUER_ACCOUNT_JWK` Secret 保存，仅含 kty/crv/x/y/d。公开 CA 根按环境随代码固定打包，避免根合集超过单个配置值限制；操作员显式测试根覆盖字段 `CERTIFICATE_ISSUER_TRUST_ROOTS_PEM` 非必需，不能来自成员请求。
+
+## 历史部署记录
+
+下文记录旧 D1 站点及早期实验，命令、版本和资源均不适用于当前安装。
+
 2026-11-27 正式试用入口为 https://palsproxy.revol.one。Cloudflare 已将全部流量切到 `fbc10a21-cd6e-4444-a6f3-1579d3ef8c08`，绑定 APAC 新库 `palsproxy-production-20261127`。原 Owner 继续用 GitHub 登录。[本次部署及回退基线](records/2026-11-27-production-manual-trial.md)
 
 2026-11-12 数据库部署参数与写入保护见[配置与边界](database-deployment.md)：私有SQLite预算DO、三池准入、Cron同步与可选PostgreSQL边界；Supabase 部署按上方指南执行。
@@ -191,17 +212,3 @@ sub2api隔离Agent监听预检空闲的53381 TCP/UDP，非root、只读根目录
 ### 免费探测验收与撤销（2026-11-09）
 
 正式版本4d6bc282-4132-480d-94b1-c66095d4ddeb包含原生fetch的全局receiver绑定修复及脱敏阶段诊断。授权Quick Tunnel链路中，SS80实际探测成功42ms，回执恢复/取消/身份清理通过。独立服务令牌删除，临时Tunnel与执行器关闭，配置恢复五分钟定时，用户脚本始终关闭。长期服务需另配稳定入口，本次Free成功不等于持续CPU预算保证。详见[验收记录](records/2026-11-09-free-probe-acceptance.md)。
-
-## 站点托管 DNS 配置（开发中，暂勿启用）
-
-新增服务端绑定：SITE_DNS_ENABLED、SITE_DNS_INSTANCE_ID（稳定 UUID）、SITE_DNS_ZONE_ID、SITE_DNS_ZONE_NAME、SITE_DNS_TEMPLATE（例如 *.n.example.com） 和秘密 SITE_DNS_TOKEN。默认关闭。Token 不写入配置仓库或客户端，仅通过服务端秘密管理提供。已接入节点创建、地址更新、只读结果恢复、归档精确回收及双语状态。迁移0123保存预留及墓碑；0124保存精确节点的证书授权元数据，不复制Token。另以 `SITE_DNS_CERTIFICATES_ENABLED=true` 开启新节点自动证书派发，要求上述签发器身份和账户配置齐全；该开关仅控制新自动派发，不取消已存在工作流，停止已有任务使用正式取消接口。签发器支持 staging/production；staging 证书不被系统默认信任，production 使用系统信任根。迁移0125允许正式任务并保持同环境账户/订单/回执绑定；正式站点启用前仍须完成真实签发与受信任客户端验收，并配置Worker原生ACME账户及后台调度。首次签发成功后沿用节点页现有续期策略入口；本批不自动启用续期策略。
-
-后台调度配置已改为五条独立触发，必须与`domain/background-schedule.ts`一致；不能只上传新代码却保留旧单条Cron，否则部分业务不会被调度。正式部署前核对该账户全部Worker占用的Free Cron配额。各类检查频率及小批量上限见[调度记录](records/2026-11-11-background-scheduling.md)。
-
-分步签发版本还须应用0128，不能仅上传代码；该迁移添加私有准入检查点和issued发布门槛。既有issued回执不强制回填。当前预算与真实验收边界见[分步记录](records/2026-11-11-native-acme-admission-steps.md)。
-
-后台部署须同步`BACKGROUND_EXECUTION_MODE=durable`、`BACKGROUND_RUNNER`绑定和`BackgroundTaskRunner`类导出，DO使用exports声明sqlite，不与旧migrations并用。缺binding会拒绝派发；只上传旧Cron配置或仅设置CPU覆盖值都不能代替执行边界验收。生命周期变更与回退方法见[ADR0012](decisions/0012-sqlite-durable-background.md)。
-
-## Agent预算保护
-
-`DEPLOYMENT_RESOURCE_PROFILE=free|paid`显式声明应用预算目标，不读取或更改Cloudflare实际套餐；默认部署配置为free。未配置时API返回unconfigured并在界面警告，不声称安全容量。Free当前按新Agent默认60秒控制/300秒任务与用量、每Agent1节点最多4成员估算，建议1个；配对令牌全实例临时占位，离线机器仍占名额，撤销才释放。旧/自定义更快Agent会使估算失效，升级Agent并核对其managed.json.reporting。此保护不替代CPU/读取/存储/其他账户应用预算，超过参考负载需重新测量。计算与当前证据见[Agent预算](records/2026-11-12-agent-write-budget.md)。

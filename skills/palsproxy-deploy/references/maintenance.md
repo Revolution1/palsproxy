@@ -2,7 +2,7 @@
 
 ## 升级或接管
 
-已有站点接入 Workers Builds 时，使用根配置保留 SUPABASE_URL 占位符 的标准仓库即可自动发现 Worker、DB 与普通运行变量。先不填实例构建变量，预检时检查原域名、登录、预算和脚本开关。缺少目标名时补 INSTANCE_NAME。确认构建令牌能读取目标设置，不能靠新建数据库解决识别失败。显式覆盖项持续生效，详情见所选版本 docs/self-hosting.md。
+已有 Supabase 站点接入 Workers Builds 时，保留根模板的 SUPABASE_URL 占位符，构建脚本会读取所连接 Worker 的项目 URL 和模板中已有的普通变量。按钮副本若已填入具体 URL，则直接使用仓库配置。先不填实例构建变量，预检时检查原域名、登录、预算和脚本开关。缺少目标名时补 INSTANCE_NAME。确认构建令牌能读取目标设置，不能靠新建数据库解决识别失败。显式覆盖项持续生效，详情见所选版本 docs/self-hosting.md。
 
 先定位原 instance.json 和发布方式。无文件时只从实际部署和用户备份还原非秘密参数，字段见 [安装](install.md)。核对账户、Worker、Supabase 项目 URL、域名、运行变量、Secrets 名称、登录策略版本、脚本开关和自定义绑定。若与目标版本默认 vars、资源档位或路由不兼容，先解决差异。缺失密钥不代表可以重建。单个实例只保留一个发布来源。
 
@@ -17,7 +17,7 @@
 
 记录当前 Worker 版本、Supabase 可恢复时间点和相配的加密密钥备份位置。检查版本间 SQL 和发布说明，先确认旧版本能否读取新结构。涉及不兼容迁移、删除、停写或升级权限时说明影响，未获授权不要继续。不得修改迁移上界绕过检查。
 
-升级保留原构建方式。默认 `pnpm run build` 更新站点提供的安装包，已配对节点不会自动升级，不要重复配对。用 `systemctl status palsproxy-agent-<服务器ID>.service` 核对一键安装的服务（替换整个占位符）。
+升级保留原构建方式。在发布或推送生产分支之前，按目标版本 docs/supabase-self-hosting.md 第 3 步对原 schema 运行迁移并更新原 RPC，检查 rpc_installed。部署命令不会执行数据库迁移。默认 `pnpm run build` 更新站点提供的安装包，已配对节点不会自动升级，不要重复配对。用 `systemctl status palsproxy-agent-<服务器ID>.service` 核对一键安装的服务（替换整个占位符）。
 
 本地按版本发布先构建，再执行 `pnpm run deploy --instance "$DIR/instance.json"`。核对预检与旧实例一致后追加 `--apply`。升级不带 --install-secrets，避免覆盖现有秘密。Workers Builds 模式只更新选定生产分支，监控构建。迁移成功而发布失败时保留原库，检查已应用的迁移和当前服务版本。确认向后兼容再回滚 Worker。
 

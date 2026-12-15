@@ -1,6 +1,6 @@
 # 测试 Playbook
 
-2026-11-12 数据库部署参数与写入保护见[配置与边界](../database-deployment.md)：私有SQLite预算DO、三池准入、Cron同步与可选PostgreSQL边界；D1为默认完整后端，PG/RPC阶段覆盖以[数据库部署](../database-deployment.md)及最新状态为准。
+当前部署使用 [Supabase HTTPS RPC](../supabase-self-hosting.md)，D1 预算用例只覆盖旧环境。
 验收范围必须覆盖[目标与约束](../project-constraints.md)中的部署架构和预算，不只覆盖业务响应。证据注明本地/Cloudflare、Free/Paid、模拟/真实、网络路径及外置helper；Cloudflare原生验收必须证明停用外部中央helper后流程仍可完成。预算记录目标负载、CPU/请求/D1/调度及余量，无法测量就明确未验证。
 
 用于本地开发和批次验收。先读 [操作索引](README.md)；环境准备见 [开发流程](../development.md)、[本地实例](../local-instance.md)。所有命令从仓库根目录执行，标明例外的除外。
@@ -11,7 +11,7 @@
 
 | 改动 | 开发中 | 批次结束 |
 | --- | --- | --- |
-| 文档、说明与导航 | 链接、命令与差异核对 | 文档检查；涉及下载内容则重打 skill 包 |
+| 文档、说明与导航 | 链接、命令与差异核对 | 文档检查；涉及下载内容则用 `node tools/export-skill.mjs` 重打包，再运行 `node --test apps/worker/test/skill-artifact.test.ts` 核对包内链接及示例 |
 | Worker/共享契约/权限 | 相关 `node --test` 文件，含正负例 | `pnpm check`、`pnpm test`、`pnpm build` |
 | 页面/交互/双语 | 对应浏览器流程、语言及错误状态 | 上述检查，加定稿页面截图对照 |
 | Agent/协议/计量 | 相关 Go 包与跨进程测试 | 在 `apps/agent` 执行 `go test ./...`，相关 JS/原生联调 |

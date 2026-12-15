@@ -9,7 +9,7 @@
 1. 用 Git 检出可信版本，安装 Node 24、pnpm 11.25.0 和[构建工具](#linux-agent-安装包)。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
 2. 按[首次安装说明](../skills/palsproxy-deploy/references/install.md)准备 Supabase，在仓库外保存实例配置和首次密钥。以下 DIR 为该目录的绝对路径。
 3. 新装预检用 `pnpm run deploy --instance "$DIR/instance.json" --install-secrets "$DIR/install.json"`。核对账号、域名、Supabase 项目和密钥备份后，追加 `--apply` 才会发布 Worker。上传首次密钥可能覆盖同名值，只用于全新实例。
-4. 升级时在目标版本重新安装依赖、构建，使用 `pnpm run deploy --instance "$DIR/instance.json"` 预检，确认后追加 `--apply`。不传密钥文件。切换发布方式时先停掉旧触发器。
+4. 升级时在目标版本重新安装依赖、构建，备份并按[升级与恢复](#升级与恢复)迁移数据库、更新 RPC。再使用 `pnpm run deploy --instance "$DIR/instance.json"` 预检，确认后追加 `--apply`。不传密钥文件。切换发布方式时先停掉旧触发器。
 5. 用 `node skills/palsproxy-deploy/scripts/verify.mjs "$ORIGIN" "$MODE"` 检查站点和登录配置。首次按页面提示完成初始化和所有者绑定，再实际登录。部署者电脑无需常驻。
 
 | INSTANCE_AUTH | 首次密钥文件所需字段 |
@@ -43,7 +43,7 @@
 | 生产分支 | 默认 main，另选分支时同步设置构建变量 INSTANCE_BRANCH |
 
 - **按钮生成的副本**使用仓库中已填写的 Worker 名、站点地址和 Supabase URL。升级前核对副本中的配置，避免用上游占位值覆盖。
-- **从上游 Fork 的仓库**保留模板 URL 占位符时，构建脚本根据 Worker 名或唯一脚本标签继承线上普通变量，保留原有 Secrets。无法定位时设置 `INSTANCE_NAME`。新空 Worker 需设置 `INSTANCE_ORIGIN` 和 `INSTANCE_SUPABASE_URL`。二者与已有实例不符时发布会中止。
+- **从上游 Fork 的仓库**保留模板 URL 占位符时，构建脚本根据 Worker 名或唯一脚本标签继承线上普通变量，保留原有 Secrets。无法定位时设置 `INSTANCE_NAME`。新空 Worker 需设置 `INSTANCE_ORIGIN` 和 `INSTANCE_SUPABASE_URL`。在此继承模式下，二者与已有实例不符时发布会中止。
 - 使用 `INSTANCE_AUTH` 切换登录方式时同步提高 `INSTANCE_AUTH_REVISION`。构建变量会在后续发布持续生效。不要设置 INSTANCE_D1_ID。
 
 ## 升级与恢复
@@ -87,7 +87,7 @@ sudo systemctl enable --now "$unit"
 - **删除服务器**会移除服务器及其自建来源，归档节点，撤销全部接入凭证，保留用量和审计历史。删除不可撤销。确认前检查引用该来源的订阅、节点及关联 DNS 的节点数。订阅会失去该来源，必要时先更换来源。未完成的 DNS 操作需先处理。外部 DNS 记录由你另行清理。
 - **卸载 Agent**需在删除前复制卸载命令，并在原 Linux 主机使用 root 或 sudo 执行。面板不会远程卸载。命令只适用于本项目一键安装的 systemd 服务，会停止服务、取消开机自启、移除服务文件和专用账号，并将原目录及服务文件移入仅 root 可访问的 `/var/lib/palsproxy-agent-<服务器ID>.backup.<随机后缀>/`。备份可能包含私钥，按需恢复本地证书并核对新账号权限，勿恢复旧配对身份。
 
-已有实例升级时，先应用 D1 0143 或 PostgreSQL 0097 迁移。使用 Supabase 的实例还需更新 RPC 分发函数。
+升级时按[升级与恢复](#升级与恢复)执行目标版本的完整迁移。
 
 ## 自建来源流量与心跳
 
@@ -96,5 +96,3 @@ sudo systemctl enable --now "$unit"
 来源库的自建来源卡片显示今日、本月流量。进入来源或服务器的「使用情况」，可按时段、节点和成员查看上传、下载与合计。所有者可查看各成员的流量及其在所选节点和时段内的占比，其他成员只看自己的用量。按连接使用的成员凭据归属，同一凭据被多人使用时无法拆分。按 UTC 收到去重增量的时间计算今日、自然月及额度周期，累计取各计数周期的最新计数并包含归档节点。未上报的流量不会计入。
 
 服务器列表、已配对服务器详情和节点详情在前台通常每 15 秒读取一次服务器状态，切回页面会重新读取。页面里的心跳或采样超过 90 秒时，先显示「正在更新」并向面板确认。若出现「状态更新失败」，请检查浏览器到面板的连接，页面会自动重试，也可以手动刷新。若面板确认「心跳超时」或「上报已过期」，请核对最新心跳、Agent 服务及服务器时钟。
-
-本次更新无需更换 Agent 或新增 D1 迁移。Supabase 部署需要应用 PostgreSQL 0098 并更新 RPC 入口。

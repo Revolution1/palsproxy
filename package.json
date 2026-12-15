@@ -8,14 +8,17 @@
   },
   "cloudflare": {
     "bindings": {
-      "DB": {
-        "description": "Create a separate D1 database for this circle."
+      "SUPABASE_URL": {
+        "description": "Enter the HTTPS project URL for your initialized Supabase project. Install the tables and RPC before deploying. Do not enter a database connection string."
+      },
+      "SUPABASE_SECRET_KEY": {
+        "description": "Use the server-side sb_secret_ key from the same Supabase project. Store it as a Worker secret."
       },
       "APP_ORIGIN": {
         "description": "Replace the example with your exact HTTPS site origin, without a trailing slash. Use https://<worker>.<subdomain>.workers.dev or an unused custom domain in this account."
       },
       "DATA_ENCRYPTION_KEY": {
-        "description": "Generate with `openssl rand -hex 32`. Back it up with D1 and keep it unchanged across upgrades."
+        "description": "Generate with `openssl rand -hex 32`. Back it up with your Supabase database and keep it unchanged across upgrades."
       },
       "SETUP_SECRET": {
         "description": "Run `openssl rand -hex 32` again. Keep this separate secret until the first owner has signed in."

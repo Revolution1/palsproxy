@@ -20,13 +20,13 @@
 
 | 操作 | 接口 | 权限与版本 |
 | --- | --- | --- |
-| 读取策略、聚合计数和关联来源 | GET /api/v1/sources/{id}/distribution | 仅所有者；Key 需 sources:read 与组内全部来源 ID |
-| 修改共同策略 | PUT /api/v1/sources/{id}/distribution | 仅所有者；sources:policy，If-Match 使用限制组 revision |
-| 合并来源额度 | POST /api/v1/sources/{id}/distribution/merge | sources:policy；If-Match 为当前限制组 revision；body 提供 target_source_id、target_revision |
+| 读取策略、聚合计数和关联来源 | GET /api/v1/sources/{id}/distribution | 仅所有者 |
+| 修改共同策略 | PUT /api/v1/sources/{id}/distribution | 仅所有者；If-Match 使用限制组 revision |
+| 合并来源额度 | POST /api/v1/sources/{id}/distribution/merge | 仅所有者；If-Match 为当前限制组 revision；body 提供 target_source_id、target_revision |
 
 策略 body 为 enabled、max_unique_ips、window_seconds。读取响应包含 effective_policy 和 index_ready，不包含 IP/hash 或凭证。来源 revision 与限制组 revision 不同，不可互换。合并、自动重复识别可改变组 ID/revision，写入后重读状态；并发冲突返回 409，不重置记录来强行重试。
 
-Key 修改共同策略必须覆盖组内所有来源。重复导入导致合并时也需要 sources:policy 及所有受影响来源 ID；不能用 allow_create 间接修改未授权的既有来源。用户会话与 Key 共用服务和 D1 事务。普通成员只能维护自己的来源；管理员身份不越过私有来源授权。
+API Key 与本人会话共用业务权限。只有来源所有者可以修改共同策略。合并前核对所有受影响的来源，管理员身份不授予其他成员的私有来源权限。
 
 ## 存储、升级和准入
 
@@ -44,7 +44,7 @@ Key 修改共同策略必须覆盖组内所有来源。重复导入导致合并�
 
 ## 我的分享批量统计
 
-POST /api/v1/source-usage/summaries（getSourceUsageSummaries）读取当前来源页的统计。body 为 sources 数组，每项包含 id 与 revision，1–50 项且 ID 唯一，最多 8 KB。会话与 API Key 均要求当前来源所有者，Key 需 sharing:usage:read 及所有请求来源范围。响应 private,no-store；本接口是只读查询。
+POST /api/v1/source-usage/summaries（getSourceUsageSummaries）读取当前来源页的统计。body 为 sources 数组，每项包含 id 与 revision，1–50 项且 ID 唯一，最多 8 KB。会话与 API Key 均要求当前来源所有者。响应 private,no-store；本接口是只读查询。
 
 每项返回 source_id、summary、budget，顶层 observed_at。summary 为全部成员汇总，包含自用和暂停绑定，last_distributed_at 为全量最近分发，无记录为 null。预算按关联账户汇总，自建来源为 null。预算 observed_at 与响应时间分别保留；任何计数均不能解释为真实在线设备数。
 

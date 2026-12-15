@@ -1,10 +1,6 @@
-# 圈子、管理与 API Key：v0.1-02c
+# 朋友圈、成员与 API Key
 
-2026-11-16 Key规则修订：API Key继承用户当前全部业务权限，取消任务预设、scope及资源白名单配置；保留有效期/撤销及用户本身权限边界。下文相关细粒度Key说明为旧实现，目标见[产品规则](product-rules.md)，代码未改。
-
-分组分享覆盖当前及未来的有效成员。来源保存选定分组的 ID，动态授权与显式排除按[产品规则](product-rules.md)执行。
-
-2026-10-30 已接入本地 D1 和双语真实页面。仍不是完整初版；手动来源安全摘要已接入，见 [来源库](source-library.md)；订阅和节点 Agent 尚待实现。
+API Key 继承成员当前的业务权限。分组分享对当前及未来有效成员生效，来源所有者的显式排除优先。详见[产品规则](product-rules.md)。
 
 ## 用户流程
 
@@ -25,30 +21,17 @@
 
 ## API Key
 
-登录不超过 10 分钟的成员可创建最多 20 个未过期且未撤销的 Key，有效期 1–90 天。创建响应包含 pp_ 开头的完整原文；认证表只存摘要，列表无法恢复原文。为处理网络失败，同一已授权创建请求在 24 小时内可以重放；单独的重试记录使用 AES-256-GCM 加密。签发/查看/撤销自己的 Key 需要会话，现有 Key 不能签发或管理其他 Key。
+登录不超过 10 分钟的成员可在「API 与自动化」创建 Key，期限为 1–365 天，实际可选天数还受站点策略限制。创建响应包含 pp_ 开头的完整原文；认证表只存摘要，列表无法恢复原文。为处理网络失败，同一已授权创建请求在 24 小时内可以重放；单独的重试记录使用 AES-256-GCM 加密。签发/查看/撤销自己的 Key 需要会话，现有 Key 不能签发或管理其他 Key。
 
 所有 API Key 请求使用 Authorization: Bearer。会话写操作要求同源 Origin；Bearer 调用可省略 Origin，若携带仍必须同源。无效 Bearer 不回退到浏览器 cookie。两者复用同一应用服务；每次写事务再次检查活动成员、当前角色和凭证有效性。
 
-| scope          | 当前能力                    | 额外约束                                                                    |
-| -------------- | --------------------------- | --------------------------------------------------------------------------- |
-| 有效成员身份   | GET /members、GET /members/{id} | 支持有效会话及 API Key，返回圈内公开资料 |
-| groups:read    | GET /groups                 | 只返回 resource_policy.groups.existing_ids 中的组；普通成员不可读归档组     |
-| groups:manage  | 创建/改名/归档/设置组员     | owner/admin；指定 ID；新建需 allow_create                                   |
-| members:manage | 后台成员列表与角色/状态变更 | owner/admin 且目标在 resource_policy.members.existing_ids；仍受角色矩阵约束 |
-| site:manage    | 读取/修改站点名称           | owner/admin                                                                 |
-| invitations:manage | 创建、列出、撤销邀请 | owner 可管理全部；admin 仅管理自己创建的邀请 |
-| activity:read | GET /activity | 仅本人操作，不含密码、令牌或邀请 URL |
-| profile:write | PATCH /me | 仅修改本人公开昵称与简介 |
-
-resource_policy 必须显式提供 groups.existing_ids、groups.allow_create、members.existing_ids。每类资源最多指定 100 个 ID。空 ID 列表表示不允许访问，而不是全部。新建分组在同一事务把新 ID 加入当前 Key 的范围；并发创建不会互相覆盖已授权 ID。当前没有 all_owned 或任意通配符，来源已提供 sources:read/write/share 与 resource_policy.sources，见来源文档；不接受未实现的订阅 scope。
+创建时只提交 `name` 和 `expires_in_days`。无需填写 scope 或资源白名单。
 
 用户降级后 Key 不保留旧管理权限；停用后即使恢复账号也不恢复 Key。API Key 不等于订阅链接 token 或节点 Agent 凭证。
 
 ## 已实现接口
 
-接口形状以本机 /api/v1/openapi.json 为准。身份/圈子共 30 个操作，包含来源后实例共 35 个操作；本轮新增邀请列表、邀请撤销及本人活动读取，邀请创建与本人改名已支持受限 API Key。
-
-本人改名、邀请列表/撤销及本人活动已接入真实双语页面。成员公开详情/头像/简介、搜索与完整管理员审计仍待完善。分组页面显示组名和有效人数，管理员可查看/选择组员。
+访问实例的 `/api/v1/capabilities` 和 `/api/v1/openapi.json` 查询支持的操作、参数和认证方式。
 
 ## 重试与频率限制
 
@@ -80,11 +63,11 @@ GET /members 的 groups 只返回有效分组 id/name，按名称与 ID 稳定�
 
 ## 成员头像
 
-公开资料支持 avatar_hash，空值使用昵称首字占位。PATCH /me 的 avatar_png 可省略（保留）、设 null（移除），或提交 PNG 文件的 Base64 正文（替换），与昵称、简介同一次事务保存。需要 profile:write；旧昵称/简介调用保持兼容。
+公开资料支持 avatar_hash，空值使用昵称首字占位。PATCH /me 的 avatar_png 可省略（保留）、设 null（移除），或提交 PNG 文件的 Base64 正文（替换），与昵称、简介同一次事务保存。
 
 API 接收至多 128 KiB、每边不超过 256 像素的非交错 8 位 RGB/RGBA PNG。网页允许选择至多 5 MB、1600 万像素的 PNG/JPEG/WebP，使用浏览器解码后缩小为 PNG，选择仅更新草稿，明确保存才写入。API 调用者先在本地转换为上述 PNG。外部头像 URL 不属于本接口输入。
 
-服务端在解码前校验结构、尺寸与解压字节上界，使用 fast-png 校验 CRC、解码并重新编码，去掉元数据与动画。受限图片以 D1 member_avatars 每人一条保存，members 只保存当前内容 hash；替换或清除在同一事务中删旧写新，避免半成功与孤立文件。未来如需原始照片或更大媒体，应单独设计对象存储生命周期。
+服务端在解码前校验结构、尺寸与解压字节上界，使用 fast-png 校验 CRC、解码并重新编码，去掉元数据与动画。图片在 member_avatars 中 每人一条保存，members 只保存当前内容 hash；替换或清除在同一事务中删旧写新，避免半成功与孤立文件。未来如需原始照片或更大媒体，应单独设计对象存储生命周期。
 
 GET /members/{id}/avatar/{hash} 仅有效成员的会话或 API Key 可读，圈内可见范围与成员公开目录一致。始终检查成员有效状态和当前 hash，返回 image/png、nosniff、no-store。已替换、移除或停用成员的旧路径返回 404。客户端已获取的图片字节无法远程收回。
 
@@ -102,7 +85,7 @@ GET /groups 的 member_preview 最多返回三个有效组员的 id、display_na
 
 ### 分组变更影响预览与确认
 
-`POST /groups/{id}/preview` 接受与组 PATCH 相同的提案，`If-Match` 为当前分组版本，只读返回加入/移出成员、可见关联来源的授权人数变化和 `preview_token`。管理者身份及明确分组授权必须有效。Key 额外需要 `members:read`；具备 `sources:read` 与明确来源范围时才返回来源汇总，否则 `sources_scope=unavailable` 且不透露来源名称或数量。
+`POST /groups/{id}/preview` 接受与组 PATCH 相同的提案，`If-Match` 为当前分组版本，返回成员变化、调用者可见的来源影响及 `preview_token`。API Key 沿用成员当前的管理与来源读取权限。
 
 来源范围使用既有来源读取规则。计数覆盖本组变更前后名单中的有效成员，排除来源所有者。预览按当前有效分组的并集与来源的成员排除，计算新增、失去和保留访问的人数。分发暂停、节点就绪与 IP 名额各自校验。
 
@@ -124,6 +107,6 @@ GET /api/v1/members/{id}（getPublicMember）与公开目录复用字段和可�
 
 ## 个人活动查询
 
-GET /activity 使用本人会话或 activity:read Key，仅返回本人审计事件。可选 object 为对象类型、resource_id 为精确对象标识、from/to 为 UTC 时间，起点包含、终点不包含。筛选先于每页 50 条分页，next_cursor 原样回传，翻页沿用筛选。未知参数和倒序时间拒绝。结果为事件记录的语义，recorded 不代表后台任务完成。ID/游标接受 UUID 与既有 64 位不透明事件标识。最终读取再次检查凭证和 Key scope，响应禁止缓存。target 提供当前可读对象的 kind/id/name/parent_id/version；失权或移除为 null。读取元数据还需对应资源读取 scope 与实时范围，activity:read 不自动授予资源读取权。节点与命名链接使用 parent_id 找到所属服务器/订阅；历史事件未包含版本时，target.version 为当前可读资产版本。
+GET /activity 使用本人会话或有效 API Key，仅返回本人审计事件。可选 object 为对象类型、resource_id 为精确对象标识、from/to 为 UTC 时间，起点包含、终点不包含。筛选先于每页 50 条分页，next_cursor 原样回传，翻页沿用筛选。未知参数和倒序时间拒绝。结果为事件记录的语义，recorded 不代表后台任务完成。ID/游标接受 UUID 与既有 64 位不透明事件标识。最终读取再次检查凭证与成员权限，响应禁止缓存。target 提供当前可读对象的 kind/id/name/parent_id/version；失权或移除为 null。查看活动记录不会授予对应资源的读取权限。节点与命名链接使用 parent_id 找到所属服务器/订阅；历史事件未包含版本时，target.version 为当前可读资产版本。
 
 同步终态记录使用任务 UUID 作为事件 id，resource_id 仍是来源 ID；按 resource_id 筛选来源全部操作，再按事件 id 定位任务。error_code 仅在当前有权读取该来源时返回，否则为 null；不得据此推断其他来源的状态。失败后先读取来源当前同步状态，确认配置或授权问题，再显式请求刷新，不能把历史失败当作当前失败或自动无限重试。
