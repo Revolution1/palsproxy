@@ -243,7 +243,7 @@ test("desktop members create and edit subscriptions without changing their link"
       assert.equal(
         await pausedCard
           .getByRole("button", {
-            name: en ? "Copy subscription link" : "复制订阅链接",
+            name: en ? "Copy link" : "复制链接",
             exact: true,
           })
           .isDisabled(),
@@ -284,18 +284,18 @@ test("desktop members create and edit subscriptions without changing their link"
         path: join(screenshots, `subscription-create-desktop-${language}.png`),
         animations: "disabled",
       });
-      await page
-        .getByRole("button", {
-          name: en
-            ? "Help for Usage records and privacy"
-            : "使用记录与隐私说明",
-          exact: true,
-        })
-        .click();
-      const privacy = page.getByRole("tooltip");
-      await privacy.waitFor();
-      assert.ok((await privacy.innerText()).trim());
-      await page.keyboard.press("Escape");
+      const privacy = page.getByRole("button", {
+        name: en ? "Usage records and privacy" : "使用记录与隐私", exact: true,
+      });
+      await privacy.click();
+      assert.equal(await privacy.getAttribute("aria-expanded"), "true");
+      const contentId = await privacy.getAttribute("aria-controls");
+      assert(contentId);
+      const details = page.locator('[id="' + contentId + '"]');
+      await details.waitFor();
+      assert.ok((await details.innerText()).trim());
+      await privacy.click();
+      await details.waitFor({state: "hidden"});
       await page
         .getByRole("button", {
           name: en ? "Create subscription" : "创建订阅",
@@ -378,6 +378,10 @@ test("desktop members create and edit subscriptions without changing their link"
       });
       await save.click();
       await name.waitFor({ state: "hidden" });
+      await page.getByRole("heading", {name: updatedName, exact: true}).waitFor();
+      const trail = page.getByRole("navigation", {name: en ? "Breadcrumb" : "面包屑导航"});
+      assert.equal(await trail.locator('[aria-current="page"]').innerText(), updatedName);
+      assert.ok((await page.title()).startsWith(updatedName + " · "));
       const updated = await (
         await f.request(`/subscriptions/${id}`, "alice")
       ).json();
@@ -400,6 +404,7 @@ test("desktop members create and edit subscriptions without changing their link"
         exact: true,
       });
       await sourceName.waitFor();
+      assert.equal(await trail.locator('[aria-current="page"]').innerText(), en ? "Edit name and purposes" : "编辑名称和用途");
       await page.screenshot({
         path: join(screenshots, `source-edit-desktop-${language}.png`),
         animations: "disabled",

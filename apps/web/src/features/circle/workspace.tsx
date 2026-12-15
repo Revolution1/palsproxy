@@ -35,7 +35,6 @@ import {
   UserRound,
   Menu,
   ArrowLeft,
-  ChevronRight,
   LayoutDashboard,
   ClipboardList,
   FolderTree,
@@ -62,11 +61,16 @@ import {
   DropdownMenuItem,
 } from "../../components/ui/dropdown-menu";
 import { LanguageSwitch } from "../../components/language-switch";
+import {
+  PageBreadcrumbs,
+  PageTrailContext,
+  type PageTrail,
+} from "../../components/page-trail";
 import { PageBoundary } from "../../components/page-boundary";
 import { useInstanceStatus } from "../instance/hooks";
 import { UnsavedChangesProvider } from "../../components/unsaved-changes";
 import { preservesSubscriptionDraft } from "../../lib/subscription-node-view";
-import {pages,preloadPage} from "./pages";
+import { pages, preloadPage } from "./pages";
 const Sources = lazy(pages["/sources"]);
 const Subscriptions = lazy(pages["/subscriptions"]);
 const Machines = lazy(pages["/machines"]);
@@ -182,28 +186,63 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
   const [menu, setMenu] = useState(false);
   const manager = session.member.role !== "member";
   const admin = location.pathname.startsWith("/admin");
-  const layout = /\/(new|site|limits|access|account)$/.test(location.pathname) || location.search.includes("tab=settings") ? "form" :
-    /^\/(sources|machines|subscriptions)\//.test(location.pathname) ? "detail" : "list";
+  const layout =
+    /\/(new|site|limits|access|account)$/.test(location.pathname) ||
+    location.search.includes("tab=settings")
+      ? "form"
+      : /^\/(sources|machines|subscriptions)\//.test(location.pathname)
+        ? "detail"
+        : "list";
   useEffect(() => {
-    try { sessionStorage.setItem("palsproxy.layout", layout); } catch {}
+    try {
+      sessionStorage.setItem("palsproxy.layout", layout);
+    } catch {}
   }, [layout]);
   const nav = admin && manager ? adminNav : personalNav;
   const navGroups =
     admin && manager
       ? adminNavGroups
       : [{ label: "shell.personal", items: personalNav }];
-  const current = nav.find(([path]) =>
-    path === "/admin"
-      ? location.pathname === path
-      : location.pathname.startsWith(path),
+  const [resource, setResource] = useState<PageTrail | null>(null);
+  const path = location.pathname.replace(/\/+$/, "") || "/";
+  const current = nav.find(
+    ([base]) =>
+      path === base ||
+      (["/subscriptions", "/sources", "/machines", "/recipes"].includes(base) &&
+        path.startsWith(base + "/")),
   );
+  const secondary: Record<string, string> = {
+    "/login": "auth.returnTitle",
+    "/join": "auth.returnTitle",
+    "/activity": "circle.activity",
+    "/settings/account": "sessions.accountTitle",
+    "/domains": "legacy.domainsTitle",
+    "/pools": "legacy.poolsTitle",
+  };
+  const section = {
+    label: t(current?.[1] ?? secondary[path] ?? "shell.notFound"),
+    to: current?.[0],
+  };
+  const page =
+    path === "/sources/new"
+      ? {
+          pathname: path,
+          title: t("sources.add"),
+          backTo: "/sources" + location.search,
+        }
+      : resource?.pathname === location.pathname
+        ? resource
+        : undefined;
   const navigationType = useNavigationType();
   const previousLocation = useRef(location);
   useEffect(() => {
     setMenu(false);
     const previous = previousLocation.current;
     previousLocation.current = location;
-    const returningFromAnchor = navigationType === "POP" && previous.pathname === location.pathname && previous.hash;
+    const returningFromAnchor =
+      navigationType === "POP" &&
+      previous.pathname === location.pathname &&
+      previous.hash;
     if (!location.hash && !returningFromAnchor) window.scrollTo(0, 0);
   }, [location, navigationType]);
   const navigation = (
@@ -302,21 +341,12 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
             >
               <Menu size={20} />
             </Button>
-            <span className="truncate max-w-48">
-              {site.data?.site_name ?? "PalsProxy"}
-            </span>
-            <ChevronRight size={14} />
-            <strong>
-              {t(
-                current?.[1] ??
-                  (location.pathname === "/login" ||
-                  location.pathname === "/join"
-                    ? "auth.returnTitle"
-                    : location.pathname === "/activity"
-                      ? "circle.activity"
-                      : "circle.account"),
-              )}
-            </strong>
+            <PageBreadcrumbs
+              site={site.data?.site_name ?? "PalsProxy"}
+              section={section}
+              page={page}
+              admin={admin && manager}
+            />
           </div>
           <div className="live-language">
             <LanguageSwitch />
@@ -324,191 +354,195 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
         </header>
         <main id="main" tabIndex={-1} className="page">
           <PageBoundary key={location.pathname}>
-            <Suspense fallback={<Skeleton variant={layout} />}>
-              <Routes>
-                <Route
-                  path="/"
-                  element={<Navigate replace to="/subscriptions" />}
-                />
-                <Route path="/login" element={<LoginDestination />} />
-                <Route path="/join" element={<LoginDestination />} />
-                <Route
-                  path="/sharing"
-                  element={<Navigate replace to="/circle?tab=shares" />}
-                />
-                <Route
-                  path="/domains"
-                  element={<LegacyResourcePage kind="domains" />}
-                />
-                <Route
-                  path="/pools"
-                  element={<LegacyResourcePage kind="pools" />}
-                />
-                <Route path="/subscriptions/:id?" element={<Subscriptions />} />
-                <Route path="/profiles/:id" element={<Subscriptions />} />
-                <Route path="/sources/:id?" element={<Sources />} />
-                <Route path="/machines/:id?" element={<Machines />} />
-                <Route
-                  path="/machines/:id/nodes/:nodeId"
-                  element={<NodeDetail />}
-                />
-                <Route path="/recipes/*" element={<Recipes />} />
-                <Route
-                  path="/circle"
-                  element={<Directory manager={manager} />}
-                />
-                <Route
-                  path="/automation"
-                  element={<Keys />}
-                />
-                <Route
-                  path="/keys"
-                  element={<Navigate replace to="/automation" />}
-                />
-                <Route
-                  path="/admin/audit"
-                  element={
-                    manager ? (
-                      <ActivityPage audit />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route path="/invitations" element={<Invitations />} />
-                <Route
-                  path="/admin/operations"
-                  element={
-                    manager ? (
-                      <Operations />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route
-                  path="/admin/resources"
-                  element={
-                    manager ? (
-                      <SourceGovernance />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route
-                  path="/admin/limits"
-                  element={
-                    manager ? (
-                      <UsageSettings />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route
-                  path="/admin/access"
-                  element={
-                    manager ? (
-                      <AccessSettings owner={session.member.role === "owner"} />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route path="/notices" element={<Notices />} />
-                <Route
-                  path="/admin/notices"
-                  element={
-                    manager ? (
-                      <Notices managed />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route path="/activity" element={<ActivityPage />} />
-                <Route
-                  path="/settings/account"
-                  element={
-                    <Account
-                      session={session}
-                      passwordEnabled={passwordEnabled}
-                    />
-                  }
-                />
-                <Route
-                  path="/admin"
-                  element={
-                    manager ? (
-                      <AdminOverview />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route
-                  path="/admin/users"
-                  element={
-                    manager ? (
-                      <Members
-                        manager
-                        owner={session.member.role === "owner"}
+            <PageTrailContext.Provider value={setResource}>
+              <Suspense fallback={<Skeleton variant={layout} />}>
+                <Routes>
+                  <Route
+                    path="/"
+                    element={<Navigate replace to="/subscriptions" />}
+                  />
+                  <Route path="/login" element={<LoginDestination />} />
+                  <Route path="/join" element={<LoginDestination />} />
+                  <Route
+                    path="/sharing"
+                    element={<Navigate replace to="/circle?tab=shares" />}
+                  />
+                  <Route
+                    path="/domains"
+                    element={<LegacyResourcePage kind="domains" />}
+                  />
+                  <Route
+                    path="/pools"
+                    element={<LegacyResourcePage kind="pools" />}
+                  />
+                  <Route
+                    path="/subscriptions/:id?"
+                    element={<Subscriptions />}
+                  />
+                  <Route path="/profiles/:id" element={<Subscriptions />} />
+                  <Route path="/sources/:id?" element={<Sources />} />
+                  <Route path="/machines/:id?" element={<Machines />} />
+                  <Route
+                    path="/machines/:id/nodes/:nodeId"
+                    element={<NodeDetail />}
+                  />
+                  <Route path="/recipes/*" element={<Recipes />} />
+                  <Route
+                    path="/circle"
+                    element={<Directory manager={manager} />}
+                  />
+                  <Route path="/automation" element={<Keys />} />
+                  <Route
+                    path="/keys"
+                    element={<Navigate replace to="/automation" />}
+                  />
+                  <Route
+                    path="/admin/audit"
+                    element={
+                      manager ? (
+                        <ActivityPage audit />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route path="/invitations" element={<Invitations />} />
+                  <Route
+                    path="/admin/operations"
+                    element={
+                      manager ? (
+                        <Operations />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin/resources"
+                    element={
+                      manager ? (
+                        <SourceGovernance />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin/limits"
+                    element={
+                      manager ? (
+                        <UsageSettings />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin/access"
+                    element={
+                      manager ? (
+                        <AccessSettings
+                          owner={session.member.role === "owner"}
+                        />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route path="/notices" element={<Notices />} />
+                  <Route
+                    path="/admin/notices"
+                    element={
+                      manager ? (
+                        <Notices managed />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route path="/activity" element={<ActivityPage />} />
+                  <Route
+                    path="/settings/account"
+                    element={
+                      <Account
+                        session={session}
+                        passwordEnabled={passwordEnabled}
                       />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route
-                  path="/admin/invites"
-                  element={
-                    manager ? (
-                      <Invitations />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route
-                  path="/admin/invitations"
-                  element={<Navigate replace to="/admin/invites" />}
-                />
-                <Route
-                  path="/admin/groups"
-                  element={
-                    manager ? (
-                      <Groups manager administration />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route
-                  path="/admin/site"
-                  element={
-                    manager ? (
-                      <Site />
-                    ) : (
-                      <Navigate replace to="/subscriptions" />
-                    )
-                  }
-                />
-                <Route
-                  path="*"
-                  element={
-                    <section className="panel">
-                      <h1>{t("shell.notFound")}</h1>
-                      <Button asChild variant="outline">
-                        <Link to="/subscriptions">
-                          {t("shell.backPersonal")}
-                        </Link>
-                      </Button>
-                    </section>
-                  }
-                />
-              </Routes>
-            </Suspense>
+                    }
+                  />
+                  <Route
+                    path="/admin"
+                    element={
+                      manager ? (
+                        <AdminOverview />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin/users"
+                    element={
+                      manager ? (
+                        <Members
+                          manager
+                          owner={session.member.role === "owner"}
+                        />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin/invites"
+                    element={
+                      manager ? (
+                        <Invitations />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin/invitations"
+                    element={<Navigate replace to="/admin/invites" />}
+                  />
+                  <Route
+                    path="/admin/groups"
+                    element={
+                      manager ? (
+                        <Groups manager administration />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin/site"
+                    element={
+                      manager ? (
+                        <Site />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="*"
+                    element={
+                      <section className="panel">
+                        <h1>{t("shell.notFound")}</h1>
+                        <Button asChild variant="outline">
+                          <Link to="/subscriptions">
+                            {t("shell.backPersonal")}
+                          </Link>
+                        </Button>
+                      </section>
+                    }
+                  />
+                </Routes>
+              </Suspense>
+            </PageTrailContext.Provider>
           </PageBoundary>
         </main>
         <footer className="footer">

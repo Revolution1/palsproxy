@@ -35,10 +35,11 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
     payload: {
       kind: "script",
       language: "javascript",
+      description: "Prepare a group for your next trip.",
       source: "export default ctx => ({nodes: ctx.nodes});",
       parameterDefinitions: {
         enabled: { type: "boolean", label: "Enabled", default: false },
-        limit: { type: "number", label: "Limit", default: 0, integer: true, minimum: 0, maximum: 100 },
+        limit: { type: "number", label: "Limit", description: "Maximum number of nodes in this group.", default: 0, integer: true, minimum: 0, maximum: 100 },
         region: { type: "string", label: "Region", required: true, default: "", minLength: 0, maxLength: 80, enum: ["", "A_very_long_region_option_".repeat(3)] },
         note: { type: "string", label: "Note", minLength: 2, maxLength: 40 },
       },
@@ -84,8 +85,8 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
         fullPage: false,
         animations: "disabled",
       });
-    await activateWithKeyboard(page
-      .getByRole("tab", { name: en ? "Scripts" : "处理脚本", exact: true }));
+    await page.getByRole("combobox", { name: en ? "Plan type" : "方案类型", exact: true }).click();
+    await page.getByRole("option", { name: en ? "Scripts" : "脚本", exact: true }).click();
     await page
       .getByRole("link", { name: "Travel processing", exact: true })
       .waitFor();
@@ -103,6 +104,17 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
       .getByRole("heading", { name: "Travel processing", exact: true })
       .waitFor();
     assert(page.url().includes(`/recipes/${script.id}/versions/2`));
+    await page.getByText(bundle.payload.description, {exact:true}).waitFor();
+    await page.getByText(bundle.payload.parameterDefinitions.limit.description, {exact:true}).waitFor();
+    await page.getByText(script.id, {exact:true}).waitFor();
+    await page.evaluate(() => {
+      // Keep test IDs off the system clipboard.
+      Object.defineProperty(navigator, "clipboard", {value:{writeText:async (value:string) => document.body.dataset.copied = value}});
+    });
+    await page.getByRole("button", {name:en ? "Copy ID" : "复制 ID", exact:true}).click();
+    assert.equal(await page.locator("body").getAttribute("data-copied"),script.id);
+    await page.getByRole("button", {name:en ? "Copy for agent" : "复制给 Agent", exact:true}).click();
+    assert.deepEqual(JSON.parse(await page.locator("body").getAttribute("data-copied")),{recipe_id:script.id,version:2});
     await page
       .getByText(en ? "False" : "否", { exact: false })
       .first()
@@ -132,6 +144,11 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
     assert.equal(await page.getByRole("textbox").count(), 0);
     await page.reload();
     await page.locator("pre").filter({ hasText: "export default" }).waitFor();
+    await page.getByRole("button", { name: en ? "View parameter definitions (JSON)" : "查看参数声明（JSON）" }).click();
+    const declaration=JSON.parse(await page.locator("pre code").filter({hasText:"parameterDefinitions"}).innerText());
+    assert.equal(declaration.description,bundle.payload.description);
+    assert.equal(declaration.parameterDefinitions.limit.description,bundle.payload.parameterDefinitions.limit.description);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
         path: resolve(
@@ -206,6 +223,10 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
       });
       await demo.close();
     }
-    await assertAuditSurface(page);await context.close();
+    await assertAuditSurface(page);
+    await page.goto(origin + "/#/recipes");
+    await page.getByRole("link", { name: en ? "Upload from your local tools" : "从本地工具上传", exact:true }).click();
+    await page.getByRole("tabpanel").getByText(/recipe_id/).waitFor();
+    await context.close();
   }
 });

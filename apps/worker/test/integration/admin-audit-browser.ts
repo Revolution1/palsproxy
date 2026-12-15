@@ -31,14 +31,19 @@ for (const lang of ["zh-CN", "en"])
     const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", (e: Error) => errors.push(e.message));
-    await page.goto(origin + "/#/admin/audit");
+    await page.goto(origin + "/#/admin/audit?actor_id=" + f.ids.alice + "&result=failed");
+    await activateWithKeyboard(page.getByRole("button", {
+      name: lang === "en" ? "Clear filters" : "清除筛选", exact: true,
+    }));
+    await page.waitForURL(/#\/admin\/audit$/);
     await page
       .getByRole("heading", {
         name: lang === "en" ? "Audit log" : "操作审计",
         exact: true,
       })
       .waitFor();
-    await page.getByText("alice", { exact: true }).waitFor();
+    await page.getByRole("listitem").getByText("alice", { exact: true }).waitFor();
+    await page.getByRole("button", { name: "alice", exact: true }).waitFor({state:"hidden"});
     await activateWithKeyboard(
       page.getByRole("button", {
         name: lang === "en" ? "Filter by member" : "按成员筛选",

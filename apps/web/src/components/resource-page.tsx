@@ -1,3 +1,4 @@
+import { usePageTrail } from "./page-trail";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
@@ -6,6 +7,7 @@ import { Button } from "./ui/button";
 export function ResourcePage({
   title,
   titleMeta,
+  parentTitle,
   description,
   backTo,
   backLabel,
@@ -16,6 +18,7 @@ export function ResourcePage({
 }: {
   title: string;
   titleMeta?: ReactNode;
+  parentTitle?: string;
   description: string;
   backTo: string;
   backLabel?: string;
@@ -25,28 +28,36 @@ export function ResourcePage({
   className?: string;
 }) {
   const { t } = useTranslation();
+  usePageTrail({ title, backTo, parentTitle, onBack });
+  const label = backLabel ?? t("shell.back");
   return (
     <section className={"resource-page " + className}>
-      {onBack ? (
-        <Button variant="ghost" className="mb-2 -ml-3" onClick={onBack}>
-          <ArrowLeft size={16} />
-          {backLabel ?? t("shell.back")}
-        </Button>
-      ) : (
-        <Button asChild variant="ghost" className="mb-2 -ml-3">
-          <Link to={backTo}>
-            <ArrowLeft size={16} />
-            {backLabel ?? t("shell.back")}
-          </Link>
-        </Button>
-      )}
       <div className="page-heading">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1>{title}</h1>
-            {titleMeta}
+        <div className="flex min-w-0 items-start gap-2">
+          {onBack ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              title={label}
+              aria-label={label}
+              onClick={onBack}
+            >
+              <ArrowLeft aria-hidden />
+            </Button>
+          ) : (
+            <Button asChild variant="ghost" size="icon">
+              <Link to={backTo} title={label} aria-label={label}>
+                <ArrowLeft aria-hidden />
+              </Link>
+            </Button>
+          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1>{title}</h1>
+              {titleMeta}
+            </div>
+            {description && <p>{description}</p>}
           </div>
-          {description && <p>{description}</p>}
         </div>
         {action}
       </div>

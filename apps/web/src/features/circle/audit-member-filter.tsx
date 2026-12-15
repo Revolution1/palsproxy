@@ -30,12 +30,12 @@ export function AuditMemberFilter({ id, onChange }: {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
-      <Button variant="outline" className="h-auto min-h-11 whitespace-normal text-start" onClick={() => setOpen(true)}>
+      <Button variant="outline" className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]" onClick={() => setOpen(true)}>
         <Users className="size-4" aria-hidden="true" />
         {id ? <SelectedMember id={id} /> : t("adminAudit.chooseMember")}
       </Button>
       {id && (
-        <Button variant="ghost" className="min-h-11" onClick={() => onChange("")}>
+        <Button variant="ghost" onClick={() => onChange("")}>
           {t("adminAudit.clearMember")}
         </Button>
       )}

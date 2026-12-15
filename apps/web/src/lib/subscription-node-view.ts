@@ -1,4 +1,4 @@
-import { z } from "@palsproxy/contracts";
+import { safeNodeSchema, z } from "@palsproxy/contracts";
 
 export const nodeViewKeys = [
   "node_q",
@@ -19,7 +19,7 @@ export function readNodeView(params: URLSearchParams) {
   return {
     search: (params.get("node_q") ?? "").slice(0, 80),
     sourceId: z.uuid().safeParse(source).success ? source! : "all",
-    protocol: protocol === "ss" || protocol === "trojan" ? protocol : "all",
+    protocol: safeNodeSchema.shape.protocol.safeParse(protocol).data ?? "all",
     region:
       region === "unknown" || (region && /^[A-Z]{2}$/.test(region))
         ? region

@@ -13,9 +13,8 @@ import { ActorContext, useCircleQuery } from "../circle/hooks";
 import { QueryView, Pager } from "../circle/common";
 import { Heading } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
-import { UrlSearchInput as Input } from "../../components/url-search-input";
-import { SelectField } from "../../components/fields";
-import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
+import { FilterSelect } from "../../components/list-filters";
+import { SourceFilters } from "./source-filters";
 import { syncPollInterval } from "./sync-status";
 import { UseSource } from "./use-source";
 import { SourceEditor } from "./editor";
@@ -29,6 +28,7 @@ export function SourceLibrary() {
   const view = ["mine", "friends"].includes(search.get("view") ?? "")
     ? search.get("view")!
     : "all";
+  const filtered = view !== "all" || ["q", "kind", "status"].some((key) => search.has(key));
   const params = new URLSearchParams();
   for (const key of ["q", "kind", "status"])
     if (search.get(key)) params.set(key, search.get(key)!);
@@ -53,7 +53,7 @@ export function SourceLibrary() {
       (previous) => {
         const next = new URLSearchParams(previous);
         next.delete("cursor");
-        if (value && value !== "all") next.set(key, value);
+        if (value && (key === "q" || value !== "all")) next.set(key, value);
         else next.delete(key);
         return next;
       },
@@ -93,62 +93,43 @@ export function SourceLibrary() {
       <Heading
         title={t("sources.title")}
         help={t("sources.hint")}
-        description={t("sources.hint")}
+        description={t("sourceCards.guide")}
         action={
           <Button onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("sources.add")}</Button>
         }
       />
-      <div className="rounded-lg border bg-muted/30 p-4 mb-6 text-sm">
-        {t("sourceCards.guide")}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-        <Tabs
-          value={view}
-          onValueChange={(value) => filter("view", value)}
-          className="min-w-0"
+      <div className="mb-4">
+        <SourceFilters
+          name={search.get("q") ?? ""}
+          view={view}
+          onName={(value) => filter("q", value)}
+          onView={(value) => filter("view", value)}
+          onClear={filtered ? () => setSearch((previous) => {
+            const next = new URLSearchParams(previous);
+            for (const key of ["q", "kind", "status", "view", "cursor"]) next.delete(key);
+            return next;
+          }) : undefined}
         >
-          <TabsList className="max-w-full overflow-x-auto justify-start">
-            {["all", "mine", "friends"].map((value) => (
-              <TabsTrigger key={value} value={value}>
-                {t("sourceLibrary." + value)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-
-        <Input
-          className="sm:max-w-xs"
-          aria-label={t("sourceLibrary.search")}
-          placeholder={t("sourceLibrary.search")}
-          value={search.get("q") ?? ""}
-          onChange={(event) => filter("q", event.target.value)}
-          maxLength={80}
-        />
-      </div>
-      <div className="flex flex-wrap gap-3 mb-5">
-        <div className="w-full sm:w-44">
-          <SelectField
-            aria-label={t("sources.kind")}
+          <FilterSelect
+            label={t("sources.kind")}
             value={search.get("kind") ?? "all"}
             onChange={(event) => filter("kind", event.target.value)}
           >
             <option value="all">{t("sourceLibrary.allKinds")}</option>
-            <option value="subscription_url">{t("sources.fromURL")}</option>
-            <option value="manual">{t("sources.manual")}</option>
+            <option value="subscription_url">{t("listFilters.upstream")}</option>
+            <option value="manual">{t("listFilters.manual")}</option>
             <option value="managed">{t("sources.managed")}</option>
-          </SelectField>
-        </div>
-        <div className="w-full sm:w-44">
-          <SelectField
-            aria-label={t("circle.status")}
+          </FilterSelect>
+          <FilterSelect
+            label={t("circle.status")}
             value={search.get("status") ?? "all"}
             onChange={(event) => filter("status", event.target.value)}
           >
             <option value="all">{t("sourceLibrary.allStates")}</option>
             <option value="active">{t("sources.active")}</option>
             <option value="archived">{t("sources.archived")}</option>
-          </SelectField>
-        </div>
+          </FilterSelect>
+        </SourceFilters>
       </div>
       {selection.size > 0 && (
         <div className="rounded-lg border bg-muted/30 p-3 flex flex-wrap items-center gap-3 mb-4">
@@ -197,7 +178,7 @@ export function SourceLibrary() {
               />
             ))}
           </div>
-          {!query.data?.items.length && <p>{t("sources.empty")}</p>}
+          {!query.data?.items.length && <p role="status" className="text-sm text-muted-foreground">{t(filtered ? "listFilters.noSources" : "sources.empty")}</p>}
           <Pager
             cursor={cursor}
             next={query.data?.next_cursor}

@@ -11,12 +11,11 @@ import {
   useCircleQuery,
 } from "../circle/hooks";
 import { QueryView, Pager, Feedback } from "../circle/common";
-import { Input } from "../../components/ui/input";
+import { SourceFilters } from "../source-library/source-filters";
 import { Badge } from "../../components/ui/badge";
 import { Label } from "../../components/ui/label";
 import { CheckField } from "../../components/fields";
 import { HelpTip } from "../../components/help-tip";
-import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Button } from "../../components/ui/button";
 import { SourceSyncStatus, isSyncing } from "../source-library/sync-status";
 import { InlineSourceCreator } from "./inline-source-creator";
@@ -29,8 +28,6 @@ import {
   Pause,
   RefreshCw,
   Route,
-  UserRound,
-  Users,
 } from "lucide-react";
 export function SourcePicker({
   onCreated,
@@ -47,6 +44,7 @@ export function SourcePicker({
     [cursor, setCursor] = useState(""),
     [view, setView] = useState("all"),
     [search, setSearch] = useState("");
+  const filtered = view !== "all" || !!search;
   const actor = useContext(ActorContext);
   const refresh = useCircleCommand(okSchema);
   const query = useCircleQuery(
@@ -105,42 +103,15 @@ export function SourcePicker({
           </div>
         </div>
       </InlineSourceCreator>
-      <div className="grid min-w-0 grid-cols-1 items-center gap-3 lg:grid-cols-[auto_minmax(0,1fr)]">
-        <Tabs
-          className="min-w-0"
-          value={view}
-          onValueChange={(value) => {
-            setView(value);
-            setCursor("");
-          }}
-        >
-          <TabsList className="max-w-full justify-start max-sm:h-auto max-sm:w-full">
-            {["all", "mine", "friends"].map((value) => (
-              <TabsTrigger key={value} value={value} className="max-sm:h-auto max-sm:min-w-0 max-sm:self-stretch max-sm:px-1 max-sm:whitespace-normal max-sm:[&_svg]:hidden">
-                {value === "mine" ? (
-                  <UserRound aria-hidden="true" />
-                ) : value === "friends" ? (
-                  <Users aria-hidden="true" />
-                ) : (
-                  <Layers aria-hidden="true" />
-                )}
-                {t("sourceLibrary." + value)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-        <Input
-          aria-label={t("sourceLibrary.search")}
-          placeholder={t("sourceLibrary.search")}
-          value={search}
-          maxLength={80}
-          disabled={disabled}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setCursor("");
-          }}
-        />
-      </div>
+      <p className="text-sm text-muted-foreground">{t("listFilters.selectionHint")}</p>
+      <SourceFilters
+        view={view}
+        name={search}
+        disabled={disabled}
+        onView={(value) => { setView(value); setCursor(""); }}
+        onName={(value) => { setSearch(value); setCursor(""); }}
+        onClear={filtered ? () => { setSearch(""); setView("all"); setCursor(""); } : undefined}
+      />
       <QueryView query={query}>
         <div className="grid min-w-0 gap-3 xl:grid-cols-2">
           {query.data?.items
@@ -262,7 +233,7 @@ export function SourcePicker({
                 </div>
               );
             })}
-          {!query.data?.items.length && <p>{t("subscriptions.noSources")}</p>}
+          {!query.data?.items.length && <p role="status" className="col-span-full text-sm text-muted-foreground">{t(filtered ? "listFilters.noSources" : "subscriptions.noSources")}</p>}
         </div>
         <Feedback error={refresh.error} pending={refresh.isPending} />
         {(cursor || query.data?.next_cursor) && (

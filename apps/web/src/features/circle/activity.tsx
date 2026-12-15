@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Input } from "../../components/ui/input";
 import { Modal } from "../../components/ui/common";
@@ -17,7 +18,7 @@ import { QueryView, Pager, queryAccessDenied } from "./common";
 import { Heading } from "../../components/ui/common";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { SelectField } from "../../components/fields";
+import { ListFilters, FilterSelect } from "../../components/list-filters";
 import { HelpTip } from "../../components/help-tip";
 import { useSearchUpdate } from "../../lib/use-search-update";
 import { formatDate, formatNumber } from "../../i18n";
@@ -40,14 +41,16 @@ export function Activity({
   const { search, updateSearch } = useSearchUpdate();
   const cursor = search.get("cursor") ?? "";
   const filters = new URLSearchParams();
-  for (const key of [
+  const filterKeys = [
     "object",
     "resource_id",
     "from",
     "to",
     ...(audit ? ["actor_id", "result"] : []),
-  ])
+  ];
+  for (const key of filterKeys)
     if (search.has(key)) filters.set(key, search.get(key)!);
+  const filtered = filters.size > 0 || !!cursor || search.has("period");
   if (resourceId) {
     filters.set("resource_id", resourceId);
     filters.delete("object");
@@ -98,16 +101,18 @@ export function Activity({
         />
       )}
       <section className="panel grid gap-5">
-        <div className="flex flex-wrap items-center gap-3">
+        <ListFilters onClear={filtered ? () => updateSearch((next) => {
+          for (const key of [...filterKeys, "period", "cursor"]) next.delete(key);
+        }) : undefined}>
           {audit && (
             <>
               <AuditMemberFilter
                 id={search.get("actor_id") ?? ""}
                 onChange={(id) => setFilter("actor_id", id)}
               />
-              <SelectField
-                aria-label={t("activityView.result")}
-                className="w-full sm:w-48"
+              <FilterSelect
+                label={t("listFilters.result")}
+                className="sm:w-44"
                 value={search.get("result") || "all"}
                 onChange={(e) =>
                   setFilter(
@@ -122,12 +127,12 @@ export function Activity({
                     {t("activityView.results." + result)}
                   </option>
                 ))}
-              </SelectField>
+              </FilterSelect>
             </>
           )}
           {!resourceId && (
-            <SelectField
-              aria-label={t("activityView.object")}
+            <FilterSelect
+              label={t("activityView.object")}
               value={search.get("object") || "all"}
               onChange={(event) =>
                 setFilter(
@@ -135,7 +140,7 @@ export function Activity({
                   event.target.value === "all" ? "" : event.target.value,
                 )
               }
-              className="w-full sm:w-52"
+              className="sm:w-48"
             >
               <option value="all">{t("activityView.allObjects")}</option>
               {activityObjectSchema.options.map((object) => (
@@ -143,16 +148,16 @@ export function Activity({
                   {t("activityView.objects." + object)}
                 </option>
               ))}
-            </SelectField>
+            </FilterSelect>
           )}
-          <SelectField
-            aria-label={t("activityView.period")}
+          <FilterSelect
+            label={t("activityView.period")}
             value={
               search.get("period") ||
               (search.has("from") || search.has("to") ? "custom" : "all")
             }
             onChange={(event) => setPeriod(event.target.value)}
-            className="w-full sm:w-48"
+            className="sm:w-44"
           >
             <option value="all">{t("activityView.allTime")}</option>
             {[1, 7, 30].map((days) => (
@@ -163,30 +168,8 @@ export function Activity({
             <option value="custom" disabled>
               {t("activityView.custom")}
             </option>
-          </SelectField>
-          <Button
-            variant="ghost"
-            disabled={!filters.size && !cursor}
-            onClick={() =>
-              updateSearch((next) => {
-                for (const key of [
-                  "object",
-                  "resource_id",
-                  "period",
-                  "from",
-                  "to",
-                  "cursor",
-                ])
-                  next.delete(key);
-              })
-            }
-          >
-            {t("activityView.clear")}
-          </Button>
-          <HelpTip label={t("activityView.result")}>
-            {t("activityView.resultHint")}
-          </HelpTip>
-        </div>
+          </FilterSelect>
+        </ListFilters>
         {(search.has("from") || search.has("to")) && (
           <p className="m-0! text-sm text-muted-foreground">
             {t("activityView.range", {
@@ -219,7 +202,9 @@ export function Activity({
         {audit && (
           <Collapsible>
             <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="sm">{t("adminAudit.actor")}</Button>
+              <Button variant="ghost" size="sm" className="[&[aria-expanded=true]>svg]:rotate-180">
+                {t("listFilters.byId")} <ChevronDown aria-hidden="true" />
+              </Button>
             </CollapsibleTrigger>
             <CollapsibleContent className="pt-2">
               <form className="flex max-w-md gap-2" onSubmit={(event) => {
@@ -240,6 +225,12 @@ export function Activity({
             </CollapsibleContent>
           </Collapsible>
         )}
+        <div className="flex items-center gap-1 text-sm font-medium">
+          {t("listFilters.records")}
+          <HelpTip label={t("activityView.result")}>
+            {t("activityView.resultHint")}
+          </HelpTip>
+        </div>
         <QueryView query={query}>
           <ol className="m-0! grid list-none divide-y divide-border p-0!">
             {!query.isError &&
@@ -346,7 +337,7 @@ export function Activity({
           {!query.isError && !query.data?.items.length && (
             <p role="status" className="text-sm text-muted-foreground">
               {t(
-                filters.size ? "activityView.noMatches" : "activityView.empty",
+                filtered ? "activityView.noMatches" : "activityView.empty",
               )}
             </p>
           )}

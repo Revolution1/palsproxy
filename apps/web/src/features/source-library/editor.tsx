@@ -82,6 +82,7 @@ function SourceMetadataEditor({
   return (
     <ResourcePage
       backTo={"/sources/" + source.id}
+      parentTitle={source.name}
       backLabel={t("sourceDetail.backToSource")}
       onBack={() => state.discard(close)}
       title={t("sources.edit")}

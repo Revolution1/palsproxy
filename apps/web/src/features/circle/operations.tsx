@@ -20,7 +20,7 @@ import {
 import { Heading, Modal } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { SelectField } from "../../components/fields";
+import { ListFilters, FilterSelect } from "../../components/list-filters";
 import { useSearchUpdate } from "../../lib/use-search-update";
 type Task = z.infer<typeof operationsSchema>["items"][number];
 export function Operations() {
@@ -55,10 +55,10 @@ export function Operations() {
         title={t("operations.title")}
         description={t("operations.description")}
       />
-      <div className="flex flex-wrap items-center gap-3">
-        <SelectField
-          className="sm:w-56!"
-          aria-label={t("operations.kind")}
+      <ListFilters>
+        <FilterSelect
+          className="sm:w-56"
+          label={t("operations.kind")}
           value={kind || "all"}
           onChange={(e) =>
             updateSearch((next) => {
@@ -76,9 +76,10 @@ export function Operations() {
               {t("operations.kinds." + k)}
             </option>
           ))}
-        </SelectField>
-        <SelectField
-          className="sm:w-56!"
+        </FilterSelect>
+        <FilterSelect
+          className="sm:w-56"
+          label={t("listFilters.taskState")}
           aria-label={t("adminOperationAttention.stateFilter")}
           value={search.get("state") ?? "all"}
           onChange={(event) =>
@@ -100,7 +101,7 @@ export function Operations() {
               {t("operations.states." + state)}
             </option>
           ))}
-        </SelectField>
+        </FilterSelect>
         <Button
           variant="outline"
           onClick={() => void query.refetch()}
@@ -109,21 +110,22 @@ export function Operations() {
           <RefreshCw aria-hidden />
           {t("operations.refresh")}
         </Button>
-      </div>
-      {(search.get("task_id") || search.get("state")) && (
-        <Button
-          variant="outline"
-          onClick={() =>
-            updateSearch((next) => {
-              next.delete("task_id");
-              next.delete("state");
-              next.delete("cursor");
-            })
-          }
-        >
-          {t("operations.showAll")}
-        </Button>
-      )}
+        {filters.size > 0 && (
+          <Button
+            variant="outline"
+            onClick={() =>
+              updateSearch((next) => {
+                next.delete("task_id");
+                next.delete("state");
+                next.delete("kind");
+                next.delete("cursor");
+              })
+            }
+          >
+            {t("operations.showAll")}
+          </Button>
+        )}
+      </ListFilters>
       <QueryView query={query}>
         {query.data && (
           <>

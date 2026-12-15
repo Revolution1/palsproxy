@@ -24,6 +24,7 @@ export const bootstrapPasswordSchema = z
   .strict();
 export const githubStartSchema = z
   .object({
+    reauthenticate: z.literal("api_key").optional(),
     invitation: z
       .string()
       .regex(/^[a-f0-9]{64}$/)
