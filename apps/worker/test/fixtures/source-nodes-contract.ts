@@ -89,17 +89,8 @@ export async function sourceNodesContract(
   const source = await new SourceService(env, p).create(
     sourceCreateSchema.parse({
       name: "Shared Trojan",
-      kind: "manual",
-      nodes: [
-        {
-          name: "Trojan",
-          protocol: "trojan",
-          server: "synthetic.invalid",
-          sni: "synthetic.invalid",
-          port: 443,
-          password: "synthetic-subscription",
-        },
-      ],
+      kind: "subscription_text",
+      content: "trojan://synthetic-subscription@synthetic.invalid:443#Trojan",
     }),
     "subscription-source-create",
   );
@@ -238,8 +229,7 @@ export async function sourceNodesContract(
   );
   await assert.rejects(() =>
     nodes.saveNodes(
-      source.id,
-      read.source.revision,
+      read.source,
       read.nodes.filter((n) => n.id !== original.id).map(({ id, ...n }) => n),
       read.nodes,
       "source.node_deleted",

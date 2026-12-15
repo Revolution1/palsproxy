@@ -942,6 +942,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     later: "Choose later; keep the saved source",
   },
   sourceCreate: {
+    content: "Subscription content",
+    contentPlaceholder: "Paste a Clash/Mihomo config, Base64 text or node links (one per line)",
+    contentHint: "Format is detected automatically. Up to 100 nodes are saved as a manual source. You can edit them individually. They won’t refresh automatically.",
     syncHint:
       "Saving starts the first fetch immediately. You can use the nodes in a subscription once it succeeds.",
     urlHint:
@@ -2200,6 +2203,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Nodes are managed on the server. Sharing updates connection identities on the next Agent sync. Downloads require applied configuration and a current heartbeat.",
     kind: "Source type",
     fromURL: "Import subscription URL",
+    fromText: "Paste subscription content",
     manual: "Enter nodes manually",
     url: "Upstream subscription URL",
     urlHint:
@@ -2223,7 +2227,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     add: "Add source",
     hint: "Sources are inputs: your nodes or nodes shared by friends. Add them to a subscription before using them in a client.",
     boundary:
-      "Manually enter or import Shadowsocks / Trojan nodes, then select sources in My subscriptions to generate a client configuration. Source lists do not distribute credentials.",
+      "Import a subscription URL, paste its content or enter nodes manually. Select sources in My subscriptions to generate a client configuration. Source lists hide credentials.",
     visibility: "Sharing",
     private: "Only me",
     circle: "Entire circle",
@@ -2791,7 +2795,7 @@ reauthenticateGithubHint: "Sensitive operations require a recent sign-in. Verify
     source_redirect_limit: "Invalid or excessive upstream redirects.",
     source_response_too_large: "The subscription exceeds the size limit.",
     source_invalid_content:
-      "The upstream content is not a supported subscription.",
+      "Could not recognize the subscription. Check the format and make sure the content is complete.",
     source_unsupported_node:
       "Unsupported protocol, cipher or transport parameters. Nothing was imported.",
     source_quarantined: "This source is quarantined by an administrator. Refresh and distribution cannot be resumed yet.",

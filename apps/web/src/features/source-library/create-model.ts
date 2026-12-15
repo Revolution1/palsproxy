@@ -3,6 +3,7 @@ import {
   manualSourceCreateSchema,
   nodesInputSchema,
   sourceUrlSchema,
+  subscriptionTextSchema,
   sourceImportFormatSchema,
   sourceRefreshIntervalSchema,
   sourceUpstreamHeadersSchema,
@@ -12,12 +13,13 @@ import {
 } from "@palsproxy/contracts";
 import { blankEdit, blankNode } from "./forms";
 
-// Keep both local drafts so changing kind never discards typed secrets. Only the
+// Keep local drafts so changing kind never discards typed secrets. Only the
 // active branch is validated and projected into the shared API contract.
 export const sourceCreateDraftSchema = manualSourceCreateSchema
   .omit({ kind: true, nodes: true })
   .extend({
-    kind: z.enum(["manual", "subscription_url"]),
+    kind: z.enum(["manual", "subscription_url", "subscription_text"]),
+    content: z.string(),
     url: z.string(),
     input_format: sourceImportFormatSchema.optional(),
     refresh_interval_seconds: sourceRefreshIntervalSchema.nullable().optional(),
@@ -36,11 +38,12 @@ export const sourceCreateDraftSchema = manualSourceCreateSchema
             path: ["upstream_headers", ...issue.path],
           });
     }
-    const field = value.kind === "manual" ? "nodes" : "url";
-    const parsed =
-      field === "nodes"
-        ? nodesInputSchema.shape.nodes.safeParse(value.nodes)
-        : sourceUrlSchema.safeParse(value.url);
+    const [field, schema] = ({
+      manual: ["nodes", nodesInputSchema.shape.nodes],
+      subscription_url: ["url", sourceUrlSchema],
+      subscription_text: ["content", subscriptionTextSchema],
+    } as const)[value.kind];
+    const parsed = schema.safeParse(value[field]);
     if (!parsed.success)
       for (const issue of parsed.error.issues)
         context.addIssue({ ...issue, path: [field, ...issue.path] });
@@ -54,6 +57,7 @@ export function blankSourceDraft(): SourceCreateDraft {
     record,
     kind: "subscription_url",
     url: "",
+    content: "",
     input_format: "auto",
     refresh_interval_seconds: 21600,
     nodes: [blankNode()],
@@ -67,6 +71,8 @@ export function sourceCreateInput(value: SourceCreateDraft): SourceInput {
     record,
     ...(distribution === undefined ? {} : { distribution }),
   };
+  if (value.kind === "subscription_text")
+    return { ...common, kind: value.kind, content: value.content.trim() };
   return value.kind === "manual"
     ? { ...common, kind: "manual", nodes: value.nodes }
     : {

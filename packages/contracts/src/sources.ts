@@ -177,8 +177,13 @@ export const sourceUpstreamSchema = z
     upstream_headers: sourceUpstreamHeadersSchema.optional(),
   })
   .strict();
+export const subscriptionTextSchema = z.string().trim().min(1);
 export const sourceCreateSchema = z.discriminatedUnion("kind", [
   manualSourceCreateSchema,
+  manualSourceCreateSchema.omit({ nodes: true }).extend({
+    kind: z.literal("subscription_text"),
+    content: subscriptionTextSchema,
+  }),
   manualSourceCreateSchema
     .omit({ nodes: true })
     .extend({
