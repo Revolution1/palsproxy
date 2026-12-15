@@ -317,7 +317,9 @@ getCertificateProgress（GET `/api/v1/machines/{id}/nodes/{nodeId}/certificate-t
 
 管理概览与审计：GET /api/v1/admin/overview 返回带 sampled_at 的实际计数，不代表节点健康。GET /api/v1/admin/audit 需要当前 owner/admin 角色，只读，不提供导出权限。可组合 object、resource_id、actor_id(UUID)、result(recorded/failed/queued/cancelled/succeeded)、from/to(UTC，左闭右开)和 cursor；每页最多50条，使用 next_cursor 继续。个人 /activity 仍只读本人记录，不因管理角色扩大。审计不返回资源配置/凭证/邮箱；request_id 来自实际 HTTP 上下文，历史或尚未接入的写入路径为 null，不得用事件ID替代或推测。result 是事件记录结果，不是任务当前状态。
 
-注册与访问：GET /api/v1/admin/access 需当前管理身份，PATCH 同路径需当前 owner 角色和 If-Match。浏览器另需10分钟内认证；owner Key可自动化，不能关闭最后一个实际可用的owner登录方式。输入字段为 invitations_enabled、invitation_days(1–30)、member_limit(1–1000)、session_days(1–90)、key_days(1–365)、member_invitations、password_allowed、github_allowed；环境开关为硬上界。期限仅影响新建凭证；关闭登录方式立即废止对应旧会话，重新开启不恢复旧会话。变更前说明成员准入/凭证影响，冲突后重新读取，不盲目覆盖。
+注册与访问：GET /api/v1/admin/access 需当前管理身份，PATCH 同路径需当前 owner 角色和 If-Match。浏览器另需10分钟内认证；owner Key可自动化，不能关闭最后一个实际可用的owner登录方式。输入字段为 invitations_enabled、invitation_days(1–30)、member_limit(1–1000)、session_days(1–90)、key_days(定期密钥的天数上限，1–365)、member_invitations、password_allowed、github_allowed；环境开关为硬上界。期限仅影响新建凭证；关闭登录方式立即废止对应旧会话，重新开启不恢复旧会话。变更前说明成员准入/凭证影响，冲突后重新读取，不盲目覆盖。
+
+创建密钥需要用户使用近期验证的浏览器会话。expires_in_days 必填，可选 1 到 key_days 天，明确选择永不过期时传 null，返回 expires_at=null。不要在聊天中索取密钥。
 
 GET /api/v1/me/access 返回本人 can_invite、invitation_days、key_days（有效会话或 Key）。有效 Key 沿用所属成员当前的邀请管理权限。普通成员仅在站点允许时创建自己的邀请，可查看/撤销自己的历史邀请，不获得其他成员邀请信息。恢复邀请链接仍需创建者近期浏览器认证；自动化应在创建时安全保存返回链接，或以原幂等请求恢复。成员名额由接受邀请的事务检查，未使用邀请不预占名额。
 

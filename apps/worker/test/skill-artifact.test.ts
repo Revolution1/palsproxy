@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
@@ -8,6 +9,8 @@ const archive=fileURLToPath(new URL("../../web/public/downloads/palsproxy-skill.
 const read=(path:string)=>execFileSync("tar",["-xOf",archive,"palsproxy/"+path],{encoding:"utf8"});
 test("downloaded skill includes executable recipe example and discoverable SDK contracts",async t=>{
   for(const path of ["SKILL.md","references/workflow.md","references/recipes.md","docs/subscriptions.md","docs/agent-usage.md","docs/source-library.md"]) assert(read(path).trim());
+  for (const path of ["SKILL.md", "references/recipes.md", "docs/subscriptions.md", "packages/subscriptions/examples/recipe.js"])
+    assert.equal(readFileSync(new URL("../../web/public/skills/palsproxy/" + path, import.meta.url),"utf8"),read(path));
   assert.match(read("SKILL.md"), /\]\(references\/fields\.md\)/);
   assert.match(read("references/fields.md"), /\]\(\.\.\/docs\/agent-usage\.md\)/);
   assert.match(read("references/recipes.md"), /\]\(\.\.\/packages\/subscriptions\/examples\/recipe\.js\)/);

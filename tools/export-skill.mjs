@@ -40,7 +40,11 @@ try {
   const out = resolve(root, "apps/web/public/downloads");
   await mkdir(out, {recursive: true});
   execFileSync("tar", ["-czf", resolve(out, "palsproxy-skill.tar.gz"), "-C", stage, ...files.map(([, target]) => "palsproxy/" + target)], {env: {...process.env, COPYFILE_DISABLE: "1"}});
-  console.log("Exported PalsProxy skill package");
+  // Serve the same allowlisted tree with its rewritten relative links.
+  const remote = resolve(root, "apps/web/public/skills/palsproxy");
+  await rm(remote, { recursive: true, force: true });
+  await cp(resolve(stage, "palsproxy"), remote, { recursive: true });
+  console.log("Exported PalsProxy skill package and online references");
 } finally {
   await rm(stage, { recursive: true, force: true });
 }

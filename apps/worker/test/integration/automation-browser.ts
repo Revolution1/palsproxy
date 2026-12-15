@@ -69,6 +69,11 @@ for (const lang of ["zh-CN", "en"]) {
     const errors: string[] = [];
     page.on("pageerror", (error: Error) => errors.push(error.message));
     await page.goto(origin + "/#/automation");
+    const docs = page.getByRole("button", { name: lang === "en" ? "Developer reference and manual setup" : "开发者文档与手动安装" });
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {origin});
+    await activateWithKeyboard(page.getByRole("button", {name: lang === "en" ? "Copy setup prompt" : "复制接入指令"}));
+    await page.waitForFunction(async (url: string) => (await navigator.clipboard.readText()).includes(url), origin + "/skills/palsproxy/SKILL.md");
+    await activateWithKeyboard(docs);
     await page.getByRole("link", { name: "OpenAPI", exact: true }).waitFor();
     assert.equal(
       await page.locator('a[href="/api/v1/capabilities"]').count(),
@@ -77,7 +82,7 @@ for (const lang of ["zh-CN", "en"]) {
     const downloadEvent = page.waitForEvent("download");
     await activateWithKeyboard(
       page.getByRole("link", {
-        name: lang === "en" ? "Download skill" : "下载 skill",
+        name: lang === "en" ? "Download Skill archive" : "下载 Skill 压缩包",
         exact: true,
       }),
     );
@@ -96,18 +101,25 @@ for (const lang of ["zh-CN", "en"]) {
     );
 
     for (const name of lang === "en"
-      ? ["Sources", "Subscriptions", "Routing library", "Endpoints"]
-      : ["来源", "订阅", "分流方案库", "代理入口"]) {
-      await activateWithKeyboard(page.getByRole("tab", { name, exact: true }));
+      ? ["Sources", "Subscriptions", "Routing library", "Servers"]
+      : ["来源", "订阅", "分流方案库", "自建服务器"]) {
+      const tab = page.getByRole("tab", { name, exact: true });
+      await tab.evaluate((el: HTMLElement) => el.scrollIntoView({block:"center",behavior:"instant"}));
+      await activateWithKeyboard(tab);
+      const panel = page.getByRole("tabpanel");
+      await activateWithKeyboard(panel.getByRole("button").first());
       assert.equal(
         await page.getByRole("tabpanel").locator("blockquote").count(),
         1,
       );
     }
     await page.waitForURL(/task=machines/);
+    assert.ok(await page.evaluate(()=>window.scrollY>0));
+    await activateWithKeyboard(page.getByRole("tabpanel").getByRole("button",{name:lang==="en"?"Copy prompt":"复制指令"}).first());
+    await page.waitForFunction(async (needle:string)=>(await navigator.clipboard.readText()).includes(needle),lang==="en"?"heartbeats":"服务器心跳");
     await page.reload();
     await page.getByRole("tab", {
-      name: lang === "en" ? "Endpoints" : "代理入口", selected: true, exact: true,
+      name: lang === "en" ? "Servers" : "自建服务器", selected: true, exact: true,
     }).waitFor();
     await page.screenshot({
       path: resolve(
@@ -138,7 +150,7 @@ for (const lang of ["zh-CN", "en"]) {
     assert.equal(await dialog.getByRole("checkbox").count(), 0);
     assert.equal(await dialog.getByRole("combobox").count(), 1);
     await dialog.getByRole("combobox").click();
-    await page.getByRole("option").first().click();
+    await page.getByRole("option", {name:lang==="en"?"Never expires":"永不过期"}).click();
     const validity = await dialog.getByRole("combobox").innerText();
     const verify = dialog.getByRole("button", {name: lang === "en" ? "Verify with GitHub" : "通过 GitHub 验证身份"});
     await verify.waitFor();
@@ -162,7 +174,7 @@ for (const lang of ["zh-CN", "en"]) {
     }));
     const result = await issued;
     assert.equal(result.status(), 201);
-    assert.equal(result.request().postDataJSON().expires_in_days, 1);
+    assert.equal(result.request().postDataJSON().expires_in_days, null);
     assert.deepEqual(Object.keys(result.request().postDataJSON()).sort(), ["expires_in_days", "name"]);
     await dialog.getByRole("textbox", {name: lang === "en" ? "Key secret" : "密钥原文", exact: true}).waitFor();
     await activateWithKeyboard(dialog.getByRole("button", {name: lang === "en" ? "Done" : "完成", exact: true}));
@@ -171,6 +183,7 @@ for (const lang of ["zh-CN", "en"]) {
     const keys = await (await f.request("/api-keys", "alice")).json();
     const key = keys.items.find((item: {name: string}) => item.name === "Pending key");
     assert(key);
+    assert.equal(key.expires_at, null);
     assert.equal(Object.hasOwn(key, "scopes"), false);
     assert.equal(Object.hasOwn(key, "resource_policy"), false);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

@@ -209,6 +209,7 @@ test("access policy conflict, cancel, readonly admin, member invitation and Key 
   assert.deepEqual(await mp.getByRole("option").allTextContents(), [
     "1 day",
     "2 days",
+    "Never expires",
   ]);
   await mp.keyboard.press("Escape");
   await activateWithKeyboard(

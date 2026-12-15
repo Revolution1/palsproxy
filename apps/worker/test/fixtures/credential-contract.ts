@@ -221,14 +221,15 @@ export async function credentialContract(
     "credentials-readonly-original",
   );
   assert.equal((await api("/admin/site", readKey.token)).status, 200);
-  const memberInput = input({
-
-
-  });
+  assert.equal(keyCreateSchema.safeParse({ name: "Missing expiry" }).success, false);
+  const memberInput = input({ expires_in_days: null });
   const memberKey = await svc.createKey(
     memberInput,
     "credentials-member-original",
   );
+  assert.equal(memberKey.key.expires_at, null);
+  assert.equal((await svc.keys("")).items.find(k => k.id === memberKey.key.id)?.expires_at, null);
+  await assert.rejects(svc.deleteKey(memberKey.key.id), { code: "revision_conflict" });
   const list = await api("/admin/members", memberKey.token);
   assert.equal(list.status, 200);
   assert.deepEqual(
@@ -381,7 +382,7 @@ export async function credentialContract(
   );
   progress("revocation-passed");
   const active = (await svc.keys("")).items.filter(
-    (k) => !k.revoked_at && k.expires_at > now,
+    (k) => !k.revoked_at && (k.expires_at === null || k.expires_at > now),
   ).length;
   const capacityRows = Array.from({ length: 20 - active }, () => ({
     id: crypto.randomUUID(),
