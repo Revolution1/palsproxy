@@ -1,7 +1,7 @@
 import { ListChecks } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PreviewDiagnostics } from "./preview-diagnostics";
-import { configurationPreviewSchema, type z } from "@palsproxy/contracts";
+import { configurationPreviewSchema, isNodeListTarget, type z } from "@palsproxy/contracts";
 import {
   Table,
   TableHeader,
@@ -20,6 +20,7 @@ export function PreviewResult({
 }) {
   const { t, i18n } = useTranslation(),
     number = new Intl.NumberFormat(i18n.language);
+  const list = isNodeListTarget(data.target);
   const nodes = new Map(data.nodes.map((n) => [n.ref, n.region ? n.name + " · " + n.region + (n.region_source ? " " + t("routing." + n.region_source) : "") : n.name])),
     groups = new Map(data.groups.map((g) => [g.id, g.name]));
   const label = (policy: Preview["rules"][number]["policy"]) =>
@@ -32,7 +33,7 @@ export function PreviewResult({
     <div className="grid min-w-0 gap-3 border-t pt-5" role="status">
       <h3 className="flex items-center gap-2">
         <ListChecks aria-hidden className="size-4 text-info" />
-        {t("recipes.previewReady", {
+        {list ? t("configurationPreview.lists") : t("recipes.previewReady", {
           nodes: number.format(data.nodes.length),
           groups: number.format(data.groups.length),
           rules: number.format(data.rules.length),
@@ -41,10 +42,17 @@ export function PreviewResult({
       <p className="text-sm text-muted-foreground">
         {t("recipes.previewSnapshot")}
       </p>
-      {data.rules.some(r => r.type !== "MATCH" && r.policy.kind === "builtin" && r.policy.name === "REJECT") &&
+      {!list && data.rules.some(r => r.type !== "MATCH" && r.policy.kind === "builtin" && r.policy.name === "REJECT") &&
         <p className="text-sm text-muted-foreground">{t("routing.rejected")}</p>}
       <PreviewDiagnostics data={data} sourceIds={sourceIds} />
-      {data.groups.map((group) => (
+      {list && (
+        <ol className="max-h-64 list-decimal space-y-1 overflow-auto ps-6 text-sm">
+          {data.nodes.map((node) => (
+            <li className="break-words" key={node.ref}>{nodes.get(node.ref)} · {node.protocol}</li>
+          ))}
+        </ol>
+      )}
+      {!list && data.groups.map((group) => (
         <div key={group.id} className="text-sm">
           <h4 className="font-medium break-all">
             {group.name} · {group.type}
@@ -52,7 +60,7 @@ export function PreviewResult({
           <p className="break-words">{group.members.map(label).join(" · ")}</p>
         </div>
       ))}
-      <Table>
+      {!list && <Table>
         <TableHeader>
           <TableRow>
             <TableHead>{t("recipes.rule")}</TableHead>
@@ -70,8 +78,8 @@ export function PreviewResult({
             </TableRow>
           ))}
         </TableBody>
-      </Table>
-      {Object.keys(data.settings).length > 0 && (
+      </Table>}
+      {!list && Object.keys(data.settings).length > 0 && (
         <div className="min-w-0 space-y-2">
           <h4 className="text-sm font-medium">{t("recipes.previewSettings")}</h4>
           <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">

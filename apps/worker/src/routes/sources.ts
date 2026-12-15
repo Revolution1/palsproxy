@@ -13,9 +13,10 @@ import {
   sourceRecordSchema,
   sourceListFiltersSchema,
   validationIssues,
-  nodesInputSchema,
+  replaceSourceNodesSchema,
   sourceLifecycleInputSchema,
   sourceNodeCreateSchema,
+  sourceNodeRenameSchema,
   sourceNodeUpdateSchema,
   sourceNodeDeleteSchema,
 } from "@palsproxy/contracts";
@@ -119,12 +120,24 @@ sourceRoutes.patch("/sources/:id", async (c) => {
   await s.update(id(c), revision(c), await body(c, sourceEditSchema));
   return c.json({ ok: true });
 });
-sourceRoutes.put("/sources/:id/nodes", async (c) => {
-  const s = new SourceService(
+sourceRoutes.get("/sources/:id/rename-rules", async (c) => {
+  const service = new SourceNodeService(c.env, await businessPrincipal(c, "authenticated"));
+  c.header("Cache-Control", "private, no-store");
+  return c.json(await service.renameRules(id(c)));
+});
+sourceRoutes.patch("/sources/:id/nodes", async (c) => {
+  const service = new SourceNodeService(
     c.env,
     await businessPrincipal(c, "authenticated"),
   );
-  await s.replace(id(c), revision(c), (await body(c, nodesInputSchema)).nodes);
+  await service.renameNodes(id(c), revision(c), await body(c, sourceNodeRenameSchema));
+  return c.json({ ok: true });
+});
+sourceRoutes.put("/sources/:id/nodes", async (c) => {
+  const service = new SourceNodeService(c.env, await businessPrincipal(c, "authenticated"));
+  const input = await body(c, replaceSourceNodesSchema);
+  if ("kind" in input) await service.updateFromPaste(id(c), revision(c), input);
+  else await service.replace(id(c), revision(c), input.nodes);
   return c.json({ ok: true });
 });
 sourceRoutes.get("/sources/:id/nodes/:nodeId", async (c) =>

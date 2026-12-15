@@ -46,7 +46,7 @@ export function IncompatibleNodes({
       {blocked && <p className="mt-1 pl-6">{t(blocked === "required" ? "configurationPreview.requiredFormatBlocked" : "configurationPreview.allFormatBlocked")}</p>}
       <ul className="mt-1 max-h-32 space-y-1 overflow-y-auto break-words pl-6">
         {nodes.map((node) => (
-          <li key={node.source_id + node.node_id}>{node.name} · {node.protocol}{node.unsupported_option && ` · ${node.unsupported_option}`}</li>
+          <li key={node.source_id + node.node_id}>{node.name} · {node.protocol}{node.unsupported_option && ` · ${t("configurationPreview.options." + node.unsupported_option, { defaultValue: node.unsupported_option })}`}</li>
         ))}
       </ul>
     </div>
@@ -59,7 +59,12 @@ export function PreviewFeedback({ error }: { error: unknown }) {
   return <Feedback error={error} />;
 }
 
-export function LinkCompatibility({ id, target }: { id: string; target: SubscriptionTarget }) {
+export function LinkCompatibility(props: { id: string; target: SubscriptionTarget }) {
+  const {t} = useTranslation();
+  if (props.target === "auto") return <p className="text-sm text-muted-foreground">{t("configurationPreview.autoLink")}</p>;
+  return <FixedCompatibility {...props} />;
+}
+function FixedCompatibility({ id, target }: { id: string; target: SubscriptionTarget }) {
   const { t } = useTranslation();
   const actor = useContext(ActorContext);
   const query = useConfigurationPreview(actor, id, target);

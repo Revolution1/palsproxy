@@ -1,3 +1,4 @@
+import { subscriptionTargetSchema } from "@palsproxy/contracts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
@@ -437,7 +438,7 @@ test("invalid groups and revoked keys roll back creation; owner suspension hides
   const discovery = await (await f.request("/capabilities")).json();
   assert.deepEqual(discovery.source_inputs.shadowsocks_plugins, ["obfs", "v2ray-plugin", "shadow-tls", "restls"]);
   assert.deepEqual(discovery.source_inputs.protocols, ["ss", "trojan", "vmess", "vless", "http", "socks", "anytls", "hysteria2", "tuic", "hysteria", "mieru", "naive"]);
-  assert.deepEqual(discovery.client_targets, ["clash-meta", "sing-box", "surge"]);
+  assert.deepEqual(discovery.client_targets, subscriptionTargetSchema.options);
   const spec = await (await f.request("/openapi.json")).json();
   assert.equal(
     spec.paths["/api/v1/sources"].post.responses["201"].content[

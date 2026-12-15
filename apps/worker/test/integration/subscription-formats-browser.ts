@@ -250,3 +250,114 @@ test("desktop copy and QR show format exclusions and separate upstream account r
     }
   }
 });
+
+test("extended output choices in list, link, QR and redacted preview", async (t) => {
+  const origin = "http://127.0.0.1:18912";
+  const f = await circleFixture(t, { runtime: true, origin, ipMode: "local" });
+  const source = await (
+    await f.request("/sources", "alice", "POST", {
+      name: "Travel",
+      kind: "manual",
+      nodes: [
+        {
+          name: "Tokyo 01",
+          protocol: "anytls",
+          server: "hidden.example.invalid",
+          sni: "hidden.example.invalid",
+          port: 443,
+          password: "synthetic-password",
+          client_fingerprint: "firefox",
+        },
+      ],
+    })
+  ).json();
+  const sub = await (
+    await f.request("/subscriptions", "alice", "POST", {
+      name: "Travel",
+      inputs: [{ source_id: source.id, required: true, selector: { mode: "all" } }],
+    })
+  ).json();
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  for (const lang of ["zh-CN", "en"]) {
+    const en = lang === "en",
+      context = await spaContext(browser, f, origin, lang);
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text: string) => {
+            document.body.dataset.lastFormat = new URL(text).searchParams.get("target") ?? "";
+          },
+        },
+      });
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    const capture = async (name: string) => {
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      if (process.env.PALSPROXY_SCREENSHOT_DIR)
+        await page.screenshot({
+          path: join(process.env.PALSPROXY_SCREENSHOT_DIR, name + "-" + lang + ".png"),
+          animations: "disabled",
+        });
+    };
+    await page.goto(origin + "/#/subscriptions");
+    const row = page.getByRole("article").first();
+    await row.getByRole("combobox").click();
+    await page.getByRole("option", { name: "JSON", exact: true }).waitFor({ state: "attached" });
+    assert.equal(await page.getByRole("option").count(), 14);
+    await capture("targets");
+    await page.getByRole("option", { name: "Quantumult X", exact: true }).click();
+    await row.getByRole("button", { name: en ? "Copy link" : "复制链接", exact: true }).click();
+    await page.locator('body[data-last-format="quantumult-x"]').waitFor();
+    await capture("selected");
+    await page.goto(origin + "/#/subscriptions/" + sub.id);
+    const panel = page.locator(".subscription-link-panel");
+    await panel.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Loon", exact: true }).click();
+    const requested = page.waitForRequest(
+      (req: any) => req.url().endsWith("/configuration-preview") && req.postDataJSON().target === "loon",
+    );
+    await panel
+      .getByRole("button", { name: en ? "Subscription QR code" : "订阅二维码", exact: true })
+      .click();
+    await requested;
+    const dialog = page.getByRole("dialog");
+    await dialog.locator('svg[width="240"]').waitFor();
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await page
+      .getByRole("button", { name: en ? "History and troubleshooting" : "更新记录与故障排查" })
+      .click();
+    await page
+      .getByRole("button", { name: en ? "View generated configuration" : "查看生成配置", exact: true })
+      .click();
+    await dialog.getByRole("combobox").click();
+    await page.getByRole("option", { name: "URI", exact: true }).click();
+    await dialog.locator("pre code").filter({ hasText: "anytls://REDACTED" }).waitFor();
+    assert.doesNotMatch(await dialog.innerText(), /synthetic-password|hidden.example.invalid/);
+    await capture("uri");
+    const name = en ? "Download full configuration" : "下载完整配置";
+    await dialog.getByRole("button", { name, exact: true }).click();
+    const downloaded = page.waitForEvent("download");
+    await page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
+    const file = await downloaded;
+    assert.equal(file.suggestedFilename(), "Travel.txt");
+    const stream = await file.createReadStream();
+    let text = "";
+    for await (const chunk of stream) text += chunk.toString();
+    assert.ok(text.startsWith("anytls://synthetic-password@hidden.example.invalid:443?"));
+    await file.delete();
+    await page.getByRole("alertdialog").waitFor({ state: "hidden" });
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    const advanced = page.locator("#subscription-advanced");
+    await advanced.getByRole("button", { name: en ? "Developer options" : "开发者选项" }).click();
+    await advanced.getByRole("combobox", { name: en ? "Output format" : "输出格式" }).click();
+    await page.getByRole("option", { name: "V2Ray", exact: true }).click();
+    await advanced.getByRole("button", { name: en ? "Preview node list" : "预览节点列表" }).click();
+    await advanced.locator("ol li").filter({ hasText: "Tokyo 01" }).waitFor();
+    assert.equal(await advanced.getByRole("table").count(), 0);
+    await context.close();
+  }
+});

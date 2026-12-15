@@ -1,5 +1,12 @@
+import { listProtocol } from "./list-compatibility.ts";
+import { renderNodeList } from "./node-list.ts";
 import { renderSurge, renderRedactedSurge } from "./surge.ts";
-import type { RecipePlan, SubscriptionTarget } from "@palsproxy/contracts";
+import {
+  isNodeListTarget,
+  subscriptionFormat,
+  type RecipePlan,
+  type SubscriptionTarget,
+} from "@palsproxy/contracts";
 import {
   renderMihomo,
   renderRedactedMihomo,
@@ -7,14 +14,30 @@ import {
 } from "./render.ts";
 import { renderSingBox, renderRedactedSingBox } from "./sing-box.ts";
 
-const surgeProtocols = new Set(["ss", "http", "socks", "vmess", "trojan", "anytls", "hysteria2"]);
+const surgeProtocols = new Set([
+  "ss",
+  "http",
+  "socks",
+  "vmess",
+  "trojan",
+  "anytls",
+  "hysteria2",
+]);
 
 /** Protocol support only. Renderers still reject unsupported transport and settings. */
-export function supportsNodeProtocol(target: SubscriptionTarget, protocol: RenderNode["node"]["protocol"]) {
+export function supportsNodeProtocol(
+  target: SubscriptionTarget,
+  protocol: RenderNode["node"]["protocol"],
+) {
+  if (isNodeListTarget(target)) return listProtocol(target, protocol);
   switch (target) {
-    case "clash-meta": return protocol !== "naive";
-    case "sing-box": return protocol !== "mieru";
-    case "surge": return surgeProtocols.has(protocol);
+    case "clash-meta":
+      return protocol !== "naive";
+    case "sing-box":
+      return protocol !== "mieru";
+    case "surge-mac":
+    case "surge":
+      return surgeProtocols.has(protocol);
   }
 }
 
@@ -25,7 +48,9 @@ export function renderSubscription(
   recipe?: unknown,
   settings?: unknown,
 ) {
-  if (target === "surge") return renderSurge(nodes, recipe, settings);
+  if (isNodeListTarget(target)) return renderNodeList(target, nodes, recipe);
+  if (target === "surge" || target === "surge-mac")
+    return renderSurge(nodes, recipe, settings);
   return target === "sing-box"
     ? renderSingBox(nodes, recipe, settings)
     : renderMihomo(nodes, recipe, settings);
@@ -36,17 +61,28 @@ export function renderRedactedSubscription(
   recipe?: unknown,
   settings?: unknown,
   onPlan?: (plan: RecipePlan) => void,
+  onList?: (count: number) => void,
 ) {
-  if (target === "surge") return renderRedactedSurge(nodes, recipe, settings, onPlan);
+  if (isNodeListTarget(target))
+    return renderNodeList(target, nodes, recipe, true, onList);
+  if (target === "surge" || target === "surge-mac")
+    return renderRedactedSurge(nodes, recipe, settings, onPlan);
   return target === "sing-box"
     ? renderRedactedSingBox(nodes, recipe, settings, onPlan)
     : renderRedactedMihomo(nodes, recipe, settings, onPlan);
 }
 export function configurationContent(target: SubscriptionTarget, text: string) {
-  if (target === "surge") return { target, format: "conf" as const, conf: text };
-  return target === "sing-box"
-    ? { target, format: "json" as const, json: text }
-    : { target, format: "yaml" as const, yaml: text };
+  const format = subscriptionFormat(target);
+  switch (format) {
+    case "conf":
+      return { target, format, conf: text };
+    case "json":
+      return { target, format, json: text };
+    case "yaml":
+      return { target, format, yaml: text };
+    case "txt":
+      return { target, format, text };
+  }
 }
 
 export { prepareRoutedRecipe } from "./recipe-restrictions.ts";

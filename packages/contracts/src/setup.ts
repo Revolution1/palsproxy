@@ -1,3 +1,4 @@
+import { subscriptionTargetSchema } from "./subscriptions.ts";
 import {agentExchangeResponseSchema} from './agent-exchange.ts';
 import {agentControlSnapshotSchema} from './agent-control-snapshot.ts';
 import{agentCapacitySchema}from"./agent-capacity.ts";
@@ -234,7 +235,7 @@ export const capabilitiesSchema = z
         max_nodes_per_source: z.literal(100),
       })
       .strict(),
-    client_targets: z.array(z.enum(["clash-meta", "sing-box", "surge"])),
+    client_targets: z.array(subscriptionTargetSchema),
     script_sdk_versions: z.array(z.literal("1")),
     authentication: z
       .object({ sessions: z.literal(true), api_keys: z.boolean() })

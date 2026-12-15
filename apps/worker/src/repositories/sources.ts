@@ -414,7 +414,7 @@ export class SourceRepository extends SourceLifecycleRepository {
     edit?: {
       action:
         "source.node_added" | "source.node_updated" | "source.node_deleted";
-      impact?: { nodeId: string; snapshot: SourceImpactSnapshot };
+      impact?: { nodeId?: string; snapshot: SourceImpactSnapshot };
     },
   ) {
     if (
