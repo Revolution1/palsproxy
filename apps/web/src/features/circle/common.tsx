@@ -1,3 +1,4 @@
+import { CircleCheck, CircleX, Clock3, RefreshCw } from "lucide-react";
 import { HelpTip } from "../../components/help-tip";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
@@ -21,9 +22,16 @@ export function Feedback({
     <>
       {error ? (
         <div role="alert" data-slot="field-error" className="space-y-1">
-          {!messageVisibleElsewhere && <p>{error instanceof ApiError && error.upstreamStatus !== undefined
-            ? formatErrorCode(`source_http_${error.upstreamStatus}`)
-            : t(errorKey(error))}</p>}
+          {!messageVisibleElsewhere && (
+            <p className="flex items-start gap-1.5 text-error">
+              <CircleX aria-hidden className="mt-0.5 size-4" />
+              <span>
+                {error instanceof ApiError && error.upstreamStatus !== undefined
+                  ? formatErrorCode(`source_http_${error.upstreamStatus}`)
+                  : t(errorKey(error))}
+              </span>
+            </p>
+          )}
           {error instanceof ApiError && error.requestId && (
             <p className="text-xs text-muted-foreground">
               {t("requestReference.label")}{" "}
@@ -33,17 +41,30 @@ export function Feedback({
           )}
         </div>
       ) : success ? (
-        <p role="status">{t("circle.saved")}</p>
+        <p role="status" className="flex items-center gap-1.5 text-success">
+          <CircleCheck aria-hidden className="size-4" />
+          {t("circle.saved")}
+        </p>
       ) : null}
-      {pending && <p role="status">{t("common.working")}</p>}
+      {pending && (
+        <p role="status" className="flex items-center gap-1.5 text-info">
+          <Clock3 aria-hidden className="size-4" />
+          {t("common.working")}
+        </p>
+      )}
     </>
   );
 }
-export function queryAccessDenied(query: { isError: boolean; error: unknown }): boolean {
+export function queryAccessDenied(query: {
+  isError: boolean;
+  error: unknown;
+}): boolean {
   return (
     query.isError &&
     query.error instanceof ApiError &&
-    ["authentication_required", "forbidden", "not_found"].includes(query.error.code)
+    ["authentication_required", "forbidden", "not_found"].includes(
+      query.error.code,
+    )
   );
 }
 
@@ -64,30 +85,25 @@ export function QueryView({
 }) {
   const { t } = useTranslation();
   if (query.isPending) return <Skeleton variant={layout} />;
-  if (query.isError && (query.data === undefined || queryAccessDenied(query)))
-    return (
-      <div>
-        <Feedback error={query.error} />
-        <Button type="button" onClick={() => void query.refetch()}>
-          {t("common.retry")}
-        </Button>
-      </div>
-    );
+  const showContent =
+    !query.isError || (query.data !== undefined && !queryAccessDenied(query));
   return (
     <>
       {query.isError && (
-        <div className="mb-4">
+        <div className={showContent ? "mb-4" : undefined}>
           <Feedback error={query.error} />
           <Button
             type="button"
-            variant="outline"
+            className="mt-2"
+            variant="recovery"
             onClick={() => void query.refetch()}
           >
+            <RefreshCw aria-hidden />
             {t("common.retry")}
           </Button>
         </div>
       )}
-      {children}
+      {showContent && children}
     </>
   );
 }

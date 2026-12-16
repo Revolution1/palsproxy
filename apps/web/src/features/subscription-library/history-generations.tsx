@@ -11,8 +11,16 @@ import { subscriptionGenerationsSchema } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { Pager, QueryView } from "../circle/common";
 import { Button } from "../../components/ui/button";
+import { StatusBadge } from "../../components/status-badge";
 import { Badge } from "../../components/ui/badge";
 import { errorKey } from "../../i18n";
+
+const generationTones = {
+  pending: "info",
+  paused: "secondary",
+  succeeded: "success",
+  failed: "error",
+} as const;
 
 export function SubscriptionGenerations({
   id,
@@ -101,12 +109,12 @@ export function SubscriptionGenerations({
       </div>
       <Feedback error={command.error} pending={command.isPending} />
       {command.isSuccess && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-sm text-info">
           {t("subscriptionGeneration.accepted")}
         </p>
       )}
       {uncertain && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-warning">
           {t("subscriptionGeneration.uncertain")}
         </p>
       )}
@@ -116,13 +124,7 @@ export function SubscriptionGenerations({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex flex-wrap gap-2">
-                  <Badge
-                    variant={
-                      query.data.status === "failed"
-                        ? "destructive"
-                        : "secondary"
-                    }
-                  >
+                  <StatusBadge tone={generationTones[query.data.status]}>
                     {t(
                       "subscriptionGeneration." +
                         ((query.data.queued || query.data.in_progress) &&
@@ -130,16 +132,16 @@ export function SubscriptionGenerations({
                           ? "previous_" + query.data.status
                           : query.data.status),
                     )}
-                  </Badge>
+                  </StatusBadge>
                   {query.data.queued && !query.data.in_progress && (
-                    <Badge variant="outline">
+                    <StatusBadge tone="info">
                       {t("subscriptionGeneration.queued")}
-                    </Badge>
+                    </StatusBadge>
                   )}
                   {query.data.in_progress && (
-                    <Badge variant="outline">
+                    <StatusBadge tone="info">
                       {t("subscriptionGeneration.running")}
-                    </Badge>
+                    </StatusBadge>
                   )}
                 </div>
                 {query.data.checked_at && (
@@ -152,7 +154,11 @@ export function SubscriptionGenerations({
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
-                  variant="outline"
+                  variant={
+                    uncertain || query.data.status === "failed"
+                      ? "recovery"
+                      : "outline"
+                  }
                   disabled={
                     command.isPending ||
                     (!uncertain &&
@@ -209,9 +215,9 @@ export function SubscriptionGenerations({
                       </Badge>
                     )}
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium">
+                      <StatusBadge tone={generationTones[entry.status]}>
                         {t("subscriptionGeneration." + entry.status)}
-                      </span>
+                      </StatusBadge>
                       <time
                         className="text-sm text-muted-foreground"
                         dateTime={entry.created_at}
@@ -241,7 +247,7 @@ export function SubscriptionGenerations({
                       </p>
                     )}
                     {entry.error_code && (
-                      <p className="text-sm">
+                      <p className="text-sm text-error">
                         {t(
                           entry.error_code === "subscription_required_source"
                             ? "subscriptionGeneration.requiredSource"

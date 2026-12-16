@@ -29,8 +29,14 @@ test("inventory attention loads node details on demand and links verified issues
       await page.goto(origin+'/#/machines');
       const inspect=page.getByRole('button',{name:en?'Inspect issues for Travel server':'查看 Travel server 的问题',exact:true});
       await inspect.waitFor();
-      await page.getByText(en?'No control or configuration issue observed':'控制与配置暂未发现问题',{exact:true}).waitFor();
-      await page.getByText(en?"Certificate observations unavailable · 1":"证书观察缺失或过期 · 1",{exact:true}).waitFor();
+      const summary = page.getByRole("button", { name: en ? /Needs attention · TLS 1/ : /需要关注 · 证书 1/ });
+      await summary.scrollIntoViewIfNeeded();
+      if(en) await summary.click();
+      else await summary.hover();
+      const tip = page.getByRole("tooltip");
+      await tip.waitFor();
+      assert.ok((await tip.innerText()).includes(en ? "Certificate observations unavailable · 1" : "证书观察缺失或过期 · 1"));
+      await page.keyboard.press("Escape");
       assert.equal(certificateReads,0); // The existing monitor separately reads its node selector.
       assert.equal(await page.getByText('Private Bob server',{exact:true}).count(),0);
       if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,`machine-summary-${language}.png`),fullPage:true,animations:'disabled'});
