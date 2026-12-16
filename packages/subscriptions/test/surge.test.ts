@@ -53,11 +53,11 @@ test("Surge projects the Xboard protocol set, quoted values, verified TLS and st
     output = renderSubscription("surge", nodes);
   for (const section of ["General", "Proxy", "Proxy Group", "Rule"])
     assert(output.includes(`[${section}]`));
-  assert.equal(output.split("[Rule]").length, 2);
+  assert.equal(output.split("\n").filter((line) => line === "[Rule]").length, 1);
   assert.match(output, /FINAL,G-default PalsProxy/);
   const label = "🇭🇰 香港专线 · Streaming / Gaming 03";
   const named = make({ ...supported[0], name: label });
-  const prefix = `N- ${label} `;
+  const prefix = `${label} = `;
   const line = (input: RenderNode[]) => renderSubscription("surge", input)
     .split("\n").find((item) => item.startsWith(prefix));
   assert.ok(line([named]));

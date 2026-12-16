@@ -68,6 +68,8 @@ For combined audience and budget changes discover previewSourceSharing/saveSourc
 
 ## Implemented: subscription metadata and lifecycle
 
+Exported node names keep square brackets. Only collisions and reserved policies need numeric suffixes by default. For stable short IDs on every exported name, set routing.append_node_id to true on the subscription and in built-in previews. Set it to false to turn IDs off. Preserve the rest of routing when editing. Recipe version previews accept append_node_id at the request root. Use full node refs for selection and routing.
+
 Choose an output target from client_targets when previewing or exporting a subscription. Append the same target query to a private download link only for the intended recipient. Use auto for client detection. A node list preserves selected nodes and their names but omits settings, groups and routing rules. Nodes carrying owner destination restrictions cannot be delivered in lists. Check preview exclusions before requesting full content. Keep the link and all exported content private, including Base64.
 
 Use POST /subscriptions with a stable Idempotency-Key to create a personal subscription. Select sources currently available to the member. All selected sources and fixed nodes must be accessible when saving, including optional inputs. Choose the client format when obtaining a URL or QR code. The creation result contains the subscription ID.

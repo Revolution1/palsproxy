@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { parse } from "yaml";
 import { resolve } from "node:path";
 import { circleFixture } from "../fixtures/circle.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
@@ -56,7 +57,12 @@ test("edit aliases in both languages, preserve source names and subscription URL
       name: en ? "Alias for Tokyo" : "Tokyo的输出别名",
       exact: false,
     });
-    await alias.fill("My Tokyo");
+    await alias.fill("[JP]My Tokyo");
+    const ids = page.getByRole("checkbox", {
+      name: en ? "Append an ID to exported node names" : "在导出的节点名后追加防重名 ID",
+    });
+    assert.equal(await ids.isChecked(), false);
+    await ids.check();
     assert.equal((await (await f.request(path, "alice")).json()).revision, 1);
     const output = process.env.PALSPROXY_SCREENSHOT_DIR;
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -82,22 +88,38 @@ test("edit aliases in both languages, preserve source names and subscription URL
       (await (await f.request(path, "alice")).json()).inputs[0].output_aliases[
         source.nodes[0].id
       ],
-      "My Tokyo",
+      "[JP]My Tokyo",
     );
     assert.equal(
       (await (await f.request(path + "/link", "alice")).json()).url,
       link.url,
     );
-    assert.match(
-      await (await f.dispatch(link.url, { method: "GET", headers: {} })).text(),
-      /My Tokyo/,
-    );
+    const downloadName = async () => {
+      const result = await f.dispatch(link.url, { method: "GET", headers: {} });
+      assert.equal(result.status, 200);
+      return parse(await result.text()).proxies[0].name;
+    };
+    const name = await downloadName();
+    assert.match(name, /^\[JP\]My Tokyo \[[a-f0-9]{8}\]$/);
+    const preview = await f.request(path + "/configuration-preview", "alice", "POST", { target: "surge" });
+    assert.ok((await preview.json()).conf.includes("\n" + name + " = ss,"));
     await page.reload();
-    await page
-      .getByText("My Tokyo", { exact: true })
-      .first()
-      .waitFor({ state: "attached" });
-    await page.waitForLoadState("networkidle");
+    await page.getByText("[JP]My Tokyo", { exact: true }).first().waitFor({ state: "attached" });
+    assert.equal(await ids.isChecked(), true);
+    if (output) {
+      await page.locator("#subscription-inputs").screenshot({
+        path: resolve(output, `node-names-${language}.png`),
+      });
+    }
+    await ids.uncheck();
+    const save = page.getByRole("button", { name: en ? "Save and update" : "保存并更新", exact: true });
+    const notice = page.getByText(en ? "Exported node names will no longer include IDs" : "导出节点名将不再追加防重名 ID");
+    await notice.waitFor();
+    await save.click();
+    await notice.waitFor({ state: "hidden" });
+    assert.equal(await downloadName(), "[JP]My Tokyo");
+    await page.reload();
+    assert.equal(await ids.isChecked(), false);
     await context.close();
   }
 });

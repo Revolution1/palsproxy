@@ -177,7 +177,10 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           .first();
         await daily.fill("Daily backup");
         await shot("mobile-edit");
+        const ids = page.getByRole("checkbox", { name: "Append an ID to exported node names" });
+        await ids.check();
         await button("Undo last routing change").click();
+        assert.equal(await ids.isChecked(), true);
         assert.equal(await daily.inputValue(), "Daily");
         await button("Add rules").click();
         await page
@@ -241,6 +244,7 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
             "alice",
           )
         ).json();
+        assert.equal(saved.routing.append_node_id, true);
         assert.equal(saved.routing.custom.rules.length, 156);
         assert.deepEqual(saved.routing.custom.rules.at(-1), {
           type: "MATCH",

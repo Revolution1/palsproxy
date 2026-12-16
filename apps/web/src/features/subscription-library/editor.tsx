@@ -39,6 +39,7 @@ import {
 import { useSaveSubscription } from "./commands";
 import { Feedback } from "../circle/common";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { useVersionedForm } from "../../lib/use-versioned-form";
@@ -124,6 +125,12 @@ export function SubscriptionEditor({
   const preview = useRoutingPreview(id, draft);
   const model = usePlanDraft(draft);
   const [undo, setUndo] = useState<Pick<SubscriptionInput, "routing">>();
+  const withNodeId = (routing: SubscriptionInput["routing"], enabled: boolean) => {
+    const next = { ...routing };
+    if (enabled) next.append_node_id = true;
+    else delete next.append_node_id;
+    return saved?.routing || Object.keys(next).length ? next : undefined;
+  };
   const withoutCustom = () => {
     const routing = { ...draft.routing };
     delete routing.custom;
@@ -295,6 +302,26 @@ export function SubscriptionEditor({
           </CollapsibleContent>
         </Collapsible>
       )}
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id="append-node-id"
+          className="mt-0.5"
+          checked={draft.routing?.append_node_id ?? false}
+          disabled={fieldsDisabled}
+          aria-describedby="append-node-id-hint"
+          onCheckedChange={(checked) =>
+            form.setValue("routing", withNodeId(draft.routing, checked === true), {
+              shouldDirty: true,
+            })
+          }
+        />
+        <div className="grid gap-1">
+          <Label htmlFor="append-node-id">{t("subscriptionCreate.appendNodeId")}</Label>
+          <p className="text-xs text-muted-foreground" id="append-node-id-hint">
+            {t("subscriptionCreate.nodeIdHint")}
+          </p>
+        </div>
+      </div>
       {id && !model.plan && (
         <SubscriptionNodes
           inputs={inputs}
@@ -560,7 +587,7 @@ export function SubscriptionEditor({
             onUndo={
               state.dirty && undo
                 ? () => {
-                    form.setValue("routing", undo.routing, {
+                    form.setValue("routing", withNodeId(undo.routing, !!draft.routing?.append_node_id), {
                       shouldDirty: true,
                     });
                     setUndo(undefined);

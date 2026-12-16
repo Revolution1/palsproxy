@@ -125,6 +125,7 @@ export function ProcessingTrial({
             target,
             params: primary.params,
             custom: input.routing?.custom,
+            append_node_id: input.routing?.append_node_id,
             include_redacted_config: !!input.template,
           }),
         },

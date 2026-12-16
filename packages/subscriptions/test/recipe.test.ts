@@ -206,9 +206,17 @@ test("owner host limits prune nested selectors and override a script that select
   });
   const sing = JSON.parse(renderSubscription("sing-box", nodes, draft));
   assert.deepEqual(sing.route.rules[0], { domain: ["ai.example.com"], action: "reject" });
-  const surge = renderSubscription("surge", nodes, draft);
-  assert.match(surge, /DOMAIN,ai\.example\.com,REJECT/);
-  assert.match(surge, /DOMAIN-SUFFIX,example\.com,.+Restricted/);
+  for (const appendNodeId of [false, true]) {
+    const surge = renderSubscription("surge", nodes, draft, {}, { appendNodeId });
+    const policy = surge.split("[Proxy]\n")[1].split(" = ")[0];
+    if (appendNodeId) assert.match(policy, /^Restricted \[[0-9a-f]{8}\]$/);
+    else assert.equal(policy, "Restricted");
+    const rules = surge.split("[Rule]\n")[1].split("\n");
+    assert.deepEqual(rules.slice(0, 2), [
+      "DOMAIN,ai.example.com,REJECT",
+      "DOMAIN-SUFFIX,example.com," + policy,
+    ]);
+  }
 });
 
 test("overlapping owner ranges prune the matching personal rule and preserve first-match precedence", () => {

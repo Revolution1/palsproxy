@@ -231,5 +231,45 @@ test("line injection and restricted node exports are refused, stable duplicate n
   const names = JSON.parse(
     renderSubscription("json", [ss, { ...ss, node_id: crypto.randomUUID() }]),
   ).map((n: any) => n.name);
-  assert.deepEqual(names, ["香港 01", "香港 01 (2)"]);
+  assert.deepEqual(names.sort(), ["香港 01", "香港 01 (2)"]);
+});
+
+test("profile and list exports preserve brackets and use the same opt-in ID in previews and downloads", () => {
+  const name = "[示例]香港 01";
+  const item = { ...ss, node: { ...ss.node, name } };
+  const identified = JSON.parse(renderSubscription("json", [item], undefined, {}, { appendNodeId: true }))[0].name;
+  assert.match(identified, /^\[示例\]香港 01 \[[a-f0-9]{8}\]$/);
+  for (const target of ["clash-meta", "surge", "surge-mac", "sing-box", "auto", ...nodeListTargetSchema.options] as const) {
+    for (const appendNodeId of [false, true]) {
+      const expected = appendNodeId ? identified : name;
+      for (const render of [renderSubscription, renderRedactedSubscription]) {
+        const text = render(target, [item], undefined, {}, { appendNodeId });
+        const raw = target === "auto" || target === "v2ray"
+          ? Buffer.from(text, "base64").toString() : text;
+        const decoded = decodeURIComponent(raw);
+        assert.ok(decoded.includes(expected), target);
+        assert.equal(decoded.includes(identified), appendNodeId, target);
+        assert.ok(!decoded.includes("N- " + name), target);
+        if (target === "surge" || target === "surge-mac") {
+          assert.ok(decoded.includes("\n" + expected + " = ss,"));
+          assert.ok(decoded.includes(" = select, " + expected));
+        }
+      }
+    }
+  }
+});
+
+test("Surge keeps cleaned duplicates, builtin policies, and generated groups distinct", () => {
+  const nodes = ["[HK]01", "[HK]01", "[HK]01 (2)", "DIRECT", "G-default PalsProxy", "//hidden", "a=b", "a,b"]
+    .map((name) => make({ name, protocol: "ss", cipher: "aes-128-gcm" }));
+  const names = (items: RenderNode[]) => renderSubscription("surge", items)
+    .split("[Proxy]\n")[1].split("\n\n")[0].split("\n").map((line) => line.split(" = ")[0]);
+  const labels = names(nodes);
+  assert.equal(new Set(labels).size, nodes.length);
+  assert.deepEqual(names([...nodes].reverse()).reverse(), labels);
+  assert.ok(labels.includes("[HK]01 (3)"));
+  assert.equal(labels[2], "[HK]01 (2)");
+  assert.equal(labels[3], "DIRECT (2)");
+  assert.equal(labels[4], "G-default PalsProxy (2)");
+  assert.equal(labels[5], "hidden");
 });
