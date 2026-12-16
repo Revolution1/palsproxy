@@ -370,7 +370,7 @@
     "docs/third-party-sources/sources.json": "9144a8323496063aee76729464046c8dd692ebd019d9ff6d15194fa9ac2e6de2",
     "package.json": "79cba5290eb1637ebc0d8989670e2dc3215a33a416160561e997b1ad9db6852b",
     "packages/contracts/package.json": "6b049df580a68413b812d2ac6492d2df2691dd36076407c1c715c346e3b58863",
-    "packages/subscriptions/package.json": "d9c0cd15775316b6cf46a7f69ae0ec1bdebac777cff47a3f17b386b6bf79f0f3",
+    "packages/subscriptions/package.json": "3d5b0e9f45a8c07782e3a305e9c4f75f7a96e610dcc02c31774949a1efde99ed",
     "pnpm-lock.yaml": "a062ca32021e5cbe4e4a4351c3dd016f011547e552def4c2df014c25b0bb2bb6",
     "pnpm-workspace.yaml": "4ec647edefc05aa0a0d60a907731269e5cf84e444818778689d246d346f986be",
     "tools/export-licenses.mjs": "816a6872d6acae65e57db0c9af702676890cdcab44117fb7614b0e39849dcac7"

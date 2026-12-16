@@ -130,6 +130,16 @@ export async function auditContract(
         e.request_id === "audit-request-original",
     ),
   );
+  const own = { resource_id: resource, result: "failed" };
+  assert.equal((await activity.list(own)).items.length, 50);
+  assert.equal(
+    (await activity.list({ ...own, cursor: first.next_cursor! })).items.length,
+    5,
+  );
+  assert.deepEqual(
+    (await activity.list({ ...own, result: "succeeded" })).items,
+    [],
+  );
   const second = await admin.list({ ...filters, cursor: first.next_cursor! });
   assert.equal(second.items.length, 5);
   assert.equal(
@@ -168,6 +178,46 @@ export async function auditContract(
   ];
   for (const invalid of invalidFilters)
     await assert.rejects(admin.list(invalid), { code: "invalid_input" });
+  // Server and node names are only available while the owner can open them.
+  const machineId = crypto.randomUUID(),
+    nodeId = crypto.randomUUID();
+  const at = "2026-10-31T01:00:00.000Z";
+  await query(
+    "INSERT INTO machines(id,owner_id,name,created_at) VALUES(?,?,?,?)",
+    "INSERT INTO machines(id,owner_id,name,created_at) VALUES($1,$2,$3,$4)",
+    [machineId, p.id, "Server", at],
+  );
+  await query(
+    "INSERT INTO node_instances(id,machine_id,name,protocol,created_at) VALUES(?,?,?,?,?)",
+    "INSERT INTO node_instances(id,machine_id,name,protocol,created_at) VALUES($1,$2,$3,$4,$5)",
+    [nodeId, machineId, "Node", "trojan", at],
+  );
+  const other = new ActivityService(env, alice);
+  for (const [resource_id, action, name] of [
+    [machineId, "machine.created", "Server"],
+    [nodeId, "node.paused", "Node"],
+  ]) {
+    for (const actor of [p, alice])
+      await query(
+        "INSERT INTO audit_events(id,actor_id,action,resource_id,created_at) VALUES(?,?,?,?,?)",
+        "INSERT INTO audit_events(id,actor_id,action,resource_id,created_at) VALUES($1,$2,$3,$4,$5)",
+        [crypto.randomUUID(), actor.id, action, resource_id, at],
+      );
+    const event = (await activity.list({ resource_id })).items[0];
+    assert.equal(event.target?.name, name);
+    assert.equal(
+      event.target?.parent_id,
+      resource_id === nodeId ? machineId : null,
+    );
+    assert.equal((await other.list({ resource_id })).items[0].target, null);
+  }
+  await query(
+    "UPDATE machines SET deleted_at=? WHERE id=?",
+    "UPDATE machines SET deleted_at=$1 WHERE id=$2",
+    [at, machineId],
+  );
+  for (const resource_id of [machineId, nodeId])
+    assert.equal((await activity.list({ resource_id })).items[0].target, null);
   // SQL-generated seconds and service-generated milliseconds share chronological cursor order.
   const mixed = crypto.randomUUID(),
     secId = crypto.randomUUID(),

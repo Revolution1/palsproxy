@@ -12,6 +12,8 @@
 
 ## 设计与历史记录
 
+[导出节点名和可选短 ID](subscriptions.md#导出节点名) · [双语截图与 Surge 离线校验](records/2026-12-16-node-names.md)
+
 [订阅内编排与分流方案复用（设计与首版范围）](subscription-routing-design.md) · 内置预设、同页编辑、按组或规则复用、另存个人方案及验收场景
 
 [来源库、分享与加入订阅截图对照](records/2026-12-16-source-library.md)
@@ -163,6 +165,7 @@ Cloudflare 原生签发迁移：见[原生 ACME 决策](decisions/0011-cloudflar
 | A3 分组名称/名单一次保存与演示对照 | [原子编辑记录](records/2026-11-03-a3-group-atomic-edit.md) |
 | A3 分组编辑关闭与名称/成员草稿保护 | [分组草稿记录](records/2026-11-03-a3-group-editor-drafts.md) |
 | A3 分组摘要、完整名单与归档组读取 | [分组名单记录](records/2026-11-03-a3-group-roster.md) |
+| 我的活动与操作审计 | [紧凑表格、筛选与订阅跳转截图](records/2026-12-16-activity.md) |
 | 账号设置与 GitHub 头像 | [桌面与移动端复核](records/2026-12-16-account-settings.md) · [头像说明](circle-access.md#成员头像) |
 | A3 头像上传历史记录（已移除） | [头像记录](records/2026-11-03-a3-member-avatar.md) |
 | A3 可见分享数、来源查询一致性与页面对照 | [分享统计记录](records/2026-11-03-a3-member-share-count.md) |

@@ -1,5 +1,5 @@
 import { siteDateTimeFormat } from "../../i18n";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { subscriptionGenerationRequestSchema } from "@palsproxy/contracts";
 import { useCircleCommand } from "../circle/hooks";
@@ -42,6 +42,17 @@ export function SubscriptionGenerations({
         data && (data.queued || data.in_progress) && Date.now() < pollUntil,
       ),
   );
+  const checks = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (compact || !selected || query.isPending) return;
+    const frame = requestAnimationFrame(() => {
+      const target = checks.current?.querySelector(
+        '[aria-current="true"], [data-unavailable]',
+      );
+      (target ?? checks.current)?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [id, compact, selected, query.isPending]);
   const command = useCircleCommand(subscriptionGenerationRequestSchema);
   const [submittedRevision, setSubmittedRevision] = useState<number | null>(
     null,
@@ -72,6 +83,7 @@ export function SubscriptionGenerations({
     number = new Intl.NumberFormat(i18n.language);
   return (
     <section
+      ref={checks}
       className={compact ? "panel flex flex-col gap-4" : "grid min-w-0 gap-3"}
       aria-label={t("subscriptionGeneration.title")}
     >
@@ -172,7 +184,7 @@ export function SubscriptionGenerations({
               !query.data.items.some(
                 (entry) => entry.sequence === selectedSequence,
               ) && (
-                <p role="status" className="hint">
+                <p data-unavailable role="status" className="hint">
                   {t("subscriptionGeneration.unavailable")}
                 </p>
               )}
@@ -186,7 +198,7 @@ export function SubscriptionGenerations({
                 {query.data.items.map((entry) => (
                   <li
                     key={entry.sequence}
-                    className="flex flex-wrap items-center gap-x-5 gap-y-1 py-3 text-sm"
+                    className="flex flex-wrap items-center gap-x-5 gap-y-1 py-3 text-sm aria-[current=true]:bg-muted/60 aria-[current=true]:rounded-md aria-[current=true]:px-3"
                     aria-current={
                       entry.sequence === selectedSequence ? "true" : undefined
                     }

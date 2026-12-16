@@ -42,7 +42,7 @@ for (const lang of ["zh-CN", "en"])
         exact: true,
       })
       .waitFor();
-    await page.getByRole("listitem").getByText("alice", { exact: true }).waitFor();
+    await page.locator(".event-row").getByText("alice", { exact: true }).waitFor();
     await page.getByRole("button", { name: "alice", exact: true }).waitFor({state:"hidden"});
     await activateWithKeyboard(
       page.getByRole("button", {

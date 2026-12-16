@@ -74,6 +74,7 @@ export class SubscriptionGenerationService {
         nodes,
         compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, row.target, routing),
         compiled?.settings,
+        { appendNodeId: routing?.append_node_id },
       );
       const output = outputNodeSnapshot(
         compiled

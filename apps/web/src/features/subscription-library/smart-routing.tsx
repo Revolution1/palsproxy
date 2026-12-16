@@ -23,7 +23,7 @@ export function RoutingPreferences({
   const names = new Intl.DisplayNames(i18n.language, { type: "region" });
   const regions = new Set([
     ...officialRouting.regions,
-    ...Object.values(value),
+    ...officialRouting.services.map((key) => value[key]),
   ]);
   const [more, setMore] = useState(false);
   const services = officialRouting.services.filter(

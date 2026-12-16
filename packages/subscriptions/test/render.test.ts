@@ -61,17 +61,19 @@ test("trusted renderer preserves SS/Trojan credentials, TLS verification and YAM
   assert.equal(imported.nodes.length, 2);
   assert.equal(imported.nodes[0].password, a.node.password);
 });
-test("pruning and reordering retain stable unique names without dangling references or direct fallback", () => {
+test("with IDs, pruning and reordering retain stable unique names without dangling references or direct fallback", () => {
   const label = "🇭🇰 香港专线 · Streaming / Gaming 03";
   const a = entry(label),
     b = entry(label);
-  const full = parse(renderMihomo([a, b])),
-    reversed = parse(renderMihomo([b, a])),
-    pruned = parse(renderMihomo([b]));
+  const exportWithIds = (nodes: RenderNode[]) =>
+    parse(renderMihomo(nodes, undefined, {}, { appendNodeId: true }));
+  const full = exportWithIds([a, b]),
+    reversed = exportWithIds([b, a]),
+    pruned = exportWithIds([b]);
   assert.equal(full.proxies[1].name, reversed.proxies[0].name);
   assert.equal(full.proxies[1].name, pruned.proxies[0].name);
   assert.notEqual(full.proxies[0].name, full.proxies[1].name);
-  assert.ok(full.proxies[0].name.startsWith(`N- ${label} [`));
+  assert.ok(full.proxies[0].name.startsWith(`${label} [`));
   assert.deepEqual(pruned["proxy-groups"][0].proxies, [pruned.proxies[0].name]);
   assert.ok(!pruned["proxy-groups"][0].proxies.includes("DIRECT"));
   assert.throws(() => renderMihomo([]), { code: "subscription_empty" });
