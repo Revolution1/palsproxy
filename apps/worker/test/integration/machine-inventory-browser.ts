@@ -65,13 +65,26 @@ test("server inventory separates control/configuration, links counts and retains
     const count = en
       ? "1 current · 1 paused · 0 archived"
       : "当前 1 · 暂停 1 · 归档 0";
-    await page.getByRole("link", { name: count, exact: true }).waitFor();
-    await page
-      .getByText(
-        en ? "No active endpoints. Stop acknowledged" : "无待运行入口，已确认停止",
-        { exact: true },
-      )
-      .waitFor();
+    const counts = page.getByRole("link", { name: count, exact: true });
+    await counts.waitFor();
+    assert.equal(await counts.innerText(), "1/1/0");
+    const help = counts.locator("..").getByRole("button");
+    await help.scrollIntoViewIfNeeded();
+    if (en) await help.click();
+    else await help.focus();
+    const tip = page.getByRole("tooltip");
+    await tip.waitFor();
+    assert.ok((await tip.innerText()).includes(count));
+    await page.keyboard.press("Escape");
+    const report = page.getByRole("button", { name: en ? /Configuration report · Stopped/ : /配置上报 · 已停止/ });
+    assert.equal(await report.locator('[data-slot="badge"]').getAttribute("data-variant"), "secondary");
+    await report.scrollIntoViewIfNeeded();
+    if (en) await report.click();
+    else await report.hover();
+    await tip.waitFor();
+    assert.ok((await tip.innerText()).includes(en ? "No active endpoints. Stop acknowledged" : "无待运行入口，已确认停止"));
+    assert.ok((await tip.innerText()).includes(en ? "Desired revision" : "期望版本"));
+    await page.keyboard.press("Escape");
     assert.equal(
       await page.getByText("Private Bob server", { exact: true }).count(),
       0,
@@ -245,6 +258,7 @@ test("server inventory separates control/configuration, links counts and retains
     await page.getByRole("alert").filter({hasText: en ? "The action could not be completed. Please try again." : "操作未完成，请稍后重试。"}).waitFor();
     await page.getByText(en ? /Showing data from the last successful update/ : /正在显示上次成功更新/).waitFor();
     assert.equal(await page.getByRole("button",{name:"Travel server",exact:true}).count(),1);
+    assert.equal(await page.locator('.server-inventory [data-variant="success"]').count(), 0);
     if(process.env.PALSPROXY_SCREENSHOT_DIR) await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"machine-cached-"+lang+".png"),fullPage:true});
     await page.unroute(origin + "/api/v1/machines");
     await page.route(origin + "/api/v1/machines", (route:any)=>route.fulfill({
@@ -279,17 +293,7 @@ test("server inventory separates control/configuration, links counts and retains
       .getByRole("table")
       .getByText(en ? "Heartbeat overdue" : "心跳超时", { exact: true })
       .waitFor();
-    assert.equal(
-      await page
-        .getByText(
-          en
-            ? "No active endpoints. Stop acknowledged"
-            : "无待运行入口，已确认停止",
-          { exact: true },
-        )
-        .count(),
-      0,
-    );
+    assert.equal(await report.count(), 0);
     await fleet.getByText(en?'Observation expired; refresh to update':'观测已过期，请刷新',{exact:true}).first().waitFor();
     assert.equal(await fleet.getByText(en?'Control connected: 1':'控制已连接：1',{exact:true}).count(),0);
     await context.close();

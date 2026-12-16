@@ -12,7 +12,7 @@ import {
   type z,
 } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { SubscriptionStatusBadge } from "./status-badge";
 import { ConfirmAction } from "../../components/confirm-action";
 import { HelpTip } from "../../components/help-tip";
 import { useCircleCommand } from "../circle/hooks";
@@ -61,20 +61,19 @@ export function SubscriptionLinkPanel({
           </h2>
           <p className="break-words text-sm text-muted-foreground">{summary}</p>
         </div>
-        <Badge variant="secondary">
-          {t("subscriptionOverview.defaultLink")} ·{" "}
-          {t(
-            "subscriptions." +
-              (subscription.default_link_requires_reset
-                ? "revoked"
-                : subscription.status === "paused"
-                  ? "paused"
-                  : subscription.default_link_status),
-          )}
-        </Badge>
+        <SubscriptionStatusBadge
+          defaultLink
+          status={
+            subscription.default_link_requires_reset
+              ? "revoked"
+              : subscription.status === "paused"
+                ? "paused"
+                : subscription.default_link_status
+          }
+        />
       </div>
       {subscription.default_link_requires_reset && (
-        <p role="status" className="text-sm">
+        <p role="status" className="text-sm text-error">
           {t("errors.subscription_link_reset_required")}
         </p>
       )}
@@ -115,7 +114,7 @@ export function SubscriptionLinkPanel({
                   })
                 }
                 trigger={
-                  <Button variant="outline" disabled={command.isPending}>
+                  <Button variant="dangerGhost" disabled={command.isPending}>
                     {t("subscriptions.reset")}
                   </Button>
                 }
@@ -151,7 +150,7 @@ export function SubscriptionLinkPanel({
         )}
       />
       {subscription.status === "paused" && (
-        <p role="status" className="text-sm">
+        <p role="status" className="text-sm text-warning">
           {t("subscriptions.pausedHint")}
         </p>
       )}

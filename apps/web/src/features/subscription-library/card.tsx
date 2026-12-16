@@ -1,9 +1,9 @@
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { subscriptionSummarySchema, z } from "@palsproxy/contracts";
-import { ArrowUpRight, CircleCheck, Clock3, Layers, Pause } from "lucide-react";
+import { ArrowUpRight, Clock3, Layers } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { SubscriptionStatusBadge } from "./status-badge";
 import { formatDate } from "../../i18n";
 import { ProcessingSummary } from "./processing-summary";
 import { BaseNodeCount } from "./base-node-count";
@@ -30,14 +30,7 @@ export function SubscriptionCard({
               {item.name}
             </Link>
           </h2>
-          <Badge variant={item.status === "active" ? "success" : "warning"}>
-            {item.status === "active" ? (
-              <CircleCheck aria-hidden />
-            ) : (
-              <Pause aria-hidden />
-            )}
-            {t("subscriptions." + item.status)}
-          </Badge>
+          <SubscriptionStatusBadge status={item.status} />
           <span className="text-sm text-muted-foreground">
             <ProcessingSummary value={item} />
           </span>

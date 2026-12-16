@@ -1,41 +1,75 @@
 import {
-  CircleAlert,
-  CircleCheck,
-  Clock3,
+  CircleHelp,
   KeyRound,
   Pause,
   Radio,
+  type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Badge } from "../../components/ui/badge";
+import type { machineConnectionState } from "@palsproxy/contracts";
+import { StatusBadge, type StatusTone } from "../../components/status-badge";
 import type { machineSetupState } from "./setup-model";
 
 type SetupState =
   ReturnType<typeof machineSetupState> | "stopped" | "waitingStop";
-const presentation = {
-  pending: [KeyRound, "warning"],
-  revoked: [CircleAlert, "destructive"],
-  failed: [CircleAlert, "destructive"],
-  waiting: [Clock3, "warning"],
-  stale: [Clock3, "warning"],
-  applying: [Clock3, "info"],
-  diagnostic: [Radio, "warning"],
-  reported: [CircleCheck, "success"],
-  stopped: [Pause, "secondary"],
-  waitingStop: [Clock3, "warning"],
-} as const;
+type Connection = ReturnType<typeof machineConnectionState>;
+type Notice = "heartbeat.failed" | "heartbeat.checking";
+
+const tones = {
+  pending: "warning",
+  revoked: "error",
+  failed: "error",
+  waiting: "warning",
+  stale: "warning",
+  applying: "info",
+  diagnostic: "warning",
+  reported: "success",
+  stopped: "secondary",
+  waitingStop: "info",
+  idle: "secondary",
+  connected: "success",
+  unknown: "warning",
+  "heartbeat.failed": "warning",
+  "heartbeat.checking": "info",
+} satisfies Record<SetupState | "idle" | Connection | Notice, StatusTone>;
+
+const icons: Partial<Record<keyof typeof tones, LucideIcon>> = {
+  pending: KeyRound,
+  diagnostic: Radio,
+  stopped: Pause,
+  idle: Pause,
+  unknown: CircleHelp,
+};
+
+export function MachineStatusBadge({
+  state,
+  label,
+}: {
+  state: keyof typeof tones;
+  label: string;
+}) {
+  return (
+    <StatusBadge tone={tones[state]} icon={icons[state]} className="self-start">
+      {label}
+    </StatusBadge>
+  );
+}
+
+export function ConnectionBadge({ state }: { state: Connection | Notice }) {
+  const { t } = useTranslation();
+  return (
+    <MachineStatusBadge
+      state={state}
+      label={t(state.startsWith("heartbeat.") ? state : "machines." + state)}
+    />
+  );
+}
 
 export function SetupStateBadge({ state }: { state: SetupState }) {
   const { t } = useTranslation();
-  const [Icon, variant] = presentation[state];
   const key =
     state === "stopped" || state === "waitingStop"
       ? "nodeState." + state
       : "machineSetup.states." + state;
-  return (
-    <Badge variant={variant} className="self-start">
-      <Icon aria-hidden />
-      {t(key)}
-    </Badge>
-  );
+  return <MachineStatusBadge state={state} label={t(key)} />;
 }
