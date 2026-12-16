@@ -125,7 +125,9 @@ export class RecipePreviewService {
         target,
         parsed.data.routing,
       );
-    const redacted = this.validateRender(target, prepared.nodes, builtin);
+    const redacted = this.validateRender(target, prepared.nodes, builtin, undefined, {
+      appendNodeId: parsed.data.routing?.append_node_id,
+    });
     const { plan, nodes: output } = prepareRoutedRecipe(
       prepared.nodes,
       builtin,
@@ -225,6 +227,7 @@ export class RecipePreviewService {
       prepared.nodes,
       compiled.plan,
       compiled.settings,
+      { appendNodeId: parsed.data.append_node_id },
     );
     const { nodes: output, plan } = prepareRoutedRecipe(
       prepared.nodes,

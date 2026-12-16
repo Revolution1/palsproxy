@@ -1,4 +1,4 @@
-import type { SmartRouting } from "@palsproxy/contracts";
+import type { SubscriptionInput } from "@palsproxy/contracts";
 import { managedSourceStore } from "../repositories/managed-source-store.ts";
 import type { DeliveryAuthorization } from "../repositories/delivery-authorization.ts";
 
@@ -296,7 +296,7 @@ export class SubscriptionOutput {
     compiler?: RecipeCompiler,
     authorization?: DeliveryAuthorization,
     target: SubscriptionTarget = "clash-meta",
-    routing?: SmartRouting,
+    routing?: SubscriptionInput["routing"],
   ) {
     if (this.p.kind === "subscription_generation")
       throw new AppError("forbidden", 403, "自动检查不能分发节点。");
@@ -351,7 +351,8 @@ export class SubscriptionOutput {
         }));
     }
     // Reject target-incompatible selected connections before allocating distribution slots.
-    renderSubscription(target, nodes);
+    const output = { appendNodeId: routing?.append_node_id };
+    renderSubscription(target, nodes, undefined, undefined, output);
     const managedIds = new Set(managed.map((g) => g.source_id));
     const external = candidates.filter((c) => !managedIds.has(c.id));
     const admitted = external.length
@@ -400,6 +401,7 @@ export class SubscriptionOutput {
       filtered,
       compiled?.plan ?? filteredBuiltinRecipe(filtered, originalNodes, purposeSources, target, routing),
       compiled?.settings,
+      output,
     );
     const metadataIds = new Set(originalNodes
       .filter((node) => (node.upstream_routes?.length || node.source_purposes?.length) && !usedSources.has(node.source_id))

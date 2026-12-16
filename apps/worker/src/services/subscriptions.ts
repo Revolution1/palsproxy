@@ -139,7 +139,7 @@ export class SubscriptionService {
               { custom: result.data.routing?.custom, target },
             )
           : undefined;
-        renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, result.data.routing), compiled?.settings);
+        renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, result.data.routing), compiled?.settings, { appendNodeId: result.data.routing?.append_node_id });
         validated = {
           target,
           nodes: compiled ? prepareRecipe(nodes, compiled.plan).nodes : nodes,

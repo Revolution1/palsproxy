@@ -1,3 +1,4 @@
+import { exportNodeNames, type RenderOptions, lineLabel } from "./export-names.ts";
 import {
   recipeSettingsSchema,
   type ManualNode,
@@ -9,7 +10,6 @@ import { recipeNodeRef } from "./recipe.ts";
 import {
   redactRenderNodes,
   renderInputSchema,
-  renderNodeId,
   RenderError,
   type RenderNode,
 } from "./render.ts";
@@ -19,9 +19,6 @@ function value(text: string): string {
   if (/[\u0000-\u001f\u007f\u0085\u2028\u2029"\\]/.test(text))
     throw new RenderError("surge_unsupported_value");
   return !text || /[,\s#;=]/.test(text) ? `"${text}"` : text;
-}
-function label(text: string) {
-  return text.replace(/[,=\[\]#;"\\\u0000-\u001f\u007f\u0085\u2028\u2029]/g, " ").trim();
 }
 // Omit uTLS fingerprint names so Surge uses its own default ClientHello.
 function tls(node: { sni?: string; alpn?: string[]; skip_cert_verify?: boolean }) {
@@ -217,7 +214,7 @@ export function renderSurge(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings: unknown = {},
-  onPlan?: (plan: RecipePlan) => void,
+  output: RenderOptions = {},
 ) {
   const parsed = renderInputSchema.safeParse(input);
   if (!parsed.success)
@@ -225,18 +222,13 @@ export function renderSurge(
       input.length ? "invalid_render_input" : "subscription_empty",
     );
   const { plan, nodes } = prepareRoutedRecipe(parsed.data, recipe);
-  onPlan?.(plan);
+  output.onPlan?.(plan);
   const options = recipeSettingsSchema.safeParse(settings);
   if (!options.success) throw new RenderError("invalid_recipe_settings");
-  const nodeNames = new Map(
-    nodes.map((n) => [
-      recipeNodeRef(n),
-      `N- ${label(n.node.name)} ${renderNodeId(n)}`,
-    ]),
-  );
   const groupNames = new Map(
-    plan.groups.map((g) => [g.id, `G-${g.id} ${label(g.name)}`]),
+    plan.groups.map((g) => [g.id, `G-${g.id} ${lineLabel(g.name)}`]),
   );
+  const nodeNames = exportNodeNames(nodes, output.appendNodeId, lineLabel, groupNames.values());
   const policy = (p: RecipePlan["rules"][number]["policy"]) =>
     p.kind === "node"
       ? nodeNames.get(p.ref)!
@@ -287,9 +279,9 @@ export function renderRedactedSurge(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings?: unknown,
-  onPlan?: (plan: RecipePlan) => void,
+  output: RenderOptions = {},
 ) {
   // Validate the original before redaction, which intentionally removes endpoint/credential details.
-  renderSurge(input, recipe, settings);
-  return renderSurge(redactRenderNodes(input), recipe, settings, onPlan);
+  renderSurge(input, recipe, settings, { appendNodeId: output.appendNodeId });
+  return renderSurge(redactRenderNodes(input), recipe, settings, output);
 }

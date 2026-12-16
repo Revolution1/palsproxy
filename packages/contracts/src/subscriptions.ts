@@ -87,7 +87,12 @@ export const customRoutingSchema = recipeTemplateSchema.pick({ groups: true }).e
   rules: z.array(customRuleSchema).min(1).max(2000).optional(),
 });
 export type CustomRouting = z.infer<typeof customRoutingSchema>;
-export const subscriptionRoutingSchema = smartRoutingSchema.extend({ custom: customRoutingSchema.optional() });
+export const subscriptionRoutingSchema = smartRoutingSchema.extend({
+  custom: customRoutingSchema.optional(),
+  append_node_id: z.boolean().optional().meta({
+    description: "Append a stable eight-character ID to each exported node name. Defaults to false. Colliding names are always disambiguated.",
+  }),
+});
 const subscriptionFields = z
   .object({
     name: z.string().trim().min(1).max(80),
