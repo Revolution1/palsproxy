@@ -93,6 +93,13 @@ export const en: typeof zhCN = {
     "sync": "Source sync"
   },
   composer: {
+    assignNew: "Group new sources ({{count}})",
+    addToGroups: "Add “{{name}}” to groups",
+    followSelection: "Choose one or more groups. They will follow the nodes selected from this source in this subscription.",
+    includedByRule: "Included by a rule",
+    unknownCount: "Node count unavailable",
+    loadFailed: "Some sources or the routing plan failed to load. Retry to check nodes without losing your edits.",
+    retryFailed: "Retry failed items",
     "nodes": "Sources & nodes",
     "groups": "Groups",
     "rules": "Rules",
