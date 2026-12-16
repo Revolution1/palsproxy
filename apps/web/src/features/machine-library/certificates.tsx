@@ -9,7 +9,8 @@ import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { StatusBadge } from "../../components/status-badge";
+import { Radio, TriangleAlert } from "lucide-react";
 import { HelpTip } from "../../components/help-tip";
 import { useObservationClock } from "./observation-clock";
 export function MachineCertificates({
@@ -107,16 +108,26 @@ export function MachineCertificates({
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="font-medium [overflow-wrap:anywhere]">{item.node_name}</h4>
-                  <Badge variant="outline">{t("certificates." + state)}</Badge>
-                  <Badge
-                    variant={validity === "expired" ? "destructive" : "outline"}
+                  <StatusBadge
+                    tone={state === "current" ? "info" : "warning"}
+                    icon={state === "current" ? Radio : undefined}
+                  >
+                    {t("certificates." + state)}
+                  </StatusBadge>
+                  <StatusBadge
+                    tone={
+                      validity === "valid"
+                        ? state === "current" ? "success" : "secondary"
+                        : validity === "unknown" ? "warning" : "error"
+                    }
                   >
                     {t("certificates." + validity)}
-                  </Badge>
+                  </StatusBadge>
                 </div>
                 {cert?.reload_state === "retained_previous" && (
-                  <Alert>
-                    <AlertDescription>
+                  <Alert className="border-warning/20 bg-warning-soft text-warning">
+                    <TriangleAlert aria-hidden />
+                    <AlertDescription className="text-warning">
                       {t("certificates.retained")}
                     </AlertDescription>
                   </Alert>

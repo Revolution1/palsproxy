@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { activitySchema, adminAuditSchema, z } from "@palsproxy/contracts";
 import { formatErrorCode, siteDateTimeFormat } from "../../i18n";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { StatusBadge } from "../../components/status-badge";
 import {
   Table,
   TableBody,
@@ -35,10 +35,10 @@ const actions: Record<string, string> = {
   "node.dns_operation_cancelled": "dns",
 };
 const tones = {
-  failed: "destructive",
+  failed: "error",
   succeeded: "success",
-  queued: "warning",
-  cancelled: "outline",
+  queued: "info",
+  cancelled: "secondary",
   recorded: "secondary",
 } as const;
 
@@ -181,7 +181,7 @@ export function ActivityTable({
                         )}
                   </span>
                   {error && (
-                    <div className="mt-1 text-destructive text-[12px] leading-4">
+                    <div className="mt-1 text-error text-[12px] leading-4">
                       {error}
                     </div>
                   )}
@@ -225,9 +225,9 @@ export function ActivityTable({
                   </TableCell>
                 )}
                 <TableCell className="event-result">
-                  <Badge variant={tones[event.result]}>
+                  <StatusBadge tone={tones[event.result]}>
                     {t("activityView.results." + event.result)}
-                  </Badge>
+                  </StatusBadge>
                 </TableCell>
                 <TableCell className="event-tools">
                   <div className="flex justify-end items-center gap-1">
@@ -250,6 +250,7 @@ export function ActivityTable({
                         type="button"
                         variant="ghost"
                         size="xs"
+                        className={event.result === "failed" ? "text-error" : undefined}
                         onClick={() => onDetail(event)}
                       >
                         {t("adminAudit.details")}
@@ -259,6 +260,7 @@ export function ActivityTable({
                         type="button"
                         size="icon-sm"
                         variant="ghost"
+                        className={event.result === "failed" ? "text-error" : undefined}
                         aria-expanded={expanded}
                         title={label}
                         aria-label={label}

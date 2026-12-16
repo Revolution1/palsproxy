@@ -1771,7 +1771,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     summary: {"unknown_settings":"TLS 配置待核对 · {{count}}","unknown":"证书观察缺失或过期 · {{count}}","expired":"证书已过期 · {{count}}","expiring":"证书将在 7 天内过期 · {{count}}","retained":"换证失败，保留旧证书 · {{count}}","not_yet_valid":"证书尚未生效 · {{count}}"},
     checks: "入口与证书检查",
     inspect: "查看 {{name}} 的问题",
-    clearControl: "控制与配置暂未发现问题",
+    clearControl: "控制与配置暂未发现问题。",
     onDemand: "打开后读取入口与证书详情，可从问题直接进入处理页面。",
     title: "需要关注",
     hint: "依据配置、控制上报和已加载证书判断；不代表 DNS、协议握手或出口连通性验证。",
@@ -1802,8 +1802,22 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     asOf: "更新于 {{date}} UTC",
   },
   machineInventory: {
-    countHint:
-      "当前数量包含暂停入口，不含已归档入口。这些数量不代表连通性或健康入口数。",
+    connection: "控制连接与心跳",
+    states: {
+      pending: "待配对", revoked: "已撤销", waiting: "待上报",
+      stale: "已过期", diagnostic: "仅诊断", applying: "待应用",
+      reported: "已上报", failed: "运行失败", idle: "已停止",
+    },
+    action: {
+      pending: "需配对", revoked: "已撤权", waiting: "运行待确认",
+      stale: "上报超时", diagnostic: "未托管", applying: "配置待确认", failed: "内核失败",
+    },
+    reportHint: "{{detail}}\n{{versions}}\n{{hint}}",
+    clear: "暂无提醒",
+    invalidCerts: "证书异常 {{count}}",
+    certs: "证书 {{count}}",
+    countHint: "{{counts}}。当前包含暂停的入口，不含已归档入口。数量不代表连通性。",
+    record: "月费与流量记录",
     idle: "无待运行入口，已确认停止",
     nodes: "代理入口",
     runtime: "配置上报",

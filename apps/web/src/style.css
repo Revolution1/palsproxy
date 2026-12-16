@@ -26,6 +26,8 @@
   --border: #e6e6e6;
   --surface: #fff;
   --danger: #a33c32;
+  --error: #b42318;
+  --error-soft: #fef3f2;
   --success: #166534;
   --success-soft: #ecfdf3;
   --warning: #92400e;
@@ -1675,6 +1677,8 @@ td strong {
   --color-accent: var(--accent);
   --color-accent-foreground: var(--foreground);
   --color-destructive: var(--danger);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -3204,9 +3208,26 @@ td strong {
 .machine-detail-page .panel :is(h2,h3), .machine-detail-page .machine-section-grid h3 { margin-block: 0; font-size: 1rem; }
 .machine-detail-page .page-heading p { overflow-wrap: anywhere; }
 .machine-detail-page .panel > section + section { margin-top: 0; }
+.server-identity { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.server-identity .server-name { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.server-inventory .server-monitor { padding-inline: 0; }
+.server-inventory .help-tip-trigger > span { text-decoration: underline dotted; text-underline-offset: 3px; text-decoration-color: currentColor; }
+@media (max-width: 760px) {
+  .live-workspace .server-inventory.resource-list td { border: 0; }
+  .server-inventory .server-inspect { white-space: normal; }
+}
 @media (min-width: 761px) {
-  .live-workspace .server-inventory [data-slot="table-cell"] { padding: 12px; }
-  .server-inventory th { padding-inline: 12px; }
+  .server-inventory table { table-layout: fixed; }
+  .live-workspace .server-inventory :is(th, td) { padding: 8px clamp(6px, .65vw, 12px); white-space: normal; overflow-wrap: anywhere; }
+  .server-inventory th:first-child { width: 23%; }
+  .server-inventory th:nth-child(2) { width: 15%; }
+  .server-inventory th:nth-child(3) { width: 96px; }
+  .server-inventory th:nth-child(4) { width: 14%; }
+  .server-inventory th:last-child { width: 14%; }
+  .server-inventory .server-identity { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .server-inventory :is(.server-name, .server-inspect, .server-monitor) { min-height: 20px; height: auto; text-align: left; white-space: normal; }
+  .server-inventory [data-slot="badge"] { max-width: 100%; white-space: normal; }
+  .server-inventory td p { margin-block: 0; }
   .machine-detail-page .panel, .machine-detail-page .machine-section-grid > section { padding: 20px; }
 }
 @media (max-width: 640px) {

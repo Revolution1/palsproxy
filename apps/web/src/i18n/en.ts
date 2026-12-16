@@ -1881,9 +1881,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   machineAttention: {
     refreshItems: "Refresh issues",
     summary: {"unknown_settings":"TLS settings awaiting verification · {{count}}","unknown":"Certificate observations unavailable · {{count}}","expired":"Expired certificates · {{count}}","expiring":"Certificates expiring within 7 days · {{count}}","retained":"Previous certificates retained after reload failure · {{count}}","not_yet_valid":"Certificates not yet valid · {{count}}"},
-    checks: "Endpoint & certificate checks",
+    checks: "Check endpoints & TLS",
     inspect: "Inspect issues for {{name}}",
-    clearControl: "No control or configuration issue observed",
+    clearControl: "No control or configuration issue observed.",
     onDemand: "Endpoint and certificate details load when opened. Open a listed issue to handle it.",
     title: "Needs attention",
     hint: "Based on configuration, control reports and loaded certificates. This does not verify DNS, protocol handshakes or outbound connectivity.",
@@ -1920,8 +1920,22 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     asOf: "Updated {{date}} UTC",
   },
   machineInventory: {
-    countHint:
-      "Current includes paused endpoints and excludes archived endpoints. These counts do not indicate connectivity or healthy endpoints.",
+    connection: "Connection & heartbeat",
+    states: {
+      pending: "Unpaired", revoked: "Revoked", waiting: "Awaiting report",
+      stale: "Stale", diagnostic: "Diagnostics", applying: "Pending",
+      reported: "Reported", failed: "Failed", idle: "Stopped",
+    },
+    action: {
+      pending: "Pairing", revoked: "Revoked", waiting: "Unconfirmed",
+      stale: "Stale", diagnostic: "Unmanaged", applying: "Config pending", failed: "Core failure",
+    },
+    reportHint: "{{detail}}\n{{versions}}\n{{hint}}",
+    clear: "No alerts",
+    invalidCerts: "TLS issues {{count}}",
+    certs: "TLS {{count}}",
+    countHint: "{{counts}}. Current includes paused endpoints and excludes archived ones. Counts do not indicate connectivity.",
+    record: "Monthly cost & traffic",
     idle: "No active endpoints. Stop acknowledged",
     nodes: "Endpoints",
     runtime: "Configuration report",

@@ -1,6 +1,6 @@
 import type { Source } from "@palsproxy/contracts";
 import { useTranslation } from "react-i18next";
-import { Badge } from "../../components/ui/badge";
+import { StatusBadge } from "../../components/status-badge";
 import { isSyncing } from "./sync-status";
 
 export function sourceState(s: Source) {
@@ -29,10 +29,19 @@ export function sourceState(s: Source) {
 
 export function Availability({ source }: { source: Source }) {
   const { t } = useTranslation();
-  const { key, usable, attention } = sourceState(source);
+  const { key, usable, attention, failed } = sourceState(source);
+  const tone = attention
+    ? failed && !usable
+      ? "error"
+      : "warning"
+    : source.status === "archived" || source.distribution_paused
+      ? "secondary"
+      : isSyncing(source)
+        ? "info"
+        : "success";
   return (
-    <Badge variant={attention ? "warning" : usable ? "success" : "outline"}>
+    <StatusBadge tone={tone} className="max-w-full whitespace-normal text-balance px-1.5">
       {t(key)}
-    </Badge>
+    </StatusBadge>
   );
 }

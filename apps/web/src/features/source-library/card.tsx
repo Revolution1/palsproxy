@@ -77,10 +77,10 @@ export function SourceCard({
           )}
         </div>
       </div>
-      <div className="grid justify-items-start gap-1">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] justify-items-start gap-1">
         <Availability source={source} />
         {failed && source.remote?.last_error && (
-          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+          <span className={`flex items-center gap-1 text-xs ${usable ? "text-warning" : "text-error"}`}>
             {source.remote.last_error.match(/^source_http_(\d+)$/)?.[1]
               ? source.remote.last_error.replace("source_http_", "HTTP ")
               : t("sourceSync.failed")}
@@ -128,7 +128,7 @@ export function SourceCard({
           !source.distribution_paused && (
             <Button
               size={usable ? "icon-sm" : "sm"}
-              variant="outline"
+              variant="recovery"
               aria-label={t("sourceSync.retry")}
               title={t("sourceSync.retry")}
               disabled={refresh.isPending}
@@ -146,7 +146,7 @@ export function SourceCard({
         {mine &&
           source.managed_ready === false &&
           source.managed_machine_id && (
-            <Button size="sm" variant="outline" asChild>
+            <Button size="sm" variant="recovery" asChild>
               <Link to={"/machines/" + source.managed_machine_id}>
                 {t("sourceLibrary.managedOpenServer")}
               </Link>

@@ -10,10 +10,20 @@ import {
 import { useCircleQuery, useCircleCommand } from "../circle/hooks";
 import { QueryView, Feedback } from "../circle/common";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { StatusBadge } from "../../components/status-badge";
 import { HelpTip } from "../../components/help-tip";
 import { useObservationClock } from "./observation-clock";
 import { certificateDeploymentState } from "./certificate-deployment-state";
+const deploymentTones = {
+  loaded: "success",
+  stale: "warning",
+  changed: "warning",
+  blocked: "error",
+  waiting: "info",
+  preparing: "info",
+  received: "info",
+} as const;
+
 export function CertificateDeployment({
   machineId,
   nodeId,
@@ -80,7 +90,9 @@ function DeploymentTask({
           </HelpTip>
         </h4>
         {state && (
-          <Badge variant="outline">{t("certificateDeployment." + state)}</Badge>
+          <StatusBadge tone={deploymentTones[state]}>
+            {t("certificateDeployment." + state)}
+          </StatusBadge>
         )}
       </div>
       <QueryView query={query}>
