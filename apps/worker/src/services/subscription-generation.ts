@@ -55,22 +55,24 @@ export class SubscriptionGenerationService {
       const { nodes } = compatibleSubscriptionNodes(prepared.inputs, prepared.nodes, row.target);
       const template = await readSubscriptionTemplate(this.env, p, row);
       const script = await readSubscriptionTemplate(this.env, p, row, "script");
+      const routing = readRouting(row);
       const compiled =
-        template || script
+        template || script || routing?.custom
           ? await compileStoredRecipe(
               this.env,
-              (template ?? script)!,
+              template ?? script,
               nodes,
               template ? script : undefined,
               subscriptionBinding(row, template ? "template" : "script")
                 ?.params,
               subscriptionBinding(row, "script")?.params,
+              { custom: routing?.custom, target: row.target },
             )
           : undefined;
       const text = renderSubscription(
         row.target,
         nodes,
-        compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, row.target, readRouting(row)),
+        compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, row.target, routing),
         compiled?.settings,
       );
       const output = outputNodeSnapshot(

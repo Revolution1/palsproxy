@@ -9,7 +9,7 @@ import {
   type SubscriptionTarget,
 } from "@palsproxy/contracts";
 import { builtinRecipe, declaredSourcePurposes, recipeNodeRef, RecipeError } from "./official-routing.ts";
-export { builtinRecipe, recipeNodeRef, RecipeError, type SourcePurposeDeclaration } from "./official-routing.ts";
+export { directRules, builtinRecipe, recipeNodeRef, RecipeError, type SourcePurposeDeclaration } from "./official-routing.ts";
 import type { RenderNode } from "./render.ts";
 /** Script planning needs only public metadata, never a synthetic connection. */
 export type RecipeInputNode = Pick<

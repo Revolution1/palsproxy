@@ -22,7 +22,10 @@ test("inventory URL values are bounded and invalid values fall back to safe view
       page: 1,
     },
   );
-  assert.equal(readNodeView(new URLSearchParams("node_protocol=vless")).protocol, "vless");
+  assert.equal(
+    readNodeView(new URLSearchParams("node_protocol=vless")).protocol,
+    "vless",
+  );
   assert.deepEqual(
     readNodeView(
       new URLSearchParams(
@@ -83,4 +86,25 @@ test("only inventory query changes on the same subscription preserve mounted dra
     ),
     false,
   );
+});
+
+test("dismissing a plan keeps the draft but source selection and navigation still need confirmation", () => {
+  for (const pathname of [
+    "/subscriptions/new",
+    "/subscriptions/" + crypto.randomUUID(),
+  ]) {
+    const current = { pathname, search: "?fit=backup&source=a" };
+    assert(
+      preservesSubscriptionDraft(current, { pathname, search: "?source=a" }),
+    );
+    assert(
+      !preservesSubscriptionDraft(current, { pathname, search: "?source=b" }),
+    );
+    assert(
+      !preservesSubscriptionDraft(current, {
+        pathname: "/recipes",
+        search: "?source=a",
+      }),
+    );
+  }
 });

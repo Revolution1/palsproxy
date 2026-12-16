@@ -1,3 +1,4 @@
+import {PresetLibrary} from "./fit-plan";
 import { Copy } from "lucide-react";
 import { useState } from "react";
 import { AssetCode } from "./asset-code";
@@ -27,6 +28,8 @@ export function BuiltinRecipes() {
   );
   return (
     <>
+      {kind!=="script" && <PresetLibrary/>}
+      <h3>{t("reuse.examples")}</h3>
       <QueryView query={query}>
         {query.data && !query.isError && (
           <ul className="divide-y divide-border">

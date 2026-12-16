@@ -46,7 +46,7 @@ test("built-in examples can be inspected, copied privately and tested in both la
     await page.goto(origin + "/#/recipes");
     await page
       .getByRole("tab", {
-        name: en ? "Built-in examples" : "内置示例",
+        name: en ? "Presets" : "内置预设",
         exact: true,
       })
       .click();
@@ -82,7 +82,7 @@ test("built-in examples can be inspected, copied privately and tested in both la
     );
     await page.getByRole("tab", {name:en ? "My plans" : "我的方案", exact:true}).click();
     assert(!page.url().includes("kind="));
-    await page.getByRole("tab", {name:en ? "Built-in examples" : "内置示例", exact:true}).click();
+    await page.getByRole("tab", {name:en ? "Presets" : "内置预设", exact:true}).click();
     await page.getByRole("link", {name:en ? "Select from all nodes" : "全部节点手动选择",exact:true}).waitFor();
     await page.getByRole("combobox", { name: en ? "Plan type" : "方案类型", exact: true }).click();
     await page.getByRole("option", { name: en ? "Scripts" : "脚本", exact: true }).click();

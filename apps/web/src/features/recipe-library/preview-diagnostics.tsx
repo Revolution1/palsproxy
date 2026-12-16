@@ -1,4 +1,4 @@
-import { routeDestinationText } from "@palsproxy/contracts";
+import { isNodeListTarget, routeDestinationText } from "@palsproxy/contracts";
 import { TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -81,7 +81,7 @@ export function PreviewDiagnostics({
           </CollapsibleContent>
         </Collapsible>
       )}
-      {!!diagnostics.upstream_routes?.length && (
+      {!isNodeListTarget(data.target) && !!diagnostics.upstream_routes?.length && (
         <div className="space-y-2 border-t pt-3">
           <h4 className="flex items-center gap-2 font-medium">
             <TriangleAlert aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -102,7 +102,7 @@ export function PreviewDiagnostics({
           <h4 className="font-medium">{t("previewDiagnostics.incompatible_protocol")}</h4>
           <ul className="max-h-48 space-y-1 overflow-auto text-sm">
             {data.incompatible.map((node) => (
-              <li key={node.ref} className="break-words">{node.name} · {node.protocol}{node.unsupported_option && ` · ${node.unsupported_option}`}</li>
+              <li key={node.ref} className="break-words">{node.name} · {node.protocol}{node.unsupported_option && ` · ${t("configurationPreview.options." + node.unsupported_option, { defaultValue: node.unsupported_option })}`}</li>
             ))}
           </ul>
         </div>

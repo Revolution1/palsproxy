@@ -70,7 +70,7 @@ type ImportedNodes = Pick<
   "nodes" | "upstream_groups" | "upstream_routes"
 >;
 
-type PasteResult = ImportedNodes & { issues: PasteIssue[] };
+export type PasteResult = ImportedNodes & { issues: PasteIssue[] };
 
 export class PasteReview extends Error {
   readonly issues: PasteIssue[];
@@ -83,7 +83,7 @@ export class PasteReview extends Error {
   }
 }
 
-function parsePaste(text: string): Promise<PasteResult> {
+export function parsePaste(text: string): Promise<PasteResult> {
   const worker = new Worker(new URL("./paste.worker.ts", import.meta.url), { type: "module" });
   return new Promise<PasteResult>((resolve, reject) => {
     worker.onmessage = ({ data }: MessageEvent<PasteResult | { error: string }>) => {

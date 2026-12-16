@@ -1,0 +1,411 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { resolve } from "node:path";
+import { circleFixture } from "../fixtures/circle.ts";
+import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
+
+test("plan fitting and editing use the current subscription draft", async (t) => {
+  const origin = "http://127.0.0.1:18898";
+  const f = await circleFixture(t, { runtime: true, origin });
+  const sources = [];
+  for (const name of ["US-main", "US-cloud", "Company"]) {
+    const r = await f.request("/sources", "alice", "POST", {
+      name,
+      kind: "manual",
+      nodes: Array.from({ length: name === "Company" ? 4 : 1 }, (_, i) => ({
+        name: name + i,
+        protocol: "ss",
+        server: "example.invalid",
+        port: 443 + i,
+        cipher: "aes-128-gcm",
+        password: "synthetic-" + name,
+      })),
+    });
+    sources.push(await r.json());
+  }
+  const groups = [
+    {
+      id: "daily",
+      type: "select",
+      name: "Daily",
+      members: [{ kind: "nodes", source_alias: "main" }],
+    },
+    {
+      id: "office",
+      type: "url-test",
+      name: "Office",
+      members: [{ kind: "nodes", source_alias: "office" }],
+    },
+  ];
+  const rules = [
+    {
+      type: "DOMAIN",
+      value: "update.example.com",
+      policy: { kind: "group", id: "daily" },
+    },
+    ...Array.from({ length: 151 }, (_, i) => ({
+      type: "DOMAIN-SUFFIX",
+      value: i + ".example.com",
+      policy: { kind: "group", id: "office" },
+    })),
+    { type: "GEOIP", value: "CN", policy: { kind: "builtin", name: "DIRECT" } },
+    { type: "MATCH", policy: { kind: "group", id: "daily" } },
+  ];
+  const recipe = await (
+    await f.request("/recipes", "alice", "POST", {
+      name: "Office plan",
+      bundle: {
+        sdk_version: "1",
+        target: "clash-meta",
+        payload: {
+          kind: "template",
+          format: "json",
+          source: JSON.stringify({ schema_version: 1, groups, rules }),
+        },
+      },
+    })
+  ).json();
+  const body = {
+    name: "Office copy",
+    target: "clash-meta",
+    inputs: sources.map((s, i) => ({
+      source_id: s.id,
+      source_alias: ["main", "cloud", "office"][i],
+      required: true,
+      selector: { mode: "all" },
+    })),
+    template: { recipe_id: recipe.id, version: 1 },
+  };
+  const sub = await (
+    await f.request("/subscriptions", "alice", "POST", body)
+  ).json();
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  for (const lang of ["zh-CN", "en"]) {
+    const en = lang === "en";
+    const context = await spaContext(browser, f, origin, lang);
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    const errors: string[] = [];
+    page.on("pageerror", (e: Error) => errors.push(e.message));
+    const shot = async (name: string) => {
+      if (process.env.PALSPROXY_SCREENSHOT_DIR) {
+        const failure = name.startsWith("failure");
+        const panel = page.locator("fieldset.panel").first();
+        const target = ["reuse", "saved", "parts"].includes(name)
+          ? page.getByRole("dialog")
+          : name === "mobile-edit"
+            ? page.getByRole("complementary", { name: "Groups" })
+            : name === "rules"
+              ? panel.getByRole("table").last().locator("../..")
+              : name === "catalog"
+                ? page.getByRole("tabpanel").first()
+                : name === "preview"
+                  ? panel
+                      .getByRole("button", { name: "配置预览", exact: true })
+                      .locator("..")
+                  : panel.locator('[data-slot="composition"]');
+        if (!failure && !en)
+          await target.evaluate((element: HTMLElement) =>
+            element.scrollIntoView({ block: "center" }),
+          );
+        await (failure ? page : target).screenshot({
+          path: resolve(
+            process.env.PALSPROXY_SCREENSHOT_DIR,
+            "composer-" + name + ".png",
+          ),
+          animations: "disabled",
+          ...(failure ? { fullPage: true } : {}),
+        });
+      }
+      assert.equal(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth > innerWidth,
+        ),
+        false,
+      );
+    };
+    const button = (name: string | RegExp) =>
+      page.getByRole("button", { name, exact: typeof name === "string" });
+    const select = async (name: string, option: string | RegExp) => {
+      await page.getByRole("combobox", { name, exact: true }).click();
+      await page
+        .getByRole("option", {
+          name: option,
+          exact: typeof option === "string",
+        })
+        .click();
+    };
+    try {
+      if (en) {
+        await page.goto(origin + "/#/recipes?catalog=builtin");
+        await button("Try in subscription · Simple routing").click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Create subscription", exact: true })
+          .click();
+        await page.getByRole("checkbox", { name: /US-main/ }).check();
+        await page.getByRole("checkbox", { name: /Company/ }).check();
+        await button("Try in subscription").click();
+        await button(/Simple routing/).click();
+        await page.getByText(/5 selected · 5 used/).waitFor();
+        await button("Restore smart routing").click();
+        await button("Replace draft settings").click();
+        await button("Change plan").click();
+        await button(/Office plan/).click();
+        await button("Set up in draft").click();
+        await select("Source for Daily", "US-main");
+        await select("Source for Office", "Company");
+        await page.getByText(/5 selected · 5 used/).waitFor();
+        await shot("mobile");
+        const groupPanel = page.getByRole("complementary", { name: "Groups" });
+        const daily = groupPanel
+          .getByRole("textbox", { name: "Group name" })
+          .first();
+        await daily.fill("Daily backup");
+        await shot("mobile-edit");
+        await button("Undo last routing change").click();
+        assert.equal(await daily.inputValue(), "Daily");
+        await button("Add rules").click();
+        await page
+          .getByRole("textbox", { name: "Match value" })
+          .fill("host.0.example.com\nsecond.example.com");
+        await button("Done").click();
+        await page
+          .getByRole("textbox", { name: /Enter a domain/ })
+          .fill("host.0.example.com");
+        await page.getByText(/#1 · DOMAIN → Daily/).waitFor();
+        await shot("rules");
+        await button("Reset to base plan").click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Cancel", exact: true })
+          .click();
+        await page.getByText(/#1 · DOMAIN → Daily/).waitFor();
+        await button("Create subscription").click();
+        await page.waitForURL(/#\/subscriptions\/[a-f0-9-]+$/);
+        const saved = await (
+          await f.request(
+            "/subscriptions/" + page.url().split("/").at(-1),
+            "alice",
+          )
+        ).json();
+        assert.equal(saved.routing.custom.rules.length, 156);
+      } else {
+        await page.goto(origin + "/#/subscriptions/" + sub.id);
+        await page.getByText(/已选 6 个节点，方案使用 5 个/).waitFor();
+        await shot("nodes");
+        const address = page.url();
+        const groupPanel = page.getByRole("complementary", { name: "策略组" });
+        const pick = (name: string) =>
+          page.getByRole("checkbox", {
+            name: "选为组成员 · " + name,
+            exact: true,
+          });
+        const nodeTable = page.getByRole("table").first();
+        assert.equal(await pick("US-cloud0").count(), 0);
+        await button("将 US-cloud0 加入组").click();
+        await page.getByRole("menuitem", { name: "Daily" }).click();
+        await groupPanel
+          .getByRole("listitem")
+          .filter({ hasText: "US-cloud0" })
+          .waitFor();
+        await button("撤销上次分流修改").click();
+        assert.equal(await button("保存并更新").count(), 0);
+        assert.equal(await button("放弃修改").count(), 0);
+        assert.equal(
+          await groupPanel
+            .getByRole("listitem")
+            .filter({ hasText: "US-cloud0" })
+            .count(),
+          0,
+        );
+        assert.equal(page.url(), address);
+        const dailyCard = groupPanel.getByRole("region", { name: "Daily" });
+        await page
+          .getByRole("row")
+          .filter({ hasText: "US-cloud0" })
+          .locator("[draggable=true]")
+          .dragTo(dailyCard);
+        await dailyCard
+          .getByRole("listitem")
+          .filter({ hasText: "US-cloud0" })
+          .waitFor();
+        await button("撤销上次分流修改").click();
+        await button("更换方案").click();
+        await button(/Office plan/).click();
+        const fit = page.waitForResponse((r: any) =>
+          r.url().endsWith("/versions/1/preview"),
+        );
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "预览分流结果" })
+          .click();
+        assert.equal((await (await fit).json()).nodes.length, 5);
+        await page.keyboard.press("Escape");
+        await button("批量分组").click();
+        for (const name of ["US-main0", "US-cloud0"]) await pick(name).check();
+        await button("用所选节点建组").click();
+        const names = groupPanel.getByRole("textbox", { name: "组名" });
+        await names.last().fill("美国主备");
+        await groupPanel
+          .getByRole("combobox", { name: "选择方式" })
+          .last()
+          .click();
+        await page.getByRole("option", { name: "故障转移" }).click();
+        const backup = groupPanel.getByRole("region", { name: "美国主备" });
+        await backup.getByRole("button", { name: "下移" }).first().click();
+        await backup.getByRole("button", { name: "上移" }).last().click();
+        assert.equal(await page.getByRole("dialog").count(), 0);
+        assert.ok(await nodeTable.isVisible());
+        await shot("fallback");
+        await page.getByText(/还没有流量指向「美国主备」/).waitFor();
+        await select("将「Daily」改为使用其他组", "美国主备");
+        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        await page.getByText(/被 2 条规则和 1 个组引用/).waitFor();
+        await shot("groups");
+        await page
+          .getByRole("textbox", { name: /输入域名/ })
+          .fill("update.example.com");
+        await select("第 1 条规则的出口", "Office");
+        await page.getByText(/#1 · DOMAIN → Office/).waitFor();
+        await button("撤销上次分流修改").click();
+        await page
+          .getByRole("table")
+          .last()
+          .getByRole("button", { name: "编辑组 · Daily" })
+          .first()
+          .click();
+        await names.first().fill("日常出口");
+        await page.getByText(/#1 · DOMAIN → 日常出口/).waitFor();
+        assert.equal(page.url(), address);
+        await names.first().fill("Daily");
+        await page.getByText(/#1 · DOMAIN → Daily/).waitFor();
+        await button("另存为个人方案").click();
+        await page
+          .getByRole("textbox", { name: "方案名称" })
+          .fill("Portable routing");
+        const upload = page.waitForResponse(
+          (r: any) =>
+            r.request().method() === "POST" && r.url().endsWith("/recipes"),
+        );
+        await button("保存到我的方案").click();
+        const response = await upload;
+        assert.equal(response.status(), 201);
+        const asset = await response.json();
+        const version = await (
+          await f.request("/recipes/" + asset.id + "/versions/1", "alice")
+        ).json();
+        assert.equal(version.bundle.payload.format, "yaml");
+        for (const source of sources)
+          assert.ok(!version.bundle.payload.source.includes(source.id));
+        assert.ok(version.bundle.payload.source.includes("pick_node_"));
+        await button("继续编辑订阅").click();
+        await button("配置预览").click();
+        const run = page.waitForResponse((r: any) =>
+          r.url().endsWith("/versions/1/preview"),
+        );
+        await button("预览分流结果").click();
+        const output = await (await run).json();
+        assert.equal(output.nodes.length, 6);
+        assert.deepEqual(output.rules, rules);
+        assert.equal(output.groups[2].type, "fallback");
+        assert.deepEqual(
+          output.groups[2].members.map((m: any) => m.ref),
+          sources.slice(0, 2).map((s) => s.id + ":" + s.nodes[0].id),
+        );
+        await page.getByText("查看脱敏配置").click();
+        await page
+          .locator("pre code")
+          .filter({ hasText: "fallback" })
+          .waitFor();
+        await page.getByText("查看脱敏配置").click();
+        await button("查看实际去向 · 1 · Daily").click();
+        await page.getByText(/Daily → 美国主备 → 1. US-main0/).waitFor();
+        await shot("preview");
+        const save = page.waitForResponse(
+          (r: any) =>
+            r.request().method() === "PUT" && r.url().endsWith(sub.id),
+        );
+        await button("保存并更新").click();
+        assert.equal((await save).status(), 200);
+        await page.reload();
+        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        const stored = await (
+          await f.request("/subscriptions/" + sub.id, "alice")
+        ).json();
+        assert.equal(stored.routing.custom.rules, undefined);
+        assert.equal(stored.routing.custom.groups[2].type, "fallback");
+        assert.deepEqual(
+          stored.routing.custom.groups[2].members.map((m: any) => m.ref),
+          output.groups[2].members.map((m: any) => m.ref),
+        );
+        await backup.getByRole("button", { name: "下移" }).first().click();
+        await button("配置预览").click();
+        await page.getByText(/154 条规则的条件、出口引用和顺序保持不变/).waitFor();
+        assert.equal(await page.getByText(/从 6 个变为 6 个/).count(), 0);
+        await button("撤销上次分流修改").click();
+        assert.equal(await button("保存并更新").count(), 0);
+        await page.goto(origin + "/#/recipes?catalog=builtin");
+        await button("试配与复用 · 主备线路").waitFor();
+        await shot("catalog");
+        await button("试配与复用 · 主备线路").click();
+        await button("选择 Office copy").click();
+        await select("选择主节点", /US-main0/);
+        await select("选择备用节点", /US-cloud0/);
+        await select("主备线路的使用方式", /将「Daily」改成主备/);
+        await shot("reuse");
+        await button("应用主备到草稿").click();
+        await groupPanel
+          .getByRole("region", { name: "Daily" })
+          .getByRole("listitem")
+          .filter({ hasText: "US-cloud0" })
+          .waitFor();
+        await page
+          .getByText(/3 个组 · 154 条规则/)
+          .first()
+          .waitFor();
+        await button("撤销上次分流修改").click();
+        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        await page.goto(origin + "/#/recipes");
+        await button("试配与复用 · Portable routing").click();
+        await button("选择 Office copy").click();
+        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        await button("只复用一部分").click();
+        await page.getByRole("checkbox", { name: /Daily · 手动选择/ }).check();
+        await page.getByText(/将添加 2 个组/).waitFor();
+        await select("只复用一部分", "只复用分流规则");
+        await select("复用范围", /仅 Office/);
+        await select("Office 对应的本地组", "Daily");
+        await shot("parts");
+        await button("插入匹配规则").click();
+        await page
+          .getByText(/305 条规则/)
+          .first()
+          .waitFor();
+        await button("撤销上次分流修改").click();
+        await button("更换方案").click();
+        await button(/Portable routing/).click();
+        await button("在草稿中补齐").click();
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: /替换/ })
+          .click();
+        await select("美国主备 · 固定节点 1", /US-main0/);
+        await select("美国主备 · 固定节点 2", /US-cloud0/);
+        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        const original = await (
+          await f.request("/subscriptions/" + sub.id, "alice")
+        ).json();
+        assert.equal(original.template.recipe_id, recipe.id);
+        assert.equal(original.revision, stored.revision);
+      }
+      assert.deepEqual(errors, []);
+    } catch (e) {
+      console.log("page errors", errors);
+      await shot("failure-" + lang).catch(() => {});
+      throw e;
+    }
+    await context.close();
+  }
+});

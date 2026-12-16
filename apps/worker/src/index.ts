@@ -1,3 +1,4 @@
+import { subscriptionTargetSchema } from "@palsproxy/contracts";
 import {backendOpenAPI,backendOperations,requireBackendOperation} from "./database/backend-capabilities.ts";
 import { withDatabaseBudget } from "./database/budget.ts";
 import {agentTelemetryRoutes} from './routes/agent-telemetry.ts';
@@ -68,7 +69,7 @@ app.get("/api/v1/capabilities", (c) =>
       shadowsocks_plugins: ["obfs", "v2ray-plugin", "shadow-tls", "restls"],
       max_nodes_per_source: 100,
     },
-    client_targets: ["clash-meta", "sing-box", "surge"],
+    client_targets: subscriptionTargetSchema.options,
     script_sdk_versions: c.env.RECIPE_RUNNER ? ["1"] : [],
     authentication: { sessions: true, api_keys: true },
     size_limits: { setup_body_bytes: 4096, source_body_bytes: sourceBodyBytes },

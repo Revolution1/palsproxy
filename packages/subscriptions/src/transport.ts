@@ -1,3 +1,5 @@
+import {isNodeListTarget} from "@palsproxy/contracts";
+import {listOption} from "./list-compatibility.ts";
 import { mihomoXHTTPExtra, mihomoXHTTPPath } from "./xhttp-extra.ts";
 import { RenderError } from "./render-error.ts";
 import { effectiveH2Hosts } from "@palsproxy/contracts";
@@ -7,6 +9,8 @@ type TLSNode = Extract<ManualNode, { protocol: "trojan" | "vmess" | "vless" }>;
 
 /** Connection options that cannot be represented at all in this target. */
 export function incompatibleNodeOption(target: SubscriptionTarget, node: ManualNode) {
+  if (isNodeListTarget(target)) return listOption(target,node);
+  if (target === "surge-mac") target = "surge";
   if (target === "surge" && node.protocol === "anytls") {
     if (node.idle_session_check_interval !== undefined) return "idle-session-check-interval";
     if (node.idle_session_timeout !== undefined) return "idle-session-timeout";

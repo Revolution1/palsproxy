@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useState, lazy, Suspense } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
+  isNodeListTarget,
+  subscriptionFormat,
   recipePreviewSchema,
   configurationPreviewSchema,
   type SubscriptionInput,
@@ -13,6 +15,8 @@ import { SelectField } from "../../components/fields";
 import { Feedback } from "../circle/common";
 import { OutputFormat } from "./output-format";
 import { PreviewResult } from "../recipe-library/preview-result";
+
+const HighlightedCode = lazy(() => import("../../components/highlighted-code"));
 
 export function ProcessingPreview({
   saved,
@@ -84,6 +88,7 @@ export function ProcessingTrial({
               inputs: input.inputs,
               target,
               routing: input.routing,
+              include_redacted_config: !!input.routing?.custom,
             }),
           },
         );
@@ -97,6 +102,8 @@ export function ProcessingTrial({
             inputs: input.inputs,
             target,
             params: primary.params,
+            custom: input.routing?.custom,
+            include_redacted_config: !!input.template,
           }),
         },
       );
@@ -123,9 +130,34 @@ export function ProcessingTrial({
           mutation.mutate();
         }}
       >
-        {t(mutation.isPending ? "recipes.running" : "recipes.run")}
+        {t(
+          mutation.isPending
+            ? "recipes.running"
+            : isNodeListTarget(target)
+              ? "recipes.previewNodes"
+              : "recipes.run",
+        )}
       </Button>
       <Feedback error={mutation.error} />
+      {mutation.isSuccess && mutation.data.redacted_config && (
+        <details className="min-w-0 text-sm">
+          <summary className="cursor-pointer">{t("composer.config")}</summary>
+          <Suspense fallback={<p>{t("common.loading")}</p>}>
+            <pre className="mt-2 max-h-[55vh] max-w-full overflow-auto rounded-md border bg-muted/30 p-3 text-xs">
+              {subscriptionFormat(target) === "txt" ? (
+                <code className="whitespace-pre-wrap break-all">
+                  {mutation.data.redacted_config}
+                </code>
+              ) : (
+                <HighlightedCode
+                  language={subscriptionFormat(target)}
+                  code={mutation.data.redacted_config}
+                />
+              )}
+            </pre>
+          </Suspense>
+        </details>
+      )}
       {mutation.isSuccess && (
         <PreviewResult
           data={mutation.data}

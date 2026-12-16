@@ -1,3 +1,5 @@
+import { BatchRename } from "./batch-rename";
+import { formatNumber } from "../../i18n";
 import { useNodeLabel } from "../source-library/use-node-label";
 import { sourceProtocolLabels } from "../../lib/protocols";
 import { sourceRegion } from "@palsproxy/subscriptions/selection";
@@ -58,13 +60,14 @@ export function SourceNodes({
 }) {
   const { t } = useTranslation(),
     [params, setParams] = useSearchParams();
+  const [renaming, setRenaming] = useState(false);
   const [annotating, setAnnotating] = useState<{
     id: string;
     restrictions?: boolean;
   } | null>(null);
   const [editing, setEditing] = useState<string | null>(null),
     [deleting, setDeleting] = useState<string | null>(null),
-    [notice, setNotice] = useState(false);
+    [notice, setNotice] = useState<"identity" | number | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const returnFocus = () => heading.current?.focus({ preventScroll: true });
   const remove = useCircleCommand(okSchema);
@@ -91,29 +94,42 @@ export function SourceNodes({
       { replace: true },
     );
   const label = useNodeLabel(source);
+  const matchesName = (name: string) => name.toLocaleLowerCase().includes(q.toLocaleLowerCase());
   const rows = source.nodes.filter(
     (n) =>
-      n.name.toLocaleLowerCase().includes(q.toLocaleLowerCase()) &&
+      matchesName(n.name) &&
       (!region || (sourceRegion(n).region ?? "?") === region) &&
       (!tag || n.metadata?.tags.includes(tag)) &&
       (protocol === "all" || n.protocol === protocol),
   );
   return (
     <section className="grid gap-4">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 ref={heading} tabIndex={-1}>
           {t("sourceDetail.nodes")}
         </h2>
         {owner && source.kind === "manual" && (
-          <Button
-            disabled={source.status !== "active" || source.nodes.length >= 100}
-            onClick={() => {
-              setNotice(false);
-              setEditing("new");
-            }}
-          >
-            {t("sourceNodes.add")}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              disabled={source.status !== "active" || !rows.length}
+              onClick={() => {
+                setNotice(null);
+                setRenaming(true);
+              }}
+            >
+              {t("renameNodes.title")}
+            </Button>
+            <Button
+              disabled={source.status !== "active" || source.nodes.length >= 100}
+              onClick={() => {
+                setNotice(null);
+                setEditing("new");
+              }}
+            >
+              {t("sourceNodes.add")}
+            </Button>
+          </div>
         )}
       </div>
       <p className="hint">
@@ -126,7 +142,13 @@ export function SourceNodes({
               : "sourceNodes.upstreamHint",
         )}
       </p>
-      {notice && <p role="status">{t("sourceNodes.identityChanged")}</p>}
+      {notice !== null && (
+        <p role="status">
+          {notice === "identity"
+            ? t("sourceNodes.identityChanged")
+            : t("renameNodes.saved", { total: formatNumber(notice) })}
+        </p>
+      )}
       <ListFilters
         onClear={
           q || region || tag || protocol !== "all"
@@ -186,7 +208,7 @@ export function SourceNodes({
         {(tags.length > 0 || tag) && (
           <FilterSelect
             label={t("nodeMetadata.tags")}
-            value={tag || "-"}
+            value={tag ? "+" + tag : "-"}
             onChange={(e) => filter("node_tag", e.target.value.slice(1))}
           >
             <option value="-">{t("libraryUX.tags")}</option>
@@ -256,7 +278,7 @@ export function SourceNodes({
                           variant="ghost"
                           disabled={source.status !== "active"}
                           onClick={() => {
-                            setNotice(false);
+                            setNotice(null);
                             setEditing(node.id);
                           }}
                           aria-label={t("sourceNodes.editNamed", {
@@ -270,6 +292,7 @@ export function SourceNodes({
                           variant="ghost"
                           disabled={source.status !== "active"}
                           onClick={() => {
+                            setNotice(null);
                             remove.reset();
                             setDeleting(node.id);
                           }}
@@ -308,6 +331,21 @@ export function SourceNodes({
           )}
         </p>
       )}
+      {renaming && (
+        <BatchRename
+          source={source}
+          rows={rows}
+          query={q}
+          protocol={protocol}
+          metadataFiltered={!!(region || tag)}
+          close={() => setRenaming(false)}
+          saved={(changes) => {
+            if (changes.some(row => !matchesName(row.name))) filter("node_q", "");
+            setNotice(changes.length);
+            setRenaming(false);
+          }}
+        />
+      )}
       {annotating && (
         <NodeMetadataEditor
           source={source}
@@ -322,7 +360,7 @@ export function SourceNodes({
           source={source}
           returnFocus={returnFocus}
           close={() => setEditing(null)}
-          saved={() => setNotice(false)}
+          saved={() => setNotice(null)}
         />
       )}
       {editing && editing !== "new" && (
@@ -332,7 +370,7 @@ export function SourceNodes({
           nodeId={editing}
           returnFocus={returnFocus}
           close={() => setEditing(null)}
-          saved={(changed) => setNotice(changed)}
+          saved={(changed) => setNotice(changed ? "identity" : null)}
         />
       )}
       {deleting && (

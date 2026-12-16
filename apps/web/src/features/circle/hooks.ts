@@ -112,7 +112,12 @@ export function useCircleCommand<T>(
             );
           },
         });
-      } else void client.invalidateQueries({ queryKey: ["circle"] });
+      } else {
+        const refreshed = client.invalidateQueries({ queryKey: ["circle"] });
+        // The next node editor takes its If-Match revision from the source detail.
+        if (/^\/sources\/[^/]+\/nodes(?:\/|$)/.test(variables.path))
+          return refreshed;
+      }
       if (/^\/(?:me|admin\/(?:members|access))(?:\/|$)/.test(variables.path)) {
         void client.invalidateQueries({ queryKey: ["auth", "session"] });
       }

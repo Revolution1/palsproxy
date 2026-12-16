@@ -35,12 +35,23 @@ type Location = { pathname: string; search: string };
 export function preservesSubscriptionDraft(current: Location, next: Location) {
   if (
     current.pathname !== next.pathname ||
-    !/^\/subscriptions\/[^/]+$/.test(current.pathname) ||
+    !/^\/subscriptions\/[^/]+$/.test(current.pathname)
+  )
+    return false;
+  const creating = current.pathname === "/subscriptions/new";
+  if (
+    !creating &&
     !z.uuid().safeParse(current.pathname.split("/").at(-1)).success
   )
     return false;
   const before = new URLSearchParams(current.search),
     after = new URLSearchParams(next.search);
+  // Closing a preset suggestion leaves the same editor and source selection mounted.
+  if (before.has("fit") && !after.has("fit")) {
+    before.delete("fit");
+    if (before.toString() === after.toString()) return true;
+  }
+  if (creating) return false;
   for (const key of [
     ...nodeViewKeys,
     "advancedOpen",
