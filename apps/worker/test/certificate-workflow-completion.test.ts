@@ -1,3 +1,4 @@
+import { seal, unseal } from "../src/crypto/secrets.ts";
 import { seedHeartbeat } from "./fixtures/observation.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -50,7 +51,8 @@ async function receive(x: Awaited<ReturnType<typeof ready>>) {
     },
   );
 }
-test("automatic deployment completes only on fresh exact loading and releases the next application slot", async (t) => {
+for (const reconcile of [false, true])
+test(`automatic deployment requires fresh loading and releases the next slot (member reconciliation: ${reconcile})`, async (t) => {
   const x = await ready(t, true);
   await x.runner.runPending();
   assert.deepEqual(await x.state(), { state: "active", stage: "delivery" });
@@ -60,6 +62,23 @@ test("automatic deployment completes only on fresh exact loading and releases th
   assert.deepEqual(await x.state(), { state: "active", stage: "loading" });
   await x.runner.runPending();
   assert.deepEqual(await x.state(), { state: "active", stage: "loading" });
+  const revision = x.input.node_revision + (reconcile ? 1 : 0);
+  if (reconcile) {
+    const db = x.f.db;
+    const id = x.node.node_id;
+    const key = x.env.DATA_ENCRYPTION_KEY;
+    const previous = await db.prepare("SELECT config_ciphertext FROM node_config_versions WHERE node_id=? AND revision=?")
+      .bind(id, x.input.node_revision).first<string>("config_ciphertext");
+    const config = JSON.parse(await unseal(key, previous!, `node:${id}:${x.input.node_revision}`));
+    const ciphertext = await seal(key, JSON.stringify({ ...config, revision }), `node:${id}:${revision}`);
+    await db.batch([
+      db.prepare("INSERT INTO node_config_versions(node_id,machine_id,revision,config_ciphertext,created_at) VALUES(?,?,?,?,?)").bind(id, x.machine, revision, ciphertext, new Date().toISOString()),
+      db.prepare("INSERT INTO node_version_members(node_id,revision,member_id) SELECT node_id,?,member_id FROM node_version_members WHERE node_id=? AND revision=?").bind(revision,id,x.input.node_revision),
+      db.prepare("UPDATE node_config_versions SET sealed=1 WHERE node_id=? AND revision=?").bind(id,revision),
+      db.prepare("UPDATE node_certificate_selections SET member_revision=? WHERE node_id=? AND request_id=?").bind(revision,id,x.input.request_id),
+      db.prepare("UPDATE machines SET desired_revision=desired_revision+1,revision=revision+1 WHERE id=?").bind(x.machine),
+    ]);
+  }
   const machine = await (
     await x.f.request(`/machines/${x.machine}`, "alice")
   ).json();
@@ -67,7 +86,7 @@ test("automatic deployment completes only on fresh exact loading and releases th
     .prepare(
       "SELECT member_id FROM node_version_members WHERE node_id=? AND revision=?",
     )
-    .bind(x.node.node_id, x.input.node_revision)
+    .bind(x.node.node_id, revision)
     .all<{ member_id: string }>();
   const now = Date.now(),
     sampled = new Date(now).toISOString(),
@@ -92,7 +111,7 @@ test("automatic deployment completes only on fresh exact loading and releases th
       nodes: [
         {
           node_id: x.node.node_id,
-          revision: x.input.node_revision,
+          revision,
           members: members.results.map((m) => ({ ...m, active_ips: 0 })),
           certificate: {
             fingerprint_sha256: x.certificate.fingerprint_sha256,
@@ -141,6 +160,7 @@ test("automatic deployment completes only on fresh exact loading and releases th
   });
   const next = await x.svc.create(x.p, x.machine, x.node.node_id, {
     ...x.input,
+    node_revision: revision,
     request_id: crypto.randomUUID(),
   });
   assert.equal(next.state, "awaiting_csr");
