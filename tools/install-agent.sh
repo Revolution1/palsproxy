@@ -40,7 +40,7 @@ install -m 0755 "$tmp/palsproxy-agent" ./palsproxy-agent
 cp -R "$tmp/third-party" "$tmp/LOCAL-PATCHES.md" "$tmp/REVISION" .
 install -d -o "$user" -m 0700 identity usage certificates
 cat > "$tmp/managed.json" <<JSON
-{"machine_id":"$machine","identity_dir":"$root/identity","usage_dir":"$root/usage","certificate_dir":"$root/certificates","certificates":{"main":{"certificate":"fullchain.pem","private_key":"privkey.pem"}}}
+{"machine_id":"$machine","identity_dir":"$root/identity","usage_dir":"$root/usage","issued_certificate_ca":"system","certificate_dir":"$root/certificates","certificates":{"main":{"certificate":"fullchain.pem","private_key":"privkey.pem"}}}
 JSON
 install -o "$user" -m 0600 "$tmp/managed.json" managed.json
 cat > "$tmp/$unit" <<UNIT
