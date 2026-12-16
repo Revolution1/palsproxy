@@ -268,7 +268,7 @@ export function Operations() {
         {t("operations.boundary")}
       </aside>
       {selected && !denied && (
-        <Modal
+        <Modal presentation="drawer"
           open
           title={t("operations." + selected.action)}
           description={

@@ -12,6 +12,10 @@
 
 ## 设计与历史记录
 
+[分流方案库、订阅详情与智能分流布局，234 节点桌面和手机对照](records/2026-12-16-layout.md)
+
+[UIArc 全站迁移和弹窗、抽屉对照截图](records/2026-12-16-uiarc.md) · [前端组件分层与选用](engineering.md#2-前端分层)
+
 [导出节点名和可选短 ID](subscriptions.md#导出节点名) · [双语截图与 Surge 离线校验](records/2026-12-16-node-names.md)
 
 [订阅内编排与分流方案复用（设计与首版范围）](subscription-routing-design.md) · 内置预设、同页编辑、按组或规则复用、另存个人方案及验收场景

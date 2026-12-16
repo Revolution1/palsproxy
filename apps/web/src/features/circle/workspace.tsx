@@ -252,7 +252,15 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
     const switchingExample = previous.pathname === "/automation" &&
       location.pathname === previous.pathname &&
       new URLSearchParams(previous.search).get("task") !== new URLSearchParams(location.search).get("task");
-    if (!location.hash && !returningFromAnchor && !switchingExample) window.scrollTo(0, 0);
+    // Disclosure, filter and pagination URLs still refer to the same editor.
+    if (
+      !location.hash &&
+      !returningFromAnchor &&
+      !switchingExample &&
+      !preservesSubscriptionDraft(previous, location)
+    ) {
+      window.scrollTo(0, 0);
+    }
   }, [location, navigationType]);
   const navigation = (
     <>

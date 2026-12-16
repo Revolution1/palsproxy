@@ -226,7 +226,16 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
     await assertAuditSurface(page);
     await page.goto(origin + "/#/recipes");
     await page.getByRole("link", { name: en ? "Upload from your local tools" : "从本地工具上传", exact:true }).click();
-    await page.getByRole("tabpanel").getByText(/recipe_id/).waitFor();
+    await page
+      .getByRole("tabpanel")
+      .getByRole("button", {
+        name: en ? "Explain a routing script" : "解释脚本和参数的作用",
+      })
+      .click();
+    await page
+      .getByRole("tabpanel")
+      .getByText(/recipe_id/)
+      .waitFor();
     await context.close();
   }
 });

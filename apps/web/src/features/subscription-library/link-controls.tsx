@@ -10,12 +10,7 @@ import {
 } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "../../components/ui/dialog";
+import { Modal } from "../../components/ui/common";
 import { api, ApiError } from "../../lib/api";
 import { Feedback } from "../circle/common";
 
@@ -29,7 +24,7 @@ export function SubscriptionLinkControls({
   disabled = false,
   expanded = false,
   children,
-  more,
+  header,
 }: {
   id: string;
   revision?: number;
@@ -38,7 +33,7 @@ export function SubscriptionLinkControls({
   disabled?: boolean;
   expanded?: boolean;
   children?: React.ReactNode;
-  more?: (show: React.ReactNode) => React.ReactNode;
+  header?: (show: () => void, unavailable: boolean) => React.ReactNode;
 }) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -99,6 +94,7 @@ export function SubscriptionLinkControls({
       type="button"
       variant="outline"
       disabled={unavailable}
+      aria-haspopup="dialog"
       onClick={() => mutation.mutate("text")}
     >
       <Eye size={15} />
@@ -107,111 +103,125 @@ export function SubscriptionLinkControls({
   );
   return (
     <div className={expanded ? "grid min-w-0 gap-3" : "subscription-controls"}>
-      <OutputFormat
-        compact={!expanded}
-        value={target}
-        disabled={unavailable}
-        onChange={(next) => {
-          setTarget(next);
-          setDisclosure(null);
-          setCopied(false);
-          setFallback(false);
-          mutation.reset();
-        }}
-      />
-      <div
-        className={expanded ? "flex flex-wrap gap-2" : "subscription-buttons"}
-      >
-        <Button
-          type="button"
+      {header?.(() => mutation.mutate("text"), unavailable)}
+      <div className={header ? "subscription-import" : "contents"}>
+        <OutputFormat
+          inline={!!header}
+          compact={!expanded}
+          value={target}
           disabled={unavailable}
-          onClick={() => mutation.mutate("copy")}
+          onChange={(next) => {
+            setTarget(next);
+            setDisclosure(null);
+            setCopied(false);
+            setFallback(false);
+            mutation.reset();
+          }}
+        />
+        <div
+          className={
+            header
+              ? "subscription-import-actions"
+              : expanded
+                ? "flex flex-wrap gap-2"
+                : "subscription-buttons"
+          }
         >
-          <Copy size={15} />
-          {copied
-            ? t("subscriptions.copied")
-            : more
-              ? t("detail.copy", {
-                  format: outputLabel(target,t("configurationPreview.auto")),
-                })
-              : t(
-                  expanded ? "subscriptions.copyLink" : "subscriptionList.copy",
-                )}
-        </Button>
-        {children}
-        {expanded && (
-          <>
-            {!more && showLink}
-            <Button
-              type="button"
-              variant="outline"
-              disabled={unavailable}
-              onClick={() => mutation.mutate("qr")}
-            >
-              <QrCode size={15} />
-              {t("subscriptionOverview.qr")}
-            </Button>
-          </>
-        )}
+          <Button
+            type="button"
+            disabled={unavailable}
+            aria-label={
+              header && !copied
+                ? t("detail.copy", {
+                    format: outputLabel(target, t("configurationPreview.auto")),
+                  })
+                : undefined
+            }
+            onClick={() => mutation.mutate("copy")}
+          >
+            <Copy size={15} />
+            {copied
+              ? t("subscriptions.copied")
+              : header
+                ? t("detail.copyShort")
+                : t(
+                    expanded
+                      ? "subscriptions.copyLink"
+                      : "subscriptionList.copy",
+                  )}
+          </Button>
+          {children}
+          {expanded && (
+            <>
+              {!header && showLink}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={unavailable}
+                aria-haspopup="dialog"
+                aria-label={t("subscriptionOverview.qr")}
+                onClick={() => mutation.mutate("qr")}
+              >
+                <QrCode size={15} />
+                {t(header ? "detail.qrShort" : "subscriptionOverview.qr")}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
-      {more && !copied && (
-        <p className="text-sm text-muted-foreground">{t("detail.linkHint")}</p>
-      )}
       {copied && (
         <p role="status" className={expanded ? "text-sm" : "sr-only"}>
           {t(expanded ? "detail.next" : "subscriptions.copied")}
         </p>
       )}
-      {more && more(showLink)}
-      {!disabled && (copied || disclosure?.mode === "text") && (
-        <LinkCompatibility id={id} target={target} />
-      )}
-      {disclosure?.mode === "text" && (
-        <div className="grid gap-2 min-w-0">
-          {fallback && <p role="status">{t("subscriptions.copyFallback")}</p>}
-          <Input
-            readOnly
-            aria-label={t("subscriptions.link")}
-            value={disclosure.url}
-            onFocus={(event) => event.currentTarget.select()}
-          />
-          <Button
-            type="button"
-            variant="ghost"
-            className="justify-self-start"
-            onClick={() => {
-              setDisclosure(null);
-              setFallback(false);
-            }}
-          >
-            {t("subscriptionOverview.hideLink")}
-          </Button>
-        </div>
-      )}
-      <Dialog
-        open={disclosure?.mode === "qr"}
-        onOpenChange={(open) => {
-          if (!open) setDisclosure(null);
-        }}
-      >
-        <DialogContent>
-          <DialogTitle>{t("subscriptionOverview.qr")}</DialogTitle>
-          <DialogDescription>
-            {t("subscriptionOverview.qrHint")}
-          </DialogDescription>
-          {!disabled && disclosure?.mode === "qr" && (
-            <LinkCompatibility id={id} target={target} />
+      {!disabled && copied && <LinkCompatibility id={id} target={target} />}
+      {!disabled && disclosure && (
+        <Modal
+          open
+          title={t(
+            disclosure.mode === "qr"
+              ? "subscriptionOverview.qr"
+              : "subscriptions.link",
           )}
-          {disclosure?.mode === "qr" && (
+          description={t(
+            disclosure.mode === "qr"
+              ? "subscriptionOverview.qrHint"
+              : fallback
+                ? "subscriptions.copyFallback"
+                : "subscriptionOverview.linkHint",
+          )}
+          onOpenChange={(open) => {
+            if (!open) setDisclosure(null);
+          }}
+        >
+          <LinkCompatibility id={id} target={target} />
+          {disclosure.mode === "qr" ? (
             <Suspense fallback={<p role="status">{t("common.loading")}</p>}>
               <LinkQR
                 url={disclosure.url}
                 title={t("subscriptionOverview.qr")}
               />
             </Suspense>
+          ) : (
+            <>
+              <Input
+                readOnly
+                aria-label={t("subscriptions.link")}
+                value={disclosure.url}
+                onFocus={(event) => event.currentTarget.select()}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="justify-self-end"
+                onClick={() => setDisclosure(null)}
+              >
+                {t("subscriptionOverview.hideLink")}
+              </Button>
+            </>
           )}
-        </DialogContent>
-      </Dialog>
+        </Modal>
+      )}
       <Feedback error={mutation.error} />
     </div>
   );

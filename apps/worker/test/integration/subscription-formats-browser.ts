@@ -53,18 +53,22 @@ test("one subscription offers fixed format addresses and previews at desktop and
       await format.click();
       await page.getByRole("option", { name: "Surge", exact: true }).click();
       await panel.getByRole("button",{name:language==="en"?"More actions":"更多操作"}).click();
-      const show = panel.getByRole("button", { name: language === "en" ? /show link/i : /显示链接/ });
+      const show = page.getByRole("menuitem", { name: language === "en" ? /show link/i : /显示链接/ });
       await show.click();
-      const first = new URL(await panel.locator("input[readonly]").inputValue());
+      const disclosure = page.getByRole("dialog");
+      const first = new URL(await disclosure.locator("input[readonly]").inputValue());
+      await page.keyboard.press("Escape");
+      await disclosure.waitFor({ state: "hidden" });
       await format.click();
       await page.getByRole("option", { name: "sing-box", exact: true }).click();
+      await panel.getByRole("button",{name:language==="en"?"More actions":"更多操作"}).click();
       await show.click();
-      const second = new URL(await panel.locator("input[readonly]").inputValue());
+      const second = new URL(await disclosure.locator("input[readonly]").inputValue());
       assert.equal(first.pathname, second.pathname);
       assert.equal(first.searchParams.get("target"), "surge");
       assert.equal(second.searchParams.get("target"), "sing-box");
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      await panel.getByRole("button", { name: language === "en" ? /hide link/i : /隐藏链接/ }).click();
+      await disclosure.getByRole("button", { name: language === "en" ? /hide link/i : /隐藏链接/ }).click();
       await panel.getByRole("button", { name: language === "en" ? /subscription qr code/i : /订阅二维码/ }).click();
       const qr = page.getByRole("dialog");
       await qr.locator("svg").first().waitFor();
@@ -81,7 +85,8 @@ test("one subscription offers fixed format addresses and previews at desktop and
       if (process.env.PALSPROXY_SCREENSHOT_DIR)
         await page.screenshot({ path: join(process.env.PALSPROXY_SCREENSHOT_DIR, `formats-${language}.png`), animations: "disabled" });
       if (language === "en") {
-        await page.getByRole("button", { name: "Rename", exact: true }).first().click();
+        await panel.getByRole("button",{name:"More actions"}).click();
+        await page.getByRole("menuitem", { name: "Rename", exact: true }).first().click();
         const name = page.getByRole("textbox", { name: "Subscription name", exact: true });
         await name.fill("Draft after a failed session refresh");
         const failed = page.waitForResponse((response: { url(): string; status(): number }) =>
@@ -198,6 +203,8 @@ test("desktop copy and QR show format exclusions and separate upstream account r
           path: join(process.env.PALSPROXY_SCREENSHOT_DIR, "upstream-accounts-" + lang + ".png"),
         });
       }
+      await page.keyboard.press("Escape");
+      await overview.waitFor({state:"hidden"});
       const choose = async (target: string) => {
         await panel.getByRole("combobox").click();
         await page.getByRole("option", { name: target, exact: true }).click();

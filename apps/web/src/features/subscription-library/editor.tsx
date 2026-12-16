@@ -15,7 +15,18 @@ import { useRoutingPreview } from "./routing-preview";
 import { ProcessingPreview, ProcessingTrial } from "./processing-preview";
 
 import { DetailPanel } from "./detail-panel";
-import { ChevronDown, Plus, Save, SlidersHorizontal } from "lucide-react";
+import {
+  SubscriptionDraftDrawer,
+  NodeAliases,
+  RenameSubscription,
+} from "./subscription-drawers";
+import {
+  ChevronDown,
+  Plus,
+  Save,
+  SlidersHorizontal,
+  Settings2,
+} from "lucide-react";
 import { isUnconfirmedMutation } from "../../lib/api";
 import { SourcePicker } from "./source-picker";
 import { SourceAliasFields } from "../../components/source-alias-fields";
@@ -55,6 +66,7 @@ export function SubscriptionEditor({
   onCancel,
   onSaved,
   rename,
+  closeRename,
   editing,
   section,
   readReady = true,
@@ -67,6 +79,7 @@ export function SubscriptionEditor({
   onCancel?: () => void;
   onSaved: (id: string) => void;
   rename?: boolean;
+  closeRename?: () => void;
   editing?: boolean;
   section?: string;
   readReady?: boolean;
@@ -93,6 +106,7 @@ export function SubscriptionEditor({
     );
   };
   const groupChoices = useRef<HTMLDivElement>(null);
+  const [namingOpen, setNamingOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(!!editing);
 
   useEffect(() => {
@@ -198,56 +212,54 @@ export function SubscriptionEditor({
   const command = useSaveSubscription(id, state.revision);
   const pending = command.isPending;
   const fieldsDisabled = pending || uncertain !== null;
-  const sources = (
-    <section
-      id="subscription-inputs"
-      className={
-        model.plan
-          ? "min-w-0 space-y-4"
-          : id
-            ? "panel min-w-0 space-y-4 scroll-mt-20"
-            : "grid gap-4"
-      }
+  const namingTrigger = (
+    <Button
+      type="button"
+      variant="outline"
+      className="node-naming-trigger"
+      aria-haspopup="dialog"
+      onClick={() => setNamingOpen(true)}
     >
-      {id && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2>{t("shell.inputs")}</h2>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            aria-expanded={sourcesOpen}
-            onClick={() => setSourcesOpen(!sourcesOpen)}
-          >
-            {t("detail.manage")}
-          </Button>
-        </div>
+      <Settings2 aria-hidden="true" />
+      {t("detail.naming")}
+      {draft.routing?.append_node_id && (
+        <span className="text-xs text-muted-foreground">
+          {t("detail.namingOn")}
+        </span>
       )}
-      {addedIds.size > 0 && (
-        <p
-          role="status"
-          className="mb-3! max-w-none! rounded-md bg-info-soft px-3 py-2 text-sm"
-        >
-          {t("libraryUX.review", { count: addedIds.size })}
+    </Button>
+  );
+  const nodeIdOption = (
+    <div className="flex items-start gap-2">
+      <Checkbox
+        id="append-node-id"
+        className="mt-0.5"
+        checked={draft.routing?.append_node_id ?? false}
+        disabled={fieldsDisabled}
+        aria-describedby="append-node-id-hint"
+        onCheckedChange={(checked) =>
+          form.setValue(
+            "routing",
+            withNodeId(draft.routing, checked === true),
+            {
+              shouldDirty: true,
+            },
+          )
+        }
+      />
+      <div className="grid gap-1">
+        <Label htmlFor="append-node-id">
+          {t("subscriptionCreate.appendNodeId")}
+        </Label>
+        <p className="text-xs text-muted-foreground" id="append-node-id-hint">
+          {t("subscriptionCreate.nodeIdHint")}
         </p>
-      )}
-      {model.plan && addedIds.size > 0 && (
-        <div
-          ref={groupChoices}
-          tabIndex={-1}
-          className="grid gap-2 scroll-my-24"
-        >
-          <AddedSourceGroups
-            plan={model.plan}
-            inputs={inputs}
-            sources={model.sources}
-            addedIds={addedIds}
-            onChange={updatePlan}
-            disabled={fieldsDisabled || model.loading || model.incomplete}
-          />
-        </div>
-      )}
-      {id && sourcesOpen && (
+      </div>
+    </div>
+  );
+  const picker = (
+    <>
+      {id && (
         <ul
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
           data-slot="source-usage"
@@ -262,45 +274,43 @@ export function SubscriptionEditor({
           ))}
         </ul>
       )}
-      {(!id || sourcesOpen) && (
-        <SourcePicker
-          selected={inputs.map((i) => i.source_id)}
-          disabled={fieldsDisabled}
-          onCreated={(sourceId) =>
-            setInputs((previous) =>
-              previous.length >= subscriptionSourceLimit ||
-              previous.some((input) => input.source_id === sourceId)
-                ? previous
+      <SourcePicker
+        selected={inputs.map((i) => i.source_id)}
+        disabled={fieldsDisabled}
+        onCreated={(sourceId) =>
+          setInputs((previous) =>
+            previous.length >= subscriptionSourceLimit ||
+            previous.some((input) => input.source_id === sourceId)
+              ? previous
+              : [
+                  ...previous,
+                  {
+                    source_id: sourceId,
+                    required: false,
+                    selector: { mode: "all" },
+                  },
+                ],
+          )
+        }
+        toggle={(id) =>
+          setInputs((v) =>
+            v.some((i) => i.source_id === id)
+              ? v.filter((i) => i.source_id !== id)
+              : v.length >= subscriptionSourceLimit
+                ? v
                 : [
-                    ...previous,
+                    ...v,
                     {
-                      source_id: sourceId,
+                      source_id: id,
                       required: false,
                       selector: { mode: "all" },
                     },
                   ],
-            )
-          }
-          toggle={(id) =>
-            setInputs((v) =>
-              v.some((i) => i.source_id === id)
-                ? v.filter((i) => i.source_id !== id)
-                : v.length >= subscriptionSourceLimit
-                  ? v
-                  : [
-                      ...v,
-                      {
-                        source_id: id,
-                        required: false,
-                        selector: { mode: "all" },
-                      },
-                    ],
-            )
-          }
-        />
-      )}
+          )
+        }
+      />
       <FieldError invalid={form.formState.errors.inputs} />
-      {inputs.length > 0 && (!id || sourcesOpen) && (
+      {inputs.length > 0 && (
         <Collapsible open={nodesOpen} onOpenChange={setNodesOpen}>
           <CollapsibleTrigger asChild>
             <Button type="button" variant="outline">
@@ -333,36 +343,107 @@ export function SubscriptionEditor({
           </CollapsibleContent>
         </Collapsible>
       )}
-      <div className="flex items-start gap-2">
-        <Checkbox
-          id="append-node-id"
-          className="mt-0.5"
-          checked={draft.routing?.append_node_id ?? false}
-          disabled={fieldsDisabled}
-          aria-describedby="append-node-id-hint"
-          onCheckedChange={(checked) =>
-            form.setValue(
-              "routing",
-              withNodeId(draft.routing, checked === true),
-              {
-                shouldDirty: true,
-              },
-            )
-          }
-        />
-        <div className="grid gap-1">
-          <Label htmlFor="append-node-id">
-            {t("subscriptionCreate.appendNodeId")}
-          </Label>
-          <p className="text-xs text-muted-foreground" id="append-node-id-hint">
-            {t("subscriptionCreate.nodeIdHint")}
-          </p>
+    </>
+  );
+  const sources = (
+    <section
+      id="subscription-inputs"
+      className={
+        model.plan
+          ? "min-w-0 space-y-4"
+          : id
+            ? "min-w-0 space-y-4 scroll-mt-20"
+            : "grid gap-4"
+      }
+    >
+      {id && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="subscription-sources-title flex flex-wrap items-center gap-3">
+            <h2>{t("shell.inputs")}</h2>
+            <span className="border-l pl-3 text-sm text-muted-foreground">
+              {t("detail.sourcesCount", { count: inputs.length })}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {model.plan && namingTrigger}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-haspopup="dialog"
+              onClick={() => setSourcesOpen(true)}
+            >
+              {t("detail.manage")}
+            </Button>
+          </div>
         </div>
-      </div>
+      )}
+      {addedIds.size > 0 && (
+        <p
+          role="status"
+          className="mb-3! max-w-none! rounded-md bg-info-soft px-3 py-2 text-sm"
+        >
+          {t("libraryUX.review", { count: addedIds.size })}
+        </p>
+      )}
+      {model.plan && addedIds.size > 0 && (
+        <div
+          ref={groupChoices}
+          tabIndex={-1}
+          className="grid gap-2 scroll-my-24"
+        >
+          <AddedSourceGroups
+            plan={model.plan}
+            inputs={inputs}
+            sources={model.sources}
+            addedIds={addedIds}
+            onChange={updatePlan}
+            disabled={fieldsDisabled || model.loading || model.incomplete}
+          />
+        </div>
+      )}
+      {id ? (
+        <>
+          {sourcesOpen && (
+            <SubscriptionDraftDrawer
+              title={t("detail.manage")}
+              close={() => setSourcesOpen(false)}
+              wide
+            >
+              {picker}
+            </SubscriptionDraftDrawer>
+          )}
+          {namingOpen && (
+            <SubscriptionDraftDrawer
+              title={t("detail.naming")}
+              close={() => setNamingOpen(false)}
+            >
+              {nodeIdOption}
+              <FieldError invalid={form.formState.errors.inputs} />
+              <NodeAliases
+                inputs={inputs}
+                sources={model.sources}
+                loading={model.loading}
+                disabled={fieldsDisabled}
+                onChange={setInputs}
+              />
+            </SubscriptionDraftDrawer>
+          )}
+          {!sourcesOpen && !namingOpen && (
+            <FieldError invalid={form.formState.errors.inputs} />
+          )}
+        </>
+      ) : (
+        <>
+          {picker}
+          {nodeIdOption}
+        </>
+      )}
       {id && !model.plan && (
         <SubscriptionNodes
+          naming={namingTrigger}
           inputs={inputs}
-          draft={state.dirty}
+          draft={initialDirty || !!form.formState.dirtyFields.inputs}
           disabled={fieldsDisabled}
           onChange={setInputs}
           preview={preview.data}
@@ -370,8 +451,31 @@ export function SubscriptionEditor({
       )}
     </section>
   );
+  const official = !template && !script && !draft.routing?.custom;
+  const trial = !model.plan &&
+    (!advancedOpen || !saved) &&
+    inputs.length > 0 && (
+      <ProcessingTrial
+        compact
+        key={JSON.stringify(form.watch())}
+        input={form.watch()}
+        disabled={fieldsDisabled || state.stale}
+      />
+    );
   return (
     <div className="grid min-w-0 gap-6">
+      {id && rename && closeRename && (
+        <RenameSubscription
+          name={draft.name}
+          close={closeRename}
+          apply={(value) =>
+            form.setValue("name", value, {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
+        />
+      )}
       {id && command.isUpdateSuccess && !state.dirty && (
         <p role="status" className="definition-strip">
           {t("detail.saved")}
@@ -433,14 +537,21 @@ export function SubscriptionEditor({
                     ?.focus(),
                 );
               } else {
-                setSourcesOpen(true);
-                setNodesOpen(true);
+                if (
+                  id &&
+                  errors.inputs.some?.((error) => error?.output_aliases)
+                ) {
+                  setNamingOpen(true);
+                } else {
+                  setSourcesOpen(true);
+                  setNodesOpen(true);
+                }
               }
             }
           },
         )}
       >
-        {(!id || rename || form.formState.errors.name) && (
+        {(!id || (!rename && form.formState.errors.name)) && (
           <div className="grid gap-5">
             <div className="grid gap-2">
               <Label htmlFor="subscription-name">
@@ -491,8 +602,15 @@ export function SubscriptionEditor({
           </div>
         )}
         {!model.plan && sources}
-        <section className="panel min-w-0 space-y-4">
+        <section
+          className={
+            id && official
+              ? "routing-section min-w-0 space-y-3"
+              : "panel min-w-0 space-y-4"
+          }
+        >
           <TemplatePicker
+            summary={id && official ? <OfficialScript /> : undefined}
             value={template ?? script ?? null}
             selectedKind={template ? "template" : script ? "script" : undefined}
             disabled={fieldsDisabled}
@@ -587,20 +705,22 @@ export function SubscriptionEditor({
               </DialogContent>
             </Dialog>
           )}
-          {!template && !script && !draft.routing?.custom && (
+          {official && (
             <>
-              <OfficialScript
-                configure={
-                  id
-                    ? undefined
-                    : () => document.getElementById("routing-openai")?.focus()
-                }
-              />
+              {!id && (
+                <OfficialScript
+                  configure={() =>
+                    document.getElementById("routing-openai")?.focus()
+                  }
+                />
+              )}
               <RoutingPreferences
                 value={form.watch("routing")}
                 disabled={fieldsDisabled}
                 detail={!!id}
                 preview={preview.data}
+                pending={!!inputs.length && !preview.error && !preview.data}
+                trial={id ? trial : null}
                 onChange={(value) =>
                   form.setValue("routing", value, { shouldDirty: true })
                 }
@@ -619,14 +739,7 @@ export function SubscriptionEditor({
               )}
             </>
           )}
-          {!model.plan && (!advancedOpen || !saved) && inputs.length > 0 && (
-            <ProcessingTrial
-              compact
-              key={JSON.stringify(form.watch())}
-              input={form.watch()}
-              disabled={fieldsDisabled || state.stale}
-            />
-          )}
+          {(!id || !official) && trial}
         </section>
         {model.plan && (
           <RoutingWorkspace

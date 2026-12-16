@@ -195,7 +195,7 @@ test(
           fullPage: true,
         });
         await page.goto(`${origin}/#/machines/${machine}?tab=nodes`);
-        await page.getByRole('button',{name:language==='en'?'Add node':'添加节点',exact:true}).click();
+        await page.getByRole('button',{name:language==='en'?'Add proxy endpoint':'新增代理入口',exact:true}).click();
         const dialog=page.getByRole('dialog');
         await dialog.locator('#node-name').fill(`Browser Trojan ${language} ${width}`);
         await dialog.locator('#node-server').fill('1.1.1.1');

@@ -10,6 +10,7 @@ import {
   Code2,
   Server,
   BookOpen,
+  PanelRightOpen,
   KeyRound,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
@@ -27,6 +28,8 @@ import {
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Button } from "../../components/ui/button";
+
+import { Modal } from "../../components/ui/common";
 
 const tasks = [
   { value: "subscriptions", Icon: Layers },
@@ -249,57 +252,63 @@ export function AutomationTasks() {
 
 export function AutomationDocs() {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   return (
-    <Collapsible className="rounded-lg border px-5">
-      <h2>
-        <CollapsibleTrigger asChild>
-          <Button
-            variant="ghost"
-            className="group h-auto! whitespace-normal! text-left min-h-13 w-full justify-between px-0! text-base font-semibold hover:bg-transparent"
-          >
-            {t("automationGuide.docs")}
-            {chevron}
-          </Button>
-        </CollapsibleTrigger>
-      </h2>
-      <CollapsibleContent className="space-y-4 border-t py-4">
-        <KeySetup />
-        <p className="text-sm">{t("automationGuide.auth")}</p>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <a href="/api/v1/capabilities" target="_blank" rel="noreferrer">
-              <ListChecks aria-hidden="true" />
-              {t("automationGuide.capabilities")}
-            </a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
-              <FileJson aria-hidden="true" />
-              OpenAPI
-            </a>
-          </Button>
+    <>
+      <Button
+        variant="outline"
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
+      >
+        <BookOpen aria-hidden="true" />
+        {t("automationGuide.docs")}
+        <PanelRightOpen aria-hidden="true" />
+      </Button>
+      <Modal
+        presentation="drawer"
+        title={t("automationGuide.docs")}
+        description={t("automationGuide.auth")}
+        open={open}
+        onOpenChange={setOpen}
+      >
+        <div className="space-y-4">
+          <KeySetup />
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <a href="/api/v1/capabilities" target="_blank" rel="noreferrer">
+                <ListChecks aria-hidden="true" />
+                {t("automationGuide.capabilities")}
+              </a>
+            </Button>
+            <Button asChild variant="outline">
+              <a href="/api/v1/openapi.json" target="_blank" rel="noreferrer">
+                <FileJson aria-hidden="true" />
+                OpenAPI
+              </a>
+            </Button>
+          </div>
+          <h3 className="border-t pt-4 text-sm font-medium">
+            {t("automationGuide.manual")}
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {t("automationGuide.manualHint")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <a href={skillPath} target="_blank" rel="noreferrer">
+                <BookOpen aria-hidden="true" />
+                SKILL.md
+              </a>
+            </Button>
+            <Button asChild variant="outline">
+              <a href="/downloads/palsproxy-skill.tar.gz" download>
+                <Download aria-hidden="true" />
+                {t("automationGuide.download")}
+              </a>
+            </Button>
+          </div>
         </div>
-        <h3 className="border-t pt-4 text-sm font-medium">
-          {t("automationGuide.manual")}
-        </h3>
-        <p className="text-sm text-muted-foreground">
-          {t("automationGuide.manualHint")}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <a href={skillPath} target="_blank" rel="noreferrer">
-              <BookOpen aria-hidden="true" />
-              SKILL.md
-            </a>
-          </Button>
-          <Button asChild variant="outline">
-            <a href="/downloads/palsproxy-skill.tar.gz" download>
-              <Download aria-hidden="true" />
-              {t("automationGuide.download")}
-            </a>
-          </Button>
-        </div>
-      </CollapsibleContent>
-    </Collapsible>
+      </Modal>
+    </>
   );
 }

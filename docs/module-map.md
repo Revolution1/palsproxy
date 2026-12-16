@@ -128,7 +128,7 @@ DNSBindingsRepository 提供当前/最近解绑读取和可组合归档解绑语
 
 各层职责与跨层依赖约束见 [工程规范](engineering.md)。按功能逐步拆分，不把规划目录当作已实现模块。
 
-前端第二版：components/ui 为官方注册表组件及主题适配；components/fields 为标准控件适配；features/subscriptions、sources、circle 为任务模块；demo 为虚构数据。普通成员资料必须用公开安全契约，不能复用后台完整用户响应。
+前端共用 components/arc 中的 UIArc 源码和样式。components/ui 提供组合接口，其中 common.tsx 的 Modal 按 presentation 切换对话框与抽屉。components/fields 适配标准控件，features/subscriptions、sources、circle 组合任务流程，demo 仅使用虚构数据。详见[迁移记录](records/2026-12-16-uiarc.md)。普通成员资料必须用公开安全契约，不能复用后台完整用户响应。
 
 真实初始化：web/src/pages/instance 组合 features/instance 表单与 hooks；lib/api 负责网络错误和响应校验。worker/src/routes → services → repositories 承载同一 API；共享 schema 与 OpenAPI 来自 packages/contracts。真实入口与 demo-app 在构建模式层分开。
 
@@ -154,7 +154,9 @@ URL 来源通过 worker/adapters/source-fetch 使用 Workers 原生 fetch。网�
 
 真实订阅：contracts/subscriptions、worker/routes/subscriptions → services/subscriptions → repositories/subscriptions 管理个人配置；subscription-download 入口使用独立 ReadPrincipal，经 SourceReader、subscription-output 与 distribution-admission 输出配置。web/features/subscription-library 负责真实中英文创建/详情/节点选择，旧 features/subscriptions 仍为演示。链接领取使用私密 scope，下载身份不能进入写服务。
 
-节点清单视图由 lib/subscription-node-view 解析 URL 参数并定义同订阅内的草稿保留策略，工作台注入通用 UnsavedChangesProvider。lib/use-search-update 供订阅列表及清单共用，合并连续查询参数操作；node-inventory 只组合展示与筛选。
+订阅详情的 detail 组合 link-panel 与 editor。subscription-drawers 提供来源和命名抽屉、重命名对话框，草稿由 editor 统一保存。smart-routing 按服务展示 routing-preview 的去重结果，official-script 提供源码和复制入口。分流方案库的 recipe-library/scope-tabs 处理目录和类型，list 区分空目录和无匹配结果。见[布局与验证](records/2026-12-16-layout.md)。
+
+节点清单视图由 lib/subscription-node-view 解析 URL 参数并定义同订阅内的草稿保留策略，工作台将同一判断用于 UnsavedChangesProvider 和滚动复位，避免同页操作触发回顶。lib/use-search-update 供订阅列表及清单共用，合并连续查询参数操作；node-inventory 只组合展示与筛选。
 
 subscription-library/base-node-count 统一列表与概览的基础配置节点数、未知值、数值格式及生成时间说明，布局由各自容器组合。
 
@@ -171,7 +173,7 @@ subscription-library/base-node-count 统一列表与概览的基础配置节点�
 
 分组影响预览使用 contracts/group-change、services/group-change 和 repositories/group-change；来源可见性复用 source-access，最终事务守卫由组更新服务传入既有写事务。前端 group-change-confirm 供成员编辑与归档/恢复共享，避免在列表和编辑器重复实现预览/提交规则。
 
-分组影响分页由 features/circle/use-group-change-preview.ts 管理身份隔离查询、同快照后续页、定向重试与重启；group-change-confirm 负责展示与确认，components/ui/scroll-area 基于现有 Radix ScrollArea 统一滚动和键盘焦点。
+分组影响分页由 features/circle/use-group-change-preview.ts 管理身份隔离查询、同快照后续页、定向重试与重启；group-change-confirm 负责展示与确认，components/ui/scroll-area 通过 UIArc ScrollArea 统一原生滚动和键盘焦点。
 
 分组创建由 web/src/features/circle/group-creator.tsx 管理弹窗草稿与提交，复用共享表单和圈子命令 hooks，groups.tsx 保持列表与入口组合职责。
 

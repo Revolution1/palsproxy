@@ -23,7 +23,7 @@ test("administrative form errors are keyboard reachable and linked to inputs wit
      await page.locator('#notice-title').fill('Keyboard draft');
     }
     const input=page.locator(selector);await input.fill(value);
-    const save=page.getByRole('button',{name:path==='notices'?(en?'Save draft':'保存草稿'):(en?'Save':'保存'),exact:true});
+    const save=page.locator('form').filter({has:input}).getByRole('button',{name:path==='notices'?(en?'Save draft':'保存草稿'):(en?'Save':'保存'),exact:true});
     await save.focus();await page.keyboard.press('Enter');
     await page.waitForFunction((id:string)=>document.querySelector(id)?.getAttribute('aria-invalid')==='true',selector);
     const described=await input.getAttribute('aria-describedby');assert(described);

@@ -60,6 +60,7 @@ export function StopSourceSharing({
     <>
       <Button
         type="button"
+        aria-haspopup="dialog"
         variant="outline"
         onClick={() => {
           setOpen(true);

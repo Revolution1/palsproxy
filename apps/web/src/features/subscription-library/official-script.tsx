@@ -1,9 +1,15 @@
 import { Link } from "react-router-dom";
-import { Code2, Copy, SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Code2, Copy, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { builtinRecipeSchema, officialRouting } from "@palsproxy/contracts";
-import { Badge } from "../../components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { Button } from "../../components/ui/button";
 import {
   Dialog,
@@ -36,9 +42,7 @@ function ScriptSource({ close }: { close: () => void }) {
         </DialogTitle>
         <DialogDescription>{t("routing.details")}</DialogDescription>
         <QueryView query={query}>
-          {query.data && (
-            <AssetCode payload={query.data.bundle.payload} />
-          )}
+          {query.data && <AssetCode payload={query.data.bundle.payload} />}
         </QueryView>
       </DialogContent>
     </Dialog>
@@ -51,41 +55,49 @@ export function OfficialScript({ configure }: { configure?: () => void }) {
   const [copy, setCopy] = useState<string>();
   const close = () => setAction(undefined);
   return (
-    <section className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+    <>
       <div className="flex flex-wrap items-center gap-2">
-        <Code2 className="size-4" aria-hidden="true" />
-        <strong>{t("routing.title")}</strong>
-        <span className="text-xs text-muted-foreground">v{version}</span>
-        <Badge variant="secondary">{t("routing.official")}</Badge>
-        <Badge variant="outline">{t("routing.script")}</Badge>
-        <Badge variant="outline">{t("routing.default")}</Badge>
-      </div>
-      <p className="text-sm text-muted-foreground">{t("routing.summary")}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => setAction("source")}
-        >
-          <Code2 />
-          {t("routing.source")}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+            >
+              {t("routing.officialPlan")} <ChevronDown aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            className="w-72 max-w-[calc(100vw-2rem)]"
+          >
+            <div className="grid gap-1 px-2 py-2 text-sm">
+              <strong>
+                {t("routing.officialPlan")} · {t("routing.default")}{" "}
+                {t("routing.script")} v{version}
+              </strong>
+              <span className="text-muted-foreground">
+                {t("routing.summary")}
+              </span>
+            </div>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setAction("source")}>
+              <Code2 aria-hidden />
+              {t("routing.source")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setAction("copy")}>
+              <Copy aria-hidden />
+              {t("routing.copy")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {configure && (
           <Button type="button" size="sm" variant="outline" onClick={configure}>
             <SlidersHorizontal />
             {t("routing.configure")}
           </Button>
         )}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          onClick={() => setAction("copy")}
-        >
-          <Copy />
-          {t("routing.copy")}
-        </Button>
       </div>
       {copy && (
         <p role="status">
@@ -107,6 +119,6 @@ export function OfficialScript({ configure }: { configure?: () => void }) {
           }}
         />
       )}
-    </section>
+    </>
   );
 }

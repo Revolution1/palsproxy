@@ -1,0 +1,7 @@
+@layer components {
+/* A calm, finite pulse: each block dims a beat after the one above it, then rests after about 20 seconds.
+   motion: a loading pulse is a loop, so it keeps its own duration. */
+.line { display: block; flex: 0 0 auto; border-radius: var(--radius-control); background: color-mix(in oklab, var(--border-strong) 38%, var(--surface)); animation: skeleton-pulse 1.8s var(--ease-in-out) calc(var(--index, 0) * 90ms) 11 both; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .52; } }
+@media (prefers-reduced-motion: reduce) { .line { animation: none; } }
+}

@@ -1,0 +1,5 @@
+@layer components {
+.alert { display: flex; align-items: start; gap: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-control); padding: var(--space-4); background: var(--surface); box-shadow: var(--shadow-resting); }
+.title { position: relative; display: block; font-size: var(--text-sm); font-weight: 500; }
+.description { position: relative; margin: var(--space-1) 0 0; color: var(--text-secondary); font-size: var(--text-xs); }
+}
