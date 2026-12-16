@@ -34,7 +34,7 @@ import { machineSchema, machineConnectionState } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, queryAccessDenied } from "../circle/common";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { ConnectionBadge } from "./setup-state-badge";
 import { VersionedNameEditor } from "../../components/versioned-name-editor";
 
 export function MachineDetail({
@@ -95,9 +95,7 @@ export function MachineDetail({
         machine && (
           <div className="flex flex-wrap items-center gap-3">
             {(machine.enrollment_state !== "pending" || tab !== "overview") && (
-              <Badge variant="outline">
-                {statusText ?? t("machines." + machineConnectionState(machine, now))}
-              </Badge>
+              <ConnectionBadge state={notice ?? machineConnectionState(machine, now)} />
             )}
             <Button
               variant="outline"

@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { CircleAlert, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
 import {
   nodesResponseSchema,
   machineCertificatesSchema,
@@ -9,7 +9,24 @@ import {
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { Button } from "../../components/ui/button";
+import {
+  statusIcon,
+  statusText as toneText,
+} from "../../components/status-badge";
 import { machineAttention } from "./attention-model";
+export function attentionTone(reason?: string) {
+  if (!reason) return "secondary";
+  if (
+    ["failed", "revoked", "certificateExpired", "certificateFuture"].includes(
+      reason,
+    )
+  )
+    return "error";
+  if (["applying", "pausePending", "heartbeat.checking"].includes(reason))
+    return "info";
+  return "warning";
+}
+
 export function MachineAttention({
   statusText,
   machine,
@@ -60,35 +77,45 @@ export function MachineAttention({
       </p>
       <QueryView query={nodes}>
         <QueryView query={certificates}>
-          {statusText ? <p className="hint">{statusText}</p> : ready &&
+          {statusText ? (
+            <p className="hint">{statusText}</p>
+          ) : (
+            ready &&
             (items.length ? (
               <ul className="m-0! list-none divide-y p-0!">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <Link
-                      to={item.path}
-                      className="flex min-w-0 items-center gap-3 rounded-md py-4 hover:bg-muted focus-visible:outline-2"
-                    >
-                      <CircleAlert
-                        className="size-4 shrink-0 text-warning"
-                        aria-hidden
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block break-words font-medium">
-                          {item.name}
+                {items.map((item) => {
+                  const tone = attentionTone(item.reason);
+                  const Icon = statusIcon[tone];
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        to={item.path}
+                        className="flex min-w-0 items-center gap-3 rounded-md py-4 hover:bg-muted focus-visible:outline-2"
+                      >
+                        {Icon && (
+                          <Icon
+                            className={`size-4 shrink-0 ${toneText[tone]}`}
+                            aria-hidden
+                          />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block break-words font-medium">
+                            {item.name}
+                          </span>
+                          <span className={`block text-sm ${toneText[tone]}`}>
+                            {t("machineAttention.reasons." + item.reason)}
+                          </span>
                         </span>
-                        <span className="block text-sm text-muted-foreground">
-                          {t("machineAttention.reasons." + item.reason)}
-                        </span>
-                      </span>
-                      <ChevronRight className="size-4 shrink-0" aria-hidden />
-                    </Link>
-                  </li>
-                ))}
+                        <ChevronRight className="size-4 shrink-0" aria-hidden />
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
             ) : (
               <p className="text-sm">{t("machineAttention.empty")}</p>
-            ))}
+            ))
+          )}
         </QueryView>
       </QueryView>
     </section>

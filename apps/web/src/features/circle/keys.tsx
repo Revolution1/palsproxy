@@ -1,3 +1,4 @@
+import { StatusBadge } from "../../components/status-badge";
 import { Trash2, Ban, Check, Copy, KeyRound } from "lucide-react";
 import {
   Table,
@@ -139,13 +140,18 @@ export function ApiKeys() {
                         {k.name}
                       </TableCell>
                       <TableCell data-label={t("circle.keyStatus")}>
-                        {t(
-                          revoked
-                            ? "circle.revoked"
-                            : expired
-                              ? "circle.keyExpired"
-                              : "circle.keyActive",
-                        )}
+                        <StatusBadge
+                          tone={revoked ? "secondary" : expired ? "warning" : "success"}
+                          icon={revoked ? Ban : undefined}
+                        >
+                          {t(
+                            revoked
+                              ? "circle.revoked"
+                              : expired
+                                ? "circle.keyExpired"
+                                : "circle.keyActive",
+                          )}
+                        </StatusBadge>
                       </TableCell>
                       <TableCell
                         data-label={t("circle.keyLastCheck")}
@@ -202,7 +208,7 @@ export function ApiKeys() {
                           trigger={
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant="dangerGhost"
                               disabled={action.isPending}
                             >
                               {remove ? (

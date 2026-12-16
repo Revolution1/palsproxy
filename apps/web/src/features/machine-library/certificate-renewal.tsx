@@ -4,7 +4,7 @@ import { certificateRenewalResponseSchema } from "@palsproxy/contracts";
 import { useCircleQuery, useCircleCommand } from "../circle/hooks";
 import { QueryView, Feedback } from "../circle/common";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { StatusBadge } from "../../components/status-badge";
 import {
   Dialog,
   DialogContent,
@@ -51,9 +51,11 @@ export function CertificateRenewal({
     >
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-sm font-medium">{t("certificateRenewal.title")}</h4>
-        <Badge variant="outline">
-          {t("certificateRenewal." + (policy?.state ?? "disabled"))}
-        </Badge>
+        {query.data && !query.isError && (
+          <StatusBadge tone={policy?.state === "attention" || policy?.last_error ? "warning" : enabled ? "success" : "secondary"}>
+            {t("certificateRenewal." + (policy?.state ?? "disabled"))}
+          </StatusBadge>
+        )}
       </div>
       <QueryView query={query}>
         <div className="space-y-3">
@@ -71,10 +73,10 @@ export function CertificateRenewal({
             </p>
           )}
           {policy?.active_request_id && (
-            <p className="text-sm">{t("certificateRenewal.running")}</p>
+            <p className="text-sm text-info">{t("certificateRenewal.running")}</p>
           )}
           {policy?.last_error && (
-            <p role="status" className="text-sm">
+            <p role="status" className="text-sm text-warning">
               {t("certificateRenewal.errors." + policy.last_error)}
             </p>
           )}
