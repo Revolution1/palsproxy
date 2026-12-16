@@ -37,9 +37,6 @@ export function CertificateApplication(props: Props) {
     if (!task) {
       return <p>{t("machineSetup.pendingTask")}</p>;
     }
-    if (task.node_revision !== props.node.revision) {
-      return <p>{t("machineSetup.changedTask")}</p>;
-    }
     return <WorkflowStatus {...props} base={base} task={task} />;
   }
   return (
@@ -77,6 +74,9 @@ function WorkflowStatus({
   const w = query.isError ? undefined : query.data?.workflow;
   const step = w && <CertificateStep workflow={w} base={base} production={task.environment === "production"} />;
   if (props.summary && w?.state === "completed") return null;
+  if (props.summary && w?.state === "attention" && task.node_revision !== props.node.revision) {
+    return <p>{t("machineSetup.changedTask")}</p>;
+  }
   if (props.summary) return (
     <QueryView query={query}>
       {step}
