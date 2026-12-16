@@ -187,6 +187,7 @@ test("heartbeat journal uses one canonical model, fences boots and retains an in
 test("compact transaction guards preserve CHECK failures and atomic rollback without a redundant index", async (t) => {
   const f = await circleFixture(t, {
     migrationsThrough: "0129_append_only_heartbeats.sql",
+    extraMigrations: ["0145_account_sessions.sql"],
   });
   await f.db
     .prepare("INSERT INTO auth_transaction_guards VALUES('preserved',1)")

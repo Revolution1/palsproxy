@@ -14,7 +14,7 @@ export const publicSession = (s: SessionRow) => ({
   member: {
     id: s.id,
     display_name: s.display_name,
-    avatar_hash: s.avatar_hash, 
+    avatar_url: s.avatar_url,
     bio: s.bio ?? "",
     email: s.normalized_email,
     email_verified: !!s.email_verified,
@@ -114,6 +114,9 @@ export class AuthService {
       await this.repo.revoke(await digest(token), nowSeconds());
       return null;
     }
+    if (this.repo instanceof AuthRepository && (s.last_active_at ?? s.created_at) <= nowSeconds() - 900) {
+      await this.repo.touch(await digest(token), nowSeconds());
+    }
     return s;
   }
   async requireSession(token: string | undefined) {
@@ -121,7 +124,7 @@ export class AuthService {
     if (!s) throw new AppError("authentication_required", 401, "请登录。");
     return s;
   }
-  async issue(id: string, method: "password" | "github", version: number) {
+  async issue(id: string, method: "password" | "github", version: number, device: string | null = null) {
     const token = randomToken();
     await this.repo.issue(
       await digest(token),
@@ -133,18 +136,19 @@ export class AuthService {
       version,
       nowSeconds(),
       this.policy.session_days,
+      device,
     );
     return token;
   }
-  async login(email: string, password: string) {
+  async login(email: string, password: string, device?: string | null) {
     this.requirePassword();
     const row = await this.repo.password(email);
     const valid = await verifyPassword(password, row?.password_hash);
     if (!valid || !row || row.status !== "active")
       throw new AppError("invalid_credentials", 401, "邮箱或密码不正确。");
-    return this.issue(row.id, "password", row.version);
+    return this.issue(row.id, "password", row.version, device);
   }
-  async bootstrap(email: string, password: string, secret: string) {
+  async bootstrap(email: string, password: string, secret: string, device?: string | null) {
     this.requirePassword();
     await authorizeSetup(this.env.SETUP_SECRET, "Bearer " + secret);
     const owner = await this.repo.owner();
@@ -160,7 +164,7 @@ export class AuthService {
       this.policy.password_epoch,
       nowSeconds(),
     );
-    return this.issue(owner.id, "password", 1);
+    return this.issue(owner.id, "password", 1, device);
   }
   async changePassword(
     token: string | undefined,

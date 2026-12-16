@@ -1,3 +1,4 @@
+import { describeDevice } from "../services/sessions.ts";
 import { SessionService } from "../services/sessions.ts";
 import { businessPrincipal } from "./business.ts";
 import { Hono, type Context } from "hono";
@@ -136,7 +137,11 @@ authRoutes.post("/auth/password/login", async (c) => {
   auth.requirePassword();
   const input = await body(c, passwordLoginSchema);
   await auth.rate(c.req.header("CF-Connecting-IP") ?? "unknown", input.email);
-  const raw = await auth.login(input.email, input.password);
+  const raw = await auth.login(
+    input.email,
+    input.password,
+    describeDevice(c.req.header("User-Agent")),
+  );
   setCookie(
     c,
     cookieName(c),
@@ -154,6 +159,7 @@ authRoutes.post("/auth/password/bootstrap", async (c) => {
     input.email,
     input.password,
     input.setup_secret,
+    describeDevice(c.req.header("User-Agent")),
   );
   setCookie(
     c,
@@ -192,22 +198,34 @@ authRoutes.post("/auth/github/start", async (c) => {
   setCookie(
     c,
     cookieName(c, "oauth"),
-    (input.reauthenticate ? "key." : "") + flow.state + "." + flow.verifier,
+    (input.reauthenticate ? input.reauthenticate + "." : "") +
+      flow.state +
+      "." +
+      flow.verifier,
     cookieOptions(c, 600),
   );
   return c.json({ authorization_url: flow.url });
 });
 authRoutes.get("/auth/github/callback", async (c) => {
   const stateCookie = getCookie(c, cookieName(c, "oauth"));
-  const keyAuth = stateCookie?.startsWith("key.");
-  const keyReturn = appOrigin(c.env, c.req.url) + "/#/automation?keyAuth=";
+  const intent = stateCookie?.startsWith("api_key.")
+    ? "api_key"
+    : stateCookie?.startsWith("account.")
+      ? "account"
+      : null;
+  const returnTo =
+    appOrigin(c.env, c.req.url) +
+    (intent === "api_key"
+      ? "/#/automation?keyAuth="
+      : "/#/settings/account?verification=");
   deleteCookie(c, cookieName(c, "oauth"), cookieOptions(c, 0));
   try {
     const auth = await AuthService.create(c.env, c.get("requestId"));
     const raw = await github(c, auth).finish(
       new URL(c.req.url),
-      keyAuth ? stateCookie?.slice(4) : stateCookie,
-      keyAuth ? { session: token(c) } : undefined,
+      intent ? stateCookie?.slice(intent.length + 1) : stateCookie,
+      intent ? { session: token(c), intent } : undefined,
+      describeDevice(c.req.header("User-Agent")),
     );
     setCookie(
       c,
@@ -216,15 +234,14 @@ authRoutes.get("/auth/github/callback", async (c) => {
       cookieOptions(c, auth.policy.session_days * 86400),
     );
     return c.redirect(
-      keyAuth ? keyReturn + "ok" : appOrigin(c.env, c.req.url) + "/",
+      intent ? returnTo + "ok" : appOrigin(c.env, c.req.url) + "/",
       303,
     );
   } catch (e) {
     const code = e instanceof AppError ? e.code : "github_login_failed";
-    if (keyAuth)
+    if (intent)
       return c.redirect(
-        keyReturn +
-          (code === "identity_binding_failed" ? "mismatch" : "failed"),
+        returnTo + (code === "identity_binding_failed" ? "mismatch" : "failed"),
         303,
       );
     return c.redirect(

@@ -57,6 +57,7 @@ Cloudflare 原生签发迁移：见[原生 ACME 决策](decisions/0011-cloudflar
 | 第三方依赖、原文告知与发布缺口 | [依赖告知](dependency-notices.md) |
 | 设计与实现对齐的执行总览、逐页核对、批次与验收 | [设计与实现对齐计划](design-implementation-alignment-plan.md) |
 | 访问策略部署误配置恢复 | [访问恢复手册](access-recovery.md) |
+| 账号设置与 GitHub 头像 | 桌面与移动端复核 · [头像说明](circle-access.md#成员头像) |
 | 周期刷新的持续授权、状态转换与调度验收 | [周期刷新决策](decisions/0008-source-refresh-delegation.md) |
 | 产品怎么用、资源与操作定义、主导航       | [信息架构](information-architecture.md)                                                                                                                                    |
 | Cloudflare 部署配置与运行验收 | [部署准备](deployment.md) |

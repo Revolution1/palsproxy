@@ -18,13 +18,15 @@ export type Member = {
   normalized_email: string;
   display_name: string;
   bio: string;
-  avatar_hash: string | null;
+
   role: "owner" | "admin" | "member";
   status: string;
   email_verified: number;
 };
 export type PasswordRow = Member & { password_hash: string; version: number };
 export type SessionRow = Member & {
+  avatar_url: string | null;
+  last_active_at?: number | null;
   method: "password" | "github";
   policy_epoch: number;
   credential_version: number;
@@ -41,7 +43,7 @@ export type OAuthRow = {
   expires_at: number;
 };
 const policySQL = "SELECT a.*,(SELECT session_days FROM access_policy WHERE id=1) AS session_days FROM auth_policy a WHERE id=1";
-const sessionSQL = "SELECT m.*,s.method,s.policy_epoch,s.credential_version,s.created_at,s.expires_at,p.version AS current_version FROM sessions s JOIN members m ON m.id=s.member_id LEFT JOIN password_credentials p ON p.member_id=m.id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?";
+const sessionSQL = "SELECT m.*,(SELECT 'https://avatars.githubusercontent.com/u/'||i.provider_user_id||'?s=128' FROM member_identities i WHERE i.member_id=m.id AND i.provider='github' AND i.provider_user_id GLOB '[1-9]*' AND i.provider_user_id NOT GLOB '*[^0-9]*' AND length(i.provider_user_id)<=16) AS avatar_url,s.last_active_at,s.method,s.policy_epoch,s.credential_version,s.created_at,s.expires_at,p.version AS current_version FROM sessions s JOIN members m ON m.id=s.member_id LEFT JOIN password_credentials p ON p.member_id=m.id WHERE s.token_hash=? AND s.revoked_at IS NULL AND s.expires_at>?";
 export class AuthRepository {
   db: Database;
   readonly requestId?: string;
@@ -200,6 +202,9 @@ export class AuthRepository {
       hash,
     ).run();
   }
+  async touch(hash: string, now: number) {
+    await this.statement("UPDATE sessions SET last_active_at=? WHERE token_hash=? AND revoked_at IS NULL AND COALESCE(last_active_at,created_at)<=?", now, hash, now-900).run();
+  }
   async issue(
     hash: string,
     memberId: string,
@@ -208,19 +213,21 @@ export class AuthRepository {
     version: number,
     now: number,
     sessionDays = 7,
+    device: string | null = null,
   ) {
     const epochColumn =
       method === "password" ? "password_epoch" : "github_epoch";
     const enabledColumn =
       method === "password" ? "password_enabled" : "github_enabled";
     const result = await this.statement(
-      `INSERT INTO sessions(token_hash,member_id,method,policy_epoch,credential_version,created_at,expires_at) SELECT ?,id,?,?,?,?,? FROM members WHERE id=? AND status='active' AND EXISTS(SELECT 1 FROM auth_policy WHERE ${enabledColumn}=1 AND ${epochColumn}=?) AND EXISTS(SELECT 1 FROM access_policy WHERE id=1 AND session_days=?) ${method === "password" ? "AND EXISTS(SELECT 1 FROM password_credentials WHERE member_id=members.id AND version=?)" : ""}`,
+      `INSERT INTO sessions(token_hash,member_id,method,policy_epoch,credential_version,created_at,expires_at,device,last_active_at) SELECT ?,id,?,?,?,?,?,?,? FROM members WHERE id=? AND status='active' AND EXISTS(SELECT 1 FROM auth_policy WHERE ${enabledColumn}=1 AND ${epochColumn}=?) AND EXISTS(SELECT 1 FROM access_policy WHERE id=1 AND session_days=?) ${method === "password" ? "AND EXISTS(SELECT 1 FROM password_credentials WHERE member_id=members.id AND version=?)" : ""}`,
       hash,
       method,
       epoch,
       version,
       now,
       now + sessionDays * 86400,
+      device, now,
       memberId,
       epoch,
       sessionDays,

@@ -39,7 +39,6 @@ const identityOperations = new Set([
   "GET /api/v1/admin/members/{id}",
   "PATCH /api/v1/admin/members/{id}",
   "PATCH /api/v1/me",
-  "GET /api/v1/members/{id}/avatar/{hash}",
   "GET /api/v1/invitations",
   "POST /api/v1/invitations",
   "GET /api/v1/me/access",
@@ -81,11 +80,7 @@ export function backendAllows(env: Bindings, method: string, path: string) {
         (method === "DELETE" &&
           /^\/api\/v1\/api-keys\/[a-f0-9-]{36}$/.test(path)) ||
         (["GET", "PATCH"].includes(method) &&
-          /^\/api\/v1\/admin\/members\/[a-f0-9-]{36}$/.test(path)) ||
-        (method === "GET" &&
-          /^\/api\/v1\/members\/[a-f0-9-]{36}\/avatar\/[a-f0-9]{64}$/.test(
-            path,
-          )))) ||
+          /^\/api\/v1\/admin\/members\/[a-f0-9-]{36}$/.test(path)))) ||
     (env.DATABASE_PROVIDER === "postgres" &&
       method === "POST" &&
       /^\/api\/v1\/invitations\/(?:[a-f0-9-]{36}|:id|\{id\})\/(?:reveal|revoke)$/.test(

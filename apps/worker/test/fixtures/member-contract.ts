@@ -3,7 +3,7 @@ import { SubscriptionService } from "../../src/services/subscriptions.ts";
 import { SourceService } from "../../src/services/sources.ts";
 import type { TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { encode } from "fast-png";
+
 import { identityDatabase } from "./identity-database.ts";
 import { initialize, digest } from "../../src/services/setup.ts";
 import { instanceStore, authStore } from "../../src/repositories/identity.ts";
@@ -54,7 +54,7 @@ export async function memberContract(
         policy_epoch: auth.policy.github_epoch,
         expires_at: now + 60,
       },
-      id,
+      id === "alice" ? "12345" : "67890",
       id + "@example.invalid",
       id,
       now,
@@ -107,30 +107,10 @@ export async function memberContract(
     }),
     { code: "revision_conflict" },
   );
-  const png = encode({
-    width: 1,
-    height: 1,
-    channels: 4,
-    depth: 8,
-    data: new Uint8Array([255, 0, 0, 255]),
-  });
-  const base64 = Buffer.from(png).toString("base64");
-  await memberSvc.profile("Alice updated", "Private profile biography", base64);
+  await memberSvc.profile("Alice updated", "Private profile biography");
   const session = (await auth.session(alice.token))!;
   assert.equal(session.display_name, "Alice updated");
-  const hash = (await authStore(f.env).githubMember("alice"))!.avatar_hash!;
-  assert.match(hash, /^[a-f0-9]{64}$/);
-  await assert.rejects(memberSvc.avatar(p.id, hash), { code: "not_found" });
-  assert.ok(
-    (await new MemberService(f.env, bob.p).avatar(alice.id, hash)).length > 0,
-  );
-  await assert.rejects(memberSvc.profile("Bad", "x", "invalid"), {
-    code: "invalid_avatar",
-  });
-  assert.equal(
-    (await authStore(f.env).githubMember("alice"))!.avatar_hash,
-    hash,
-  );
+  assert.equal(session.avatar_url, "https://avatars.githubusercontent.com/u/12345?s=128");
   a = await svc.managedMember(alice.id);
   await svc.updateMember(alice.id, a.revision, {
     role: "admin",
@@ -307,15 +287,7 @@ export async function memberContract(
   );
   assert.equal(response.status, 200);
   assert.equal((await response.json()).email, "alice@example.invalid");
-  response = await app.request(
-    f.env.APP_ORIGIN + "/api/v1/members/" + alice.id + "/avatar/" + hash,
-    { headers },
-    f.env,
-  );
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-type"), "image/png");
-  await adminSvc.profile("Alice updated", "", null);
-  await assert.rejects(adminSvc.avatar(alice.id, hash), { code: "not_found" });
+  await adminSvc.profile("Alice updated", "");
   // Both backends permit another owner. Competing self-demotions retain an owner.
   const beforeOwner = await svc.managedMember(alice.id);
   await svc.updateMember(alice.id, beforeOwner.revision, {
@@ -364,6 +336,6 @@ export async function memberContract(
   await auth.logout(token);
   await assert.rejects(svc.members(""), { code: "forbidden" });
   t.diagnostic(
-    "Managed member privacy/filters, owner protection, role changes, suspension recovery, avatars and revision race passed.",
+    "Managed member privacy/filters, owner protection, role changes, suspension recovery, GitHub avatars and revision race passed.",
   );
 }

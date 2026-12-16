@@ -165,7 +165,7 @@ subscription-library/base-node-count 统一列表与概览的基础配置节点�
 - web 的 subscription-library/link-manager 组合按需元数据列表和链接动作，link-label-dialog 复用版本化表单。link-controls 同时承载默认及命名链接的临时显示、复制和本地二维码。
 - 下载复用 SubscriptionDownload、SubscriptionOutput 和来源准入，SourceUsageRepository 在最终事务记录对应链接的最近分发。迁移 0043 保留旧默认地址。
 
-成员头像的输入上限、hash 和路径集中在 contracts/public-profile。worker/services/member-avatar 使用 fast-png 完成有界 PNG 校验和规范化；MemberService 处理资料，D1 CircleRepository 在同一事务更新成员与 member_avatars，迁移 0047；PG/RPC对应0005及member_v1。前端 auth/profile-settings 负责资料草稿，auth/avatar-input 负责本地文件选择和预处理；components/member-avatar 组合 shadcn Avatar，供目录、资料抽屉、账户和侧栏复用。
+头像由成员身份表的 GitHub 绑定生成，见 contracts/public-profile 与 [成员头像](circle-access.md#成员头像)。账号页由 features/auth/account、profile-settings、session-list 组合，components/member-avatar 复用于目录、分组、公开资料、账号和侧栏。D1 0145 与 PostgreSQL 0101 为会话增加设备摘要与粗略活动时间。
 
 分组编辑由 web/src/features/circle/group-editor.tsx 负责单一草稿与保存，groups.tsx 负责列表和入口。PATCH 名称/名单组合与旧 PUT 名单入口共用 repositories/circle.ts 的名单校验/替换语句，授权继续由 services/circle.ts 统一执行。
 
@@ -301,7 +301,7 @@ Supabase身份RPC：`adapters/supabase-identity.ts`负责固定HTTP访问/边界
 
 邀请业务：`services/invitations.ts`为共享创建/列表/恢复/撤销/个人参数服务，`repositories/invitations.ts`选择D1/PG/RPC；0004_invitations.sql维护邀请/回执/请求预算与公用session_actor_v1。CircleService仅委托邀请业务；幂等助手依赖最小回执端口。三后端契约位于`test/fixtures/invitation-contract.ts`，真实Worker验收复用产品入口测试。
 
-后台成员/资料：`services/members.ts`与`repositories/members.ts`复用最小MemberStore，D1选择原CircleRepository，原生PG/RPC共用0005_member_management.sql中的member_v1和已有session_actor_v1。后台成员路由及/me、头像直接使用该服务，CircleService保留委托；公开目录仍留在依赖来源授权的原流程。三后端共享`test/fixtures/member-contract.ts`，真实云端沿用产品入口测试。
+后台成员/资料：`services/members.ts`与`repositories/members.ts`复用最小MemberStore，D1选择原CircleRepository，原生PG/RPC共用0005_member_management.sql中的member_v1和已有session_actor_v1。后台成员路由及/me 直接使用该服务，CircleService保留委托；公开目录仍留在依赖来源授权的原流程。三后端共享`test/fixtures/member-contract.ts`，真实云端沿用产品入口测试。
 
 治理凭据：`services/credentials.ts`/`site.ts`与`repositories/governance.ts`共享API Key/站点业务；0006_governance_credentials.sql包含governance_v1与业务事务用business_actor_v1，principal从该repository认证Key。Key创建每条命令独立receipt，D1真实会话新鲜度也在回执事务内校验。
 

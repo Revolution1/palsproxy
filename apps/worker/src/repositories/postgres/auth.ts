@@ -114,12 +114,16 @@ export class PostgresAuthRepository implements AuthStore {
     });
   }
   session(hash: string, now: number) {
-    return this.db.read((tx) =>
-      tx.first<SessionRow>(
-        "SELECT m.*,s.method,s.policy_epoch,s.credential_version,s.created_at::float8 AS created_at,s.expires_at::float8 AS expires_at,p.version AS current_version FROM sessions s JOIN members m ON m.id=s.member_id LEFT JOIN password_credentials p ON p.member_id=m.id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>$2",
+    return this.db.transaction(async (tx) => {
+      const row = await tx.first<SessionRow>(
+        "SELECT m.*,(SELECT 'https://avatars.githubusercontent.com/u/'||i.provider_user_id||'?s=128' FROM member_identities i WHERE i.member_id=m.id AND i.provider='github' AND i.provider_user_id ~ '^[1-9][0-9]{0,15}$') AS avatar_url,s.last_active_at::float8 AS last_active_at,s.method,s.policy_epoch,s.credential_version,s.created_at::float8 AS created_at,s.expires_at::float8 AS expires_at,p.version AS current_version FROM sessions s JOIN members m ON m.id=s.member_id LEFT JOIN password_credentials p ON p.member_id=m.id WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>$2",
         [hash, now],
-      ),
-    );
+      );
+      if (row && (row.last_active_at ?? row.created_at) <= now-900) {
+        await tx.query("UPDATE sessions SET last_active_at=$1 WHERE token_hash=$2 AND revoked_at IS NULL AND COALESCE(last_active_at,created_at)<=$1-900", [now,hash]);
+      }
+      return row;
+    });
   }
   async revoke(hash: string, now: number) {
     await this.db.transaction((tx) =>
@@ -137,11 +141,12 @@ export class PostgresAuthRepository implements AuthStore {
     version: number,
     now: number,
     sessionDays = 7,
+    device: string | null = null,
   ) {
     await this.db.transaction(async (tx) => {
       const password = method === "password";
       const result = await tx.query(
-        `INSERT INTO sessions(token_hash,member_id,method,policy_epoch,credential_version,created_at,expires_at) SELECT $1,id,$2,$3,$4,$5,$6 FROM members WHERE id=$7 AND status='active' AND EXISTS(SELECT 1 FROM auth_policy WHERE ${password ? "password_enabled" : "github_enabled"}=1 AND ${password ? "password_epoch" : "github_epoch"}=$3) AND EXISTS(SELECT 1 FROM access_policy WHERE id=1 AND session_days=$8) ${password ? "AND EXISTS(SELECT 1 FROM password_credentials WHERE member_id=members.id AND version=$4)" : ""}`,
+        `INSERT INTO sessions(token_hash,member_id,method,policy_epoch,credential_version,created_at,expires_at,device,last_active_at) SELECT $1,id,$2,$3,$4,$5,$6,$9,$5 FROM members WHERE id=$7 AND status='active' AND EXISTS(SELECT 1 FROM auth_policy WHERE ${password ? "password_enabled" : "github_enabled"}=1 AND ${password ? "password_epoch" : "github_epoch"}=$3) AND EXISTS(SELECT 1 FROM access_policy WHERE id=1 AND session_days=$8) ${password ? "AND EXISTS(SELECT 1 FROM password_credentials WHERE member_id=members.id AND version=$4)" : ""}`,
         [
           hash,
           method,
@@ -151,6 +156,7 @@ export class PostgresAuthRepository implements AuthStore {
           now + sessionDays * 86400,
           memberId,
           sessionDays,
+          device,
         ],
       );
       if (result.rowCount !== 1)

@@ -16,7 +16,7 @@ test("public bio supports legacy name-only writes, clearing, scoped writes and s
   assert.equal((await f.request("/me", "alice", "PATCH", input)).status, 200);
   assert.equal((await member()).bio, input.bio.trim());
   assert.deepEqual(Object.keys(await member()).sort(), [
-    "avatar_hash",
+    "avatar_url",
     "bio",
     "display_name",
     "groups",

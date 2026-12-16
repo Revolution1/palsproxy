@@ -28,9 +28,9 @@
     "apps/agent/third_party/sing-quic/": "3d17c3e78d4991fff1b43b82b9223d6ea99fe3209815550278a6b77ebc08fdf2",
     "apps/agent/third_party/sing-shadowsocks/": "44af518b3d0bf54f6581732e5e2197f147082b2b100ff96ac4a45e38cda12bea",
     "apps/agent/third_party/sing/": "b68d0b2025d64e2288f89599f4622ec01ea3d1ea5a6970b4665338be326abb2b",
-    "apps/agent/third_party/xray-core/": "e83b549a60520987e5f3d2cde3026057682bb0a11e59983607de179a8bf2d132",
+    "apps/agent/third_party/xray-core/": "ca9685c7abbbbc8b4e7d5675e5014b5a4e81c0569011d8e4bcf672ecd5b32705",
     "apps/web/package.json": "c6634acbda3c64e9374c0bdca9065ae33d3d7e85265f93a77dfe04c83a8e6257",
-    "apps/worker/package.json": "72abee6ef1e03b2810e93557b1d406a00252cd798b54a7cd60b351f625d62544",
+    "apps/worker/package.json": "f3135af6a2b97767ab0905b8a9b79c19561300592b8794817fb309d0d5da7b5b",
     "docs/third-party-sources/002c2696d92b5c8cf956c11072baa58eaf9f6ade995c031ea635c6a1ee342ad1.txt": "002c2696d92b5c8cf956c11072baa58eaf9f6ade995c031ea635c6a1ee342ad1",
     "docs/third-party-sources/003736bc98408b53511b9cc8ff5d1af3bf0a8f17d53841cc39d8ab1b96a195b0.txt": "003736bc98408b53511b9cc8ff5d1af3bf0a8f17d53841cc39d8ab1b96a195b0",
     "docs/third-party-sources/005b3f9b4687364514bbaea2a25e96d54ce6a59277d157386e8259cbcae8e095.txt": "005b3f9b4687364514bbaea2a25e96d54ce6a59277d157386e8259cbcae8e095",
@@ -368,10 +368,10 @@
     "docs/third-party-sources/react-remove-scroll-bar-2.3.8-provenance.json": "c23415d8b54ab41c803d6612ac937d7b9528c3b520c6d188efe6334c7707e1df",
     "docs/third-party-sources/sharp-native-provenance.json": "d8c6be7fd39ffa2415e6c3e6c765a3ca5d2b6455a02eb79c361be8e23745fd32",
     "docs/third-party-sources/sources.json": "9144a8323496063aee76729464046c8dd692ebd019d9ff6d15194fa9ac2e6de2",
-    "package.json": "fca5c2dbf550e0ea29ca3b93c10d073ebb6b5df5b5c38e7acb1d7d986c89a482",
-    "packages/contracts/package.json": "7e0839ecccbb31d67bd38156a87b2bbe40aeef61d691d4f45a8f946289117579",
-    "packages/subscriptions/package.json": "4f61ca7de144e6d789ce9a31ae8f38f57c34fbc476d470021549fe6471ae00a3",
-    "pnpm-lock.yaml": "8557fa0ca7939a1d5488b61354143c86f138657fae1c95a229745a3b26f23af3",
+    "package.json": "79cba5290eb1637ebc0d8989670e2dc3215a33a416160561e997b1ad9db6852b",
+    "packages/contracts/package.json": "6b049df580a68413b812d2ac6492d2df2691dd36076407c1c715c346e3b58863",
+    "packages/subscriptions/package.json": "d9c0cd15775316b6cf46a7f69ae0ec1bdebac777cff47a3f17b386b6bf79f0f3",
+    "pnpm-lock.yaml": "a062ca32021e5cbe4e4a4351c3dd016f011547e552def4c2df014c25b0bb2bb6",
     "pnpm-workspace.yaml": "4ec647edefc05aa0a0d60a907731269e5cf84e444818778689d246d346f986be",
     "tools/export-licenses.mjs": "816a6872d6acae65e57db0c9af702676890cdcab44117fb7614b0e39849dcac7"
   },
@@ -4575,23 +4575,6 @@
       ]
     },
     {
-      "id": "npm:fast-png@8.0.0",
-      "ecosystem": "npm",
-      "name": "fast-png",
-      "version": "8.0.0",
-      "declared_license": "MIT",
-      "targets": [
-        "installed-workspace-including-development"
-      ],
-      "notices": [
-        {
-          "source": "LICENSE",
-          "sha256": "47ec9747cf2c470a505fcb20f3ec2ff2e60ea4febaf2e1e7041a24fc369fac3c",
-          "file": "licenses/47ec9747cf2c470a505fcb20f3ec2ff2e60ea4febaf2e1e7041a24fc369fac3c.txt"
-        }
-      ]
-    },
-    {
       "id": "npm:fdir@6.5.0",
       "ecosystem": "npm",
       "name": "fdir",
@@ -4605,23 +4588,6 @@
           "source": "LICENSE",
           "sha256": "9a39f2aadab11a3697edd668ff2d8ad885b649737b7ab4d3bf12b34e5ada0c86",
           "file": "licenses/9a39f2aadab11a3697edd668ff2d8ad885b649737b7ab4d3bf12b34e5ada0c86.txt"
-        }
-      ]
-    },
-    {
-      "id": "npm:fflate@0.8.3",
-      "ecosystem": "npm",
-      "name": "fflate",
-      "version": "0.8.3",
-      "declared_license": "MIT",
-      "targets": [
-        "installed-workspace-including-development"
-      ],
-      "notices": [
-        {
-          "source": "LICENSE",
-          "sha256": "0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551",
-          "file": "licenses/0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551.txt"
         }
       ]
     },
@@ -4775,23 +4741,6 @@
           "source": "LICENSE",
           "sha256": "9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f",
           "file": "licenses/9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f.txt"
-        }
-      ]
-    },
-    {
-      "id": "npm:iobuffer@6.0.1",
-      "ecosystem": "npm",
-      "name": "iobuffer",
-      "version": "6.0.1",
-      "declared_license": "MIT",
-      "targets": [
-        "installed-workspace-including-development"
-      ],
-      "notices": [
-        {
-          "source": "LICENSE",
-          "sha256": "1c22118fd112e8c394a5ec0598d2e2dfcdc19b3e1055ac3eaccdb2522b777335",
-          "file": "licenses/1c22118fd112e8c394a5ec0598d2e2dfcdc19b3e1055ac3eaccdb2522b777335.txt"
         }
       ]
     },

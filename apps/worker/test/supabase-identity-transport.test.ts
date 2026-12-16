@@ -169,36 +169,9 @@ test("RPC installer refuses another instance ownership before modifying a public
   await db.dispose();
 });
 
-test("member avatar transport preserves legitimate bounded payloads above the ordinary RPC limit", async () => {
-  const payload = "A".repeat(100000);
-  let calls = 0;
-  const rpc = new SupabaseIdentity({
-    ...options,
-    fetcher: async (_url, init) => {
-      calls++;
-      assert.ok(String(init?.body).length > 65536);
-      return Response.json(null);
-    },
-  });
-  await rpc.call(
-    "member_profile",
-    { avatar: { hash: "a".repeat(64), png: payload } },
-    z.null(),
-  );
-  await assert.rejects(
-    rpc.call("instance_read", { unexpected: payload }, z.null()),
-    { code: "invalid_input" },
-  );
-  assert.equal(calls, 1);
-  const response = new SupabaseIdentity({
-    ...options,
-    fetcher: async () => Response.json({ png: payload }),
-  });
-  assert.equal(
-    (await response.call("member_avatar", {}, z.object({ png: z.string() })))
-      .png.length,
-    100000,
-  );
+test("profile RPC uses the ordinary payload limit", async () => {
+  const rpc = new SupabaseIdentity({...options, fetcher: async () => Response.json(null)});
+  await assert.rejects(rpc.call("member_profile", {bio:"A".repeat(100000)},z.null()), {code:"invalid_input"});
 });
 
 test("credential RPC payloads are bounded by fixed actions without widening ordinary calls", async () => {

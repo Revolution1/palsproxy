@@ -1,4 +1,3 @@
-import { encode } from "fast-png";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
@@ -15,7 +14,6 @@ test("compare member details with demo using owner role on desktop and mobile", 
   await f.request("/me", "bob", "PATCH", {
     display_name: "Sam",
     bio: "喜欢旅行，主要分享亚洲线路。",
-    avatar_png: Buffer.from(encode({width: 2, height: 2, channels: 4, data: new Uint8Array([60,60,60,255,215,215,215,255,215,215,215,255,60,60,60,255])})).toString("base64"),
   });
   const response = await f.request("/sources", "bob", "POST", {
     name: "旅行订阅",

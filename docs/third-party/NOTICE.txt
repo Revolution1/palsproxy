@@ -1156,20 +1156,10 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/3aecc12b1cb28832b5f65ab64291de96568c3f236a74d646281b4491f7bcadbf.txt
 
-fast-png 8.0.0 (npm)
-Declared license: MIT
-Targets: installed-workspace-including-development
-  LICENSE -> licenses/47ec9747cf2c470a505fcb20f3ec2ff2e60ea4febaf2e1e7041a24fc369fac3c.txt
-
 fdir 6.5.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/9a39f2aadab11a3697edd668ff2d8ad885b649737b7ab4d3bf12b34e5ada0c86.txt
-
-fflate 0.8.3 (npm)
-Declared license: MIT
-Targets: installed-workspace-including-development
-  LICENSE -> licenses/0a1df3a083d0c010560aa342e87959c8c1070e6fd54545741f083f22d0c8b551.txt
 
 fsevents 2.3.3 (npm)
 Declared license: MIT
@@ -1215,11 +1205,6 @@ internmap 2.0.3 (npm)
 Declared license: ISC
 Targets: installed-workspace-including-development
   LICENSE -> licenses/9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f.txt
-
-iobuffer 6.0.1 (npm)
-Declared license: MIT
-Targets: installed-workspace-including-development
-  LICENSE -> licenses/1c22118fd112e8c394a5ec0598d2e2dfcdc19b3e1055ac3eaccdb2522b777335.txt
 
 ipaddr.js 2.5.0 (npm)
 Declared license: MIT

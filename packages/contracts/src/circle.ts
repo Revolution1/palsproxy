@@ -13,8 +13,7 @@ import { groupChangePreviewSchema } from "./group-change.ts";
 import { z } from "zod";
 import {
   memberBioSchema,
-  avatarHashSchema,
-  avatarPngSchema,
+  avatarUrlSchema,
 } from "./public-profile.ts";
 const id = z.uuid();
 const name = z.string().trim().min(1).max(80);
@@ -39,7 +38,7 @@ export const publicMemberSchema = z
     id,
     display_name: name,
     bio: memberBioSchema.default(""),
-    avatar_hash: avatarHashSchema,
+    avatar_url: avatarUrlSchema,
     role: roleSchema,
     visible_share_count: z
       .number()
@@ -57,7 +56,7 @@ export const membersResponseSchema = z
   })
   .strict();
 export const managedMemberSchema = publicMemberSchema
-  .omit({ groups: true, visible_share_count: true, avatar_hash: true })
+  .omit({ groups: true, visible_share_count: true, avatar_url: true })
   .extend({
     email: z.string(),
     created_at: z.string(),
@@ -78,7 +77,6 @@ export const profileUpdateSchema = z
   .object({
     display_name: name,
     bio: memberBioSchema.optional(),
-    avatar_png: avatarPngSchema,
   })
   .strict();
 export const groupInputSchema = z.object({ name }).strict();
@@ -128,7 +126,7 @@ export const groupSchema = z
         publicMemberSchema.pick({
           id: true,
           display_name: true,
-          avatar_hash: true,
+          avatar_url: true,
         }),
       )
       .max(3)
@@ -249,12 +247,6 @@ export const circleOperations = [
     id: "listActivity",
     method: "GET",
     path: "/api/v1/activity",
-    authentication: "session_or_key",
-  },
-  {
-    id: "getMemberAvatar",
-    method: "GET",
-    path: "/api/v1/members/{id}/avatar/{hash}",
     authentication: "session_or_key",
   },
   {

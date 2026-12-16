@@ -76,7 +76,7 @@ export class SessionRepository extends CircleRepository {
           now,
         ),
         this.statement(
-          `SELECT s.public_id AS id,s.method,s.created_at,s.expires_at,s.token_hash=? AS current ${from} WHERE ${active} ${cursor ? "AND (s.created_at,s.public_id)<(?,?)" : ""} ORDER BY s.created_at DESC,s.public_id DESC LIMIT 51`,
+          `SELECT s.public_id AS id,s.device,s.last_active_at,s.method,s.created_at,s.expires_at,s.token_hash=? AS current ${from} WHERE ${active} ${cursor ? "AND (s.created_at,s.public_id)<(?,?)" : ""} ORDER BY s.created_at DESC,s.public_id DESC LIMIT 51`,
           p.hash,
           p.id,
           now,
@@ -96,6 +96,8 @@ export class SessionRepository extends CircleRepository {
         created_at: number;
         expires_at: number;
         current: number;
+        device: string | null;
+        last_active_at: number | null;
       }[],
       observed_at: now,
     };

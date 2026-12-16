@@ -1,160 +1,161 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { encode } from "fast-png";
 import { circleFixture } from "../fixtures/circle.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 
-test("avatar draft, cancel, failed save, persistence, circle visibility and removal work in both languages", async (t) => {
+test("account profile, GitHub avatar, fallback, reauthentication and session refresh", async (t) => {
   const origin = "http://127.0.0.1:18844";
   const f = await circleFixture(t, { runtime: true, origin });
+  await f.db
+    .prepare("INSERT INTO member_identities VALUES('github','12345',?)")
+    .bind(f.ids.alice)
+    .run();
+  await f.db
+    .prepare("UPDATE sessions SET device='Chrome · macOS' WHERE member_id=?")
+    .bind(f.ids.alice)
+    .run();
+  await f.db
+    .prepare(
+      "UPDATE members SET email_verified=1,display_name='Alice Chen',bio='Design · Engineering' WHERE id=?",
+    )
+    .bind(f.ids.alice)
+    .run();
   const browser = await launchBrowser();
   t.after(() => browser.close());
-  const data = new Uint8Array(96 * 96 * 4);
-  for (let i = 0; i < data.length; i += 4) {
-    const light =
-      (Math.floor(i / 4 / 96 / 24) + Math.floor(((i / 4) % 96) / 24)) % 2;
-    data.set(light ? [215, 215, 215, 255] : [60, 60, 60, 255], i);
-  }
-  const upload = {
-    name: "avatar.png",
-    mimeType: "image/png",
-    buffer: Buffer.from(encode({ width: 96, height: 96, channels: 4, data })),
-  };
   for (const lang of ["zh-CN", "en"]) {
     const en = lang === "en";
+    await f.auth.issue(f.ids.alice, "github", 0, "Safari · iOS");
     const context = await spaContext(browser, f, origin, lang);
     const page = await context.newPage();
-    page.setDefaultTimeout(15000);
+    page.setDefaultTimeout(8000);
+    const shot = async (name: string, fullPage = true) => {
+      if (process.env.PALSPROXY_SCREENSHOT_DIR)
+        await page.screenshot({
+          path: resolve(
+            process.env.PALSPROXY_SCREENSHOT_DIR,
+            "account-" + lang + "-" + name + ".png",
+          ),
+          fullPage,
+          animations: "disabled",
+        });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+    };
+    const button = (name: string) =>
+      page.getByRole("button", { name, exact: true });
+    let failed = false,
+      avatarRead = false,
+      referrer = false;
+    await context.route(
+      "https://avatars.githubusercontent.com/**",
+      async (route: any) => {
+        avatarRead = true;
+        referrer = !!route.request().headers().referer;
+        if (failed) return route.abort();
+        return route.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="130" height="130"><rect width="130" height="130" fill="#cde6f0"/><path d="M0 100L30 54L60 90L92 41L130 97V130H0" fill="#315a72"/><circle cx="50" cy="39" r="16" fill="#f39942"/></svg>',
+        });
+      },
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(origin + "/#/settings/account");
-    const input = page.getByLabel(en ? "Profile photo" : "头像", {
-      exact: true,
-    });
-    const form = page.locator("form").filter({ has: input });
-    const save = form.getByRole("button", {
-      name: en ? "Save" : "保存",
-      exact: true,
-    });
-    const cancel = form.getByRole("button", {
-      name: en ? "Cancel changes" : "取消修改",
-      exact: true,
-    });
-    await input.waitFor({ state: "attached" });
-    let writes = 0;
-    page.on("request", (r: any) => {
-      if (r.url().endsWith("/api/v1/me") && r.method() === "PATCH") writes++;
-    });
-    const chooser = page.waitForEvent("filechooser");
-    await form.getByRole("button", {name: en ? "Choose photo" : "选择图片", exact: true}).click();
-    await (await chooser).setFiles(upload);
-    await form.locator("img").waitFor();
-    await cancel.click();
-    assert.equal(await form.locator("img").count(), 0);
-    assert.equal(writes, 0);
-    await input.setInputFiles({
-      name: "bad.svg",
-      mimeType: "image/svg+xml",
-      buffer: Buffer.from("<svg/>"),
-    });
-    await form.getByRole("alert").waitFor();
-    assert.equal(writes, 0);
-    await input.setInputFiles(upload);
-    await form.locator("img").waitFor();
-    let fail = true;
-    await page.route(origin + "/api/v1/me", (route: any) => {
-      if (fail) {
-        fail = false;
-        return route.abort("failed");
-      }
-      return route.fallback();
-    });
-    await save.click();
-    await form.getByRole("alert").waitFor();
-    assert.equal(await form.locator("img").count(), 1);
-    const response = page.waitForResponse(
-      (r: any) =>
-        r.url().endsWith("/api/v1/me") && r.request().method() === "PATCH",
-    );
-    await save.click();
-    assert.equal((await response).status(), 200);
-    await page.waitForLoadState("networkidle");
-    await page.reload();
-    await form.locator("img").waitFor();
-    assert.equal(
-      await form
-        .locator("img")
-        .evaluate((img: HTMLImageElement) => img.naturalWidth),
-      96,
-    );
-    await form.scrollIntoViewIfNeeded();
-    assert.equal(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-      true,
-    );
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForFunction(() => window.scrollY === 0);
-    if (process.env.PALSPROXY_SCREENSHOT_DIR)
-      await page.screenshot({
-        path: resolve(
-          process.env.PALSPROXY_SCREENSHOT_DIR,
-          `avatar-form-${lang}.png`,
-        ),
-        fullPage: true,
-        animations: "disabled",
-      });
-    const other = await spaContext(browser, f, origin, lang, "bob");
-    const reader = await other.newPage();
-    await reader.goto(origin + "/#/circle?q=alice");
-    await reader.locator("article img").waitFor();
-    await reader
-      .getByRole("button", {
-        name: en ? "View profile & shares" : "查看资料与分享",
+    await page.locator(".account-page img").waitFor();
+    await page.getByText("Safari · iOS").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.equal(avatarRead, true);
+    assert.equal(referrer, false);
+    assert.equal(await page.locator('input[type="file"]').count(), 0);
+    await shot("desktop");
+    await page.setViewportSize({ width: 1920, height: 1192 });
+    await shot("wide", false);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.locator(".account-trigger").first().click();
+    await page
+      .getByRole("menuitem", {
+        name: en ? "Sign out" : "退出登录",
         exact: true,
       })
-      .click();
-    const drawer = reader.getByRole("dialog", { name: "alice", exact: true });
+      .waitFor();
+    await shot("menu", false);
+    await page.keyboard.press("Escape");
+    await button(en ? "View public profile" : "查看公开资料").click();
+    const drawer = page.getByRole("dialog");
     await drawer.locator("img").waitFor();
+    assert.ok(!(await drawer.innerText()).includes("@example.invalid"));
+    await shot("public", false);
+    await page.keyboard.press("Escape");
+    await drawer.waitFor({ state: "hidden" });
+    await page.locator("#display-name").fill("  ");
+    await page.locator("form [role=alert]").waitFor();
+    await shot("validation", false);
+    await button(en ? "Cancel changes" : "取消修改").click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot("mobile", false);
+    await page
+      .locator(".account-sessions")
+      .evaluate((table: HTMLElement) =>
+        table.scrollIntoView({ block: "center" }),
+      );
+    await shot("mobile-sessions", false);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const signOut = en ? "Sign out other sessions" : "退出其他会话";
+    await button(signOut).click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: signOut, exact: true })
+      .click();
+    await page
+      .getByText(en ? "Only this session" : "仅当前会话", { exact: true })
+      .waitFor();
+    assert.equal(await page.locator(".account-sessions tbody tr").count(), 1);
+    assert.equal(await button(signOut).count(), 0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot("revoked");
+    await page.locator("#member-bio").fill("Updated profile");
+    await page.locator("#display-name").fill("Alice Chen (Team)");
+    await page.locator(".account-trigger").first().click();
+    await page
+      .getByRole("menuitem", {
+        name: en ? "Sign out" : "退出登录",
+        exact: true,
+      })
+      .click();
+    await page.getByRole("alertdialog").waitFor();
+    await shot("logout-guard", false);
+    await page.keyboard.press("Escape");
+    await page.getByRole("alertdialog").waitFor({ state: "hidden" });
     assert.equal(
-      await drawer
-        .locator("img")
-        .evaluate((img: HTMLImageElement) => img.naturalWidth),
-      96,
+      await page.locator("#member-bio").inputValue(),
+      "Updated profile",
     );
-    if (process.env.PALSPROXY_SCREENSHOT_DIR)
-      await reader.screenshot({
-        path: resolve(
-          process.env.PALSPROXY_SCREENSHOT_DIR,
-          `avatar-drawer-${lang}.png`,
-        ),
-        animations: "disabled",
-      });
-    await other.close();
-    await form
-      .getByRole("button", {
-        name: en ? "Remove photo" : "移除头像",
-        exact: true,
-      })
-      .click();
-    await cancel.click();
-    await form.locator("img").waitFor();
-    await form
-      .getByRole("button", {
-        name: en ? "Remove photo" : "移除头像",
-        exact: true,
-      })
-      .click();
-    const removed = page.waitForResponse(
-      (r: any) =>
-        r.url().endsWith("/api/v1/me") && r.request().method() === "PATCH",
-    );
-    await save.click();
-    assert.equal((await removed).status(), 200);
-    await page.waitForLoadState("networkidle");
+    await button(en ? "Cancel changes" : "取消修改").click();
+    failed = true;
     await page.reload();
-    await input.waitFor({ state: "attached" });
-    assert.equal(await form.locator("img").count(), 0);
+    await page
+      .getByText(en ? "Only this session" : "仅当前会话", { exact: true })
+      .waitFor();
+    await page.waitForLoadState("networkidle");
+    assert.equal(await page.locator(".account-page img").count(), 0);
+    await shot("fallback");
+    await button(en ? "Set or change password" : "设置或修改密码").click();
+    await page.locator("#new-password").waitFor();
+    await shot("password");
+    await page.route("**/api/v1/auth/github/start", (route: any) =>
+      route.abort(),
+    );
+    const intent = page.waitForRequest((req: any) =>
+      req.url().endsWith("/auth/github/start"),
+    );
+    await button(
+      en ? "Verify again with GitHub" : "使用 GitHub 重新验证",
+    ).click();
+    assert.equal((await intent).postDataJSON().reauthenticate, "account");
     await context.close();
   }
 });

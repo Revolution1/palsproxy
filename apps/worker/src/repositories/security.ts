@@ -32,6 +32,8 @@ const sessions = z.object({
         created_at: integer,
         expires_at: integer,
         current: integer,
+        device: z.string().nullable(),
+        last_active_at: integer.nullable(),
       }),
     )
     .max(51),

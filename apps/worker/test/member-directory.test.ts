@@ -40,7 +40,7 @@ test("public directory filters active members by literal nickname and active gro
       [f.ids.alice],
     );
     assert.deepEqual(Object.keys(result.items[0]).sort(), [
-      "avatar_hash",
+      "avatar_url",
     "bio",
       "display_name",
       "groups",
