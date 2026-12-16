@@ -194,7 +194,7 @@ export default function NodeDetail() {
                     <section className="panel flex flex-col gap-4">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <h2>{t("nodeDetail.statusTitle")}</h2>
-                        <NodeStateBadge statusText={notice ? t(notice) : undefined} node={node} machine={currentMachine} now={now} />
+                        <NodeStateBadge notice={notice ?? undefined} node={node} machine={currentMachine} now={now} />
                       </div>
                       {nextAction && (
                         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/20 bg-warning-soft px-4 py-3">
@@ -230,8 +230,15 @@ export default function NodeDetail() {
                   )}
                   {!node.archived_at && <MemberPortStatus node={node}/>}
                   <section className="panel min-w-0">
-                    <h2>{t("machineTraffic.title")}</h2>
-                    <TrafficWindow machineId={id} nodeId={nodeId} />
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <h2>{t("monitorView.trend")}</h2>
+                      <Button variant="link" asChild size="sm">
+                        <Link to={"/machines/" + id + "?tab=monitoring&node=" + nodeId}>
+                          {t("monitorView.full")}<ArrowRight aria-hidden />
+                        </Link>
+                      </Button>
+                    </div>
+                    <TrafficWindow compact machineId={id} nodeId={nodeId} />
                   </section>
                   {!node.archived_at && <NodeHealth key={nodeId} machineId={id} nodeId={nodeId} />}
                 </TabsContent>

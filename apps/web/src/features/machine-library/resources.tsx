@@ -1,19 +1,26 @@
+import { Link, useSearchParams } from "react-router-dom";
+import { StatusBadge } from "../../components/status-badge";
 import { useTranslation } from "react-i18next";
 import { machineResourcesState, type Machine } from "@palsproxy/contracts";
 import { HelpTip } from "../../components/help-tip";
-import { Badge } from "../../components/ui/badge";
+import { ConnectionBadge, type Notice } from "./setup-state-badge";
 export function MachineResources({
-  statusText,
+  notice,
   machine,
   now,
 }: {
-  statusText?: string;
+  notice?: Notice;
   machine: Machine;
   now: number;
 }) {
   const { t, i18n } = useTranslation();
+  const [search] = useSearchParams();
+  const target = new URLSearchParams(search);
+  target.set("tab", "monitoring");
+  target.set("metric", "resources");
   const state = machineResourcesState(machine, now);
-  const sample = !statusText && state === "current" ? machine.heartbeat?.resources : undefined;
+  const sample =
+    !notice && state === "current" ? machine.heartbeat?.resources : undefined;
   const number = new Intl.NumberFormat(i18n.language, {
     maximumFractionDigits: 2,
   });
@@ -27,7 +34,26 @@ export function MachineResources({
           <h3>{t("resources.title")}</h3>
           <HelpTip label={t("resources.title")}>{t("resources.hint")}</HelpTip>
         </div>
-        <Badge variant="outline">{statusText ?? t("resources." + state)}</Badge>
+        <div className="flex items-center gap-3">
+          {notice ? (
+            <ConnectionBadge state={notice} />
+          ) : (
+            <StatusBadge
+              tone={
+                state === "current"
+                  ? "success"
+                  : state === "stale"
+                    ? "warning"
+                    : "secondary"
+              }
+            >
+              {t("resources." + state)}
+            </StatusBadge>
+          )}
+          <Link className="text-sm text-info hover:underline" to={"?" + target}>
+            {t("machineDetail.monitoring")}
+          </Link>
+        </div>
       </div>
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>

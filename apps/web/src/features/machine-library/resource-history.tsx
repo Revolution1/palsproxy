@@ -20,14 +20,20 @@ export function ResourceHistory({ machineId }: { machineId: string }) {
     resourceHistorySchema,
   );
   return (
-    <section className="min-w-0 max-w-full space-y-3 mt-6 border-t pt-4">
-      <h3>{t("resources.history")}</h3>
-      <p className="text-sm text-muted-foreground">
-        {t("resources.historyHint")}
-      </p>
-      <MonitoringRangeControls range={range} busy={query.isFetching} />
+    <section>
+      <MonitoringRangeControls
+        title={t("resources.history")}
+        hint={t("resources.historyHint")}
+        scope={
+          <span className="text-sm text-muted-foreground">
+            {t("monitorView.host")}
+          </span>
+        }
+        range={range}
+        busy={query.isFetching}
+      />
       <QueryView query={query}>
-        {!query.isError && query.data?.points.length ? (
+        {query.isError ? null : query.data?.points.length ? (
           <Suspense fallback={<Skeleton />}>
             <Plot key={range.from + range.to} data={query.data} />
           </Suspense>

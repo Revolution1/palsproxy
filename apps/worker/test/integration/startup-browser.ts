@@ -85,7 +85,7 @@ test("refreshing server settings overlaps startup requests without showing setup
   await context.close();
 });
 
-test("navigation reuses inventory and monitor, and skips hidden source lists", async (t) => {
+test("navigation reuses inventory without loading monitoring, and skips hidden source lists", async (t) => {
   const origin = "https://127.0.0.1:18888";
   const f = await circleFixture(t, { runtime: true, origin });
   const id = await sharedManagedSource(f);
@@ -111,20 +111,14 @@ test("navigation reuses inventory and monitor, and skips hidden source lists", a
   await machines.focus();
   assert(!calls.includes("/machines"));
   await machines.click();
-  const monitor = page.getByRole("region", {
-    name: "Monitor a server",
-    exact: true,
-  });
-  await monitor
-    .getByRole("heading", { name: "Travel server", exact: true })
-    .waitFor();
+  const row = page.getByRole("button",{name:"Monitor Travel server",exact:true});
+  await row.waitFor();
+  assert(!calls.some(path=>path.startsWith("/machines/"+id+"/")));
   assert(!calls.includes("/machines/" + id));
   await page.goto(origin + "/#/machines/" + id + "?tab=settings");
   await page.locator("#machine-edit-name").waitFor();
   await page.goBack();
-  await monitor
-    .getByRole("heading", { name: "Travel server", exact: true })
-    .waitFor();
+  await row.waitFor();
   assert.equal(calls.filter((path) => path === "/machines").length, 1);
   assert.equal(calls.filter((path) => path === "/machines/" + id).length, 1);
   await context.close();

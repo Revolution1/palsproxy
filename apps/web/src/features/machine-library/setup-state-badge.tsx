@@ -13,7 +13,7 @@ import type { machineSetupState } from "./setup-model";
 type SetupState =
   ReturnType<typeof machineSetupState> | "stopped" | "waitingStop";
 type Connection = ReturnType<typeof machineConnectionState>;
-type Notice = "heartbeat.failed" | "heartbeat.checking";
+export type Notice = "heartbeat.failed" | "heartbeat.checking";
 
 const tones = {
   pending: "warning",

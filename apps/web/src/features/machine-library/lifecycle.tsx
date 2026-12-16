@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type Machine,
@@ -148,7 +148,9 @@ export function MachineLifecycle({
   machine,
   done,
   pair,
+  children,
 }: {
+  children: ReactNode;
   machine: Machine;
   done: () => void;
   pair: () => void;
@@ -158,16 +160,27 @@ export function MachineLifecycle({
   const mutation = useCircleCommand(okSchema);
   const close = () => setDialog("");
   return (
-    <div className="mt-4 border-t pt-4">
-      <div className="flex flex-wrap gap-2">
+    <div className="mt-4">
+      <div className="space-y-4">
         {machine.enrollment_state !== "pending" && (
-          <Button variant="outline" onClick={() => setDialog("reset")}>
-            {t("machines.reset")}
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 basis-80 text-sm text-muted-foreground">
+              {t("machines.resetHint")}
+            </p>
+            <Button variant="outline" onClick={() => setDialog("reset")}>
+              {t("machines.reset")}
+            </Button>
+          </div>
         )}
-        <Button variant="destructive" onClick={() => setDialog("delete")}>
-          {t("machines.deleteServer")}
-        </Button>
+        {children}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <p className="min-w-0 flex-1 basis-80 text-sm text-muted-foreground">
+            {t("machines.deleteHint")}
+          </p>
+          <Button variant="destructive" onClick={() => setDialog("delete")}>
+            {t("machines.deleteServer")}
+          </Button>
+        </div>
       </div>
       <AgentCommand id={machine.id} />
       {dialog === "delete" && (

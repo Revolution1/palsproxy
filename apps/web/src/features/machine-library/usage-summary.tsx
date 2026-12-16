@@ -1,5 +1,6 @@
+import { Link, useSearchParams } from "react-router-dom";
 import { formatBytes } from "../../lib/format-bytes";
-import {siteDateTimeFormat} from "../../i18n";
+import { siteDateTimeFormat } from "../../i18n";
 import { useTranslation } from "react-i18next";
 import { machineUsageSummarySchema } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
@@ -8,15 +9,24 @@ import { Button } from "../../components/ui/button";
 import { HelpTip } from "../../components/help-tip";
 export function MachineUsageSummary({ machineId }: { machineId: string }) {
   const { t, i18n } = useTranslation();
+  const [search] = useSearchParams();
+  const target = new URLSearchParams(search);
+  target.set("tab", "usage");
+  const traffic = new URLSearchParams(target);
+  traffic.set("tab", "monitoring");
+  traffic.set("metric", "traffic");
   const query = useCircleQuery(
     `/machines/${machineId}/usage-summary`,
-    machineUsageSummarySchema, "", () => 60_000, {refetchOnWindowFocus:"always"},
+    machineUsageSummarySchema,
+    "",
+    () => 60_000,
+    { refetchOnWindowFocus: "always" },
   );
   const date = siteDateTimeFormat(i18n.language, {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "UTC",
-    });
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  });
   return (
     <section
       className="panel min-w-0 flex flex-col gap-4"
@@ -29,15 +39,26 @@ export function MachineUsageSummary({ machineId }: { machineId: string }) {
             {t("usageSummary.hint")}
           </HelpTip>
         </h2>
-        <Button
-          variant="ghost"
-          disabled={query.isFetching}
-          onClick={() => void query.refetch()}
-        >
-          {t("machines.refresh")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            className="text-sm text-info hover:underline"
+            to={"?" + traffic}
+          >
+            {t("machineTraffic.title")}
+          </Link>
+          <Link className="text-sm text-info hover:underline" to={"?" + target}>
+            {t("machineDetail.tabs.usage")}
+          </Link>
+          <Button
+            variant="ghost"
+            disabled={query.isFetching}
+            onClick={() => void query.refetch()}
+          >
+            {t("machines.refresh")}
+          </Button>
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground">{t("usageSummary.hint")}</p>
+
       <QueryView query={query}>
         {query.data && !query.isError && (
           <>
@@ -57,8 +78,14 @@ export function MachineUsageSummary({ machineId }: { machineId: string }) {
                     <dd className="mt-2 text-xs text-muted-foreground">
                       {value.batch_count
                         ? t("usageSummary.directions", {
-                            upload: formatBytes(value.upload_bytes, i18n.language),
-                            download: formatBytes(value.download_bytes, i18n.language),
+                            upload: formatBytes(
+                              value.upload_bytes,
+                              i18n.language,
+                            ),
+                            download: formatBytes(
+                              value.download_bytes,
+                              i18n.language,
+                            ),
                           })
                         : t("usageSummary.empty")}
                     </dd>
