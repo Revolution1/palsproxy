@@ -127,7 +127,7 @@ export function MachineDetail({
       description={
         machine?.enrollment_state === "pending" && tab === "monitoring"
           ? t("monitorView.pairFirst")
-          : machine && ["nodes", "usage", "settings"].includes(tab)
+          : machine && ["nodes", "usage", "logs", "settings"].includes(tab)
             ? t("machineDetail.scope." + tab)
             : ""
       }

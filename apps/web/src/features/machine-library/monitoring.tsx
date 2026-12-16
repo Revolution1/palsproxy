@@ -115,7 +115,7 @@ function EndpointHistory({
   const scope = (
     <Select value={selected} onValueChange={choose}>
       <SelectTrigger
-        className="min-w-0 max-w-full sm:max-w-sm"
+        className="min-w-0 max-w-full sm:w-auto sm:max-w-sm"
         aria-label={t("machineTraffic.node")}
       >
         <SelectValue />

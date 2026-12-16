@@ -76,6 +76,7 @@ test("server inventory separates control/configuration, links counts and retains
     await tip.waitFor();
     assert.ok((await tip.innerText()).includes(count));
     await page.keyboard.press("Escape");
+    await tip.waitFor({ state: "hidden" });
     const report = page.getByRole("button", { name: en ? /Configuration report · Stopped/ : /配置上报 · 已停止/ });
     assert.equal(await report.locator('[data-slot="badge"]').getAttribute("data-variant"), "secondary");
     await report.scrollIntoViewIfNeeded();
@@ -85,6 +86,7 @@ test("server inventory separates control/configuration, links counts and retains
     assert.ok((await tip.innerText()).includes(en ? "No active endpoints. Stop acknowledged" : "无待运行入口，已确认停止"));
     assert.ok((await tip.innerText()).includes(en ? "Desired revision" : "期望版本"));
     await page.keyboard.press("Escape");
+    await tip.waitFor({ state: "hidden" });
     assert.equal(
       await page.getByText("Private Bob server", { exact: true }).count(),
       0,
