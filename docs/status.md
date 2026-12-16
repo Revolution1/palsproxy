@@ -16,9 +16,9 @@
 
 [Surge 原生 VLESS 输出](records/2026-12-16-surge-vless.md)支持 Surge 和 Surge (macOS) 预览与下载，包含 TCP REALITY、Vision、WS、HTTPUpgrade、TLS gRPC 和 XHTTP。已通过 Surge Mac 6.13.0 本地离线校验，尚未部署。
 
-[PP 与 Agent 独立版本](records/2026-12-16-release-versions.md)在本地准备了两个 `0.1.0-rc.1` 候选版本。侧栏显示 PP 版本，站点设置显示渠道、提交、时间与更新记录，服务器详情显示当前及目标 Agent 和最近更新结果。构建、GitHub Release 预览、部署预检和安装包校验共用[版本规则](versioning.md)。没有创建标签、发布或部署。
+[PP 与 Agent 独立版本](records/2026-12-16-release-versions.md#生产发布与真实升级)已通过 Workers Builds 部署，两个版本均为 `0.1.0-rc.1`，渠道为 Preview。侧栏显示 PP 版本，站点设置显示渠道、提交、时间与更新记录，服务器详情显示运行版本、目标版本和最近更新结果。构建和发布预检共用[版本规则](versioning.md)。尚未创建标签或 GitHub Release。
 
-[自建服务器 Agent 日志与静默更新](records/2026-12-16-agent-logs.md)已在本地接通。所有者可在详情查看当前版本、自动更新状态和本次启动的最近 12 条脱敏事件。沿用心跳和 getMachine，无数据库迁移。新版一键安装每 30 秒检查本站发布清单，Agent 有新版时后台准备，切换后未通过检查会回退。旧版一键安装需在原机[启用一次](self-hosting.md#agent-自动更新与回退)。本批未部署。
+[自建服务器 Agent 日志与静默更新](records/2026-12-16-agent-logs.md)已上线。所有者可在详情查看本次启动的最近 12 条脱敏事件。沿用心跳和 getMachine，无数据库迁移。新版一键安装每 30 秒检查本站发布清单。生产面板与隔离的 Linux systemd 测试服务已验证自动升级、试运行退出后回退和重启后跳过失败版本。旧版一键安装需在原机[启用一次](self-hosting.md#agent-自动更新与回退)，本次未更换已有节点。
 
 [订阅规则与诊断](records/2026-12-16-rule-yaml.md)已发布，生产已验证 YAML 实时高亮、错误行提示、草稿试运行、撤销和历史分类。结构化方案的分流规则可在当前订阅按 YAML 批量编辑。可选注释随规则保存，编译前移除。开发者选项并排展示来源别名与试运行，更新记录、配置检查、保存失败和来源同步按需加载。沿用订阅写入和恢复接口，无数据库迁移。
 
