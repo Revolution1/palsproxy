@@ -62,6 +62,34 @@ export const zhCN = {
     "build": "用所选节点建组",
     "ruleOutlet": "第 {{number}} 条规则的出口"
   },
+  ruleYaml: {
+    "open": "编辑 YAML",
+    "title": "分流规则 · YAML",
+    "hint": "每行一条，按顺序匹配，最后用 MATCH 兜底。# 注释随规则保存。应用到草稿后，可在表格中检查并撤销。",
+    "outlets": "可用出口",
+    "line": "第 {{line}} 行",
+    "valid": "校验通过 · {{total}} 条规则",
+    "apply": "应用到草稿",
+    "stale": "编排已更新，请复制需要保留的内容，关闭后重新打开。",
+    "problems": {
+      "yaml": "请检查缩进、引号和 YAML 语法。",
+      "structure": "只粘贴 rules 列表或以短横线开头的规则。",
+      "outlet": "找不到出口。请使用上方的组名或在表格里选择固定节点。",
+      "rule": "请检查规则类型、匹配值和英文逗号，例如 DOMAIN,example.com,DIRECT。",
+      "match": "最后一条必须是唯一的 MATCH 规则，例如 MATCH,DIRECT。",
+      "comment": "每条规则的注释最多 512 个字符。",
+      "limit": "请使用 1 到 2,000 条规则，文本不超过 1,048,576 个字符。"
+    }
+  },
+  detailTools: {
+    "developerSummary": "来源别名 · 试运行配置",
+    "aliasHint": "按方案要求填写，如 daily。没有要求时可留空。别名只在本订阅中使用。",
+    "noSources": "选择来源后可设置别名。",
+    "optional": "可留空",
+    "trialHint": "使用订阅的来源和筛选条件预览。试运行不会保存修改、更新链接或占用分发名额。",
+    "failures": "保存失败",
+    "sync": "来源同步"
+  },
   composer: {
     "nodes": "来源与节点",
     "groups": "策略组",

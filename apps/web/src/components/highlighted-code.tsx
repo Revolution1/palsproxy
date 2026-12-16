@@ -8,6 +8,38 @@ hljs.registerLanguage("javascript", javascript);
 hljs.registerLanguage("yaml", yaml);
 hljs.registerLanguage("json", json);
 hljs.registerLanguage("conf", ini);
+
+// YAML sees a whole routing rule as one scalar. Split its fields for display
+// while leaving comments outside the quotes to the standard YAML grammar.
+hljs.registerLanguage("routing-yaml", (h) => ({
+  contains: [
+    ...[
+      [/'/, /(?:[^'\r\n]|'')*/],
+      [/"/, /(?:[^"\\\r\n]|\\.)*/],
+      [/(?=[A-Z])/, /[^\r\n]*?(?=[ \t]#|$)/],
+    ].map(([open, outlet]) => ({
+      match: [
+        /^[ \t]*-[ \t]+/,
+        open,
+        /(?:DOMAIN-SUFFIX|DOMAIN|IP-CIDR6?|GEOIP|MATCH)/,
+        /[ \t]*,[ \t]*/,
+        /(?:[^,\s]+[ \t]*,)?/,
+        outlet,
+        /['"]?/,
+      ],
+      scope: {
+        1: "bullet",
+        2: "string",
+        3: "title",
+        5: "string",
+        6: "name",
+        7: "string",
+      },
+    })),
+    ...(yaml(h).contains ?? []),
+  ],
+}));
+
 export default function HighlightedCode({
   language,
   code,
@@ -15,14 +47,12 @@ export default function HighlightedCode({
   language: string;
   code: string;
 }) {
-  const selected =
-    language.toLowerCase() === "conf"
-      ? "conf"
-      : language.toLowerCase().startsWith("json")
-        ? "json"
-        : language.toLowerCase() === "yaml"
-          ? "yaml"
-          : "javascript";
+  const name = language.toLowerCase();
+  const selected = name.startsWith("json")
+    ? "json"
+    : ["conf", "yaml", "routing-yaml"].includes(name)
+      ? name
+      : "javascript";
   let displayed = code;
   if (selected === "json") {
     try {

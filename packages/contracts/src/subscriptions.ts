@@ -76,7 +76,16 @@ export const smartRoutingSchema = z.object({
 }).strict();
 export type SmartRouting = z.infer<typeof smartRoutingSchema>;
 // Groups are local to this subscription. Omitted rules inherit the pinned template.
-export const customRoutingSchema = recipeTemplateSchema.pick({ groups: true, rules: true }).partial({ rules: true });
+// Notes belong to the subscription only. Templates and the executable plan stay strict.
+const ruleNote = z.string().max(512).regex(/^[^\u0000-\u0009\u000b-\u001f\u007f]*$/).optional();
+const [firstRule, ...otherRules] = recipeTemplateSchema.shape.rules.element.options;
+export const customRuleSchema = z.discriminatedUnion("type", [
+  firstRule.extend({ comment: ruleNote }),
+  ...otherRules.map(variant => variant.extend({ comment: ruleNote })),
+]);
+export const customRoutingSchema = recipeTemplateSchema.pick({ groups: true }).extend({
+  rules: z.array(customRuleSchema).min(1).max(2000).optional(),
+});
 export type CustomRouting = z.infer<typeof customRoutingSchema>;
 export const subscriptionRoutingSchema = smartRoutingSchema.extend({ custom: customRoutingSchema.optional() });
 const subscriptionFields = z

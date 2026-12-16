@@ -23,17 +23,33 @@ export function SourceAliasFields({
   inputs,
   onChange,
   disabled,
+  compact,
 }: {
   inputs: OutputInputs;
   onChange: (inputs: OutputInputs) => void;
   disabled: boolean;
+  compact?: boolean;
 }) {
   const id = useId(),
     { t } = useTranslation();
   return (
-    <section className="space-y-3 rounded-lg border p-3">
-      <h3>{t("sourceAliases.title")}</h3>
-      <p className="text-sm text-muted-foreground">{t("sourceAliases.hint")}</p>
+    <section
+      className={
+        compact
+          ? "grid min-w-0 content-start gap-2"
+          : "grid gap-3 rounded-lg border p-3"
+      }
+    >
+      <h3 className="text-sm! font-semibold">{t("sourceAliases.title")}</h3>
+      <p className="text-xs leading-5 text-muted-foreground">
+        {t(
+          compact
+            ? inputs.length
+              ? "detailTools.aliasHint"
+              : "detailTools.noSources"
+            : "sourceAliases.hint",
+        )}
+      </p>
       {inputs.map((input, index) => {
         const invalid =
           !!input.source_alias &&
@@ -44,13 +60,26 @@ export function SourceAliasFields({
                 other.source_alias === input.source_alias,
             ));
         return (
-          <div key={input.source_id} className="space-y-2">
-            <Label htmlFor={id + input.source_id}>
-              {t("sourceAliases.label", { index: index + 1 })} ·{" "}
+          <div
+            key={input.source_id}
+            className={
+              compact
+                ? "grid min-w-0 grid-cols-[minmax(0,1fr)_44%] items-center gap-x-3 gap-y-1"
+                : "grid gap-2"
+            }
+          >
+            <Label
+              className="min-w-0 [overflow-wrap:anywhere]"
+              htmlFor={id + input.source_id}
+            >
+              {!compact &&
+                t("sourceAliases.label", { index: index + 1 }) + " · "}
               <SourceName id={input.source_id} />
             </Label>
             <Input
               id={id + input.source_id}
+              className={compact ? "h-9! min-w-0 font-mono text-sm" : undefined}
+              placeholder={compact ? t("detailTools.optional") : undefined}
               aria-label={t("sourceAliases.label", { index: index + 1 })}
               aria-invalid={invalid}
               aria-describedby={
@@ -73,7 +102,7 @@ export function SourceAliasFields({
               <p
                 role="alert"
                 id={id + input.source_id + "error"}
-                className="text-sm text-destructive"
+                className="col-span-full text-sm text-destructive"
               >
                 {t("sourceAliases.invalid")}
               </p>

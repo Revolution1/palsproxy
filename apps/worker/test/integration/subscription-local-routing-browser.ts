@@ -92,19 +92,32 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
       if (process.env.PALSPROXY_SCREENSHOT_DIR) {
         const failure = name.startsWith("failure");
         const panel = page.locator("fieldset.panel").first();
-        const target = ["reuse", "saved", "parts"].includes(name)
+        const target = [
+          "reuse",
+          "saved",
+          "parts",
+          "yaml",
+          "yaml-mobile",
+        ].includes(name)
           ? page.getByRole("dialog")
-          : name === "mobile-edit"
-            ? page.getByRole("complementary", { name: "Groups" })
-            : name === "rules"
-              ? panel.getByRole("table").last().locator("../..")
-              : name === "catalog"
-                ? page.getByRole("tabpanel").first()
-                : name === "preview"
-                  ? panel
-                      .getByRole("button", { name: "配置预览", exact: true })
-                      .locator("..")
-                  : panel.locator('[data-slot="composition"]');
+          : name === "tools"
+            ? page.locator("#subscription-advanced")
+            : name === "history"
+              ? page.locator("#subscription-history")
+              : name === "mobile-edit"
+                ? page.getByRole("complementary", { name: "Groups" })
+                : name === "rules"
+                  ? panel.getByRole("table").last().locator("../..")
+                  : name === "catalog"
+                    ? page.getByRole("tabpanel").first()
+                    : name === "preview"
+                      ? panel
+                          .getByRole("button", {
+                            name: "配置预览",
+                            exact: true,
+                          })
+                          .locator("..")
+                      : panel.locator('[data-slot="composition"]');
         if (!failure && !en)
           await target.evaluate((element: HTMLElement) =>
             element.scrollIntoView({ block: "center" }),
@@ -182,6 +195,44 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           .getByRole("button", { name: "Cancel", exact: true })
           .click();
         await page.getByText(/#1 · DOMAIN → Daily/).waitFor();
+        await button("Edit YAML").click();
+        const yaml = page.getByRole("textbox", {
+          name: "Routing rules · YAML",
+        });
+        const original = await yaml.inputValue();
+        assert.match(original, /DOMAIN,host.0.example.com,Daily/);
+        await yaml.fill(
+          original.replace("MATCH,Daily", "MATCH,Office") +
+            " # mobile fallback",
+        );
+        const colored = page.getByRole("dialog").locator("pre code");
+        await colored
+          .locator(".hljs-comment")
+          .filter({ hasText: "mobile fallback" })
+          .waitFor();
+        assert.equal(await colored.textContent(), await yaml.inputValue());
+        await yaml.evaluate((field: HTMLTextAreaElement) => {
+          field.scrollTop = field.scrollHeight;
+          field.scrollLeft = field.scrollWidth;
+        });
+        await page.waitForFunction(() => {
+          const field = document.querySelector('[role="dialog"] textarea')!;
+          const layer = document.querySelector(
+            '[role="dialog"] pre code',
+          )!.parentElement!;
+          const matrix = new DOMMatrix(getComputedStyle(layer).transform);
+          return (
+            field.scrollLeft > 0 &&
+            matrix.m41 === -field.scrollLeft &&
+            matrix.m42 === -field.scrollTop
+          );
+        });
+        await yaml.evaluate((field: HTMLTextAreaElement) => {
+          field.scrollLeft = 0;
+        });
+        await shot("yaml-mobile");
+        await button("Apply to draft").click();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
         await button("Create subscription").click();
         await page.waitForURL(/#\/subscriptions\/[a-f0-9-]+$/);
         const saved = await (
@@ -191,6 +242,32 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           )
         ).json();
         assert.equal(saved.routing.custom.rules.length, 156);
+        assert.deepEqual(saved.routing.custom.rules.at(-1), {
+          type: "MATCH",
+          policy: { kind: "group", id: "office" },
+          comment: "mobile fallback",
+        });
+        await page.reload();
+        await button("Edit YAML").click();
+        assert.match(
+          await yaml.inputValue(),
+          /# mobile fallback\s+- 'MATCH,Office'/,
+        );
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "Cancel", exact: true })
+          .click();
+        await button("Developer options").click();
+        await button("History and troubleshooting").click();
+        await page
+          .getByText("Current configuration", { exact: true })
+          .waitFor();
+        assert.equal(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth > innerWidth,
+          ),
+          false,
+        );
       } else {
         await page.goto(origin + "/#/subscriptions/" + sub.id);
         await page.getByText(/已选 6 个节点，方案使用 5 个/).waitFor();
@@ -340,9 +417,74 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           stored.routing.custom.groups[2].members.map((m: any) => m.ref),
           output.groups[2].members.map((m: any) => m.ref),
         );
+        await button("编辑 YAML").click();
+        const yaml = page.getByRole("textbox", { name: "分流规则 · YAML" });
+        const source = await yaml.inputValue();
+        assert.equal(source.split("\n").length, 155);
+        await yaml.fill(source.replace("MATCH,Daily", "MATCH,unknown"));
+        await button("第 155 行").click();
+        assert.equal(await button("应用到草稿").isDisabled(), true);
+        assert.match(
+          await yaml.evaluate((el: HTMLTextAreaElement) =>
+            el.value.substring(el.selectionStart, el.selectionEnd),
+          ),
+          /MATCH,unknown/,
+        );
+        await page
+          .getByRole("dialog")
+          .getByRole("button", { name: "取消", exact: true })
+          .click();
+        await button("继续编辑").click();
+        assert.match(await yaml.inputValue(), /MATCH,unknown/);
+        await yaml.fill(
+          source.replace(
+            "rules:",
+            "rules:\n  # 优先走美国主备\n  - 'DOMAIN,one.example.com,美国主备'",
+          ),
+        );
+        await page.getByText(/校验通过 · 155/).waitFor();
+        const colored = page.getByRole("dialog").locator("pre code");
+        await colored
+          .locator(".hljs-name")
+          .filter({ hasText: "美国主备" })
+          .waitFor();
+        assert.equal(await colored.textContent(), await yaml.inputValue());
+        const colors = await colored.evaluate((code: HTMLElement) =>
+          ["title", "string", "name", "comment"].map(
+            (part) =>
+              getComputedStyle(code.querySelector(".hljs-" + part)!).color,
+          ),
+        );
+        assert.equal(new Set(colors).size, 4);
+        await yaml.evaluate((el: HTMLTextAreaElement) => {
+          el.scrollTop = 0;
+        });
+        await shot("yaml");
+        await button("应用到草稿").click();
+        await page.getByText("# 优先走美国主备", { exact: true }).waitFor();
+        await button("开发者选项").click();
+        const tools = page.locator("#subscription-advanced");
+        await tools.getByText("未保存修改", { exact: true }).first().waitFor();
+        await shot("tools");
+        await tools.getByRole("button", { name: "预览分流结果" }).click();
+        await tools
+          .getByText(/155 条规则/)
+          .first()
+          .waitFor();
+        await button("开发者选项").click();
+        await button("更新记录与故障排查").click();
+        await page.getByText("当前配置", { exact: true }).waitFor();
+        await shot("history");
+        await page.getByRole("tab", { name: "来源同步" }).click();
+        await page.getByText(/暂无可见同步记录/).waitFor();
+        await button("更新记录与故障排查").click();
+        await button("撤销上次分流修改").click();
+        assert.equal(await button("保存并更新").count(), 0);
         await backup.getByRole("button", { name: "下移" }).first().click();
         await button("配置预览").click();
-        await page.getByText(/154 条规则的条件、出口引用和顺序保持不变/).waitFor();
+        await page
+          .getByText(/154 条规则的条件、出口引用和顺序保持不变/)
+          .waitFor();
         assert.equal(await page.getByText(/从 6 个变为 6 个/).count(), 0);
         await button("撤销上次分流修改").click();
         assert.equal(await button("保存并更新").count(), 0);

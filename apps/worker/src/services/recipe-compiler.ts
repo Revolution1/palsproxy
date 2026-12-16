@@ -64,12 +64,15 @@ export async function compileStoredRecipe(
         "sing-box 不支持故障转移组。",
       );
   }
+  // Strip subscription-only notes before compiling or rendering any client output.
+  const rules = custom?.rules?.map(({ comment, ...rule }) => rule);
   if (!payload) {
-    if (!custom?.rules)
+    if (!custom || !rules)
       throw new AppError("invalid_recipe_template", 400, "缺少分流规则。");
     return compileParameterizedTemplate(nodes, {
       schema_version: 1,
-      ...custom,
+      groups: custom.groups,
+      rules,
     });
   }
   let values: RecipeParameters;
@@ -100,7 +103,7 @@ export async function compileStoredRecipe(
       {
         ...base.data,
         groups: custom.groups,
-        rules: custom.rules ?? base.data.rules,
+        rules: rules ?? base.data.rules,
       },
       undefined,
       values,
