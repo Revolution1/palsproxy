@@ -1,9 +1,9 @@
+import { type RenderOptions } from "./export-names.ts";
 import { renderNodeList } from "./node-list.ts";
 import { renderSurge, renderRedactedSurge } from "./surge.ts";
 import {
   isNodeListTarget,
   subscriptionFormat,
-  type RecipePlan,
   type SubscriptionTarget,
 } from "@palsproxy/contracts";
 import {
@@ -20,29 +20,29 @@ export function renderSubscription(
   nodes: readonly RenderNode[],
   recipe?: unknown,
   settings?: unknown,
+  output: RenderOptions = {},
 ) {
-  if (isNodeListTarget(target)) return renderNodeList(target, nodes, recipe);
+  if (isNodeListTarget(target)) return renderNodeList(target, nodes, recipe, false, output);
   if (target === "surge" || target === "surge-mac")
-    return renderSurge(nodes, recipe, settings);
+    return renderSurge(nodes, recipe, settings, output);
   return target === "sing-box"
-    ? renderSingBox(nodes, recipe, settings)
-    : renderMihomo(nodes, recipe, settings);
+    ? renderSingBox(nodes, recipe, settings, output)
+    : renderMihomo(nodes, recipe, settings, output);
 }
 export function renderRedactedSubscription(
   target: SubscriptionTarget,
   nodes: readonly RenderNode[],
   recipe?: unknown,
   settings?: unknown,
-  onPlan?: (plan: RecipePlan) => void,
-  onList?: (count: number) => void,
+  output: RenderOptions = {},
 ) {
   if (isNodeListTarget(target))
-    return renderNodeList(target, nodes, recipe, true, onList);
+    return renderNodeList(target, nodes, recipe, true, output);
   if (target === "surge" || target === "surge-mac")
-    return renderRedactedSurge(nodes, recipe, settings, onPlan);
+    return renderRedactedSurge(nodes, recipe, settings, output);
   return target === "sing-box"
-    ? renderRedactedSingBox(nodes, recipe, settings, onPlan)
-    : renderRedactedMihomo(nodes, recipe, settings, onPlan);
+    ? renderRedactedSingBox(nodes, recipe, settings, output)
+    : renderRedactedMihomo(nodes, recipe, settings, output);
 }
 export function configurationContent(target: SubscriptionTarget, text: string) {
   const format = subscriptionFormat(target);
