@@ -70,8 +70,12 @@ test("AnyTLS preserves session, TLS and TCP options through import, editing and 
   assert.equal(outbound.idle_session_timeout, "45s");
   assert.equal(outbound.min_idle_session, 0);
   assert.equal(outbound.tcp_fast_open, false);
-  assert.equal(incompatibleNodeOption("surge", node), "idle-session-check-interval");
-  assert.throws(() => renderSurge(items), { code: "surge_unsupported_transport" });
+  for (const target of ["surge", "surge-mac"] as const)
+    assert.equal(incompatibleNodeOption(target, node), undefined);
+  const surge = renderSurge(items);
+  assert.match(surge, /= anytls, .*tfo=false, skip-cert-verify=false/);
+  assert.doesNotMatch(surge, /idle[-_]session|client[-_]fingerprint/);
+  assert.deepEqual(parsePastedSubscription(yaml).nodes, [node]);
   const basic = parseSubscription("anytls://synthetic@edge.example.invalid:443?tfo=1").nodes[0];
   assert.match(renderSurge([{ ...items[0], node: basic }]), /tfo=true/);
 });
