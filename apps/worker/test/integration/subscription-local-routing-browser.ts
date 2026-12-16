@@ -7,7 +7,7 @@ import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 test("plan fitting and editing use the current subscription draft", async (t) => {
   const origin = "http://127.0.0.1:18898";
   const f = await circleFixture(t, { runtime: true, origin });
-  const sources = [];
+  const sources: { id: string; nodes: { id: string }[] }[] = [];
   for (const name of ["US-main", "US-cloud", "Company"]) {
     const r = await f.request("/sources", "alice", "POST", {
       name,
@@ -81,6 +81,83 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
   ).json();
   const browser = await launchBrowser();
   t.after(() => browser.close());
+  await t.test(
+    "add a source to Daily and recover a failed source read without changing rules",
+    async () => {
+      const original = {
+        ...body,
+        name: "Group recovery",
+        inputs: [body.inputs[0], body.inputs[2]],
+      };
+      const saved = await (
+        await f.request("/subscriptions", "alice", "POST", original)
+      ).json();
+      const context = await spaContext(browser, f, origin, "zh-CN");
+      const page = await context.newPage();
+      page.setDefaultTimeout(12000);
+      const path = "/subscriptions/" + saved.id;
+      const broken = "**/api/v1/sources/" + sources[1].id;
+      let attempts = 0;
+      await page.route(broken, (route: import("playwright").Route) => {
+        attempts++;
+        return route.fulfill({ status: 503, json: {} });
+      });
+      await page.goto(origin + "/#" + path);
+      await page.getByText(/已选 5 个节点，方案使用 5 个/).waitFor();
+      await page.getByRole("button", { name: "管理来源", exact: true }).click();
+      await page.getByRole("checkbox", { name: /US-cloud/ }).check();
+      const retry = page.getByRole("button", { name: "重试加载失败的项目" });
+      await retry.waitFor();
+      assert.ok(attempts >= 2);
+      assert.equal(
+        await page
+          .getByText(/以下出口或规则缺少候选节点|已选 0 个节点/)
+          .count(),
+        0,
+      );
+      await page.unroute(broken);
+      await retry.click();
+      await retry.waitFor({ state: "hidden" });
+      await page.getByRole("button", { name: /为新增来源分组/ }).click();
+      const group = page.getByRole("group", {
+        name: "将「US-cloud」加入策略组",
+      });
+      const daily = group.getByRole("checkbox", { name: "Daily" });
+      await daily.check();
+      await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+      if (process.env.PALSPROXY_SCREENSHOT_DIR)
+        await group.screenshot({
+          path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, "add-source.png"),
+        });
+      await daily.uncheck();
+      await page.getByText(/已选 6 个节点，方案使用 5 个/).waitFor();
+      await daily.check();
+      const cloud = page.getByRole("checkbox", { name: /US-cloud/ }).first();
+      await cloud.uncheck();
+      await page.getByText(/已选 5 个节点，方案使用 5 个/).waitFor();
+      await cloud.check();
+      assert.equal(await daily.isChecked(), false);
+      await daily.check();
+      await page
+        .getByRole("button", { name: "保存并更新", exact: true })
+        .click();
+      await page
+        .getByRole("button", { name: "保存并更新", exact: true })
+        .waitFor({ state: "hidden" });
+      const updated = await (await f.request(path, "alice")).json();
+      assert.deepEqual(updated.template, original.template);
+      assert.equal(updated.inputs.length, 3);
+      assert.deepEqual(updated.routing.custom.groups[0].members, [
+        ...groups[0].members,
+        { kind: "nodes", source_id: sources[1].id },
+      ]);
+      assert.deepEqual(updated.routing.custom.groups[1], groups[1]);
+      assert.equal(updated.routing.custom.rules, undefined);
+      await page.reload();
+      await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+      await context.close();
+    },
+  );
   for (const lang of ["zh-CN", "en"]) {
     const en = lang === "en";
     const context = await spaContext(browser, f, origin, lang);
@@ -177,7 +254,9 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           .first();
         await daily.fill("Daily backup");
         await shot("mobile-edit");
-        const ids = page.getByRole("checkbox", { name: "Append an ID to exported node names" });
+        const ids = page.getByRole("checkbox", {
+          name: "Append an ID to exported node names",
+        });
         await ids.check();
         await button("Undo last routing change").click();
         assert.equal(await ids.isChecked(), true);
