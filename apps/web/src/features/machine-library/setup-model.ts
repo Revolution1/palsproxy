@@ -18,6 +18,7 @@ export function managedSetupConfig(machineId: string) {
     machine_id: machineId,
     identity_dir: "/var/lib/palsproxy/identity",
     usage_dir: "/var/lib/palsproxy/usage",
+    issued_certificate_ca: "system",
     certificate_dir: "/var/lib/palsproxy/certificates",
     certificates: {
       main: { certificate: "fullchain.pem", private_key: "privkey.pem" },
