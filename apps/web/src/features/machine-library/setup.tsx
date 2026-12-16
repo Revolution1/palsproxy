@@ -87,8 +87,8 @@ export function MachineSetup({
               </ol>
             ) : machine.enrollment_state === "paired" ? (
               <p className="text-sm break-words">
-                {t("machines.quickRestart")}
-                <code className="mt-2 block break-all">{`sudo systemctl restart palsproxy-agent-${machine.id}.service && systemctl status palsproxy-agent-${machine.id}.service`}</code>
+                {t("machines.quickStatus")}
+                <code className="mt-2 block break-all">{`systemctl status palsproxy-agent-${machine.id}.service`}</code>
               </p>
             ) : null
           ) : (

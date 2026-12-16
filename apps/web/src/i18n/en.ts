@@ -1895,7 +1895,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       stale:
         "No fresh report. Check the Agent and its connection to the panel.",
       waiting:
-        "No current running acknowledgment. Check Agent startup and configuration.",
+        "Proxy startup is unconfirmed. See the endpoint overview for automatic certificate progress.",
       diagnostic:
         "Only diagnostic heartbeats are reported. Start managed mode.",
       failed: "The Agent reported a core failure. Inspect the server runtime.",
@@ -2042,6 +2042,14 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "Control-panel actions for this server. Agent runtime logs and endpoint activity are not included yet.",
   },
   machineSetup: {
+    changedTask: "The latest certificate task belongs to an earlier configuration. Check the loaded certificate and automatic renewal status.",
+    pendingTask: "No certificate task found for this configuration yet. Check DNS and certificate progress.",
+    progress: "View certificate progress",
+    automatic: "Processing automatically. No Agent restart is needed.",
+    received: "Certificate received. Waiting for automatic activation.",
+    checkTrust: "The certificate was issued but receipt is still unconfirmed after multiple checks. Check Agent trust settings. For production certificates, check \"issued_certificate_ca\": \"system\" in managed.json and restart the Agent after changes.",
+    checked: "Last checked {{time}}",
+    action: "Open certificate details for the next steps.",
     pendingHint: "Prepare the Agent on a server you manage, then generate a pairing token.",
     uncertain:
       "Creation is unconfirmed and the name is preserved. Retry verifies the same request without creating a duplicate server.",
@@ -2068,7 +2076,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     states: {
       pending: "Awaiting pairing",
       revoked: "Identity revoked",
-      waiting: "Awaiting managed runtime report",
+      waiting: "Waiting for proxy startup",
       stale: "Report expired",
       diagnostic: "Diagnostic heartbeat only",
       applying: "Awaiting current configuration",
@@ -2099,7 +2107,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     copyInstall: "Copy install command",
     installWarning: "Only run this command if you trust the panel. It contains a one-time token that may appear in process lists, your clipboard and shell history. Do not share it.",
     quickHint: "Select Pair Agent to generate and copy an install command with a pairing token.",
-    quickRestart: "For a one-click installation, restart the service and check its status without pairing again.",
+    quickStatus: "Check the Agent service status:",
     quickGuide: "Select Pair Agent, generate a pairing token, then copy the full install command.",
     copyToken: "Copy token",
     copied: "Copied",
