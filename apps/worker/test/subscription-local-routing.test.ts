@@ -204,7 +204,7 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
   const routing = {
     custom: {
       groups: [{ ...groups[0], members: [{ kind: "nodes", region: "US" }] }],
-      rules: rules.slice(-2),
+      rules: rules.slice(-2).map((rule) => ({ ...rule, comment: "private rule note" })),
     },
   };
   const trial = await f.request("/subscriptions/preview", "alice", "POST", {
@@ -222,6 +222,8 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
   assert.equal(unbound.status, 201);
   const simple = await unbound.json();
   assert.equal(simple.base_node_count, 2);
+  const detail = await (await f.request("/subscriptions/" + simple.id, "alice")).json();
+  assert.deepEqual(detail.routing.custom.rules, routing.custom.rules);
   const simpleURL = new URL(
     (
       await (
@@ -233,6 +235,7 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
     await f.request(simpleURL.pathname.replace("/api/v1", ""), "none")
   ).text();
   assert.equal(parse(configText).proxies.length, 2);
+  assert.doesNotMatch(configText, /private rule note/);
   assert.equal(
     (
       await f.request(

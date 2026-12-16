@@ -63,6 +63,34 @@ export const en: typeof zhCN = {
     "build": "Group selection",
     "ruleOutlet": "Destination for rule {{number}}"
   },
+  ruleYaml: {
+    "open": "Edit YAML",
+    "title": "Routing rules · YAML",
+    "hint": "One rule per line, in order. End with MATCH. # comments stay with their rules. Apply to the draft to review or undo in the table.",
+    "outlets": "Destinations",
+    "line": "Line {{line}}",
+    "valid": "{{total}} rules validated",
+    "apply": "Apply to draft",
+    "stale": "The plan changed. Copy your edits before reopening.",
+    "problems": {
+      "yaml": "Check indentation, quotes and YAML syntax.",
+      "structure": "Paste only the rules list, with or without the rules key.",
+      "outlet": "Unknown destination. Use a name above or select a fixed node in the table.",
+      "rule": "Check rule type, value and commas, e.g. DOMAIN,example.com,DIRECT.",
+      "match": "End with a single MATCH rule, e.g. MATCH,DIRECT.",
+      "comment": "Use up to 512 characters of comments per rule.",
+      "limit": "Use 1–2,000 rules and at most 1,048,576 characters."
+    }
+  },
+  detailTools: {
+    "developerSummary": "Source aliases · Preview configuration",
+    "aliasHint": "Enter the alias used by the plan, e.g. daily. This leaves the source name unchanged.",
+    "noSources": "Select sources to set aliases.",
+    "optional": "Optional",
+    "trialHint": "Preview with this subscription’s sources and filters. Nothing is saved, links stay unchanged and no distribution slots are used.",
+    "failures": "Failed changes",
+    "sync": "Source sync"
+  },
   composer: {
     "nodes": "Sources & nodes",
     "groups": "Groups",
