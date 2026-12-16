@@ -4,9 +4,9 @@
 
 Agent 负责自建节点运行、成员身份同步、用量补报及健康观测。协议、传输和客户端支持范围以[客户端兼容矩阵](../../docs/client-compatibility.md)为准；来源导入/输出支持不自动代表自建运行支持。Naive 的 HTTP1/H2/H3、可选 UDP-over-TCP 已接通，Mieru 支持 TCP/UDP 载体及端口范围，其他协议的具体限制见矩阵。
 
-当前命令包括 version、enroll、control、managed、supervise、check-certificate、prepare-certificate-request、issuer-account 和 backup-usage。managed 已接 Trojan/VMess/VLESS 的已验证 TLS 组合、普通与 SS2022 AES Shadowsocks、HTTP、SOCKS5、AnyTLS、Hysteria两代、TUIC、Mieru及Naive，以及按成员凭证、配置同步、用量耐久队列、在线/证书观测与系统资源上报。各协议传输和客户端验收范围见 [兼容矩阵](../../docs/client-compatibility.md)。control 提供独立心跳诊断。依赖来源见 [third_party](third_party/README.md)。
+当前命令包括 version、enroll、control、managed、check-certificate、prepare-certificate-request、issuer-account 和 backup-usage。managed 已接 Trojan/VMess/VLESS 的已验证 TLS 组合、普通与 SS2022 AES Shadowsocks、HTTP、SOCKS5、AnyTLS、Hysteria两代、TUIC、Mieru及Naive，以及按成员凭证、配置同步、用量耐久队列、在线/证书观测与系统资源上报。各协议传输和客户端验收范围见 [兼容矩阵](../../docs/client-compatibility.md)。control 提供独立心跳诊断。依赖来源见 [third_party](third_party/README.md)。
 
-Linux 一键安装由 systemd 启动 `supervise`，负责运行 `managed` 和[自动更新与回退](../../docs/self-hosting.md#agent-自动更新与回退)。独立运行 `managed` 时自行更新程序。两者均随心跳发送[最近的运行日志](../../docs/agent-usage.md#查看-agent-日志)。
+Linux 一键安装由 systemd 启动单个 `managed --auto-update --config <绝对路径>` 进程，负责代理服务和[自动更新与回退](../../docs/self-hosting.md#agent-自动更新与回退)。`managed --check --config <绝对路径>` 可在不占用监听端口和用量队列的情况下检查配置和面板访问。独立运行 `managed` 时自行更新程序。两者均随心跳发送[最近的运行日志](../../docs/agent-usage.md#查看-agent-日志)。
 
 TCP Brutal启动前会通过短期loopback TCP socket检查实际内核选项，缺模块时不ACK为运行成功。无模块Linux三协议拒绝/恢复及普通复用18组合已有实际执行证据；正向tcp-brutal仍待支持该模块的Linux环境。测试缺模块路径时需显式设置PALSPROXY_TEST_EXPECT_NO_BRUTAL=1，再运行TestMultiplexBrutalMissingKernelNeverAcknowledges；测试不安装/加载模块。详细边界见docs/client-compatibility.md。
 

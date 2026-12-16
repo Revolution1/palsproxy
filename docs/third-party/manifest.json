@@ -19,8 +19,8 @@
     "standard_library_vendor_notices": true
   },
   "inputs": {
-    "apps/agent/go.mod": "7735eb511b22c41a94870882b70ecdcc583e5c095993a52de0c9c7680fa53864",
-    "apps/agent/go.sum": "f82f8aca0d62747d3f4123ad347eb5cce9ce337934b4d50bde2ba2341b1e1fe5",
+    "apps/agent/go.mod": "9c916b2a8c12d0acf55db7457fb3c8f25f8babee041a73cd9addb36a081386c3",
+    "apps/agent/go.sum": "08c7f02cf489fc7ea8184428ae7cd0b55d47c582d29f7114bd5cd2b569506f45",
     "apps/agent/third_party/LOCAL-PATCHES.md": "155eba2e0f6b22fd815bd3bc13aa27710b6703a0e7cdd1b86d60df7dad958c58",
     "apps/agent/third_party/naive-codec/": "85f4a63f3a482cc51532562638e6f3264f5633785b76c79f52dcc99d3a2d2684",
     "apps/agent/third_party/sing-anytls/": "5f2c2eef1ce9785aa32872051c12fb0b5f1c242c681f1c98a11809e51015d81d",
@@ -384,7 +384,7 @@
     "docs/third-party-sources/react-remove-scroll-bar-2.3.8-provenance.json": "c23415d8b54ab41c803d6612ac937d7b9528c3b520c6d188efe6334c7707e1df",
     "docs/third-party-sources/sharp-native-provenance.json": "8161ee708fcb8aedfc0cec01a39f0fcb580d2ee2ee2939c5c1d08781475708ed",
     "docs/third-party-sources/sources.json": "95011bf99ea26977cf9bda851a214e011070959459ade81c25f733f78617a305",
-    "package.json": "79567ef77cc8f76c45eaf723380d0d63911b5b6ea3580d297954de38958420c2",
+    "package.json": "f675703e8ae970cb3b4c80824b2e464d901e6a4c87dbd22b211a682ef3531437",
     "packages/contracts/package.json": "6b049df580a68413b812d2ac6492d2df2691dd36076407c1c715c346e3b58863",
     "packages/subscriptions/package.json": "3d5b0e9f45a8c07782e3a305e9c4f75f7a96e610dcc02c31774949a1efde99ed",
     "pnpm-lock.yaml": "fffed43dc9b8822cb7521fa03d250ac2b30afdf0729bb186f47ae79e9e5c7b37",
@@ -540,6 +540,30 @@
           "source": "LICENSE",
           "sha256": "b0da1764fe4d13d610b695536fc3f2ebc362482d053a1cd258e36975bc6b97a7",
           "file": "licenses/b0da1764fe4d13d610b695536fc3f2ebc362482d053a1cd258e36975bc6b97a7.txt"
+        }
+      ]
+    },
+    {
+      "id": "go:github.com/coreos/go-systemd/v22@v22.8.0",
+      "ecosystem": "go",
+      "name": "github.com/coreos/go-systemd/v22",
+      "version": "v22.8.0",
+      "declared_license": null,
+      "targets": [
+        "linux/amd64",
+        "linux/arm64",
+        "darwin/arm64"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE",
+          "sha256": "73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68",
+          "file": "licenses/73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68.txt"
+        },
+        {
+          "source": "NOTICE",
+          "sha256": "572b159624f1898b40e9f09c9e4cfb65a595044960982aa95126bc28f7d1e6c0",
+          "file": "licenses/572b159624f1898b40e9f09c9e4cfb65a595044960982aa95126bc28f7d1e6c0.txt"
         }
       ]
     },

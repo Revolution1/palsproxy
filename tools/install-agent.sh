@@ -20,6 +20,9 @@ unit="$name.service"
 root="/var/lib/$name"
 user="pp-${machine:0:24}"
 service="/etc/systemd/system/$unit"
+start="ExecStart=$root/releases/current managed --auto-update --config $root/managed.json"
+[[ ! -e $root/releases && ! -L $root/releases ]] ||
+  { echo "Release directory already exists. Check systemctl status $unit" >&2; exit 1; }
 if [[ $token == enable-updates ]]; then
   [[ -f $service && ! -L $service && -d $root && ! -L $root &&
      $(stat -c %u "$service") == 0 && $(stat -c %u "$root") == 0 &&
@@ -27,8 +30,9 @@ if [[ $token == enable-updates ]]; then
      $(id -u "$user") != 0 && $(getent passwd "$user" | cut -d: -f6) == "$root" ]] &&
     grep -Fxq "User=$user" "$service" &&
     grep -Fxq "Environment=PALSPROXY_PANEL_ORIGIN=$origin" "$service" &&
-    grep -Fxq "ExecStart=$root/palsproxy-agent managed --config $root/managed.json" "$service" ||
-    { echo "Not an eligible manual-update service. No changes made." >&2; exit 1; }
+    grep -Fxq -e "ExecStart=$root/palsproxy-agent managed --config $root/managed.json" \
+      -e "ExecStart=$root/palsproxy-agent supervise --config $root/managed.json" "$service" ||
+    { echo "Cannot verify the original one-click installation. No changes made." >&2; exit 1; }
 elif [[ -e $service || -e $root/enrolled ]]; then
   echo "Already installed. Check systemctl status $unit" >&2
   exit 1
@@ -41,39 +45,37 @@ file="palsproxy-agent-linux-$arch.tar.gz"
 curl --proto '=https' -fsS "$origin/downloads/agent/$file" -o "$tmp/$file"
 (cd "$tmp" && printf '%s  %s\n' "$digest" "$file" | sha256sum -c -)
 tar -xzf "$tmp/$file" -C "$tmp"
-if [[ $token == enable-updates ]]; then
-  # Bootstrap the supervisor once. Future releases only run as the service user.
-  install -d -o "$user" -m 0700 updates
-  install -m 0755 "$tmp/palsproxy-agent" "$root/.next-agent"
-  PALSPROXY_PANEL_ORIGIN="$origin" runuser -u "$user" -- "$root/.next-agent" supervise --check --config "$root/managed.json"
-  cp "$service" "$tmp/original.service"
-  sed -e "s|^ExecStart=$root/palsproxy-agent managed |ExecStart=$root/palsproxy-agent supervise |" \
-      -e '/^Restart=on-failure$/a KillMode=mixed' "$service" > "$tmp/$unit"
-  [[ -f palsproxy-previous ]] || ln palsproxy-agent palsproxy-previous
-  mv "$root/.next-agent" palsproxy-agent
-  install -m 0644 "$tmp/$unit" "$service"
-  if ! systemctl daemon-reload || ! systemctl restart "$unit" || ! systemctl is-active --quiet "$unit"; then
-    install -m 0644 "$tmp/original.service" "$service"
-    mv palsproxy-previous palsproxy-agent
-    systemctl daemon-reload
-    systemctl restart "$unit"
-    exit 1
-  fi
-  echo "Update supervisor started. Check the Agent version and logs in the panel."
-  return
-fi
 if ! id "$user" >/dev/null 2>&1; then
   useradd --system --user-group --home-dir "$root" --no-create-home --shell /usr/sbin/nologin "$user"
 fi
 [[ $(id -u "$user") != 0 && $(getent passwd "$user" | cut -d: -f6) == "$root" ]] || exit 1
-install -m 0755 "$tmp/palsproxy-agent" ./palsproxy-agent
-cp -R "$tmp/third-party" "$tmp/LOCAL-PATCHES.md" "$tmp/REVISION" .
-install -d -o "$user" -m 0700 identity usage certificates updates
-cat > "$tmp/managed.json" <<JSON
-{"machine_id":"$machine","identity_dir":"$root/identity","usage_dir":"$root/usage","issued_certificate_ca":"system","certificate_dir":"$root/certificates","certificates":{"main":{"certificate":"fullchain.pem","private_key":"privkey.pem"}}}
-JSON
-install -o "$user" -m 0600 "$tmp/managed.json" managed.json
-cat > "$tmp/$unit" <<UNIT
+export PALSPROXY_PANEL_ORIGIN="$origin"
+chmod 0711 "$tmp"
+chmod 0755 "$tmp/palsproxy-agent"
+mkdir "$tmp/releases"
+mv "$tmp/$file" "$tmp/releases/a.tar.gz"
+chmod 0644 "$tmp/releases/a.tar.gz"
+ln -s a "$tmp/releases/current"
+cat > "$tmp/runtime" <<UNIT
+$start
+Type=notify
+NotifyAccess=main
+TimeoutStartSec=50s
+TimeoutStopSec=10s
+WatchdogSec=50s
+WatchdogSignal=SIGKILL
+Restart=always
+RestartSec=2s
+UNIT
+if [[ $token == enable-updates ]]; then
+  # Keep local service settings and leave the old executable untouched.
+  runuser -u "$user" -- "$tmp/palsproxy-agent" managed --check --config "$root/managed.json"
+  cp "$service" "$tmp/original.service"
+  sed -E -e "/^ExecStart=/r $tmp/runtime" \
+    -e '/^(ExecStart|Type|NotifyAccess|TimeoutStartSec|TimeoutStopSec|WatchdogSec|WatchdogSignal|Restart|RestartSec|KillMode)=/d' \
+    "$service" > "$tmp/$unit"
+else
+  cat > "$tmp/$unit" <<UNIT
 [Unit]
 Description=PalsProxy Agent $machine
 Wants=network-online.target
@@ -83,10 +85,7 @@ After=network-online.target
 User=$user
 WorkingDirectory=$root
 Environment=PALSPROXY_PANEL_ORIGIN=$origin
-ExecStart=$root/palsproxy-agent supervise --config $root/managed.json
-KillMode=mixed
-Restart=on-failure
-RestartSec=5s
+$(cat "$tmp/runtime")
 UMask=0077
 NoNewPrivileges=yes
 AmbientCapabilities=CAP_NET_BIND_SERVICE
@@ -95,10 +94,44 @@ CapabilityBoundingSet=CAP_NET_BIND_SERVICE
 [Install]
 WantedBy=multi-user.target
 UNIT
-export PALSPROXY_PANEL_ORIGIN="$origin"
-PALSPROXY_ENROLLMENT_TOKEN="$token" runuser -u "$user" -- "$root/palsproxy-agent" enroll --identity-dir "$root/identity"
+  install -d -o "$user" -m 0700 identity usage certificates
+  cat > "$tmp/managed.json" <<JSON
+{"machine_id":"$machine","identity_dir":"$root/identity","usage_dir":"$root/usage","issued_certificate_ca":"system","certificate_dir":"$root/certificates","certificates":{"main":{"certificate":"fullchain.pem","private_key":"privkey.pem"}}}
+JSON
+  install -o "$user" -m 0600 "$tmp/managed.json" managed.json
+  PALSPROXY_ENROLLMENT_TOKEN="$token" runuser -u "$user" -- "$tmp/palsproxy-agent" enroll --identity-dir "$root/identity"
+  touch enrolled
+fi
 unset token
-touch enrolled
+mv "$tmp/palsproxy-agent" "$tmp/releases/a"
+chown "$user" "$tmp/releases"
+mv -T "$tmp/releases" "$root/releases"
+
+if [[ -f $tmp/original.service ]]; then
+  # A single restart switches the systemd entry. Keep the original service
+  # available if startup fails or the new process exits during observation.
+  restore_service() {
+    echo "Migration failed. Restoring the original service." >&2
+    systemctl stop "$unit"
+    install -m 0644 "$tmp/original.service" "$service"
+    systemctl daemon-reload
+    mv -T "$root/releases" "$tmp/failed"
+    systemctl restart "$unit"
+  }
+  trap 'restore_service; rm -rf "$tmp"' EXIT
+  install -m 0644 "$tmp/$unit" "$service"
+  systemctl daemon-reload
+  systemctl restart "$unit"
+  pid=$(systemctl show -p MainPID --value "$unit")
+  [[ $pid -gt 0 ]]
+  echo "Checking the new Agent for 70 seconds..."
+  sleep 70
+  systemctl is-active --quiet "$unit"
+  [[ $(systemctl show -p MainPID --value "$unit") == "$pid" ]]
+  trap 'rm -rf "$tmp"' EXIT
+  echo "Single-process Agent started. Check the version and logs in the panel."
+  return
+fi
 install -m 0644 "$tmp/$unit" "$service"
 echo "Paired. To retry startup: systemctl daemon-reload && systemctl enable --now $unit"
 systemctl daemon-reload
@@ -117,7 +150,8 @@ uninstall_agent() {
      $(stat -c %u "$service") == 0 && $(stat -c %u "$root") == 0 &&
      $(id -u "$user") != 0 && $(getent passwd "$user" | cut -d: -f6) == "$root" ]] &&
     grep -Fxq "User=$user" "$service" &&
-    grep -Fxq -e "ExecStart=$root/palsproxy-agent managed --config $root/managed.json" \
+    grep -Fxq -e "ExecStart=$root/releases/current managed --auto-update --config $root/managed.json" \
+      -e "ExecStart=$root/palsproxy-agent managed --config $root/managed.json" \
       -e "ExecStart=$root/palsproxy-agent supervise --config $root/managed.json" "$service" ||
     { echo "Cannot verify installed service $unit. No changes made." >&2; exit 1; }
   command -v userdel >/dev/null

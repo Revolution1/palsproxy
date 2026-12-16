@@ -167,12 +167,15 @@ func (m *manager) stage(ctx context.Context, next build, digest string) error {
 	// Static assets may be reachable even when the control plane is down.
 	probe, stop := context.WithTimeout(ctx, 35*time.Second)
 	defer stop()
-	if err = exec.CommandContext(probe, bin.Name(), "supervise", "--check", "--config", m.config).Run(); err != nil {
+	if err = exec.CommandContext(probe, bin.Name(), "managed", "--check", "--config", m.config).Run(); err != nil {
 		return errors.New("candidate configuration check failed")
 	}
 	// Keep the full distribution including its notices alongside the slot.
 	if err = os.Rename(archive.Name(), path+".tar.gz"); err != nil {
 		return err
 	}
-	return os.Rename(bin.Name(), path)
+	if err = os.Rename(bin.Name(), path); err != nil {
+		return err
+	}
+	return m.syncDir()
 }

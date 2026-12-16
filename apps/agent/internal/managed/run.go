@@ -197,7 +197,9 @@ func runWithTimings(ctx context.Context, panel *control.Panel, reporter *control
 	defer func() { cancel(context.Canceled); <-deliveryDone }()
 	defer func() {
 		if queue != nil && fleet.State().CoreState == "running" {
-			result = errors.Join(result, Capture(fleet, queue), queue.RecordGap("shutdown_tail"))
+			if err := errors.Join(Capture(fleet, queue), queue.RecordGap("shutdown_tail")); err != nil {
+				result = errors.Join(result, err)
+			}
 		}
 		if err := fleet.Close(); err != nil {
 			result = errors.Join(result, err)

@@ -25,6 +25,9 @@ export function AgentLogs({
   });
   const number = new Intl.NumberFormat(i18n.language, { useGrouping: false });
   const state = machineConnectionState(machine, now);
+  // These two releases shipped a separate launcher that cannot switch
+  // the systemd unit via a normal heartbeat update.
+  const migrate = /^0\.1\.0-rc\.[12]$/.test(machine.heartbeat?.agent_version ?? "");
   const logs = machine.heartbeat?.logs ?? [];
   const empty =
     state === "pending" || state === "revoked"
@@ -54,8 +57,11 @@ export function AgentLogs({
       )}
       {state === "connected" &&
         machine.heartbeat &&
-        !machine.heartbeat.auto_update && (
-          <AgentCommand id={machine.id} update />
+        (!machine.heartbeat.auto_update || migrate) && (
+          <AgentCommand
+            id={machine.id}
+            update={machine.heartbeat.auto_update ? "migrate" : "enable"}
+          />
         )}
       {logs.length === 0 ? (
         <p className="rounded-lg bg-muted p-4 text-sm">
