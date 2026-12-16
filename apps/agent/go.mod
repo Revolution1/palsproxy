@@ -60,6 +60,7 @@ replace github.com/sagernet/sing => ./third_party/sing
 
 require (
 	github.com/anytls/sing-anytls v0.0.11
+	github.com/coreos/go-systemd/v22 v22.8.0
 	github.com/enfein/mieru/v3 v3.39.0
 	github.com/google/uuid v1.6.0
 	github.com/miekg/dns v1.1.72

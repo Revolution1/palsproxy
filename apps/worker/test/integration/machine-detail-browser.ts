@@ -36,8 +36,8 @@ test("server tasks have stable deep links, scoped events, records in settings an
         boot_id: boot,
         sequence: i + 1,
         sampled_at: new Date(Date.now() - 60000 + i * 10000).toISOString(),
-        agent_version: "0.1.0-rc.1",
-        last_update: { at: at - 108, code: "update_installed", version: "0.1.0-rc.1" },
+        agent_version: "0.1.0-rc.3",
+        last_update: { at: at - 108, code: "update_installed", version: "0.1.0-rc.3" },
         auto_update: true,
         applied_revision: 1,
         core_state: "running",
@@ -162,10 +162,34 @@ test("server tasks have stable deep links, scoped events, records in settings an
         assert.match(await rows.first().innerText(), en ? /No reload needed/ : /无需重新加载/);
         const endpoint = origin + "/api/v1/machines/" + m.id;
         const snapshot = await (await f.request("/machines/" + m.id, "alice")).json();
+        const refresh = page.getByRole("button", { name: en ? "Refresh" : "刷新", exact: true });
+        if (process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0") {
+          await page.route(endpoint, (route: any) => route.fulfill({
+            json: {
+              ...snapshot,
+              heartbeat: {
+                ...snapshot.heartbeat,
+                agent_version: "0.1.0-rc.2",
+                last_update: { ...snapshot.heartbeat.last_update, version: "0.1.0-rc.2" },
+              },
+            },
+          }));
+          await refresh.click();
+          await panel.getByRole("button", { name: en ? "Copy migration command" : "复制迁移命令" }).waitFor();
+          const migration = await panel.getByText(/^curl -fsS /).innerText();
+          assert.ok(migration.includes(`'${origin}' '${m.id}' enable-updates`));
+          assert.doesNotMatch(migration, /p[em]_[0-9a-f]{64}/);
+          if (process.env.PALSPROXY_SCREENSHOT_DIR)
+            await page.screenshot({
+              fullPage: true,
+              path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `agent-migration-${lang}.png`),
+              animations: "disabled",
+            });
+          await page.unroute(endpoint);
+        }
         await page.route(endpoint, (route: any) => route.fulfill({
           json: { ...snapshot, heartbeat: { ...snapshot.heartbeat, logs: undefined, auto_update: undefined, last_update: undefined } },
         }));
-        const refresh = page.getByRole("button", { name: en ? "Refresh" : "刷新", exact: true });
         await refresh.click();
         await panel.getByText(en ? /no logs/ : /未包含日志/).waitFor();
         assert.equal(await rows.count(), 0);

@@ -12,7 +12,7 @@
 
 ## 设计与历史记录
 
-[Agent 通过心跳发现更新、断线检查与回退验证](records/2026-12-16-release-versions.md#随心跳检查更新)
+[单进程 Agent、安装迁移与 systemd 回退验证](records/2026-12-16-agent-single-process.md) · [Agent 通过心跳发现更新、断线检查与回退验证](records/2026-12-16-release-versions.md#随心跳检查更新)
 
 [分流方案库、订阅详情与智能分流布局，234 节点桌面和手机对照](records/2026-12-16-layout.md)
 

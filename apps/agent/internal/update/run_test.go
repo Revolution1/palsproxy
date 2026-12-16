@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -25,12 +26,12 @@ import (
 func fixture(t *testing.T) (*manager, build) {
 	t.Helper()
 	root := t.TempDir()
-	m := &manager{dir: filepath.Join(root, "updates"), config: filepath.Join(root, "managed.json"), timeout: 300 * time.Millisecond, grace: 100 * time.Millisecond}
+	m := &manager{dir: filepath.Join(root, "releases"), config: filepath.Join(root, "managed.json")}
 	if err := os.Mkdir(m.dir, 0700); err != nil {
 		t.Fatal(err)
 	}
-	seed := build{"seed", "0.1.0-rc.1"}
-	if err := os.WriteFile(m.path(seed), []byte("#!/bin/sh\nexec sleep 15\n"), 0700); err != nil {
+	seed := build{"a", "0.1.0-rc.1"}
+	if err := os.Symlink(seed.Slot, filepath.Join(m.dir, "current")); err != nil {
 		t.Fatal(err)
 	}
 	return m, seed
@@ -56,12 +57,11 @@ func packaged(t *testing.T, script string) []byte {
 	return out.Bytes()
 }
 
-func persisted(t *testing.T, m *manager) state {
+func loaded(t *testing.T, m *manager, b build) state {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(m.dir, "state.json"))
-	var s state
-	if err != nil || json.Unmarshal(b, &s) != nil {
-		t.Fatal("missing durable update state")
+	s, err := m.load(m.path(b), b.Version)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return s
 }
@@ -70,18 +70,12 @@ func TestVerifiedUpdate(t *testing.T) {
 	m, seed := fixture(t)
 	s := state{Active: seed}
 	const version = "0.1.0"
-	var pipe bytes.Buffer
-	notify := AppliedNotifier(&pipe)
-	notify(version)
-	notify("invalid\n1.0.0")
-	notify("0.2.0")
 	pkg := packaged(t, `#!/bin/sh
 case "$1" in
   version) echo 'PalsProxy Agent `+version+`'; exit ;;
-  supervise) test "$2" = --check && test -f "$4"; exit ;;
+  managed) test "$2" = --check && test -f "$4"; exit ;;
 esac
-printf '%s' '`+pipe.String()+`' >&3
-exec sleep 15
+exit 1
 `)
 	r := release{Version: version, Channel: "stable", SHA256: map[string]string{runtime.GOARCH: fmt.Sprintf("%x", sha256.Sum256(pkg))}}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -101,11 +95,6 @@ exec sleep 15
 	defer server.Close()
 	m.client, m.origin = server.Client(), server.URL
 	ctx := context.Background()
-	old, err := m.start(seed, control.UpdateStatus{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer old.stop()
 	for _, invalid := range []struct {
 		version string
 		digest  string
@@ -118,10 +107,8 @@ exec sleep 15
 		if next, err := m.prepare(ctx, s, ""); next != nil || (err == nil) != invalid.skip {
 			t.Fatal("unexpected release decision", invalid)
 		}
-		select {
-		case <-old.done:
-			t.Fatal("staging interrupted the running version")
-		default:
+		if loaded(t, m, seed) != s {
+			t.Fatal("staging altered active slot")
 		}
 	}
 	r.Version = version
@@ -142,22 +129,20 @@ exec sleep 15
 	if err != nil || next == nil {
 		t.Fatal(err)
 	}
-	current, err := m.switchTo(ctx, &s, old, *next)
-	if err != nil {
+	if next.Slot != "b" {
+		t.Fatal("overwriting active slot")
+	}
+	if err := m.save(*next, time.Now().Unix()); err != nil {
 		t.Fatal(err)
 	}
-	defer current.stop()
-	for _, expected := range []string{version, "", "0.2.0"} {
-		select {
-		case got := <-current.versions:
-			if got != expected {
-				t.Fatalf("unexpected sync version %q", got)
-			}
-		case <-time.After(time.Second):
-			t.Fatal("missing version from managed pipe")
-		}
+	s = loaded(t, m, *next)
+	if !s.Trial || s.lastUpdate().Code != "update_trial" {
+		t.Fatal("missing trial")
 	}
-	if persisted(t, m).Active != *next || s.Active != *next || s.lastUpdate().Code != "update_installed" {
+	if err := m.confirm(&s); err != nil {
+		t.Fatal(err)
+	}
+	if loaded(t, m, *next) != s || s.lastUpdate().Code != "update_installed" {
 		t.Fatal("healthy release not committed")
 	}
 	if again, err := m.prepare(ctx, s, version); again != nil || err != nil {
@@ -165,32 +150,73 @@ exec sleep 15
 	}
 }
 
-func TestRollbackAndQuarantine(t *testing.T) {
-	for _, test := range []struct{ name, script string }{
-		{"invalid", "not an executable"},
-		{"exit", "#!/bin/sh\nexit 1\n"},
-		{"timeout", "#!/bin/sh\nexec sleep 15\n"},
-		{"early-exit", "#!/bin/sh\nprintf '\\001' >&3\nexit 1\n"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
+func TestTrial(t *testing.T) {
+	for _, scenario := range []string{"timeout", "exit", "lost", "success"} {
+		t.Run(scenario, func(t *testing.T) {
 			m, seed := fixture(t)
-			s := state{Active: seed}
-			next := build{"a", "0.1.0"}
-			if err := os.WriteFile(m.path(next), []byte(test.script), 0700); err != nil {
+			next := build{"b", "0.1.0"}
+			if _, err := m.load(m.path(next), next.Version); err == nil {
+				t.Fatal("unrecorded trial")
+			}
+			if err := m.save(next, time.Now().Unix()); err != nil {
 				t.Fatal(err)
 			}
-			current, err := m.switchTo(context.Background(), &s, nil, next)
-			if err != nil {
-				t.Fatal(err)
+			if _, err := m.load(m.path(next), "0.1.1"); err == nil {
+				t.Fatal("wrong candidate version")
 			}
-			defer current.stop()
-			if persisted(t, m) != s || s.Active != seed || s.Blocked != next.Version || s.lastUpdate().Version != next.Version || s.lastUpdate().Code != "update_rolled_back" || current.cmd.Path != m.path(seed) {
-				t.Fatal("previous release not restored")
-			}
-			select {
-			case <-current.done:
-				t.Fatal("restored process exited")
-			default:
+			trial := loaded(t, m, next)
+			synctest.Test(t, func(t *testing.T) {
+				r, err := control.NewReporter(next.Version)
+				if err != nil {
+					t.Fatal(err)
+				}
+				serve := func(ctx context.Context) error {
+					if scenario == "timeout" {
+						<-ctx.Done()
+						return ctx.Err()
+					}
+					r.OnApplied("")
+					time.Sleep(observation - time.Second)
+					if !loaded(t, m, next).Trial {
+						t.Error("premature commit")
+					}
+					if scenario == "success" {
+						r.OnApplied("")
+					}
+					if scenario != "exit" {
+						time.Sleep(2 * time.Second)
+					}
+					return nil
+				}
+				start := time.Now()
+				notified := false
+				_, err = m.run(t.Context(), trial, r, serve, startup, func(msg string) error {
+					if strings.Contains(msg, "READY=1") {
+						notified = true
+					}
+					return nil
+				})
+				if scenario == "timeout" {
+					if err == nil || time.Since(start) != startup || notified {
+						t.Fatal("startup deadline was not enforced")
+					}
+				} else if scenario == "lost" {
+					if err == nil || !notified {
+						t.Fatal("trial requires another confirmation")
+					}
+				} else if err != nil || !notified {
+					t.Fatal("missing readiness", err)
+				}
+			})
+			if scenario == "success" {
+				if loaded(t, m, next).lastUpdate().Code != "update_installed" {
+					t.Fatal("restart lost committed version")
+				}
+			} else {
+				restored := loaded(t, m, seed)
+				if restored.Blocked != next.Version || restored.lastUpdate().Code != "update_rolled_back" || (release{Version: next.Version}).newerThan(restored) {
+					t.Fatal("failed release not quarantined")
+				}
 			}
 		})
 	}
@@ -222,10 +248,10 @@ func TestReleaseOrder(t *testing.T) {
 	}
 }
 
-type manifestCounter int
+type manifestCounter struct{ count atomic.Int32 }
 
 func (n *manifestCounter) RoundTrip(*http.Request) (*http.Response, error) {
-	*n++
+	n.count.Add(1)
 	return &http.Response{
 		StatusCode: 200,
 		Body:       io.NopCloser(strings.NewReader(`{"version":"0.1.0","channel":"stable"}`)),
@@ -236,23 +262,25 @@ func TestHeartbeatChecksAndOutageFallback(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var requests manifestCounter
 		m := manager{origin: "https://panel.invalid", client: &http.Client{Transport: &requests}}
-		c := &child{done: make(chan struct{}), versions: make(chan string)}
-		defer close(c.done)
+		hints := make(chan string)
+		done := make(chan struct{})
+		defer close(done)
 		s := state{Active: build{Version: "0.1.0"}, Blocked: "0.1.1"}
-		go m.watch(t.Context(), s, c)
-		check := func(want manifestCounter) {
+		go m.watch(t.Context(), s, nil, hints, done, startup, func(string) error { return nil })
+		hints <- "0.1.0"
+		check := func(want int32) {
 			t.Helper()
 			synctest.Wait()
-			if requests != want {
-				t.Fatalf("got %d manifest requests, want %d", requests, want)
+			if got := requests.count.Load(); got != want {
+				t.Fatalf("got %d manifest requests, want %d", got, want)
 			}
 		}
 		for i := range 24 * 60 {
 			time.Sleep(time.Minute)
-			c.versions <- []string{"0.1.0", "0.1.1", "0.0.9", "", "bad"}[i%5]
+			hints <- []string{"0.1.0", "0.1.1", "0.0.9", "", "bad"}[i%5]
 		}
 		check(0)
-		c.versions <- "0.1.2"
+		hints <- "0.1.2"
 		check(1)
 		time.Sleep(10*time.Minute - time.Second)
 		check(1)
@@ -262,7 +290,7 @@ func TestHeartbeatChecksAndOutageFallback(t *testing.T) {
 		check(3)
 		for range 15 {
 			time.Sleep(time.Minute)
-			c.versions <- "0.1.0"
+			hints <- "0.1.0"
 		}
 		check(3)
 	})

@@ -12,7 +12,7 @@ import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { bundledAgent } from "./install-command";
 
-export function AgentCommand({ id, update = false }: { id: string; update?: boolean }) {
+export function AgentCommand({ id, update }: { id: string; update?: "enable" | "migrate" }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState("");
   if (
@@ -25,7 +25,7 @@ export function AgentCommand({ id, update = false }: { id: string; update?: bool
   const command = `curl -fsS '${location.origin}/downloads/agent/install.sh' | bash -s -- ${args}`;
   return (
     <div className="mt-4 space-y-2 text-sm">
-      <p>{t(update ? "agentLogs.enableHint" : "machines.uninstallHint")}</p>
+      <p>{t(update === "migrate" ? "agentLogs.migrateHint" : update ? "agentLogs.enableHint" : "machines.uninstallHint")}</p>
       <code className="block break-all rounded-md bg-muted p-3 select-all">
         {command}
       </code>
@@ -41,7 +41,7 @@ export function AgentCommand({ id, update = false }: { id: string; update?: bool
           }
         }}
       >
-        {t(update ? "agentLogs.copyEnable" : "machines.copyUninstall")}
+        {t(update === "migrate" ? "agentLogs.copyMigrate" : update ? "agentLogs.copyEnable" : "machines.copyUninstall")}
       </Button>
       <span role="status" className="ml-2">
         {status && t("machines." + status)}

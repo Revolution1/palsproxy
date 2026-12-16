@@ -38,13 +38,9 @@ func main() {
 		}
 		return
 	}
-	if len(os.Args) > 1 && (os.Args[1] == "managed" || os.Args[1] == "supervise") {
+	if len(os.Args) > 1 && os.Args[1] == "managed" {
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-		command := managedCommand
-		if os.Args[1] == "supervise" {
-			command = superviseCommand
-		}
-		err := command(ctx, os.Args[2:], os.Stderr)
+		err := managedCommand(ctx, os.Args[2:], os.Stderr)
 		stop()
 		if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, flag.ErrHelp) {
 			fmt.Fprintln(os.Stderr, "Managed agent stopped; check local configuration, panel access and pending usage.")
@@ -60,7 +56,7 @@ func main() {
 		return
 	}
 	if len(os.Args) < 2 || os.Args[1] == "version" {
-		fmt.Printf("PalsProxy Agent %s\nAvailable modes: enroll, control (heartbeat only), managed (multi-protocol nodes), supervise (automatic updates), check-certificate, prepare-certificate-request, issuer-account (isolated staging/production accounts), backup-usage.\n", version)
+		fmt.Printf("PalsProxy Agent %s\nAvailable modes: enroll, control (heartbeat only), managed (multi-protocol nodes, --auto-update under systemd), check-certificate, prepare-certificate-request, issuer-account (isolated staging/production accounts), backup-usage.\n", version)
 		return
 	}
 	if os.Args[1] == "control" {
@@ -71,7 +67,7 @@ func main() {
 		runEnroll()
 		return
 	}
-	fmt.Fprintln(os.Stderr, "Unknown command; use version, enroll, control, managed, supervise, check-certificate, prepare-certificate-request, issuer-account or backup-usage.")
+	fmt.Fprintln(os.Stderr, "Unknown command; use version, enroll, control, managed, check-certificate, prepare-certificate-request, issuer-account or backup-usage.")
 	os.Exit(2)
 }
 

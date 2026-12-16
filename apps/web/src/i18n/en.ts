@@ -2122,6 +2122,8 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     automatic: "Auto-update enabled",
     manual: "Auto-update not reported",
     enableHint: "For a previous one-click Linux installation, run this once on the original host to keep pairing and enable automatic updates from this panel. Switching versions briefly interrupts connections. Only proceed if you trust this panel.",
+    migrateHint: "The old launcher cannot switch to a single process on its own. For one-click installations, run this command once on the original host to keep pairing and settings. Connections will briefly drop. Only proceed if you trust this panel.",
+    copyMigrate: "Copy migration command",
     copyEnable: "Copy auto-update command",
     snapshot: "These are the last logs received. Newer events may be missing.",
     info: "Info",
