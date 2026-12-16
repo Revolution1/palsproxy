@@ -115,8 +115,32 @@
           "malloc_buf@0.0.6",
           "objc-foundation@0.1.1",
           "objc_id@0.1.1"
-        ]
-      }
+        ],
+        "required_rust_declarations_with_standard_text": 5,
+        "rust_lock_declarations_with_standard_text": 8
+      },
+      "notices": [
+        {
+          "archive_path": "package/README.md",
+          "role": "publisher-library-notices",
+          "sha256": "47083f1ae7e990f74a56f576bcb8434051cb84ed1982fa57932720869e5147fe",
+          "file": "47083f1ae7e990f74a56f576bcb8434051cb84ed1982fa57932720869e5147fe.txt"
+        },
+        {
+          "url": "https://www.gnu.org/licenses/lgpl-3.0.txt",
+          "role": "standard-license-text",
+          "license_id": "LGPL-3.0",
+          "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+          "file": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118.txt"
+        },
+        {
+          "url": "https://www.gnu.org/licenses/gpl-3.0.txt",
+          "role": "standard-license-text",
+          "license_id": "GPL-3.0",
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+          "file": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986.txt"
+        }
+      ]
     },
     {
       "id": "npm:@img/sharp-libvips-darwin-arm64@1.3.4",
@@ -227,8 +251,32 @@
           "malloc_buf@0.0.6",
           "objc-foundation@0.1.1",
           "objc_id@0.1.1"
-        ]
-      }
+        ],
+        "required_rust_declarations_with_standard_text": 4,
+        "rust_lock_declarations_with_standard_text": 7
+      },
+      "notices": [
+        {
+          "archive_path": "package/README.md",
+          "role": "publisher-library-notices",
+          "sha256": "5dd6d3c034f925604681d49b7bedc71bd08dcf3d0cfc6d16b9f0569497d700dc",
+          "file": "5dd6d3c034f925604681d49b7bedc71bd08dcf3d0cfc6d16b9f0569497d700dc.txt"
+        },
+        {
+          "url": "https://www.gnu.org/licenses/lgpl-3.0.txt",
+          "role": "standard-license-text",
+          "license_id": "LGPL-3.0",
+          "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+          "file": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118.txt"
+        },
+        {
+          "url": "https://www.gnu.org/licenses/gpl-3.0.txt",
+          "role": "standard-license-text",
+          "license_id": "GPL-3.0",
+          "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+          "file": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986.txt"
+        }
+      ]
     }
   ],
   "native_sources": [
@@ -2764,8 +2812,22 @@
       "version": "0.1.6",
       "checksum": "0d8c1fef690941d3e7788d328517591fecc684c084084702d6ff1641e993699a",
       "url": "https://static.crates.io/crates/block/block-0.1.6.crate",
-      "notices": [],
-      "state": "no-original-notice"
+      "notices": [
+        {
+          "archive_path": "block-0.1.6/Cargo.toml",
+          "role": "published-license-declaration",
+          "sha256": "24df2f33b48c9e756a4f864f882c1ab07a159b6c2b790f45af2e8162499b6719",
+          "file": "24df2f33b48c9e756a4f864f882c1ab07a159b6c2b790f45af2e8162499b6719.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/MIT.txt",
+          "role": "standard-license-text",
+          "license_id": "MIT",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "file": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt"
+        }
+      ],
+      "state": "published-declaration-and-standard-text"
     },
     {
       "id": "block-buffer@0.10.4",
@@ -3684,8 +3746,22 @@
       "version": "0.4.0",
       "checksum": "6184e33543162437515c2e2b48714794e37845ec9851711914eec9d308f6ebe8",
       "url": "https://static.crates.io/crates/difflib/difflib-0.4.0.crate",
-      "notices": [],
-      "state": "no-original-notice"
+      "notices": [
+        {
+          "archive_path": "difflib-0.4.0/Cargo.toml",
+          "role": "published-license-declaration",
+          "sha256": "aed0597f7b6014324ef49cb6502e541e45c35335785345d7d7a5cac46cc64c0f",
+          "file": "aed0597f7b6014324ef49cb6502e541e45c35335785345d7d7a5cac46cc64c0f.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/MIT.txt",
+          "role": "standard-license-text",
+          "license_id": "MIT",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "file": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt"
+        }
+      ],
+      "state": "published-declaration-and-standard-text"
     },
     {
       "id": "digest@0.10.7",
@@ -5537,8 +5613,35 @@
       "version": "0.1.1",
       "checksum": "c41e0c4fef86961ac6d6f8a82609f55f31b05e4fce149ac5710e439df7619ba4",
       "url": "https://static.crates.io/crates/mac/mac-0.1.1.crate",
-      "notices": [],
-      "state": "no-original-notice"
+      "notices": [
+        {
+          "archive_path": "mac-0.1.1/Cargo.toml",
+          "role": "published-license-declaration",
+          "sha256": "6d465c5e5a4b3e197049e9fb7393b2f996c1c654e6ded700afce046fac2f7969",
+          "file": "6d465c5e5a4b3e197049e9fb7393b2f996c1c654e6ded700afce046fac2f7969.txt"
+        },
+        {
+          "archive_path": "mac-0.1.1/README.md",
+          "role": "published-license-declaration",
+          "sha256": "8edb7a912d295acf1e1cfeafdd19a6813a63b301c7bbfda3c67f65509bd8d8cc",
+          "file": "8edb7a912d295acf1e1cfeafdd19a6813a63b301c7bbfda3c67f65509bd8d8cc.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/MIT.txt",
+          "role": "standard-license-text",
+          "license_id": "MIT",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "file": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt"
+        },
+        {
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+          "role": "standard-license-text",
+          "license_id": "Apache-2.0",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "file": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt"
+        }
+      ],
+      "state": "published-declaration-and-standard-text"
     },
     {
       "id": "malloc_buf@0.0.6",
@@ -5546,8 +5649,22 @@
       "version": "0.0.6",
       "checksum": "62bb907fe88d54d8d9ce32a3cceab4218ed2f6b7d35617cafe9adf84e43919cb",
       "url": "https://static.crates.io/crates/malloc_buf/malloc_buf-0.0.6.crate",
-      "notices": [],
-      "state": "no-original-notice"
+      "notices": [
+        {
+          "archive_path": "malloc_buf-0.0.6/Cargo.toml",
+          "role": "published-license-declaration",
+          "sha256": "d87624d9d117489bd49dbaeb70077a0721e00ac2a76eb371faec818a92da5661",
+          "file": "d87624d9d117489bd49dbaeb70077a0721e00ac2a76eb371faec818a92da5661.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/MIT.txt",
+          "role": "standard-license-text",
+          "license_id": "MIT",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "file": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt"
+        }
+      ],
+      "state": "published-declaration-and-standard-text"
     },
     {
       "id": "markup5ever@0.35.0",
@@ -5981,8 +6098,22 @@
       "version": "0.1.1",
       "checksum": "1add1b659e36c9607c7aab864a76c7a4c2760cd0cd2e120f3fb8b952c7e22bf9",
       "url": "https://static.crates.io/crates/objc-foundation/objc-foundation-0.1.1.crate",
-      "notices": [],
-      "state": "no-original-notice"
+      "notices": [
+        {
+          "archive_path": "objc-foundation-0.1.1/Cargo.toml",
+          "role": "published-license-declaration",
+          "sha256": "27c851b122617cfbf263603bcf05d637aaddbc87c12c2e78f8f91675739928a8",
+          "file": "27c851b122617cfbf263603bcf05d637aaddbc87c12c2e78f8f91675739928a8.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/MIT.txt",
+          "role": "standard-license-text",
+          "license_id": "MIT",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "file": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt"
+        }
+      ],
+      "state": "published-declaration-and-standard-text"
     },
     {
       "id": "objc_id@0.1.1",
@@ -5990,8 +6121,22 @@
       "version": "0.1.1",
       "checksum": "c92d4ddb4bd7b50d730c215ff871754d0da6b2178849f8a2a2ab69712d0c073b",
       "url": "https://static.crates.io/crates/objc_id/objc_id-0.1.1.crate",
-      "notices": [],
-      "state": "no-original-notice"
+      "notices": [
+        {
+          "archive_path": "objc_id-0.1.1/Cargo.toml",
+          "role": "published-license-declaration",
+          "sha256": "7d444ee847aa9b34cbe6cddeaf4001b28be86b28c2855e09c2e7fbfa797a66dd",
+          "file": "7d444ee847aa9b34cbe6cddeaf4001b28be86b28c2855e09c2e7fbfa797a66dd.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/MIT.txt",
+          "role": "standard-license-text",
+          "license_id": "MIT",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "file": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt"
+        }
+      ],
+      "state": "published-declaration-and-standard-text"
     },
     {
       "id": "once_cell@1.21.3",
@@ -8598,8 +8743,51 @@
       "version": "0.4.0",
       "checksum": "ac3b87c63620426dd9b991e5ce0329eff545bccbbb34f3be09ff6fb6ab51b7b6",
       "url": "https://static.crates.io/crates/winapi-i686-pc-windows-gnu/winapi-i686-pc-windows-gnu-0.4.0.crate",
-      "notices": [],
-      "state": "no-original-notice"
+      "notices": [
+        {
+          "archive_path": "winapi-i686-pc-windows-gnu-0.4.0/Cargo.toml",
+          "role": "published-license-declaration",
+          "sha256": "9652222664ffc7e2a26fdcdebdce0917a455b39d8fbcbf451bf0b011a3067bf7",
+          "file": "9652222664ffc7e2a26fdcdebdce0917a455b39d8fbcbf451bf0b011a3067bf7.txt"
+        },
+        {
+          "archive_path": "winapi-i686-pc-windows-gnu-0.4.0/build.rs",
+          "source_file_sha256": "4344ce95f51197e1377429cd9ef7a8e3f97d39546776705857991f2f9416f545",
+          "extraction": {
+            "offset": 0,
+            "length": 383
+          },
+          "role": "verbatim-source-license-header",
+          "sha256": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3",
+          "file": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3.txt"
+        },
+        {
+          "archive_path": "winapi-i686-pc-windows-gnu-0.4.0/src/lib.rs",
+          "source_file_sha256": "79212a91f610f8a77aa6ed4cc77212c2531eeb35630388bf07323cc328fcca42",
+          "extraction": {
+            "offset": 0,
+            "length": 378
+          },
+          "role": "verbatim-source-license-header",
+          "sha256": "9b0a59b4c5af60f46f79d2adbe433e07189d076972b8d33e9abca077dc10ccf7",
+          "file": "9b0a59b4c5af60f46f79d2adbe433e07189d076972b8d33e9abca077dc10ccf7.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/MIT.txt",
+          "role": "standard-license-text",
+          "license_id": "MIT",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "file": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt"
+        },
+        {
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+          "role": "standard-license-text",
+          "license_id": "Apache-2.0",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "file": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt"
+        }
+      ],
+      "state": "published-declaration-and-standard-text"
     },
     {
       "id": "winapi-util@0.1.11",
@@ -8627,8 +8815,51 @@
       "version": "0.4.0",
       "checksum": "712e227841d057c1ee1cd2fb22fa7e5a5461ae8e48fa2ca79ec42cfc1931183f",
       "url": "https://static.crates.io/crates/winapi-x86_64-pc-windows-gnu/winapi-x86_64-pc-windows-gnu-0.4.0.crate",
-      "notices": [],
-      "state": "no-original-notice"
+      "notices": [
+        {
+          "archive_path": "winapi-x86_64-pc-windows-gnu-0.4.0/Cargo.toml",
+          "role": "published-license-declaration",
+          "sha256": "a88605a11db5def9b6cf73398e83b3edb72228cb43ea935729fac5cd33cec22c",
+          "file": "a88605a11db5def9b6cf73398e83b3edb72228cb43ea935729fac5cd33cec22c.txt"
+        },
+        {
+          "archive_path": "winapi-x86_64-pc-windows-gnu-0.4.0/build.rs",
+          "source_file_sha256": "b4ab421e1dc98159dd4440813cdaf7d9ea98278324bc6118d0f7cf378933f371",
+          "extraction": {
+            "offset": 0,
+            "length": 383
+          },
+          "role": "verbatim-source-license-header",
+          "sha256": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3",
+          "file": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3.txt"
+        },
+        {
+          "archive_path": "winapi-x86_64-pc-windows-gnu-0.4.0/src/lib.rs",
+          "source_file_sha256": "79212a91f610f8a77aa6ed4cc77212c2531eeb35630388bf07323cc328fcca42",
+          "extraction": {
+            "offset": 0,
+            "length": 378
+          },
+          "role": "verbatim-source-license-header",
+          "sha256": "9b0a59b4c5af60f46f79d2adbe433e07189d076972b8d33e9abca077dc10ccf7",
+          "file": "9b0a59b4c5af60f46f79d2adbe433e07189d076972b8d33e9abca077dc10ccf7.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/spdx/license-list-data/v3.26.0/text/MIT.txt",
+          "role": "standard-license-text",
+          "license_id": "MIT",
+          "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+          "file": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt"
+        },
+        {
+          "url": "https://www.apache.org/licenses/LICENSE-2.0.txt",
+          "role": "standard-license-text",
+          "license_id": "Apache-2.0",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+          "file": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt"
+        }
+      ],
+      "state": "published-declaration-and-standard-text"
     },
     {
       "id": "windows-core@0.62.2",
@@ -13782,6 +14013,10 @@
       "file": "249fdb6694467dd615b259f7ddde07be3f8ae5a72cecebb0e24f6629af4215fe.txt"
     },
     {
+      "sha256": "24df2f33b48c9e756a4f864f882c1ab07a159b6c2b790f45af2e8162499b6719",
+      "file": "24df2f33b48c9e756a4f864f882c1ab07a159b6c2b790f45af2e8162499b6719.txt"
+    },
+    {
       "sha256": "2537228d9a1b44a5dc595241349cae7090b326c8de165aaf89bfddef4a00d0fc",
       "file": "2537228d9a1b44a5dc595241349cae7090b326c8de165aaf89bfddef4a00d0fc.txt"
     },
@@ -13812,6 +14047,10 @@
     {
       "sha256": "27995d58ad5c1145c1a8cd86244ce844886958a35eb2b78c6b772748669999ac",
       "file": "27995d58ad5c1145c1a8cd86244ce844886958a35eb2b78c6b772748669999ac.txt"
+    },
+    {
+      "sha256": "27c851b122617cfbf263603bcf05d637aaddbc87c12c2e78f8f91675739928a8",
+      "file": "27c851b122617cfbf263603bcf05d637aaddbc87c12c2e78f8f91675739928a8.txt"
     },
     {
       "sha256": "28073c8c65c072387b778ba00b6c24a2ff1b573ca4415e151aa91fab5a6454be",
@@ -13890,6 +14129,10 @@
       "file": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397.txt"
     },
     {
+      "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "file": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986.txt"
+    },
+    {
       "sha256": "3c6921f3dfec0bed0cfa2d632616edd7380a875c8ad76c7b23dc59892259f62c",
       "file": "3c6921f3dfec0bed0cfa2d632616edd7380a875c8ad76c7b23dc59892259f62c.txt"
     },
@@ -13960,6 +14203,10 @@
     {
       "sha256": "45f522cacecb1023856e46df79ca625dfc550c94910078bd8aec6e02880b3d42",
       "file": "45f522cacecb1023856e46df79ca625dfc550c94910078bd8aec6e02880b3d42.txt"
+    },
+    {
+      "sha256": "47083f1ae7e990f74a56f576bcb8434051cb84ed1982fa57932720869e5147fe",
+      "file": "47083f1ae7e990f74a56f576bcb8434051cb84ed1982fa57932720869e5147fe.txt"
     },
     {
       "sha256": "4764a286d8b2faeaf42f4418e7d7a28d58fc8fd4d00a3d0a7f44b0a4099de7f2",
@@ -14062,6 +14309,10 @@
       "file": "5d4873884a890122a4b9b20ad56ac6f7da1d796a5bfcf04a427970ac96217626.txt"
     },
     {
+      "sha256": "5dd6d3c034f925604681d49b7bedc71bd08dcf3d0cfc6d16b9f0569497d700dc",
+      "file": "5dd6d3c034f925604681d49b7bedc71bd08dcf3d0cfc6d16b9f0569497d700dc.txt"
+    },
+    {
       "sha256": "5e05b024f653a5ce199e77cbbbd42fb5553562ec714b819421ed0c3e552a75d7",
       "file": "5e05b024f653a5ce199e77cbbbd42fb5553562ec714b819421ed0c3e552a75d7.txt"
     },
@@ -14138,6 +14389,14 @@
       "file": "6c9f0d975b41afaa34d22f55bb8986ce69e5cb7ad327cb2b28820cd425edf5ee.txt"
     },
     {
+      "sha256": "6d465c5e5a4b3e197049e9fb7393b2f996c1c654e6ded700afce046fac2f7969",
+      "file": "6d465c5e5a4b3e197049e9fb7393b2f996c1c654e6ded700afce046fac2f7969.txt"
+    },
+    {
+      "sha256": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9",
+      "file": "6d7c9e9d7d12c8d3753bdb24417b84819ba4d6c2f025c37948113d86dc81eef9.txt"
+    },
+    {
       "sha256": "6dbd60437f8ef91d8de1f08ad75882547fd4931bfcc3566a0735f28db1484d31",
       "file": "6dbd60437f8ef91d8de1f08ad75882547fd4931bfcc3566a0735f28db1484d31.txt"
     },
@@ -14172,6 +14431,10 @@
     {
       "sha256": "7264dede477abab4ac3fe8236beb8153845c04ccd33b18f281085087e219fc6d",
       "file": "7264dede477abab4ac3fe8236beb8153845c04ccd33b18f281085087e219fc6d.txt"
+    },
+    {
+      "sha256": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3",
+      "file": "72f9dd4f441e55dbd746f776e04290d076584f469e9d0c964b152bf909029ad3.txt"
     },
     {
       "sha256": "7365cc8878a1d7ce155a58c4ca09c3d7a6be413efa5334a80ea842912b669349",
@@ -14236,6 +14499,10 @@
     {
       "sha256": "7ca6700600dfa9c9497bf5556365067daa802c871ea78239f129309c7a2048f7",
       "file": "7ca6700600dfa9c9497bf5556365067daa802c871ea78239f129309c7a2048f7.txt"
+    },
+    {
+      "sha256": "7d444ee847aa9b34cbe6cddeaf4001b28be86b28c2855e09c2e7fbfa797a66dd",
+      "file": "7d444ee847aa9b34cbe6cddeaf4001b28be86b28c2855e09c2e7fbfa797a66dd.txt"
     },
     {
       "sha256": "80f275e90d799911ed3830a7f242a2ef5a4ade2092fe0aa07bfb2d2cf2f2b95e",
@@ -14330,6 +14597,10 @@
       "file": "8eb4fb5a6505da473ee195f326007c8c7e28357e3e6a11e293ce2a480384030c.txt"
     },
     {
+      "sha256": "8edb7a912d295acf1e1cfeafdd19a6813a63b301c7bbfda3c67f65509bd8d8cc",
+      "file": "8edb7a912d295acf1e1cfeafdd19a6813a63b301c7bbfda3c67f65509bd8d8cc.txt"
+    },
+    {
       "sha256": "90bf2d659c43045111b65c733ab2a6d4cbcb422a098368c8c58a9ba3db4ed0c5",
       "file": "90bf2d659c43045111b65c733ab2a6d4cbcb422a098368c8c58a9ba3db4ed0c5.txt"
     },
@@ -14358,6 +14629,10 @@
       "file": "95bd3988beee069fa2848f648dab43cc6e0b2add2ad6bcb17360caf749802bcc.txt"
     },
     {
+      "sha256": "9652222664ffc7e2a26fdcdebdce0917a455b39d8fbcbf451bf0b011a3067bf7",
+      "file": "9652222664ffc7e2a26fdcdebdce0917a455b39d8fbcbf451bf0b011a3067bf7.txt"
+    },
+    {
       "sha256": "96f5b328adbb78eeaaec6980d73fd558cb1e4d62560ed615646bc3cf5e532430",
       "file": "96f5b328adbb78eeaaec6980d73fd558cb1e4d62560ed615646bc3cf5e532430.txt"
     },
@@ -14368,6 +14643,10 @@
     {
       "sha256": "98181e7249d0c01737645ec982499ce99a0f07eb8f7d625b8840d799d10dbc01",
       "file": "98181e7249d0c01737645ec982499ce99a0f07eb8f7d625b8840d799d10dbc01.txt"
+    },
+    {
+      "sha256": "9b0a59b4c5af60f46f79d2adbe433e07189d076972b8d33e9abca077dc10ccf7",
+      "file": "9b0a59b4c5af60f46f79d2adbe433e07189d076972b8d33e9abca077dc10ccf7.txt"
     },
     {
       "sha256": "9b35b8485f69cd298fccbb3c40a827dc06cf1185553bef827903497d2944a8d7",
@@ -14434,6 +14713,10 @@
       "file": "a8410ec5312922e0edae227ae056c7ea78093092503717ae377a2be4f0d295f1.txt"
     },
     {
+      "sha256": "a88605a11db5def9b6cf73398e83b3edb72228cb43ea935729fac5cd33cec22c",
+      "file": "a88605a11db5def9b6cf73398e83b3edb72228cb43ea935729fac5cd33cec22c.txt"
+    },
+    {
       "sha256": "a8d47ff51ca256f56a8932dba07660672dbfe3004257ca8de708aac1415937a1",
       "file": "a8d47ff51ca256f56a8932dba07660672dbfe3004257ca8de708aac1415937a1.txt"
     },
@@ -14452,6 +14735,10 @@
     {
       "sha256": "ae9baa7beea910273c2f384c2a6b721fb7bd02bda3436074a1072e4ee689f985",
       "file": "ae9baa7beea910273c2f384c2a6b721fb7bd02bda3436074a1072e4ee689f985.txt"
+    },
+    {
+      "sha256": "aed0597f7b6014324ef49cb6502e541e45c35335785345d7d7a5cac46cc64c0f",
+      "file": "aed0597f7b6014324ef49cb6502e541e45c35335785345d7d7a5cac46cc64c0f.txt"
     },
     {
       "sha256": "af59cea35d7f5e2777a713b8d155d65efa2c339eb43f3c14e868c6ac8506edad",
@@ -14694,6 +14981,10 @@
       "file": "d7b49708075b5f43f8e108464f1970c8c66fa8b6afce4f9c944da3af77cc1460.txt"
     },
     {
+      "sha256": "d87624d9d117489bd49dbaeb70077a0721e00ac2a76eb371faec818a92da5661",
+      "file": "d87624d9d117489bd49dbaeb70077a0721e00ac2a76eb371faec818a92da5661.txt"
+    },
+    {
       "sha256": "d8e0806926ce9f0a5030c382ecc0ffdf6de6fbea5c69a458435fd443fa7a5b92",
       "file": "d8e0806926ce9f0a5030c382ecc0ffdf6de6fbea5c69a458435fd443fa7a5b92.txt"
     },
@@ -14732,6 +15023,10 @@
     {
       "sha256": "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5",
       "file": "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5.txt"
+    },
+    {
+      "sha256": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118",
+      "file": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118.txt"
     },
     {
       "sha256": "e3ba223bb1423f0aad8c3dfce0fe3148db48926d41e6fbc3afbbf5ff9e1c89cb",
@@ -14863,18 +15158,19 @@
     }
   ],
   "remaining": [
-    "Five required crate versions still lack full original notices: block@0.1.6, mac@0.1.1, malloc_buf@0.0.6, objc-foundation@0.1.1 and objc_id@0.1.1. Exact upstream tags also lack standalone notices; current unrelated versions are not substitutes.",
+    "Five target crate releases have no standalone publisher license file in either the published archive or the exact tag. Their original Cargo declarations and standard terms are supplied separately. No project-specific MIT copyright line is inferred.",
     "The reproduced target build dependency graph is not a bit-identical native rebuild or proof of a minimal binary link set. Complete bundle delivery remains unverified."
   ],
   "observations": [
     "Both npm tarballs were verified against official SHA-512 integrity and compared file-for-file with the installed packages.",
     "Native source URLs were parsed, not executed, from each exact npm gitHead build/posix.sh. Every listed native source archive contains original notice text.",
-    "Rust registry archives match the exact checksums in the corresponding librsvg Cargo.lock. Missing originals stay explicitly pending.",
+    "Rust registry archives match the exact checksums in the corresponding librsvg Cargo.lock. Original notices and supplementary declarations with standard texts are counted separately.",
     "Rust compiler commits observed in installed binary strings match official dated nightly manifests. Standard-library archives and COPYRIGHT-library.html are pinned to those manifests and checksums.",
     "Fontconfig and HarfBuzz Rust backends default to disabled and are not enabled in the pinned build recipes.",
     "The upstream summary differs for Cairo between these versions. Preserve original source notices rather than treating that identifier table as full original text.",
     "Pinned recipe feature removals require its cargo update --workspace before the locked target graph. Every retained registry name/version/source/checksum is unchanged; removed optional image codecs are listed.",
-    "selectors and fxhash archives contain explicit original source license grants. Exact headers and the referenced license steward full texts are retained separately; no standalone publisher notice file is claimed."
+    "selectors and fxhash archives contain explicit original source license grants. Exact headers and the referenced license steward full texts are retained separately; no standalone publisher notice file is claimed.",
+    "Each npm publisher README is paired with GNU LGPL v3 and its incorporated GPL v3 text. Where crates lack full publisher notices, exact Cargo metadata and available permission headers accompany the unmodified SPDX MIT template and, where declared, the Apache 2.0 text. Coverage pending lists refer to missing full publisher notices."
   ],
   "rust_target_build_graphs": [
     {

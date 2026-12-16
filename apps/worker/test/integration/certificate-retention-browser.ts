@@ -46,7 +46,7 @@ for (const lang of ["zh-CN", "en"])
         },
       ],
     };
-    await seedHeartbeat(f.db,machine,heartbeat,now,snapshot);
+    await seedHeartbeat(f.db, machine, heartbeat, now, snapshot);
     const browser = await launchBrowser();
     t.after(() => browser.close());
     const context = await spaContext(browser, f, origin, lang),
@@ -66,6 +66,18 @@ for (const lang of ["zh-CN", "en"])
         { exact: true },
       )
       .waitFor();
+    const warningBadge = health.getByText(en ? "Needs attention" : "需要关注", {
+      exact: true,
+    });
+    assert.match(await warningBadge.getAttribute("class"), /text-warning/);
+    if (!en && process.env.PALSPROXY_SCREENSHOT_DIR)
+      await health.screenshot({
+        path: resolve(
+          process.env.PALSPROXY_SCREENSHOT_DIR,
+          "health-zh-CN-warning.png",
+        ),
+        animations: "disabled",
+      });
     await page.goto(origin + base + "?tab=connection");
     const region = page.getByRole("region", {
       name: en ? "Domain and loaded certificate" : "域名与已加载证书",
@@ -137,10 +149,14 @@ for (const lang of ["zh-CN", "en"])
     await warning.waitFor();
     snapshot.nodes[0].certificate.reload_state = "loaded";
     snapshot.nodes[0].certificate.fingerprint_sha256 = "b".repeat(64);
-    await f.db
-      .prepare("UPDATE machine_presence SET payload=? WHERE machine_id=?")
-      .bind(JSON.stringify(snapshot), machine)
-      .run();
+    const sampled_at = new Date().toISOString();
+    await seedHeartbeat(
+      f.db,
+      machine,
+      { ...heartbeat, sequence: 2, sampled_at },
+      sampled_at,
+      { ...snapshot, sequence: 2, sampled_at },
+    );
     await region
       .getByRole("button", { name: en ? "Refresh" : "刷新", exact: true })
       .click();

@@ -336,7 +336,7 @@
   "native_audits": [
     {
       "file": "sharp-native-provenance.json",
-      "sha256": "d8c6be7fd39ffa2415e6c3e6c765a3ca5d2b6455a02eb79c361be8e23745fd32",
+      "sha256": "8161ee708fcb8aedfc0cec01a39f0fcb580d2ee2ee2939c5c1d08781475708ed",
       "component_ids": [
         "npm:@img/sharp-libvips-darwin-arm64@1.3.1",
         "npm:@img/sharp-libvips-darwin-arm64@1.3.4"

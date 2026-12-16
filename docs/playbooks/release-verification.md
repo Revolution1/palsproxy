@@ -26,6 +26,8 @@ pnpm licenses:check
 
 先读 [依赖告知](../dependency-notices.md)。缺失原文、原生依赖包告知或项目许可未定均保留缺口；不能删除实际依赖、编造许可、换成上游当前文案来制造通过。`licenses:export` 会更新告知产物，只有确需重新生成时才执行并审查差异。
 
+检查原生包时同时查看 `missing_notice_files` 与 `upstream.native_audit`。包级告知齐全时，仍需检查目标依赖里哪些仅有发布声明和配套标准全文。对照两版 sharp 核对记录。
+
 区分 Worker/web/Agent 运行产物与开发依赖；某依赖未出现在运行包中，不等于全源码分发的告知已齐全。对每个实际交付范围给出独立结论。
 
 ## 当前首版验收边界

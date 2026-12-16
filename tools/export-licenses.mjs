@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { isDeepStrictEqual } from "node:util";
 import { createHash } from "node:crypto";
 import {
   readFile,
@@ -311,6 +312,55 @@ for (const audit of sources.native_audits ?? []) {
     !Array.isArray(proof.notice_files)
   )
     throw new Error("Invalid native bundle audit");
+  for (const notice of proof.notice_files) {
+    if (
+      !/^[a-f0-9]{64}$/.test(notice.sha256) ||
+      notice.file !== notice.sha256 + ".txt"
+    )
+      throw new Error("Invalid native original notice");
+    const path = join(sourceDirectory, notice.file),
+      bytes = await readFile(path);
+    if (hash(bytes) !== notice.sha256)
+      throw new Error("Native original notice checksum mismatch");
+    await recordInput(path);
+    texts.set(notice.sha256, bytes);
+  }
+  const originals = new Set(proof.notice_files.map((n) => n.sha256));
+  const crates = new Map(proof.rust_sources.map((c) => [c.id, c]));
+  function checkNotices(source) {
+    if (
+      !source?.notices?.length ||
+      source.notices.some(
+        (n) => !originals.has(n.sha256) || n.file !== n.sha256 + ".txt",
+      )
+    )
+      throw new Error("Missing native notice for " + source?.id);
+  }
+  for (const crate of crates.values()) {
+    checkNotices(crate);
+    if (crate.state.startsWith("collected")) continue;
+    if (crate.state !== "published-declaration-and-standard-text")
+      throw new Error("Unverified Rust notice for " + crate.id);
+    const declaration = crate.notices.find(
+      (n) =>
+        n.archive_path === crate.name + "-" + crate.version + "/Cargo.toml",
+    );
+    const cargo = texts.get(declaration?.sha256)?.toString();
+    const license = cargo?.match(/^license = "(MIT(?:\/Apache-2\.0)?)"$/m)?.[1];
+    if (
+      !cargo?.includes('name = "' + crate.name + '"') ||
+      !cargo.includes('version = "' + crate.version + '"') ||
+      !license ||
+      !license
+        .split("/")
+        .every((id) =>
+          crate.notices.some(
+            (n) => n.role === "standard-license-text" && n.license_id === id,
+          ),
+        )
+    )
+      throw new Error("Incomplete declared license for " + crate.id);
+  }
   for (const graph of proof.rust_target_build_graphs ?? []) {
     const lock = proof.rust_lockfiles.find(
         (l) => l.component === graph.component,
@@ -344,14 +394,15 @@ for (const audit of sources.native_audits ?? []) {
           }),
       ),
     ].sort();
-    const required = ids.filter((id) =>
-      proof.rust_sources.some((c) => c.id === id),
+    const version = source.version;
+    const required = ids.filter(
+      (id) => id !== "librsvg@" + version && id !== "librsvg-c@" + version,
     );
     if (
       JSON.stringify(ids) !== JSON.stringify(graph.crates) ||
       JSON.stringify(required) !==
         JSON.stringify(graph.required_registry_crates) ||
-      required.some((id) => !lock.crates.includes(id))
+      required.some((id) => !crates.has(id) || !lock.crates.includes(id))
     )
       throw new Error("Native target graph inventory mismatch");
   }
@@ -367,34 +418,89 @@ for (const audit of sources.native_audits ?? []) {
       !directories?.size
     )
       throw new Error("Invalid native bundle audit");
-    if (pkg.coverage.target_build_graph_verified) {
-      const graph = proof.rust_target_build_graphs?.find(
-        (g) => g.component === pkg.rsvg_lock,
+    const coverage = pkg.coverage;
+    const graph = proof.rust_target_build_graphs.find(
+      (g) => g.component === pkg.rsvg_lock,
+    );
+    if (
+      !coverage.target_build_graph_verified ||
+      !graph ||
+      pkg.rsvg_lock !== "rsvg@" + pkg.versions.rsvg
+    )
+      throw new Error("Missing verified native target graph");
+    const required = graph.required_registry_crates;
+    const supplemental = required.filter(
+      (id) =>
+        crates.get(id).state === "published-declaration-and-standard-text",
+    );
+    if (
+      coverage.required_rust_components !== required.length ||
+      coverage.required_rust_originals !==
+        required.length - supplemental.length ||
+      coverage.required_rust_declarations_with_standard_text !==
+        supplemental.length ||
+      JSON.stringify(coverage.pending_required_crate_originals) !==
+        JSON.stringify(supplemental)
+    )
+      throw new Error("Native target coverage mismatch");
+
+    const nativeIds = Object.entries(pkg.versions).map(
+      ([name, v]) => name + "@" + v,
+    );
+    if (
+      nativeIds.length !== coverage.listed_native_components ||
+      nativeIds.length !== coverage.listed_native_originals ||
+      nativeIds.length !== pkg.native_component_ids.length ||
+      nativeIds.some((id) => !pkg.native_component_ids.includes(id))
+    )
+      throw new Error("Native component inventory mismatch");
+    for (const id of nativeIds)
+      checkNotices(proof.native_sources.find((source) => source.id === id));
+    for (const records of [
+      proof.rust_standard_libraries,
+      proof.rust_library_copyrights,
+    ])
+      checkNotices(
+        records.find(
+          (record) =>
+            record.package_version === component.version &&
+            pkg.rust_compiler_commits.includes(record.compiler_sha),
+        ),
       );
-      if (!graph) throw new Error("Missing verified native target graph");
-      const required = graph.required_registry_crates,
-        pending = required.filter(
-          (id) =>
-            !proof.rust_sources
-              .find((c) => c.id === id)
-              .state.startsWith("collected"),
-        );
-      if (
-        pkg.coverage.required_rust_components !== required.length ||
-        pkg.coverage.required_rust_originals !==
-          required.length - pending.length ||
-        JSON.stringify(pkg.coverage.pending_required_crate_originals) !==
-          JSON.stringify(pending)
+
+    // Retain the publisher's own package notice and the complete declared
+    // terms separately from the still partial binary attribution audit.
+    checkNotices(pkg);
+    if (
+      component.declared_license !== "LGPL-3.0-or-later" ||
+      !pkg.notices.some(
+        (n) =>
+          n.archive_path === "package/README.md" &&
+          n.sha256 === pkg.files["README.md"],
+      ) ||
+      !["lgpl", "gpl"].every((name) =>
+        pkg.notices.some(
+          (n) => n.url === "https://www.gnu.org/licenses/" + name + "-3.0.txt",
+        ),
       )
-        throw new Error("Native target coverage mismatch");
-    }
-    for (const directory of directories)
+    )
+      throw new Error("Missing native publisher notice or GNU terms");
+    for (const n of pkg.notices)
+      component.notices.push({
+        source: n.url ?? pkg.url + "#" + n.archive_path,
+        sha256: n.sha256,
+        file: "licenses/" + n.file,
+      });
+    for (const directory of directories) {
+      const versions = await readFile(join(directory, "versions.json"), "utf8");
       if (
         (await treeHash(directory)) !== pkg.package_tree_sha256 ||
-        hash(await readFile(join(directory, "versions.json"))) !==
-          pkg.versions_json_sha256
+        hash(versions) !== pkg.versions_json_sha256 ||
+        !isDeepStrictEqual(JSON.parse(versions), pkg.versions) ||
+        hash(await readFile(join(directory, "README.md"))) !== pkg.files["README.md"]
       )
         throw new Error("Installed native package differs from pinned audit");
+    }
     component.upstream = {
       ...component.upstream,
       native_audit: {
@@ -404,20 +510,6 @@ for (const audit of sources.native_audits ?? []) {
         coverage: pkg.coverage,
       },
     };
-  }
-  // Preserve partial originals without counting either complete bundle as signed off.
-  for (const notice of proof.notice_files) {
-    if (
-      !/^[a-f0-9]{64}$/.test(notice.sha256) ||
-      notice.file !== notice.sha256 + ".txt"
-    )
-      throw new Error("Invalid native original notice");
-    const path = join(sourceDirectory, notice.file),
-      bytes = await readFile(path);
-    if (hash(bytes) !== notice.sha256)
-      throw new Error("Native original notice checksum mismatch");
-    await recordInput(path);
-    texts.set(notice.sha256, bytes);
   }
 }
 const missing = sorted
@@ -464,17 +556,15 @@ const notice = [
             item.upstream.native_audit.coverage.listed_native_originals +
             "/" +
             item.upstream.native_audit.coverage.listed_native_components +
-            "; precise Rust closure remains unverified.",
+            ". Binary linkage remains unverified.",
+          "Target Rust crates with published declarations and separate standard terms only: " +
+            item.upstream.native_audit.coverage.pending_required_crate_originals.join(
+              ", ",
+            ),
         ]
       : []),
     ...item.notices.map((file) => `  ${file.source} -> ${file.file}`),
-    ...(item.notices.length
-      ? []
-      : [
-          item.upstream?.native_audit
-            ? "  COMPLETE BUNDLE NOTICE REMAINS UNVERIFIED"
-            : "  MISSING NOTICE FILE",
-        ]),
+    ...(item.notices.length ? [] : ["  MISSING NOTICE FILE"]),
     "",
   ]),
 ].join("\n");
@@ -534,8 +624,16 @@ if (check) {
   }
 }
 console.log(
-  `${check ? "Verified" : "Exported"} ${sorted.length} dependency versions, ${texts.size} original notice texts; ${missing.length} missing notices.`,
+  `${check ? "Verified" : "Exported"} ${sorted.length} dependency versions, ${texts.size} notice texts; ${missing.length} missing package notices.`,
 );
+const partial = sorted.filter(
+  (c) => c.upstream?.native_audit?.status === "partial",
+);
+if (partial.length)
+  console.warn(
+    "Partial binary attribution (see NOTICE.txt): " +
+      partial.map((c) => c.id).join(", "),
+  );
 if (missing.length) {
   console.error(missing.join("\n"));
   process.exitCode = 1;
