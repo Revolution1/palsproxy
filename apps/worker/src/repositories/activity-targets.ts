@@ -24,12 +24,12 @@ export function activityTargets(p: Principal) {
       UNION ALL
       SELECT e.id,'machine',m.id,m.name,NULL,NULL
       FROM events e JOIN machines m ON m.id=e.resource_id JOIN viewer v ON v.id=m.owner_id
-      WHERE e.action LIKE 'machine.%'
+      WHERE m.deleted_at IS NULL AND e.action LIKE 'machine.%'
     `,
     content: `
       SELECT e.id,'node',n.id,n.name,m.id,NULL
       FROM events e JOIN node_instances n ON n.id=e.resource_id JOIN machines m ON m.id=n.machine_id JOIN viewer v ON v.id=m.owner_id
-      WHERE (e.action LIKE 'node.%' OR e.action='agent.node_members_reconciled')
+      WHERE m.deleted_at IS NULL AND (e.action LIKE 'node.%' OR e.action='agent.node_members_reconciled')
       UNION ALL
       SELECT e.id,'recipe',r.id,r.name,NULL,(SELECT MAX(version) FROM recipe_versions WHERE recipe_id=r.id)
       FROM events e JOIN recipes r ON r.id=e.resource_id JOIN viewer v ON v.id=r.owner_id

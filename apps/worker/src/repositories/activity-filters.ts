@@ -1,3 +1,4 @@
+import { activityResultSQL } from "./activity-result.ts";
 import type { ActivityFilters } from "@palsproxy/contracts";
 
 /** Shared bound filters; callers still supply their own visibility and cursor guards. */
@@ -11,6 +12,10 @@ export function activityConditions(filters: ActivityFilters) {
   if (filters.resource_id) {
     conditions.push("resource_id=?");
     bindings.push(filters.resource_id);
+  }
+  if (filters.result) {
+    conditions.push("(" + activityResultSQL + ")=?");
+    bindings.push(filters.result);
   }
   if (filters.from) {
     conditions.push("created_at>=?");
