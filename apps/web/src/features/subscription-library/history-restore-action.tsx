@@ -1,7 +1,7 @@
 import {siteDateTimeFormat} from "../../i18n";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
+import { useToastStack } from "../../components/arc/toast-stack/toast-stack";
 import {
   subscriptionRestoreResultSchema,
   type subscriptionRestorePreviewSchema,
@@ -22,6 +22,7 @@ export function HistoryRestoreAction({
   onState: (value: { pending: boolean; uncertain: boolean }) => void;
   onRestored: (revision: number) => void;
 }) {
+  const { toast } = useToastStack();
   const { t, i18n } = useTranslation(),
     mutation = useCircleCommand(subscriptionRestoreResultSchema);
   const [expired, setExpired] = useState(false);
@@ -89,9 +90,10 @@ export function HistoryRestoreAction({
             input: { preview_token: preview.preview_token },
             revision: preview.current_revision,
           });
-          toast.success(
-            t("historyRestore.success", { revision: result.revision }),
-          );
+          toast({
+            type: "success",
+            title: t("historyRestore.success", { revision: result.revision }),
+          });
           onRestored(result.revision);
         }}
       />

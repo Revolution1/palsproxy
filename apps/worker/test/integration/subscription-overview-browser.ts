@@ -82,7 +82,10 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       await (await f.request(path, "alice")).json();
     const download = (value: string) => {
       const url = new URL(value);
-      return f.request(url.pathname.replace("/api/v1", "") + url.search, "unknown");
+      return f.request(
+        url.pathname.replace("/api/v1", "") + url.search,
+        "unknown",
+      );
     };
     await page
       .getByText(
@@ -93,8 +96,10 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       )
       .waitFor();
     await page.waitForLoadState("networkidle");
-    assert.equal(await page.getByRole("tablist").count(),0);
-    await page.getByText(en?"1 of 1 nodes selected":"已选 1 / 1 个节点",{exact:true}).waitFor();
+    assert.equal(await page.getByRole("tablist").count(), 0);
+    await page
+      .getByText(en ? "1 node selected" : "已选 1 个节点", { exact: true })
+      .waitFor();
     assert.equal(reads, 0, "opening overview does not read the secret link");
     assert.equal(
       listReads,
@@ -105,23 +110,38 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       name: en ? "Private subscription link" : "私密订阅链接",
       exact: true,
     });
-    const show = panel.getByRole("button", {
+    const show = page.getByRole("menuitem", {
       name: en ? "Show link" : "显示链接",
       exact: true,
     });
-    const input = panel.getByRole("textbox", {
+    const disclosure = page.getByRole("dialog", {
+      name: en ? "Private subscription link" : "私密订阅链接",
+      exact: true,
+    });
+    const input = disclosure.getByRole("textbox", {
       name: en ? "Private subscription link" : "私密订阅链接",
       exact: true,
     });
     assert.equal(await input.count(), 0);
-    const copy = panel.getByRole("button",{name:/Mihomo/});
-    const sourceName = panel.getByText(/Overview source/);
+    const copy = panel.getByRole("button", { name: /Mihomo/ });
+    const sourceName = page
+      .locator("#subscription-inputs")
+      .getByText(/Overview source/)
+      .filter({ visible: true })
+      .first();
     const copyBox = await copy.boundingBox();
-    assert.ok(copyBox && copyBox.y+copyBox.height < page.viewportSize().height);
-    assert.ok((await sourceName.boundingBox()).y < copyBox.y);
-    assert.equal(await show.count(),0);
-    const more=panel.getByRole("button",{name:en?"More actions":"更多操作",exact:true});
-    const expand=async()=>{if(await more.getAttribute("aria-expanded")!=="true")await more.click()};
+    assert.ok(
+      copyBox && copyBox.y + copyBox.height < page.viewportSize().height,
+    );
+    assert.ok((await sourceName.boundingBox()).y > copyBox.y);
+    assert.equal(await show.count(), 0);
+    const more = panel.getByRole("button", {
+      name: en ? "More actions" : "更多操作",
+      exact: true,
+    });
+    const expand = async () => {
+      if (!(await page.getByRole("menu").isVisible())) await more.click();
+    };
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
         path: resolve(
@@ -136,7 +156,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     await input.waitFor();
     assert.equal(await input.inputValue(), original);
     assert.equal(reads, 1);
-    await panel
+    await disclosure
       .getByRole("button", { name: en ? "Hide link" : "隐藏链接", exact: true })
       .click();
     assert.equal(await input.count(), 0);
@@ -170,10 +190,14 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       "clipboard denial keeps a manually copyable link",
     );
     assert.equal(reads, 3);
-    const reset = panel.getByRole("button", {
+    await page.keyboard.press("Escape");
+    await disclosure.waitFor({ state: "hidden" });
+    assert.equal(await page.locator("input[readonly]").count(), 0);
+    const reset = page.getByRole("menuitem", {
       name: en ? "Reset link" : "重置链接",
       exact: true,
     });
+    await expand();
     await reset.click();
     const confirmation = page.getByRole("alertdialog");
     await confirmation
@@ -196,6 +220,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
         } else await route.fallback();
       },
     );
+    await expand();
     await reset.click();
     const confirm = confirmation.getByRole("button", {
       name: en ? "Reset link" : "重置链接",
@@ -212,21 +237,28 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     assert.equal((await download(original)).status, 404);
     assert.equal((await download(rotated)).status, 200);
     await expand();
-    await panel
+    await page
+      .getByRole("menuitem", {
+        name: en ? "Pause subscription" : "暂停订阅",
+        exact: true,
+      })
+      .click();
+    await confirmation
       .getByRole("button", {
         name: en ? "Pause subscription" : "暂停订阅",
         exact: true,
       })
       .click();
-    await confirmation.getByRole("button", { name: en ? "Pause subscription" : "暂停订阅", exact: true }).click();
     await panel
       .getByRole("button", {
         name: en ? "Resume subscription" : "恢复订阅",
         exact: true,
       })
       .waitFor();
+    await expand();
     assert.equal(await show.isDisabled(), true);
-    assert.equal(await panel.locator('[data-slot="badge"]').getAttribute("data-variant"), "warning");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator('.resource-page > .page-heading [data-slot="badge"]').getAttribute("data-variant"), "warning");
     assert.equal((await readSubscription()).status, "paused");
     assert.equal((await download(rotated)).status, 404);
     await panel
@@ -235,18 +267,33 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
         exact: true,
       })
       .click();
-    await confirmation.getByRole("button", { name: en ? "Resume subscription" : "恢复订阅", exact: true }).click();
-    await expand();
-    await panel
+    await confirmation
       .getByRole("button", {
+        name: en ? "Resume subscription" : "恢复订阅",
+        exact: true,
+      })
+      .click();
+    await expand();
+    await page
+      .getByRole("menuitem", {
         name: en ? "Pause subscription" : "暂停订阅",
         exact: true,
       })
       .waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("menu").waitFor({ state: "hidden" });
     assert.equal(await readLink(), rotated);
-    assert.equal(await panel.locator('[data-slot="badge"]').getAttribute("data-variant"), "success");
+    assert.equal(await page.locator('.resource-page > .page-heading [data-slot="badge"]').getAttribute("data-variant"), "success");
     assert.equal((await download(rotated)).status, 200);
-    assert.equal(await page.getByRole("button", { name: en ? "Add record" : "添加记录", exact: true }).count(), 0);
+    assert.equal(
+      await page
+        .getByRole("button", {
+          name: en ? "Add record" : "添加记录",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
     assert.equal((await readSubscription()).record, null);
     const current = await readSubscription();
     assert.equal(
@@ -261,6 +308,9 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       ).status,
       200,
     );
+    // Stale link reads invalidate the detail query. Wait for the new revision
+    // to replace the trigger before trying to open the new menu.
+    const previousTrigger = await more.elementHandle();
     await expand();
     // The outdated disclosure must refresh the subscription before retrying.
     // networkidle can already be satisfied before the button starts its request.
@@ -269,6 +319,10 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     await show.click();
     assert.equal((await refreshed).status(), 200);
     await previousButton.waitForElementState("hidden");
+    await page.waitForFunction(
+      (trigger: HTMLElement) => !trigger.isConnected,
+      previousTrigger,
+    );
     assert.equal(
       await input.count(),
       0,

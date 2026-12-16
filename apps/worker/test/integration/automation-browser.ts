@@ -100,6 +100,13 @@ for (const lang of ["zh-CN", "en"]) {
       ),
     );
 
+    const reference = page.getByRole("dialog", {name:lang === "en" ? "Developer reference and manual setup" : "开发者文档与手动安装"});
+    await reference.getByRole("link", {name:"OpenAPI"}).waitFor();
+    await page.keyboard.press("Escape");
+    await reference.waitFor({state:"hidden"});
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-haspopup") === "dialog");
+    assert.ok(await docs.evaluate((el: HTMLElement) => el === document.activeElement));
+
     for (const name of lang === "en"
       ? ["Sources", "Subscriptions", "Routing library", "Servers"]
       : ["来源", "订阅", "分流方案库", "自建服务器"]) {
@@ -114,7 +121,11 @@ for (const lang of ["zh-CN", "en"]) {
       );
     }
     await page.waitForURL(/task=machines/);
-    assert.ok(await page.evaluate(()=>window.scrollY>0));
+    const activeTab = page.getByRole("tab", { selected: true });
+    assert.ok(await activeTab.evaluate((el: HTMLElement) => {
+      const rect = el.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight;
+    }));
     await activateWithKeyboard(page.getByRole("tabpanel").getByRole("button",{name:lang==="en"?"Copy prompt":"复制指令"}).first());
     await page.waitForFunction(async (needle:string)=>(await navigator.clipboard.readText()).includes(needle),lang==="en"?"heartbeats":"服务器心跳");
     await page.reload();
@@ -193,7 +204,12 @@ for (const lang of ["zh-CN", "en"]) {
     });
     for (const label of lang === "en" ? ["Revoke", "Delete"] : ["撤销", "删除"]) {
       await activateWithKeyboard(row.getByRole("button", { name: label, exact: true }));
-      await activateWithKeyboard(page.getByRole("alertdialog").getByRole("button", { name: label, exact: true }));
+      const confirmation = page.getByRole("alertdialog");
+      const changed = page.waitForResponse((response: { url(): string; request(): {method(): string} }) =>
+        response.url().includes("/api/v1/api-keys/" + key.id) && response.request().method() !== "GET");
+      await activateWithKeyboard(confirmation.getByRole("button", { name: label, exact: true }));
+      assert.ok((await changed).ok());
+      await confirmation.waitFor({state:"hidden"});
     }
     await row.waitFor({ state: "detached" });
     assert.equal((await (await f.request("/api-keys", "alice")).json()).items.some((item: {id: string}) => item.id === key.id), false);

@@ -85,6 +85,7 @@ export function ApiKeys() {
     <div className="space-y-4">
       <Heading
         title={t("shell.automation")}
+        action={<AutomationDocs />}
         description={t("automationGuide.description")}
       />
       <AutomationGuide createKey={() => setCreating(true)} />
@@ -239,7 +240,6 @@ export function ApiKeys() {
         </QueryView>
       </section>
       <AutomationTasks />
-      <AutomationDocs />
       {creating && !params.has("keyAuth") && (
         <KeyCreator
           draft={draft}

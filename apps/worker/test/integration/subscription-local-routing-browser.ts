@@ -104,8 +104,13 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
       });
       await page.goto(origin + "/#" + path);
       await page.getByText(/已选 5 个节点，方案使用 5 个/).waitFor();
-      await page.getByRole("button", { name: "管理来源", exact: true }).click();
-      await page.getByRole("checkbox", { name: /US-cloud/ }).check();
+      const manage = page.getByRole("button", { name: "管理来源", exact: true });
+      const drawer = page.getByRole("dialog", { name: "管理来源" });
+      const done = drawer.getByRole("button", { name: "完成", exact: true });
+      const cloud = drawer.getByRole("checkbox", { name: /US-cloud/ });
+      await manage.click();
+      await cloud.check();
+      await done.click();
       const retry = page.getByRole("button", { name: "重试加载失败的项目" });
       await retry.waitFor();
       assert.ok(attempts >= 2);
@@ -132,10 +137,13 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
       await daily.uncheck();
       await page.getByText(/已选 6 个节点，方案使用 5 个/).waitFor();
       await daily.check();
-      const cloud = page.getByRole("checkbox", { name: /US-cloud/ }).first();
+      await manage.click();
       await cloud.uncheck();
+      await done.click();
       await page.getByText(/已选 5 个节点，方案使用 5 个/).waitFor();
+      await manage.click();
       await cloud.check();
+      await done.click();
       assert.equal(await daily.isChecked(), false);
       await daily.check();
       await page

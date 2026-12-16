@@ -30,7 +30,8 @@
 
 | 层 | 职责 | 约束 |
 |---|---|---|
-| components/ui | 现成 shadcn/ui 组件及统一主题适配 | 按需引入可追溯的组件源码；保持一致原语；不访问业务 API |
+| components/arc | [UIArc](https://uiarc.dev/) 开源组件、CSS Modules、动效与主题 | 从 components.json 的 @uiarc 注册表按需引入，保留 MIT 许可 |
+| components/ui | 统一控件接口，组合 UIArc 与 shadcn 使用的 Radix 原语 | 保留表单语义、焦点和响应式布局，不访问业务 API |
 | 业务组件（按 feature 归属） | 来源选择器、版本选择器、设备入口、成员状态等 | 组合基础组件；不复制弹层/下拉等基础交互 |
 | 页面 | 路由参数、布局和业务流程组合 | 不堆积组件定义、请求细节与跨页业务规则 |
 | feature hooks / API 客户端 | 查询、缓存、变更、取消、错误映射 | TanStack Query 管理服务端状态；使用统一请求客户端与共享契约 |
@@ -40,7 +41,7 @@
 
 ### 功能说明与 Tooltip
 
-容易混淆的术语、统计口径和操作边界，使用 components/help-tip 的 HelpTip（组合官方 shadcn/ui Tooltip 与 Button）。说明应解释含义、影响或下一步，不重复按钮名称。统一延迟 300ms，支持键盘聚焦、Escape 关闭和触屏点击；手机触点至少 44px，弹层适配窄屏和减少动画偏好。问号按钮不得嵌入另一个按钮或 label 内，字段说明与 Label 并列。关键风险、错误、演示边界和必要步骤保持可见，不能只放在 Tooltip；提示内不放链接或操作。
+容易混淆的术语、统计口径和操作边界，使用 components/help-tip 的 HelpTip（组合统一的 Tooltip 与 UIArc Button）。说明应解释含义、影响或下一步，不重复按钮名称。统一延迟 300ms，支持键盘聚焦、Escape 关闭和触屏点击；手机触点至少 44px，弹层适配窄屏和减少动画偏好。问号按钮不得嵌入另一个按钮或 label 内，字段说明与 Label 并列。关键风险、错误、演示边界和必要步骤保持可见，不能只放在 Tooltip；提示内不放链接或操作。
 
 ### 标准控件映射
 
@@ -51,16 +52,19 @@
 | 需要搜索的来源/模板选择 | 现成 Combobox 组合方案 |
 | 行操作菜单 | DropdownMenu |
 | 多选、单选、开关 | Checkbox、RadioGroup、Switch |
-| 对话框、风险操作确认、手机导航 | Dialog、AlertDialog、Sheet |
+| 短表单或临时展示、风险确认 | Dialog、AlertDialog |
+| 辅助信息、手机导航 | Drawer、Sheet |
 | 面板页签、提示、折叠 | Tabs、Tooltip、Accordion |
 | 列表/数据表 | Table；需要排序分页时采用成熟表格方案 |
-| 状态与反馈 | Badge、Alert、Skeleton、Toast/Sonner 等统一组件 |
+| 状态与反馈 | Badge、Alert、Skeleton、UIArc ToastStack 等统一组件 |
+
+复用 components/ui/common 的 Modal。短表单与一次性展示用默认对话框，辅助查阅用 `presentation="drawer"`，仅在打开时加载明细，关闭时让焦点回到触发控件。长流程和需要深链接的资源保留独立路由。见迁移与验证。
 
 路由导航仍使用路由链接，不为了替换外观而破坏 URL、浏览器前进/后退或链接语义。只读代码高亮按需引入成熟高亮器，不把手工着色的示例视为任意源码高亮能力。
 
 设计 token 统一控制颜色、间距、圆角、字体、状态与动效；Tailwind 用于布局及主题适配，不能以 CSS 模仿组件库来替代真实组件。只按需引入依赖，保留静态 SPA、懒加载和减少动画偏好。
 
-默认采用 shadcn Neutral 浅色主题及语义 token（background、foreground、primary、muted、border 等），移除原型绿色品牌覆盖。业务布局仍由项目组合；错误、警告保留语义状态色，不把所有状态都涂成黑灰。除非产品另行确定品牌方案，不主动重新定制主色。
+UIArc 基础样式映射到 shadcn Neutral 浅色主题及语义 token（background、foreground、primary、muted、border 等），移除原型绿色品牌覆盖。业务布局仍由项目组合；错误、警告保留语义状态色，不把所有状态都涂成黑灰。除非产品另行确定品牌方案，不主动重新定制主色。
 
 表单使用统一的字段错误、提交状态和校验约定；重复的复杂表单应采用成熟表单库，选型记录后统一使用，不并存多套表单基础设施。前端运行时校验与服务端共享 schema，但不能因此省略服务端验证。
 
@@ -117,7 +121,7 @@ D1数据库侧SQL执行和Worker等待查询的时间，不直接计入调用Wor
 
 2026-10-30 迁移进度见 第二版记录。标准控件、移动 Sheet、SourceModal 和主要成员 feature 已迁移；以下保留原清单用于逐项对照，未覆盖能力仍待实现：
 
-- 将自建 Button/Dialog 对齐现成 shadcn/ui 组件实现与主题约定。
+- 新增控件先检查 components/ui 和 UIArc 注册表，沿用统一主题与交互原语。
 - 将页面里的原生 select/input/textarea/checkbox/button、手写 tabs/table/badge/通知替换为对应现成组件或业务组合。
 - 手机导航改用 Sheet，操作确认使用合适的 Dialog/AlertDialog；保留键盘与焦点管理。
 - 来源和模板选择统一为可搜索业务选择器；从页面中抽出 SourceModal，避免工作台反向依赖整个成员页面模块。

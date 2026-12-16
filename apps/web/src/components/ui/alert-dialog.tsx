@@ -1,3 +1,4 @@
+import styles from "../arc/dialog/dialog.module.css";
 import * as React from "react";
 import { AlertDialog as Primitive } from "radix-ui";
 import { cn } from "cn";
@@ -18,12 +19,14 @@ export function AlertDialogContent({
     <Primitive.Portal>
       <Primitive.Overlay
         data-slot="alert-dialog-overlay"
-        className="fixed inset-0 z-[70] bg-black/50"
+        className={cn(styles.overlay, styles.keyframes, "z-[70]")}
       />
       <Primitive.Content
         data-slot="alert-dialog-content"
         className={cn(
-          "fixed left-1/2 top-1/2 z-[71] grid w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border bg-background p-6 shadow-lg",
+          styles.content,
+          styles.keyframes,
+          "z-[71] grid w-[calc(100%-2rem)] max-w-lg gap-4 p-6",
           className,
         )}
         {...props}
@@ -49,7 +52,12 @@ export function AlertCancelButton({
 }) {
   return (
     <AlertDialogCancel asChild>
-      <Button type="button" variant="outline" className="border-border" disabled={disabled}>
+      <Button
+        type="button"
+        variant="outline"
+        className="border-border"
+        disabled={disabled}
+      >
         {children}
       </Button>
     </AlertDialogCancel>

@@ -1,6 +1,6 @@
 import { BaseNodeCount } from "./base-node-count";
 import { formatDate } from "../../i18n";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { History } from "lucide-react";
 import { subscriptionTab } from "./navigation";
 import { SubscriptionHistory } from "./history";
@@ -15,7 +15,8 @@ import { DetailPanel } from "./detail-panel";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, queryAccessDenied } from "../circle/common";
 import { SubscriptionEditor } from "./editor";
-import { SubscriptionOverview } from "./overview";
+import { SubscriptionLinkPanel } from "./link-panel";
+import { SubscriptionStatusBadge } from "./status-badge";
 import { ConfigurationDrawer } from "./configuration-drawer";
 
 export function SubscriptionDetail({ id }: { id: string }) {
@@ -64,12 +65,6 @@ export function SubscriptionDetail({ id }: { id: string }) {
         { replace: true },
       );
   };
-  useLayoutEffect(() => {
-    if (!rename || !data) return;
-    const input = document.getElementById("subscription-name");
-    input?.focus({ preventScroll: true });
-    input?.scrollIntoView({ block: "nearest" });
-  }, [rename, data?.id]);
   useEffect(() => {
     if (!data || rename || section === "overview" || fromActivity) return;
     const frame = requestAnimationFrame(() => {
@@ -93,9 +88,12 @@ export function SubscriptionDetail({ id }: { id: string }) {
     <ResourcePage
       backTo={backTo}
       title={data?.name ?? t("shell.subscriptionDetail")}
-      description={
-        data ? t("subscriptions." + data.status) : t("subscriptions.detailHint")
+      titleMeta={
+        data && (
+          <SubscriptionStatusBadge status={data.status} />
+        )
       }
+      description={data ? "" : t("subscriptions.detailHint")}
     >
       <QueryView query={query} layout="detail">
         {data && (
@@ -106,9 +104,9 @@ export function SubscriptionDetail({ id }: { id: string }) {
             {location.state?.created && (
               <p role="status">{t("subscriptionOverview.created")}</p>
             )}
-            <SubscriptionOverview
+            <SubscriptionLinkPanel
               subscription={data}
-              rename={() => setRename(!rename)}
+              rename={() => setRename(true)}
             />
             <SubscriptionEditor
               key={id + ":" + reset + ":" + selection.ids.join(",")}
@@ -116,8 +114,9 @@ export function SubscriptionDetail({ id }: { id: string }) {
               saved={data}
               revision={data.revision}
               rename={rename}
+              closeRename={() => setRename(false)}
               section={section}
-              editing={search.get("edit") === "1"}
+              editing={search.get("edit") === "1" && !selection.ids.length}
               readReady={!query.isFetching && !query.isError}
               initialDirty={!!additions.length}
               initial={{

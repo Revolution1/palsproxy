@@ -13,15 +13,13 @@ import { Modal, Empty } from "../../components/ui/common";
 
 export function SourceUsage({
   sourceId,
-  close = () => {},
-  embedded = false,
-  membersOnly = false,
-}: {
-  sourceId: string;
-  close?: () => void;
-  embedded?: boolean;
-  membersOnly?: boolean;
-}) {
+  close,
+  sourceName,
+}: { sourceId: string } & (
+  | { sourceName: string; close: () => void }
+  | { sourceName?: never; close?: never }
+)) {
+  const membersOnly = !!close;
   const { t } = useTranslation();
   const actor = useContext(ActorContext),
     client = useQueryClient();
@@ -118,26 +116,21 @@ export function SourceUsage({
       )}
     </QueryView>
   );
-  return embedded ? (
-    <section className="source-usage grid gap-4">
-      {!membersOnly && (
-        <>
-          <h2>{t("usage.title")}</h2>
-
-        </>
-      )}
-      {content}
-    </section>
-  ) : (
+  return close ? (
     <Modal
-      focusTitle
+      presentation="drawer"
       open
       onOpenChange={(open) => !open && close()}
-      title={t("usage.title")}
-      description={t("usage.hint")}
+      title={t("shareOverview.members")}
+      description={sourceName}
       className="source-usage sm:max-w-6xl"
     >
       {content}
     </Modal>
+  ) : (
+    <section className="source-usage grid gap-4">
+      <h2>{t("usage.title")}</h2>
+      {content}
+    </section>
   );
 }

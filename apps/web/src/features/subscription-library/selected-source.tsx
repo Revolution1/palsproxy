@@ -134,13 +134,15 @@ export function SelectedSource({
             ) && <p role="alert">{t("subscriptions.missingNodes")}</p>}
           </div>
         )}
-        <OutputAliases
-          nodeLabel={label}
-          input={input}
-          nodes={query.data?.nodes ?? []}
-          disabled={disabled}
-          onChange={onChange}
-        />
+        {!inlineInventory && (
+          <OutputAliases
+            nodeLabel={label}
+            input={input}
+            nodes={query.data?.nodes ?? []}
+            disabled={disabled}
+            onChange={onChange}
+          />
+        )}
       </QueryView>
     </section>
   );

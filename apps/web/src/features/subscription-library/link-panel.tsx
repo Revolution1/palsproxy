@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from "../../components/ui/collapsible";
-import { Link2, Ellipsis } from "lucide-react";
+  Link2,
+  Ellipsis,
+  Eye,
+  Pencil,
+  RefreshCw,
+  Play,
+  Pause,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   okSchema,
@@ -13,6 +16,13 @@ import {
 } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
 import { SubscriptionStatusBadge } from "./status-badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuSeparator,
+} from "../../components/ui/dropdown-menu";
 import { ConfirmAction } from "../../components/confirm-action";
 import { HelpTip } from "../../components/help-tip";
 import { useCircleCommand } from "../circle/hooks";
@@ -21,138 +31,164 @@ import { SubscriptionLinkControls } from "./link-controls";
 
 export function SubscriptionLinkPanel({
   subscription,
-  summary,
   rename,
 }: {
-  summary: React.ReactNode;
   rename: () => void;
   subscription: z.infer<typeof subscriptionSchema>;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(
-    subscription.default_link_requires_reset ||
-      subscription.status === "paused",
-  );
+  const [action, setAction] = useState<"reset" | "status">();
+  const menu = useRef<HTMLButtonElement>(null);
   const command = useCircleCommand(okSchema);
   const path = "/subscriptions/" + subscription.id;
-  const pauseLabel = t(
-    subscription.status === "active"
-      ? "subscriptions.pause"
-      : "subscriptions.resume",
-  );
+  const paused = subscription.status === "paused";
+  const reset = subscription.default_link_requires_reset;
+  const linkPaused = subscription.default_link_status === "paused";
+  const pauseLabel = t(paused ? "subscriptions.resume" : "subscriptions.pause");
+  const resetLabel = t("subscriptions.reset");
+  const confirm = (choice: typeof action) => {
+    command.reset();
+    setAction(choice);
+  };
   return (
     <section
-      className="panel subscription-link-panel grid gap-4"
+      className="panel subscription-link-panel grid min-w-0 gap-4"
       aria-label={t("subscriptions.link")}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="grid gap-2">
-          <h2 className="flex items-center gap-2">
-            <span
-              aria-hidden="true"
-              className="inline-grid size-9 shrink-0 place-items-center rounded-lg bg-info-soft text-info"
-            >
-              <Link2 className="size-5" />
-            </span>
-            {t("subscriptions.link")}
-            <HelpTip label={t("subscriptions.link")}>
-              {t("subscriptionOverview.linkHelp")}
-            </HelpTip>
-          </h2>
-          <p className="break-words text-sm text-muted-foreground">{summary}</p>
-        </div>
-        <SubscriptionStatusBadge
-          defaultLink
-          status={
-            subscription.default_link_requires_reset
-              ? "revoked"
-              : subscription.status === "paused"
-                ? "paused"
-                : subscription.default_link_status
-          }
-        />
-      </div>
-      {subscription.default_link_requires_reset && (
-        <p role="status" className="text-sm text-error">
-          {t("errors.subscription_link_reset_required")}
-        </p>
-      )}
       <SubscriptionLinkControls
-        key={subscription.revision}
+        key={subscription.id + ":" + subscription.revision}
         id={subscription.id}
         revision={subscription.revision}
         initialTarget={subscription.target}
         expanded
-        disabled={
-          command.isPending ||
-          subscription.default_link_requires_reset ||
-          subscription.status === "paused" ||
-          subscription.default_link_status === "paused"
-        }
-        more={(show) => (
-          <Collapsible open={open} onOpenChange={setOpen}>
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="sm">
-                <Ellipsis />
-                {t("detail.more")}
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="flex flex-wrap gap-2 pt-2">
-              {show}
-              <Button type="button" variant="outline" onClick={rename}>
-                {t("detail.rename")}
-              </Button>
-              <ConfirmAction
-                title={t("subscriptions.reset")}
-                description={t("subscriptions.resetHint")}
-                disabled={command.isPending}
-                error={<Feedback error={command.error} />}
-                onConfirm={() =>
-                  command.mutateAsync({
+        disabled={command.isPending || reset || paused || linkPaused}
+        header={(show, unavailable) => (
+          <>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex min-w-0 items-center gap-2">
+                <Link2 className="size-5" aria-hidden />
+                {t("subscriptions.link")}
+                <HelpTip label={t("subscriptions.link")}>
+                  {t("detail.linkHint") +
+                    " " +
+                    t("subscriptionOverview.linkHelp")}
+                </HelpTip>
+              </h2>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    ref={menu}
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground"
+                  >
+                    <Ellipsis aria-hidden />
+                    <span className="subscription-more-label">
+                      {t("detail.more")}
+                    </span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem disabled={unavailable} onSelect={show}>
+                    <Eye aria-hidden />
+                    {t("subscriptionOverview.showLink")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={rename}>
+                    <Pencil aria-hidden />
+                    {t("detail.rename")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled={command.isPending}
+                    variant="destructive"
+                    onSelect={() => confirm("reset")}
+                  >
+                    <RefreshCw aria-hidden />
+                    {resetLabel}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={command.isPending}
+                    variant={paused ? "default" : "destructive"}
+                    onSelect={() => confirm("status")}
+                  >
+                    {paused ? <Play aria-hidden /> : <Pause aria-hidden />}
+                    {pauseLabel}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            {(reset || paused || linkPaused) && (
+              <div
+                className="flex flex-wrap items-center gap-2 text-sm"
+                role="status"
+              >
+                {reset ? (
+                  <span className="text-error">{t("errors.subscription_link_reset_required")}</span>
+                ) : paused ? (
+                  <span className="text-warning">{t("subscriptions.pausedHint")}</span>
+                ) : (
+                  <SubscriptionStatusBadge defaultLink status="paused" />
+                )}
+                {reset && (
+                  <Button
+                    variant="dangerGhost"
+                    disabled={command.isPending}
+                    onClick={() => confirm("reset")}
+                  >
+                    {resetLabel}
+                  </Button>
+                )}
+                {paused && (
+                  <Button
+                    variant="recovery"
+                    disabled={command.isPending}
+                    onClick={() => confirm("status")}
+                  >
+                    {pauseLabel}
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      />
+      {action && (
+        <ConfirmAction
+          open
+          onOpenChange={(open) => {
+            if (!open) setAction(undefined);
+          }}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            menu.current?.focus();
+          }}
+          title={action === "reset" ? resetLabel : pauseLabel}
+          description={t(
+            action === "reset"
+              ? "subscriptions.resetHint"
+              : paused
+                ? "interaction.resumeHint"
+                : "interaction.pauseHint",
+          )}
+          disabled={command.isPending}
+          error={<Feedback error={command.error} />}
+          onConfirm={() =>
+            command.mutateAsync(
+              action === "reset"
+                ? {
                     path: path + "/link/reset",
                     revision: subscription.revision,
-                  })
-                }
-                trigger={
-                  <Button variant="dangerGhost" disabled={command.isPending}>
-                    {t("subscriptions.reset")}
-                  </Button>
-                }
-              />
-              <ConfirmAction
-                title={pauseLabel}
-                description={t(
-                  subscription.status === "active"
-                    ? "interaction.pauseHint"
-                    : "interaction.resumeHint",
-                )}
-                disabled={command.isPending}
-                error={<Feedback error={command.error} />}
-                onConfirm={() =>
-                  command.mutateAsync({
+                  }
+                : {
                     path: path + "/status",
                     method: "PUT",
                     revision: subscription.revision,
-                    input: {
-                      status:
-                        subscription.status === "active" ? "paused" : "active",
-                    },
-                  })
-                }
-                trigger={
-                  <Button variant="ghost" disabled={command.isPending}>
-                    {pauseLabel}
-                  </Button>
-                }
-              />
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-      />
-      {subscription.status === "paused" && (
-        <p role="status" className="text-sm text-warning">
-          {t("subscriptions.pausedHint")}
-        </p>
+                    input: { status: paused ? "active" : "paused" },
+                  },
+            )
+          }
+        />
       )}
     </section>
   );

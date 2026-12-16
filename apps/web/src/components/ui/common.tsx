@@ -6,6 +6,9 @@ import {
   DialogTitle,
   DialogDescription,
 } from "./dialog";
+import { cn } from "cn";
+import { Drawer, DrawerContent } from "../arc/drawer/drawer";
+import { EmptyState } from "../arc/empty-state/empty-state";
 import { HelpTip } from "../help-tip";
 import { Badge as LibraryBadge } from "./badge";
 import { Skeleton as LibrarySkeleton } from "./skeleton";
@@ -20,7 +23,8 @@ export function Modal({
   children,
   className = "",
   onCloseAutoFocus,
-  focusTitle = false,
+  presentation = "dialog",
+  focusTitle = presentation === "drawer",
 }: {
   className?: string;
   title: string;
@@ -29,35 +33,56 @@ export function Modal({
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus?: ComponentProps<typeof DialogContent>["onCloseAutoFocus"];
   children: ReactNode;
+  presentation?: "dialog" | "drawer";
   focusTitle?: boolean;
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const focus: Pick<
+    ComponentProps<typeof DialogContent>,
+    "onOpenAutoFocus" | "onCloseAutoFocus"
+  > = {
+    onCloseAutoFocus:
+      onCloseAutoFocus ??
+      ((event) => {
+        // Controlled dialogs have no Radix Trigger; restore the real opener.
+        // A route change may have removed it, in which case do not steal focus.
+        if (returnFocus.current?.isConnected) {
+          event.preventDefault();
+          returnFocus.current.focus();
+        }
+      }),
+    onOpenAutoFocus: (event) => {
+      const active = document.activeElement;
+      returnFocus.current =
+        active instanceof HTMLElement && active !== document.body
+          ? active
+          : null;
+      if (focusTitle) {
+        event.preventDefault();
+        titleRef.current?.focus();
+      }
+    },
+  };
+  if (presentation === "drawer") {
+    return (
+      <Drawer open={open} onOpenChange={onOpenChange}>
+        <DrawerContent
+          {...focus}
+          titleRef={titleRef}
+          title={title}
+          description={description}
+          className={cn("w-full sm:max-w-xl", className)}
+        >
+          {children}
+        </DrawerContent>
+      </Drawer>
+    );
+  }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        onCloseAutoFocus={
-          onCloseAutoFocus ??
-          ((event) => {
-            // Controlled dialogs have no Radix Trigger; restore the real opener.
-            // A route change may have removed it, in which case do not steal focus.
-            if (returnFocus.current?.isConnected) {
-              event.preventDefault();
-              returnFocus.current.focus();
-            }
-          })
-        }
-        onOpenAutoFocus={(event) => {
-          const active = document.activeElement;
-          returnFocus.current =
-            active instanceof HTMLElement && active !== document.body
-              ? active
-              : null;
-          if (focusTitle) {
-            event.preventDefault();
-            titleRef.current?.focus();
-          }
-        }}
+        {...focus}
         className={`max-h-[90dvh] overflow-y-auto ${className}`}
       >
         <DialogHeader>
@@ -124,11 +149,7 @@ export function Empty({
   children?: ReactNode;
 }) {
   return (
-    <div className="empty">
-      <Inbox size={32} />
-      <h3>{title}</h3>
-      {children}
-    </div>
+    <EmptyState title={title} icon={<Inbox size={28} />} action={children} />
   );
 }
 export function Arrow() {

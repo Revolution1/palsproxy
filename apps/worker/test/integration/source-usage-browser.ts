@@ -284,9 +284,13 @@ test("usage shows distinct empty/bound/distributed states, group routes and hone
     });
     const toggle = share.getByRole("button",{name: en ? "Member usage" : "成员使用明细",exact:true});
     await toggle.click();
-    const memberUsage = share.locator(".source-usage");
+    const memberUsage = page.getByRole("dialog", {name:en?"Member usage":"成员使用明细",exact:true});
     await memberUsage.getByRole("cell", { name: /\bbob\b/ }).waitFor();
-    assert.equal(await toggle.getAttribute("aria-expanded"),"true");
+    await memberUsage.getByText(source.name,{exact:true}).waitFor();
+    await page.waitForFunction(() => {
+      const drawer = document.querySelector('[data-slot="sheet-content"]');
+      return drawer && getComputedStyle(drawer).transform === "none";
+    });
     assert.equal(
       await memberUsage
         .getByRole("button", {

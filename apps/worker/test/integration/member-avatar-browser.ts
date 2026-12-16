@@ -110,6 +110,7 @@ test("account profile, GitHub avatar, fallback, reauthentication and session ref
       .getByRole("alertdialog")
       .getByRole("button", { name: signOut, exact: true })
       .click();
+    await page.getByRole("alertdialog").waitFor({ state: "hidden" });
     await page
       .getByText(en ? "Only this session" : "仅当前会话", { exact: true })
       .waitFor();

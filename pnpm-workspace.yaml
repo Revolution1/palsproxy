@@ -8,3 +8,6 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - miniflare@5.20261110.2-beta
   - wrangler@4.161.0
+  - framer-motion@15.0.3
+  - motion-dom@15.0.3
+  - motion@15.0.3
