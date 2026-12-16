@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { subscriptionsResponseSchema } from "@palsproxy/contracts";
@@ -7,10 +8,17 @@ import { QueryView, Pager } from "../circle/common";
 import { useCircleQuery } from "../circle/hooks";
 import { ProcessingSummary } from "../subscription-library/processing-summary";
 
-export function Targets({ select }: { select: (id: string) => void }) {
+export function Targets({
+  select,
+  embedded,
+}: {
+  embedded?: boolean;
+  select: (id: string) => void;
+}) {
   const { t } = useTranslation();
   const [search, setSearch] = useSearchParams();
-  const cursor = search.get("cursor") ?? "";
+  const [page, setPage] = useState("");
+  const cursor = embedded ? page : (search.get("cursor") ?? "");
   const query = useCircleQuery(
     "/subscriptions",
     subscriptionsResponseSchema,
@@ -22,7 +30,7 @@ export function Targets({ select }: { select: (id: string) => void }) {
       <QueryView query={query}>
         {query.data && !query.isError && (
           <>
-            {!query.data.items.length && (
+            {!embedded && !query.data.items.length && (
               <p>
                 {t("assetApply.empty")}{" "}
                 <Link className="underline" to="/subscriptions/new">
@@ -50,7 +58,11 @@ export function Targets({ select }: { select: (id: string) => void }) {
                       <ProcessingSummary value={item} />
                     </p>
                   </div>
-                  <Button variant="outline" aria-label={t("assetApply.select", { name: item.name })} onClick={() => select(item.id)}>
+                  <Button
+                    variant="outline"
+                    aria-label={t("assetApply.select", { name: item.name })}
+                    onClick={() => select(item.id)}
+                  >
                     {t("assetApply.selectAction")}
                   </Button>
                 </li>
@@ -63,13 +75,16 @@ export function Targets({ select }: { select: (id: string) => void }) {
         <Pager
           cursor={cursor}
           next={query.isError ? null : query.data?.next_cursor}
-          onChange={(value) =>
-            setSearch((previous) => {
-              const next = new URLSearchParams(previous);
-              if (value) next.set("cursor", value);
-              else next.delete("cursor");
-              return next;
-            })
+          onChange={
+            embedded
+              ? setPage
+              : (value) =>
+                  setSearch((previous) => {
+                    const next = new URLSearchParams(previous);
+                    if (value) next.set("cursor", value);
+                    else next.delete("cursor");
+                    return next;
+                  })
           }
         />
       )}

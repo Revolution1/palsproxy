@@ -1,7 +1,8 @@
-import {sourceAliasSchema} from "./subscriptions.ts";
-import { nodeTagSchema, upstreamGroupNameSchema } from "./node-metadata.ts";
+
+import { nodeRegionSchema, nodeTagSchema, upstreamGroupNameSchema } from "./node-metadata.ts";
 import { z } from "zod";
 import { recipePlanSchema, recipePolicySchema } from "./recipe.ts";
+export const sourceAliasSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/);
 const parameter = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,47}$/);
 const parameterBindings = z
   .object({
@@ -39,6 +40,7 @@ export const recipeTemplateSchema = z
                     source_alias: sourceAliasSchema.optional(),
                     upstream_group: upstreamGroupNameSchema.optional(),
                     tag: nodeTagSchema.optional(),
+                    region: nodeRegionSchema.optional(),
                   })
                   .strict(),
               ]),
@@ -47,7 +49,7 @@ export const recipeTemplateSchema = z
             .max(1000),
         }).refine((group) => group.on_empty !== "reject" || group.members.every((member) =>
           member.kind === "node" ||
-          (member.kind === "nodes" && !!(member.source_id || member.source_alias || member.upstream_group || member.tag))
+          (member.kind === "nodes" && !!(member.source_id || member.source_alias || member.upstream_group || member.tag || member.region))
         ), { path: ["members"], message: "restricted_group_requires_explicit_candidates" }),
       )
       .min(1)

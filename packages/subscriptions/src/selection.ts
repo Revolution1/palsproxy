@@ -1,4 +1,12 @@
-import type { NodeSelector, NodeMetadata } from "@palsproxy/contracts";
+import { isNodeListTarget } from "@palsproxy/contracts";
+import { listProtocol } from "./list-compatibility.ts";
+import type {
+  CustomRouting,
+  SubscriptionTarget,
+  Source,
+  NodeSelector,
+  NodeMetadata,
+} from "@palsproxy/contracts";
 
 import { regionHint } from "./smart-routing.ts";
 
@@ -41,5 +49,55 @@ export function matchesNodeSelector(
     node.name
       .toLowerCase()
       .includes(selector.name_contains.trim().toLowerCase())
+  );
+}
+
+const surgeProtocols = new Set([
+  "ss",
+  "http",
+  "socks",
+  "vmess",
+  "trojan",
+  "anytls",
+  "hysteria2",
+]);
+
+/** Protocol support only. Renderers still reject unsupported transport and settings. */
+export function supportsNodeProtocol(
+  target: SubscriptionTarget,
+  protocol: Source["nodes"][number]["protocol"],
+) {
+  if (isNodeListTarget(target)) return listProtocol(target, protocol);
+  switch (target) {
+    case "clash-meta":
+      return protocol !== "naive";
+    case "sing-box":
+      return protocol !== "mieru";
+    case "surge-mac":
+    case "surge":
+      return surgeProtocols.has(protocol);
+  }
+}
+
+export function matchesTemplateMember(
+  member: Extract<
+    CustomRouting["groups"][number]["members"][number],
+    { kind: "nodes" }
+  >,
+  node: {
+    source_id: string;
+    source_alias?: string;
+    tags?: readonly string[];
+    upstream_groups?: readonly string[];
+    region?: string | null;
+  },
+) {
+  return (
+    (!member.source_id || node.source_id === member.source_id) &&
+    (!member.source_alias || node.source_alias === member.source_alias) &&
+    (!member.upstream_group ||
+      node.upstream_groups?.includes(member.upstream_group)) &&
+    (!member.tag || node.tags?.includes(member.tag)) &&
+    (!member.region || node.region === member.region)
   );
 }

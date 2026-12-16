@@ -17,12 +17,18 @@ import {
   recipeDiagnostics,
 } from "@palsproxy/subscriptions/recipe";
 import { RecipeService } from "./recipes.ts";
-import { compatibleSubscriptionNodes, SubscriptionOutput } from "./subscription-output.ts";
+import {
+  compatibleSubscriptionNodes,
+  SubscriptionOutput,
+} from "./subscription-output.ts";
 import { recipePreviewStore } from "../repositories/recipe-preview-store.ts";
 import type { Bindings } from "../types.ts";
 import type { Principal } from "./principal.ts";
 import { AppError } from "./errors.ts";
-import { prepareRoutedRecipe, renderRedactedSubscription } from "@palsproxy/subscriptions/output";
+import {
+  prepareRoutedRecipe,
+  renderRedactedSubscription,
+} from "@palsproxy/subscriptions/output";
 import { RenderError } from "@palsproxy/subscriptions/render";
 import { clientCompatibilityError } from "./subscription-errors.ts";
 export class RecipePreviewService {
@@ -33,16 +39,26 @@ export class RecipePreviewService {
     this.p = p;
   }
   private async prepare(inputs: OutputInputs, target: SubscriptionTarget) {
-    const prepared = await new SubscriptionOutput(this.env, this.p).prepare(inputs);
-    const compatibility = compatibleSubscriptionNodes(inputs, prepared.nodes, target);
-    const context = new Map(recipeContext(prepared.nodes).nodes.map((node) => [node.ref, node]));
+    const prepared = await new SubscriptionOutput(this.env, this.p).prepare(
+      inputs,
+    );
+    const compatibility = compatibleSubscriptionNodes(
+      inputs,
+      prepared.nodes,
+      target,
+    );
+    const context = new Map(
+      recipeContext(prepared.nodes).nodes.map((node) => [node.ref, node]),
+    );
     return {
       ...prepared,
       originalNodes: prepared.nodes,
       nodes: compatibility.nodes,
       incompatible: compatibility.incompatible.map((item) => ({
         ...context.get(recipeNodeRef(item))!,
-        ...(item.unsupported_option ? { unsupported_option: item.unsupported_option } : {}),
+        ...(item.unsupported_option
+          ? { unsupported_option: item.unsupported_option }
+          : {}),
       })),
       omitted: [
         ...prepared.omitted,
@@ -53,14 +69,20 @@ export class RecipePreviewService {
       ],
     };
   }
-  private validateRender(...args: Parameters<typeof renderRedactedSubscription>) {
+  private validateRender(
+    ...args: Parameters<typeof renderRedactedSubscription>
+  ) {
     try {
-      renderRedactedSubscription(...args);
+      return renderRedactedSubscription(...args);
     } catch (error) {
       const compatibility = clientCompatibilityError(error);
       if (compatibility) throw compatibility;
       if (error instanceof RecipeError || error instanceof RenderError)
-        throw new AppError("subscription_render_failed", 409, "当前客户端无法生成此配置。");
+        throw new AppError(
+          "subscription_render_failed",
+          409,
+          "当前客户端无法生成此配置。",
+        );
       throw error;
     }
   }
@@ -71,21 +93,58 @@ export class RecipePreviewService {
     const { target } = parsed.data;
     const prepared = await this.prepare(parsed.data.inputs, target);
     const routeIssues: RouteIssue[] = [];
-    const builtin = builtinRecipe(prepared.nodes, prepared.originalNodes, routeIssues, prepared.purposeSources, target, parsed.data.routing);
-    this.validateRender(target, prepared.nodes, builtin);
-    const { plan } = prepareRoutedRecipe(prepared.nodes, builtin);
+    const custom = parsed.data.routing?.custom;
+    const compiled = custom
+      ? await compileStoredRecipe(
+          this.env,
+          undefined,
+          prepared.nodes,
+          undefined,
+          undefined,
+          undefined,
+          { custom, target },
+        ).catch((error) => {
+          if (error instanceof RecipeError)
+            throw new AppError(
+              "invalid_recipe_template",
+              400,
+              "请检查策略组和规则。",
+              false,
+              validationIssues([error]),
+            );
+          throw error;
+        })
+      : undefined;
+    const builtin =
+      compiled?.plan ??
+      builtinRecipe(
+        prepared.nodes,
+        prepared.originalNodes,
+        routeIssues,
+        prepared.purposeSources,
+        target,
+        parsed.data.routing,
+      );
+    const redacted = this.validateRender(target, prepared.nodes, builtin);
+    const { plan, nodes: output } = prepareRoutedRecipe(
+      prepared.nodes,
+      builtin,
+    );
     const response = configurationPreviewSchema.parse({
       state: "preview",
+      ...(parsed.data.include_redacted_config && redacted.length <= 262144
+        ? { redacted_config: redacted }
+        : {}),
       target,
       incompatible: prepared.incompatible,
-      nodes: recipeContext(prepared.nodes).nodes,
+      nodes: recipeContext(output).nodes,
       groups: plan.groups,
       rules: plan.rules,
       settings: {},
       omitted: prepared.omitted,
       distribution_checked: false,
       diagnostics: {
-        ...recipeDiagnostics(prepared.nodes, prepared.nodes),
+        ...recipeDiagnostics(prepared.nodes, output),
         ...(routeIssues.length ? { upstream_routes: routeIssues } : {}),
       },
     });
@@ -99,8 +158,13 @@ export class RecipePreviewService {
     );
     return response;
   }
-  private checkSize(response: unknown) {
-    if (new TextEncoder().encode(JSON.stringify(response)).byteLength > 262144)
+  private checkSize(response: { redacted_config?: string }) {
+    // Keep the useful diagnostics for large configurations.
+    const tooLarge = () =>
+      new TextEncoder().encode(JSON.stringify(response)).byteLength > 262144;
+    if (!tooLarge()) return;
+    delete response.redacted_config;
+    if (tooLarge())
       throw new AppError(
         "request_too_large",
         413,
@@ -135,6 +199,7 @@ export class RecipePreviewService {
         script?.bundle.payload,
         parsed.data.params,
         parsed.data.script_params,
+        { custom: parsed.data.custom, target },
       );
     } catch (error) {
       if (error instanceof RecipeError && (recipe.kind === "script" || script))
@@ -155,12 +220,23 @@ export class RecipePreviewService {
         );
       throw error;
     }
-    this.validateRender(target, prepared.nodes, compiled.plan, compiled.settings);
-    const { nodes: output, plan } = prepareRoutedRecipe(prepared.nodes, compiled.plan);
+    const redacted = this.validateRender(
+      target,
+      prepared.nodes,
+      compiled.plan,
+      compiled.settings,
+    );
+    const { nodes: output, plan } = prepareRoutedRecipe(
+      prepared.nodes,
+      compiled.plan,
+    );
     const response = recipePreviewSchema.parse({
       recipe_id: id,
       version,
       state: "preview",
+      ...(parsed.data.include_redacted_config && redacted.length <= 262144
+        ? { redacted_config: redacted }
+        : {}),
       target,
       incompatible: prepared.incompatible,
       nodes: recipeContext(output).nodes,

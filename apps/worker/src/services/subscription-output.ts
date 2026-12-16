@@ -12,9 +12,10 @@ import {
   recipeNodeRef,
   prepareRecipe,
 } from "@palsproxy/subscriptions/recipe";
+import { snapshotContent } from "./source-content.ts";
 import { ManagedSourceReader } from "./managed-source-reader.ts";
 import type { ManagedGuard } from "../repositories/managed-sources.ts";
-import { z, manualNodeSchema } from "@palsproxy/contracts";
+import { isNodeListTarget, z, manualNodeSchema } from "@palsproxy/contracts";
 import type { RenderNode } from "@palsproxy/subscriptions/render";
 import type { IncompatibleNodes, SubscriptionTarget } from "@palsproxy/contracts";
 import { incompatibleNodeOption, renderSubscription, supportsNodeProtocol } from "@palsproxy/subscriptions/output";
@@ -37,7 +38,8 @@ export function subscriptionFormatCompatibility(
   const incompatible: IncompatibleNodes = [];
   for (const item of nodes) {
     const protocolSupported = supportsNodeProtocol(target, item.node.protocol);
-    const option = protocolSupported ? incompatibleNodeOption(target, item.node) : undefined;
+    const option = isNodeListTarget(target) && item.blocked_hostnames?.length
+      ? "route-restrictions" : protocolSupported ? incompatibleNodeOption(target, item.node) : undefined;
     if (protocolSupported && !option) kept.push(item);
     else incompatible.push({
       node_id: item.node_id, source_id: item.source_id,
@@ -202,7 +204,7 @@ export class SubscriptionOutput {
           JSON.stringify(["source", source.id, snapshot.id]),
         );
         // Strip only the stored ID before strict connection validation.
-        const data = JSON.parse(plaintext);
+        const { nodes: data } = snapshotContent(plaintext);
         if (!Array.isArray(data) || data.length < 1 || data.length > 100)
           throw new Error("shape");
         stored = data.map(({ id, ...connection }) => ({

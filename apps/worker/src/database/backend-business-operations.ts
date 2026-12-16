@@ -118,6 +118,8 @@ const operations = [
   "GET /api/v1/sources/{id}",
   "POST /api/v1/sources",
   "PATCH /api/v1/sources/{id}",
+  "GET /api/v1/sources/{id}/rename-rules",
+  "PATCH /api/v1/sources/{id}/nodes",
   "PUT /api/v1/sources/{id}/nodes",
   "PUT /api/v1/sources/{id}/nodes/{nodeId}/metadata",
   "GET /api/v1/sources/{id}/nodes/{nodeId}",

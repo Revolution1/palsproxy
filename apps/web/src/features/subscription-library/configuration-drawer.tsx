@@ -7,8 +7,8 @@ import { IncompatibleNodes, PreviewFeedback, useConfigurationPreview } from "./f
 import { lazy, Suspense, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Route } from "lucide-react";
-import { OutputFormat } from "./output-format";
-import type { SubscriptionTarget } from "@palsproxy/contracts";
+import { OutputFormat, outputLabel } from "./output-format";
+import { configurationText, isNodeListTarget, type SubscriptionTarget } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
 import {
@@ -111,7 +111,7 @@ function ConfigurationContent({ actor, id, name, initialTarget }: {
             <p>
               {t("configurationPreview.metadata", {
                 revision: data.revision,
-                target: data.target === "surge" ? "Surge" : data.target === "sing-box" ? "sing-box" : "Mihomo",
+                target: outputLabel(data.target,t("configurationPreview.auto")),
                 format: data.format.toUpperCase(),
               })}
             </p>
@@ -128,7 +128,7 @@ function ConfigurationContent({ actor, id, name, initialTarget }: {
                   : "configurationPreview.fullWarning",
               )}
             </p>
-            {data.redacted && (
+            {data.redacted && !isNodeListTarget(data.target) && (
               <div className="flex items-start gap-2 rounded-md bg-muted/50 p-3">
                 <Route aria-hidden className="mt-0.5 size-4 shrink-0 text-info" />
                 <div className="min-w-0 space-y-1">
@@ -161,7 +161,8 @@ function ConfigurationContent({ actor, id, name, initialTarget }: {
               )}
               className="min-w-0 max-w-full overflow-auto rounded-md border bg-muted/30 p-3 text-xs"
             >
-              <HighlightedCode language={data.format} code={data.format === "conf" ? data.conf : data.format === "json" ? data.json : data.yaml} />
+              {data.format === "txt" ? <code className="whitespace-pre-wrap break-all">{data.text}</code> :
+              <HighlightedCode language={data.format} code={configurationText(data)} />}
             </pre>
           </Suspense>
         </>

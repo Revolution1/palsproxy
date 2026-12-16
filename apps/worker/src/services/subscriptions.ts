@@ -8,7 +8,7 @@ import { filteredBuiltinRecipe, prepareRecipe, RecipeError } from "@palsproxy/su
 import { RenderError } from "@palsproxy/subscriptions/render";
 import {
   subscriptionInputSchema,
-  subscriptionTargetSchema,
+  subscriptionDefaultTargetSchema,
   validationIssues,
   type SubscriptionInput,
   type SubscriptionListFilters,
@@ -84,7 +84,11 @@ export class SubscriptionService {
     return {
       items: rows.slice(0, 50).map((raw) => {
         const { inputs, ...summary } = view(raw);
-        return { ...summary, source_ids: inputs.map((input: { source_id: string }) => input.source_id) };
+        // Avoid sending entire rule lists when a picker needs only subscription summaries.
+        const source_ids = inputs.map((input: { source_id: string }) => input.source_id);
+        if (!summary.routing?.custom) return { ...summary, source_ids };
+        const { custom, ...routing } = summary.routing;
+        return { ...summary, routing, has_custom_routing: true, source_ids };
       }),
       next_cursor: rows.length > 50 ? rows[49].id : null,
       total,
@@ -114,7 +118,7 @@ export class SubscriptionService {
     if (primary && primary.kind !== (result.data.script ? "script" : "template"))
       throw new AppError("invalid_recipe_template", 400, "所选方案类型与内容不符。");
     if (binding) checks.recipes.push({ recipe_id: binding.recipe_id, version: binding.version });
-    const targets = result.data.target ? [result.data.target] : subscriptionTargetSchema.options;
+    const targets = result.data.target ? [result.data.target] : subscriptionDefaultTargetSchema.options;
     let validated: { target: (typeof targets)[number]; nodes: typeof prepared.nodes; processing: unknown } | undefined;
     let firstFailure: unknown;
     for (const target of targets) {
@@ -124,13 +128,15 @@ export class SubscriptionService {
           prepared.nodes,
           target,
         );
-        const compiled = primary
+        const compiled = primary || result.data.routing?.custom
           ? await compileStoredRecipe(
               this.env,
-              primary.bundle.payload,
+              primary?.bundle.payload,
               nodes,
               undefined,
               binding?.params,
+              undefined,
+              { custom: result.data.routing?.custom, target },
             )
           : undefined;
         renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, result.data.routing), compiled?.settings);
@@ -151,7 +157,7 @@ export class SubscriptionService {
       const compatibility = clientCompatibilityError(firstFailure);
       if (compatibility) throw compatibility;
       if (firstFailure instanceof AppError) throw firstFailure;
-      if (primary)
+      if (primary || result.data.routing?.custom)
         throw new AppError(
           "invalid_recipe_template",
           400,
@@ -294,9 +300,14 @@ export class SubscriptionService {
   async update(id: string, revision: number, input: SubscriptionInput) {
     const existing = await this.owned(id);
     try {
+      const previousRouting=readRouting(existing);
+      if (previousRouting?.custom && !input.routing && input.template !== undefined &&
+          (input.template?.recipe_id !== (existing.template_recipe_id ?? undefined) ||
+          input.template?.version !== (existing.template_version ?? undefined)))
+        throw new AppError("invalid_recipe_template",400,"更换模板时请明确保留或清除订阅内编排。");
       const validated = await this.validate({
         ...input,
-        routing: input.routing ?? readRouting(existing),
+        routing: input.routing ?? previousRouting,
         script:
           input.script === undefined && !input.template
             ? subscriptionBinding(existing, "script")

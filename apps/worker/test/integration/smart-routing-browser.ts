@@ -51,6 +51,7 @@ test("smart routing preferences survive a reload and update the same subscriptio
     await change.click();
     const picker=page.getByRole("dialog");
     await picker.getByRole("button",{name:/All nodes/}).click();
+    await picker.getByRole("button",{name:en?"Use plan":"选用方案",exact:true}).click();
     await page.getByText(/All nodes ·/).waitFor();
     await change.click();
     await picker.getByRole("button",{name:/JavaScript/}).first().click();

@@ -1,3 +1,4 @@
+import { subscriptionTargetSchema } from "@palsproxy/contracts";
 import {agentTelemetrySchema} from '@palsproxy/contracts';
 import {operationStateSchema} from "@palsproxy/contracts";
 import {sourceAttentionReasonSchema} from "@palsproxy/contracts";
@@ -276,8 +277,8 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
           in: "query",
           name: "target",
           required: false,
-          schema: { type: "string", enum: ["clash-meta", "sing-box", "surge"] },
-          description: "固定此地址的输出格式。省略时使用订阅当前保存的格式。",
+          schema: { type: "string", enum: subscriptionTargetSchema.options },
+          description: "选择输出格式。auto 按客户端识别，未知客户端使用 V2Ray。省略时使用订阅当前保存的格式。",
         }, {
           in: "path",
           name: "token",
@@ -324,7 +325,7 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
           "updateSourceLifecycle",
           "saveSourceSharing",
           "createSourceNode", "updateSourceNode", "deleteSourceNode", "updateSourceNodeMetadata",
-          "replaceSourceNodes",
+          "renameSourceNodes", "replaceSourceNodes",
           "updateMember",
           "updateGroup",
           "deleteGroup",
@@ -400,8 +401,8 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
           ? {
               "200": {
                 description:
-                  "新生成的 Mihomo YAML，不缓存；不返回 304/206，HEAD 不分发凭证。",
-                content: { "text/yaml": { schema: { type: "string" } } },
+                  "按目标生成完整配置或节点列表。禁止缓存，HEAD 不分发凭证。",
+                content: { "text/yaml": { schema: { type: "string" } }, "text/plain": { schema: { type: "string" } }, "application/json": { schema: { type: ["object", "array"] } } },
               },
             }
           : op.id === "githubCallback"
@@ -482,7 +483,7 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
               }
             : {}),
           ...(["previewBuiltinSubscription", "previewRecipeVersion"].includes(op.id) ? {
-            description: "Read-only client trial. target selects Mihomo, sing-box or Surge and defaults to Mihomo. Reports incompatible protocols and validates the chosen renderer. The response omits connection credentials and does not consume a distribution slot.",
+            description: "Read-only client trial. target selects the output renderer and defaults to Mihomo. List exports omit groups and rules. auto previews V2Ray. Reports incompatible protocols and validates the chosen renderer. The response omits connection credentials and does not consume a distribution slot.",
           } : {}),
           ...(op.id === "previewRecipeVersion" ? {"x-script-execution": {capability:"script_sdk_versions",version:"1",busy_status:503,retry_after_seconds:1}} : {}),
           ...(["createNodeProbe","cancelNodeProbe"].includes(op.id)?{}:{}),

@@ -3,7 +3,7 @@ import { z } from "zod";
 import {
   subscriptionTargetSchema,
   incompatibleOptionSchema,
-  outputInputsSchema, smartRoutingSchema,
+  outputInputsSchema, subscriptionRoutingSchema, customRoutingSchema,
   subscriptionTemplateSchema,
 } from "./subscriptions.ts";
 import { recipeContextSchema, recipePlanSchema, recipeNodeRefSchema } from "./recipe.ts";
@@ -41,6 +41,8 @@ export const recipePreviewInputSchema = z
     target: subscriptionTargetSchema.default("clash-meta"),
     script: subscriptionTemplateSchema.omit({ params: true }).optional(),
     params: recipeParameterValuesSchema.optional(),
+    custom: customRoutingSchema.optional(),
+    include_redacted_config: z.boolean().optional(),
     script_params: recipeParameterValuesSchema.optional(),
   })
   .strict()
@@ -53,6 +55,7 @@ export const recipePreviewSchema = z
     recipe_id: z.uuid(),
     version: z.number().int().positive(),
     state: z.literal("preview"),
+    redacted_config: z.string().max(262144).optional(),
     target: subscriptionTargetSchema,
     nodes: z.array(previewNodeSchema).max(1000),
     incompatible: z.array(previewNodeSchema.extend({ unsupported_option: incompatibleOptionSchema.optional() })).max(1000),
@@ -67,7 +70,7 @@ export const recipePreviewSchema = z
   })
   .strict();
 export const builtinPreviewInputSchema = z
-  .object({ inputs: outputInputsSchema, routing: smartRoutingSchema.optional(), target: subscriptionTargetSchema.default("clash-meta") })
+  .object({ inputs: outputInputsSchema, include_redacted_config: z.boolean().optional(), routing: subscriptionRoutingSchema.optional(), target: subscriptionTargetSchema.default("clash-meta") })
   .strict();
 export const configurationPreviewSchema = recipePreviewSchema.omit({
   recipe_id: true,

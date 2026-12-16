@@ -7,6 +7,10 @@
 
 网络超时专项应覆盖子阶段早于总context截止的情形：DNS、响应头和正文独立超时均需返回稳定错误码，不能仅测试总context取消。Cloudflare容器实验的实例列表可能滞后，清理需分别核对应用、Worker、namespace和镜像；失败路径也尽量先保存指标，明确未执行用例，不用本地RSS替代云端观测。一次实验授权不延伸到追加复验。证据见[来源实验](../records/2026-11-13-cloudflare-source-container-experiment.md)。
 
+验收来源批量改名时，用同一连接的两个别名互换名称，核对节点 ID、上游线索、标注、固定选择和原凭据。浏览器预览测试等待订阅影响加载完毕再截图，确认已选、取消选择、筛选外节点的实际保存结果。见[批量改名验证](../records/2026-12-15-batch-rename.md)。
+
+验收来源粘贴更新时，先保存一条带筛选或部分勾选的改名规则。重载详情后用同一批合成节点的 YAML、Base64 连续更新，检查前后缀只出现一次、未选名称和固定引用不变。核对请求无原文、关闭预览零写入，截图避开输入框。见[重新粘贴更新](../records/2026-12-15-paste-update.md)。
+
 ## 选择最小有效验证
 
 | 改动 | 开发中 | 批次结束 |
@@ -28,6 +32,8 @@
 将文件 URL 用作 Vite 别名或传给子进程时使用 Node 的 fileURLToPath。直接取 URL.pathname 会保留中文和空格的百分号编码，文件存在也可能报告找不到模块。HTTP 路由仍按 URL 处理。见[本地构建和备份检查](../records/2026-12-15-recipe-guidance.md)。
 
 ## 常用定向入口
+
+订阅输出变更可用 `node --test packages/subscriptions/test/client-output.test.ts apps/worker/test/subscription-exports.test.ts` 比较同一份输入的预览、导出和链接。Base64 先解码再检查脱敏，通用链接单独验证客户端识别、固定格式优先级和响应类型。用带目标地址限制的必选来源验证列表无法绕过限制。见[多格式输出验收](../records/2026-12-15-client-outputs.md)。
 
 列表筛选与选择保留可复用 `source-cards-browser.ts` 和 `subscription-list-browser.ts`。从列表进入订阅详情会触发只读的 `POST /api/v1/subscriptions/preview`。按路径和动作核对请求，单独断言列表筛选无写入。见[列表与页签复核](../records/2026-12-15-workspace-filters.md)。
 
