@@ -27,6 +27,7 @@ test("source update history shows real scheduled outcomes, safe counts and revok
       context = await spaContext(browser, f, origin, lang, "bob"),
       page = await context.newPage();
     await page.goto(origin + `/#/subscriptions/${sub.id}?tab=history`);
+    await page.getByRole("tab", {name: en ? "Source sync" : "来源同步", exact:true}).click();
     const region = page.getByRole("region", {
       name: en ? "Selected sources: sync history" : "所选来源的同步记录",
       exact: true,
@@ -131,7 +132,7 @@ test("source update history shows real scheduled outcomes, safe counts and revok
         exact: true,
       })
       .click();
-    await region.waitFor({state:"detached"});
+    await region.getByText(en ? /No visible sync records/ : /暂无可见同步记录/).waitFor();
     assert.equal(
       await region
         .getByRole("link", { name: source.name, exact: true })

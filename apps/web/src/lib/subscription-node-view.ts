@@ -56,6 +56,7 @@ export function preservesSubscriptionDraft(current: Location, next: Location) {
     ...nodeViewKeys,
     "advancedOpen",
     "historyOpen",
+    "historyView",
     "historyCursor",
     "generationCursor",
     "generation",

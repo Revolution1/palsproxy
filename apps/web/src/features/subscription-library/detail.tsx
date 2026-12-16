@@ -1,7 +1,7 @@
 import { BaseNodeCount } from "./base-node-count";
 import { formatDate } from "../../i18n";
 import { useEffect, useLayoutEffect, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { History } from "lucide-react";
 import { subscriptionTab } from "./navigation";
 import { SubscriptionHistory } from "./history";
 import { SubscriptionRecord } from "./record";
@@ -11,11 +11,7 @@ import { subscriptionSchema } from "@palsproxy/contracts";
 import { readSourceSelection } from "../../lib/source-selection";
 import { ResourcePage } from "../../components/resource-page";
 import { Button } from "../../components/ui/button";
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from "../../components/ui/collapsible";
+import { DetailPanel } from "./detail-panel";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, queryAccessDenied } from "../circle/common";
 import { SubscriptionEditor } from "./editor";
@@ -144,36 +140,39 @@ export function SubscriptionDetail({ id }: { id: string }) {
                 setReset((n) => n + 1);
               }}
             />
-            <Collapsible
+            <DetailPanel
               id="subscription-history"
-              className="panel min-w-0 scroll-mt-20"
+              title={t("detail.history")}
+              icon={History}
+              summary={
+                <>
+                  {t("subscriptions.updated")}{" "}
+                  <time dateTime={data.updated_at}>
+                    {formatDate(Date.parse(data.updated_at) / 1000)}
+                  </time>
+                </>
+              }
               open={history}
               onOpenChange={setHistory}
             >
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost" className="w-full justify-between">
-                  {t("detail.history")}
-                  <ChevronDown />
-                </Button>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="space-y-5 pt-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <BaseNodeCount
-                    count={data.base_node_count}
-                    generatedAt={data.base_generated_at}
-                  />
-                  <p>
-                    {t("subscriptions.updated")}{" "}
-                    <time dateTime={data.updated_at}>
-                      {formatDate(Date.parse(data.updated_at) / 1000)}
-                    </time>
-                  </p>
-                  <ConfigurationDrawer name={data.name} id={id} />
-                </div>
-                <SubscriptionHistory key={id} id={id} />
-                {data.record && <SubscriptionRecord record={data.record} />}
-              </CollapsibleContent>
-            </Collapsible>
+              <SubscriptionHistory
+                key={id}
+                id={id}
+                record={
+                  data.record && <SubscriptionRecord record={data.record} />
+                }
+                summary={
+                  <>
+                    <BaseNodeCount
+                      compact
+                      count={data.base_node_count}
+                      generatedAt={data.base_generated_at}
+                    />
+                    <ConfigurationDrawer name={data.name} id={id} />
+                  </>
+                }
+              />
+            </DetailPanel>
           </div>
         )}
       </QueryView>

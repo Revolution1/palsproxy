@@ -119,9 +119,7 @@ test("selected sources create one subscription and joining an existing subscript
     const configuration = parse(downloadedText);
     assert.equal(configuration.proxies.length, 3);
     assert.deepEqual(
-      configuration.proxies.map(({ name }: { name: string }) =>
-        /^N- (.+) \[[A-Za-z0-9_-]{43}\]$/.exec(name)?.[1],
-      ).sort(),
+      configuration.proxies.map(({ name }: { name: string }) => name).sort(),
       ["A", "B", "C"],
     );
     // Reopening source management revalidates its cached summary. A failed

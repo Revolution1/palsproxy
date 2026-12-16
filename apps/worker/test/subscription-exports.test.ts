@@ -42,6 +42,9 @@ test("all subscription exports use the same authorized live input, redaction, co
           port: 443,
           protocol: "anytls",
           client_fingerprint: "firefox",
+          idle_session_check_interval: 30,
+          idle_session_timeout: 45,
+          min_idle_session: 2,
           password: "fixture-password",
           sni: "edge.invalid",
         },
@@ -99,9 +102,14 @@ test("all subscription exports use the same authorized live input, redaction, co
       subscriptionMime(subscriptionFormat(target)),
     );
     const body = await result.text();
-    if (target === "surge" || target === "surge-mac")
+    if (target === "surge" || target === "surge-mac") {
+      assert.deepEqual(safe.incompatible ?? [], []);
+      for (const config of [configurationText(safe), content]) {
+        assert.match(config, /= anytls,/);
+        assert.doesNotMatch(config, /idle[-_]session|client[-_]fingerprint/);
+      }
       assert.ok(body.startsWith("#!MANAGED-CONFIG ") && body.endsWith(content));
-    else assert.equal(body, content);
+    } else assert.equal(body, content);
   }
   assert.match(await (await get("auto", "Loon")).text(), /=anytls,/);
   assert.match(

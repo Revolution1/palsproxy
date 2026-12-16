@@ -57,6 +57,7 @@ const surgeProtocols = new Set([
   "http",
   "socks",
   "vmess",
+  "vless",
   "trojan",
   "anytls",
   "hysteria2",

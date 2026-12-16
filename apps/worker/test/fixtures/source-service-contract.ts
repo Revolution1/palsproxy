@@ -697,13 +697,14 @@ rules:
     { ...urlInput, name: "Purpose only" },
     "format-purpose-source",
   );
+  // H2 with UDP disabled is available to Mihomo only in this format comparison.
   const purposeFetcher = new SourceFetcher(
     env,
     async () =>
       new Response(`
 proxies:
-  - {name: Special, type: vless, server: edge.example.invalid, port: 443, uuid: 250a5924-7356-4924-8efb-04ab491b2945, tls: true, servername: edge.example.invalid}
-  - {name: HK, type: vless, server: edge.example.invalid, port: 8443, uuid: 250a5924-7356-4924-8efb-04ab491b2945, tls: true, servername: edge.example.invalid}
+  - {name: Special, type: vless, network: h2, udp: false, server: edge.example.invalid, port: 443, uuid: 250a5924-7356-4924-8efb-04ab491b2945, tls: true, servername: edge.example.invalid}
+  - {name: HK, type: vless, network: h2, udp: false, server: edge.example.invalid, port: 8443, uuid: 250a5924-7356-4924-8efb-04ab491b2945, tls: true, servername: edge.example.invalid}
 proxy-groups:
 ${Array.from({ length: 16 }, (_, i) => `  - {name: Local ${i}, type: select, proxies: [Special]}`).join("\n")}
   - {name: AI, type: select, include-all-proxies: true, exclude-filter: HK}
@@ -754,7 +755,7 @@ rules:
     (group: { name: string }) => group.name === "G-ai AI candidates",
   );
   const hk = config.proxies.find((proxy: { name: string }) =>
-    proxy.name.startsWith("N- HK "),
+    proxy.name === "HK",
   );
   const hkGroup = config["proxy-groups"].find(
     (group: { name: string }) => group.name === "G-region-HK HK",
@@ -763,7 +764,7 @@ rules:
   assert.ok(config["proxy-groups"][0].proxies.includes(hkGroup.name));
   assert.deepEqual(aiGroup.proxies, [
     config.proxies.find((proxy: { name: string }) =>
-      proxy.name.startsWith("N- Special "),
+      proxy.name === "Special",
     ).name,
   ]);
   assert.match(mihomo.text, /DOMAIN,restricted\.example,G-ai/);

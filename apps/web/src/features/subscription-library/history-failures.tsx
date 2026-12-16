@@ -1,10 +1,9 @@
-import {siteDateTimeFormat} from "../../i18n";
+import { siteDateTimeFormat } from "../../i18n";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { subscriptionFailuresSchema } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { Pager, QueryView } from "../circle/common";
-
 
 /** Failed attempts have no configuration snapshot and can never be restored. */
 export function SubscriptionFailures({ id }: { id: string }) {
@@ -27,19 +26,14 @@ export function SubscriptionFailures({ id }: { id: string }) {
     dateStyle: "medium",
     timeStyle: "short",
   });
-  if (!cursor && !query.isError && query.data?.items.length===0) return null;
   return (
     <section
-      className="panel space-y-5"
+      className="grid min-w-0 gap-3"
       aria-label={t("subscriptionFailures.title")}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2>{t("subscriptionFailures.title")}</h2>
-          <p className="hint max-w-2xl">{t("subscriptionFailures.hint")}</p>
-        </div>
-
-      </div>
+      <p className="text-xs leading-5 text-muted-foreground">
+        {t("subscriptionFailures.hint")}
+      </p>
       <QueryView query={query}>
         {query.data && !query.isError && (
           <>
@@ -52,11 +46,11 @@ export function SubscriptionFailures({ id }: { id: string }) {
                 )}
               </p>
             )}
-            <ul className="divide-y divide-border">
+            <ul className="divide-y border-y">
               {query.data.items.map((entry) => (
                 <li
                   key={entry.id}
-                  className="space-y-2 py-4 first:pt-0 last:pb-0"
+                  className="grid min-w-0 items-center gap-x-4 gap-y-1 py-3 text-sm lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]"
                 >
                   <p className="font-medium">
                     {t(

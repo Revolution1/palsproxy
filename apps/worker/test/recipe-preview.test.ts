@@ -365,7 +365,7 @@ test("client trials preserve upstream groups and identify incompatible nodes", a
   await f.db.prepare(
     `UPDATE source_snapshots SET safe_nodes=json_set(safe_nodes,
       '$[0].upstream_groups',json_array('AI'), '$[1].upstream_groups',json_array('AI'),
-      '$[1].upstream_routes',json_array(json_object('hostname','special.example','purpose','ai'))) WHERE id=?`,
+      '$[3].upstream_routes',json_array(json_object('hostname','special.example','purpose','ai'))) WHERE id=?`,
   ).bind(current.snapshot_id).run();
   const surge = await f.request("/subscriptions/preview", "alice", "POST", {
     inputs: f.inputs,
@@ -374,14 +374,14 @@ test("client trials preserve upstream groups and identify incompatible nodes", a
   assert.equal(surge.status, 200, await surge.clone().text());
   const result = await surge.json();
   assert.equal(result.target, "surge");
-  assert.deepEqual(result.nodes.map((node: { name: string }) => node.name), ["Safe name", "Fingerprint route"]);
+  assert.deepEqual(result.nodes.map((node: { name: string }) => node.name), ["Safe name", "VLESS route", "VLESS XHTTP", "Fingerprint route"]);
   assert.deepEqual(result.nodes[0].upstream_groups, ["AI"]);
   assert.deepEqual(result.nodes[0].tags, ["altlayer-infra"]);
   assert.equal(result.groups[1].name, "AI candidates");
   assert.deepEqual(result.diagnostics.upstream_routes, [{ hostname: "special.example", reason: "no_eligible_candidate" }]);
   assert.deepEqual(result.rules[0], { type: "DOMAIN", value: "special.example", policy: { kind: "builtin", name: "REJECT" } });
   assert.deepEqual(result.incompatible.map((n: { name: string; unsupported_option?: string }) => [n.name, n.unsupported_option]), [
-    ["VLESS route", undefined], ["VLESS XHTTP", undefined], ["ECH route", "ECH"],
+    ["ECH route", "ECH"],
   ]);
   assert(!JSON.stringify(result).includes("synthetic-never-output"));
   const template = await f.request(`/recipes/${f.recipe.id}/versions/1/preview`, "alice", "POST", {

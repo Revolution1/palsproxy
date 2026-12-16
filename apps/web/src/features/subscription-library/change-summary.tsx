@@ -17,12 +17,18 @@ export function SubscriptionChangeSummary({
   hint?: string;
 }) {
   const { t } = useTranslation();
-  const changes = subscriptionChanges(saved, draft);
+  const { append_node_id: before = false, ...savedRouting } = saved.routing ?? {};
+  const { append_node_id: after = false, ...draftRouting } = draft.routing ?? {};
+  const namingChanged = before !== after;
+  const changes = subscriptionChanges(
+    { ...saved, routing: savedRouting },
+    { ...draft, routing: draftRouting },
+  );
   const inputsChanged =
     changes.added.length + changes.removed.length + changes.changed.length >
       0 || changes.order;
   const changed =
-    inputsChanged || changes.name || changes.template || changes.parameters || changes.target;
+    namingChanged || inputsChanged || changes.name || changes.template || changes.parameters || changes.target;
   return (
     <section
       aria-label={title ?? t("subscriptionChanges.title")}
@@ -55,6 +61,9 @@ export function SubscriptionChangeSummary({
           {changes.order && <li>{t("subscriptionChanges.order")}</li>}
           {changes.name && (
             <li>{t("subscriptionChanges.name", { name: draft.name })}</li>
+          )}
+          {namingChanged && (
+            <li>{t(draft.routing?.append_node_id ? "subscriptionCreate.nodeIdOn" : "subscriptionCreate.nodeIdOff")}</li>
           )}
           {changes.parameters && <li>{t(saved.routing?.custom||draft.routing?.custom?"composer.local":"subscriptionChanges.parameters")}</li>}
           {changes.target && <li>{t("configurationPreview.outputFormat")} · {draft.target}</li>}

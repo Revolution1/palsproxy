@@ -133,8 +133,8 @@ test("desktop copy and QR show format exclusions and separate upstream account r
     name: "Special routes",
     kind: "manual",
     nodes: [{
-      name: "Office VLESS", protocol: "vless", port: 443, server: "node.example.invalid",
-      password: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", network: "tcp", security: "tls", sni: "node.example.invalid",
+      name: "Office TUIC", protocol: "tuic", port: 443, server: "node.example.invalid",
+      password: "synthetic", uuid: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", sni: "node.example.invalid",
     }],
   });
   assert.equal(saved.status, 201);
@@ -208,13 +208,13 @@ test("desktop copy and QR show format exclusions and separate upstream account r
       assert.equal(previewReads, 0, "idle format selectors must not run previews");
       await copy.click();
       await copied.waitFor();
-      await panel.getByText("Office VLESS · vless", { exact: true }).waitFor();
+      await panel.getByText("Office TUIC · tuic", { exact: true }).waitFor();
       if (process.env.PALSPROXY_SCREENSHOT_DIR)
         await page.screenshot({ path: join(process.env.PALSPROXY_SCREENSHOT_DIR, "copy-compatibility-" + lang + ".png") });
       const qr = panel.getByRole("button", { name: en ? "Subscription QR code" : "订阅二维码", exact: true });
       await qr.click();
       const dialog = page.getByRole("dialog");
-      await dialog.getByText("Office VLESS · vless", { exact: true }).waitFor();
+      await dialog.getByText("Office TUIC · tuic", { exact: true }).waitFor();
       await dialog.locator('svg[width="240"]').waitFor();
       if (process.env.PALSPROXY_SCREENSHOT_DIR)
         await page.screenshot({ path: join(process.env.PALSPROXY_SCREENSHOT_DIR, "qr-compatibility-" + lang + ".png"), mask: [dialog.locator('svg[width="240"]')], maskColor: "#64748b" });
@@ -224,14 +224,14 @@ test("desktop copy and QR show format exclusions and separate upstream account r
         const good = page.waitForResponse((r: { url(): string }) => r.url().endsWith("/configuration-preview"));
         await copy.click();
         assert.deepEqual((await (await good).json()).incompatible, []);
-        assert.equal(await panel.getByText("Office VLESS · vless", { exact: true }).count(), 0);
+        assert.equal(await panel.getByText("Office TUIC · tuic", { exact: true }).count(), 0);
       }
       for (const [id, required] of [[onlyOffice, false], [requiredOffice, true]] as const) {
         await page.goto(origin + "/#/subscriptions/" + id);
         await choose("Surge");
         await copy.click();
         const alert = panel.getByRole("alert");
-        await alert.getByText("Office VLESS · vless", { exact: true }).waitFor();
+        await alert.getByText("Office TUIC · tuic", { exact: true }).waitFor();
         await alert.getByText(required ? (en ? /A required source/ : /必选来源的已选节点/) : (en ? /None of the selected nodes/ : /已选节点均不支持/)).waitFor();
         if (process.env.PALSPROXY_SCREENSHOT_DIR)
           await page.screenshot({ path: join(process.env.PALSPROXY_SCREENSHOT_DIR, (required ? "required-blocked-" : "all-blocked-") + lang + ".png") });
@@ -243,7 +243,7 @@ test("desktop copy and QR show format exclusions and separate upstream account r
         const body = await blocked.json();
         assert.equal(body.error.code, required ? "subscription_required_source" : "subscription_empty");
         assert.equal("incompatible" in body.error, false);
-        assert.ok(!JSON.stringify(body).includes("Office VLESS"));
+        assert.ok(!JSON.stringify(body).includes("Office TUIC"));
       }
     } finally {
       await context.close();
@@ -267,6 +267,19 @@ test("extended output choices in list, link, QR and redacted preview", async (t)
           port: 443,
           password: "synthetic-password",
           client_fingerprint: "firefox",
+          idle_session_check_interval: 30,
+          idle_session_timeout: 45,
+          min_idle_session: 2,
+        },
+        {
+          name: "Tokyo 02",
+          protocol: "vless",
+          server: "hidden.example.invalid",
+          port: 8443,
+          sni: "hidden.example.invalid",
+          password: crypto.randomUUID(),
+          security: "tls",
+          flow: "xtls-rprx-vision",
         },
       ],
     })
@@ -311,6 +324,19 @@ test("extended output choices in list, link, QR and redacted preview", async (t)
     await row.getByRole("button", { name: en ? "Copy link" : "复制链接", exact: true }).click();
     await page.locator('body[data-last-format="quantumult-x"]').waitFor();
     await capture("selected");
+    await row.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Surge (macOS)", exact: true }).click();
+    const surge = page.waitForResponse((response: any) =>
+      response.url().endsWith("/configuration-preview") &&
+      response.request().postDataJSON().target === "surge-mac",
+    );
+    await row.getByRole("button", { name: en ? "Copy link" : "复制链接", exact: true }).click();
+    const preview = await (await surge).json();
+    assert.deepEqual(preview.incompatible, []);
+    assert.equal(preview.routing.nodes, 2);
+    assert.match(preview.conf, /= vless, .*flow=xtls-rprx-vision/);
+    await page.locator('body[data-last-format="surge-mac"]').waitFor();
+    assert.doesNotMatch(await row.innerText(), /idle-session|Tokyo 0[12]/);
     await page.goto(origin + "/#/subscriptions/" + sub.id);
     const panel = page.locator(".subscription-link-panel");
     await panel.getByRole("combobox").click();

@@ -115,7 +115,7 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
     "/recipes/" + recipe.id + "/versions/1/preview",
     "alice",
     "POST",
-    { inputs, custom, include_redacted_config: true },
+    { inputs, custom, append_node_id: true, include_redacted_config: true },
   );
   assert.equal(preview.status, 200);
   const data = await preview.json();
@@ -123,7 +123,7 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
   assert.equal(parse(data.redacted_config).proxies.length, 6);
   assert.doesNotMatch(data.redacted_config, /synthetic-|example\.invalid/);
   assert.equal(data.nodes.length, 6);
-  const draft = { ...body, name: "Copy", routing: { custom } };
+  const draft = { ...body, name: "Copy", routing: { custom, append_node_id: true } };
   const save = await f.request(path, "alice", "PUT", draft, {
     "If-Match": '"1"',
   });
@@ -150,7 +150,7 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
       { "If-Match": '"2"', "Idempotency-Key": crypto.randomUUID() },
     )
   ).json();
-  assert.deepEqual(secondCopy.routing.custom, custom);
+  assert.deepEqual(secondCopy.routing, draft.routing);
   const output = parse(await (await f.request(url, "none")).text());
   assert.equal(output["mixed-port"], 7892);
   assert.equal(output.proxies.length, 6);
@@ -160,10 +160,11 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
     "MATCH," + output["proxy-groups"][0].name,
   ]);
   assert.equal(output["proxy-groups"][1].proxies.length, 4);
-  assert.deepEqual(
-    output["proxy-groups"][2].proxies.map((name: string) => name.split(" ")[1]),
-    ["US-main0", "US-backup0"],
-  );
+  const fallback = output["proxy-groups"][2].proxies;
+  assert.match(fallback[0], /^US-main0 \[[0-9a-f]{8}\]$/);
+  assert.match(fallback[1], /^US-backup0 \[[0-9a-f]{8}\]$/);
+  assert.deepEqual(fallback, parse(data.redacted_config)["proxy-groups"][2].proxies);
+  assert.deepEqual(fallback, parse(config.yaml)["proxy-groups"][2].proxies);
   assert.equal(output["proxy-groups"][2].type, "fallback");
   assert.equal(
     (await (await f.request("/subscriptions/" + original.id, "alice")).json())
@@ -202,17 +203,21 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
   }
   assert.equal((await (await f.request(path, "alice")).json()).revision, 2);
   const routing = {
+    append_node_id: true,
     custom: {
       groups: [{ ...groups[0], members: [{ kind: "nodes", region: "US" }] }],
-      rules: rules.slice(-2),
+      rules: rules.slice(-2).map((rule) => ({ ...rule, comment: "private rule note" })),
     },
   };
   const trial = await f.request("/subscriptions/preview", "alice", "POST", {
     inputs,
     routing,
+    include_redacted_config: true,
   });
   assert.equal(trial.status, 200);
-  assert.equal((await trial.json()).nodes.length, 2);
+  const trialData = await trial.json();
+  assert.equal(trialData.nodes.length, 2);
+  assert.match(parse(trialData.redacted_config).proxies[0].name, / \[[0-9a-f]{8}\]$/);
   const unbound = await f.request("/subscriptions", "alice", "POST", {
     inputs,
     routing,
@@ -222,6 +227,8 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
   assert.equal(unbound.status, 201);
   const simple = await unbound.json();
   assert.equal(simple.base_node_count, 2);
+  const detail = await (await f.request("/subscriptions/" + simple.id, "alice")).json();
+  assert.deepEqual(detail.routing.custom.rules, routing.custom.rules);
   const simpleURL = new URL(
     (
       await (
@@ -233,6 +240,7 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
     await f.request(simpleURL.pathname.replace("/api/v1", ""), "none")
   ).text();
   assert.equal(parse(configText).proxies.length, 2);
+  assert.doesNotMatch(configText, /private rule note/);
   assert.equal(
     (
       await f.request(

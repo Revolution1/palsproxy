@@ -11,15 +11,23 @@ type TLSNode = Extract<ManualNode, { protocol: "trojan" | "vmess" | "vless" }>;
 export function incompatibleNodeOption(target: SubscriptionTarget, node: ManualNode) {
   if (isNodeListTarget(target)) return listOption(target,node);
   if (target === "surge-mac") target = "surge";
-  if (target === "surge" && node.protocol === "anytls") {
-    if (node.idle_session_check_interval !== undefined) return "idle-session-check-interval";
-    if (node.idle_session_timeout !== undefined) return "idle-session-timeout";
-    if (node.min_idle_session !== undefined) return "min-idle-session";
+  if (target === "surge" && (("ech_config_list" in node && node.ech_config_list) || ("ech_dns" in node && node.ech_dns)))
+    return "ECH";
+  if (target === "surge" && node.protocol === "vless") {
+    if (node.multiplex) return "multiplex";
+    if (!node.udp || node.network === "h2" ||
+        (node.network === "grpc" && node.security === "none"))
+      return "transport";
+    if (node.xhttp_extra?.downloadSettings) return "XHTTP";
+    // Surge separates header pairs with pipes even inside a quoted argument.
+    if (node.sni?.toLowerCase() === "off" || node.ws_host?.includes("|") ||
+        node.httpupgrade_host?.includes("|")) return "value";
+    for (const [key, val] of Object.entries(node.xhttp_extra?.headers ?? {}))
+      if (key.includes("|") || /[|"\\\t]/.test(val)) return "value";
+    return;
   }
   if ("network" in node && node.network === "xhttp" && (target !== "clash-meta" || node.protocol !== "vless"))
     return "XHTTP";
-  if (target === "surge" && (("ech_config_list" in node && node.ech_config_list) || ("ech_dns" in node && node.ech_dns)))
-    return "ECH";
 }
 
 /** Explicit client projections; protocol transports never pass arbitrary fields through. */

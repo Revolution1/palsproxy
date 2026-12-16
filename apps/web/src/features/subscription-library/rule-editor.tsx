@@ -1,7 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUp, ArrowDown, Pencil, Trash2, Network } from "lucide-react";
-import { recipePlanSchema } from "@palsproxy/contracts";
+import {
+  ArrowUp,
+  ArrowDown,
+  Pencil,
+  Trash2,
+  Network,
+  FileCode2,
+} from "lucide-react";
+import { customRoutingSchema } from "@palsproxy/contracts";
 import { SelectField } from "../../components/fields";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
@@ -22,6 +29,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "../../components/ui/dialog";
+import { RuleYamlEditor } from "./rule-yaml-editor";
 import { GroupEditor, useMemberLabel } from "./group-editor";
 import {
   domainMatch,
@@ -68,11 +76,11 @@ function RuleDialog({
         indices.includes(i)
           ? multiple || type === "MATCH"
             ? { ...r, policy }
-            : { type, value: text.trim(), policy }
+            : { ...r, type, value: text.trim(), policy }
           : r,
       )
     : [...values.map((value) => ({ type, value, policy })), ...plan.rules];
-  const parsed = recipePlanSchema.shape.rules.safeParse(proposed);
+  const parsed = customRoutingSchema.shape.rules.unwrap().safeParse(proposed);
   const title = t(
     multiple
       ? "composer.batch"
@@ -202,6 +210,7 @@ export function RuleList({
   const { plan, nodes, onChange } = props;
   const { t } = useTranslation();
   const [selected, setSelected] = useState<number[]>([]);
+  const [yaml, setYaml] = useState(false);
   const [editing, setEditing] = useState<number[]>();
   const [host, setHost] = useState("");
   const match = domainMatch(plan.rules, host);
@@ -224,30 +233,70 @@ export function RuleList({
         <Button
           type="button"
           variant="outline"
-          disabled={!onEditGroup || !selected.length}
-          onClick={() => setEditing(selected)}
+          size="sm"
+          disabled={!onEditGroup}
+          onClick={() => setYaml(true)}
         >
-          {t("composer.batch")} ({selected.length})
+          <FileCode2 />
+          {t("ruleYaml.open")}
         </Button>
+        {selected.length > 0 && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!onEditGroup}
+            onClick={() => setEditing(selected)}
+          >
+            {t("composer.batch")} ({selected.length})
+          </Button>
+        )}
         <Button
           type="button"
+          size="sm"
           disabled={!onEditGroup}
           onClick={() => setEditing([])}
         >
           {t("composer.addRule")}
         </Button>
       </div>
-      <Input
-        value={host}
-        aria-label={t("composer.match")}
-        placeholder={t("composer.match")}
-        onChange={(e) => {
-          const value = e.target.value;
-          setHost(value);
-          const found = domainMatch(plan.rules, value);
-          if (found >= 0) setPage(Math.floor(found / size));
-        }}
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          className="min-w-0 flex-1 basis-60"
+          value={host}
+          aria-label={t("composer.match")}
+          placeholder={t("composer.match")}
+          onChange={(e) => {
+            const value = e.target.value;
+            setHost(value);
+            const found = domainMatch(plan.rules, value);
+            if (found >= 0) setPage(Math.floor(found / size));
+          }}
+        />
+        {lastPage > 0 && (
+          <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={!current}
+              onClick={() => setPage(current - 1)}
+            >
+              {t("subscriptionNodes.previous")}
+            </Button>
+            {current + 1} / {lastPage + 1}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={current === lastPage}
+              onClick={() => setPage(current + 1)}
+            >
+              {t("subscriptionNodes.next")}
+            </Button>
+          </div>
+        )}
+      </div>
       {host && (
         <p role="status" className="text-sm">
           {match < 0
@@ -259,29 +308,6 @@ export function RuleList({
               " → " +
               label(plan.rules[match].policy)}
         </p>
-      )}
-      {lastPage > 0 && (
-        <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={!current}
-            onClick={() => setPage(current - 1)}
-          >
-            {t("subscriptionNodes.previous")}
-          </Button>
-          {current + 1} / {lastPage + 1}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={current === lastPage}
-            onClick={() => setPage(current + 1)}
-          >
-            {t("subscriptionNodes.next")}
-          </Button>
-        </div>
       )}
       <div
         key={current}
@@ -337,6 +363,11 @@ export function RuleList({
                       {r.type}
                     </span>
                     {!last && <div>{r.value}</div>}
+                    {r.comment && (
+                      <div className="whitespace-pre-line text-xs text-muted-foreground">
+                        # {r.comment}
+                      </div>
+                    )}
                   </TableCell>
                   <TableCell className="max-md:col-start-2 max-md:py-0">
                     <div className="flex min-w-0 items-center gap-1">
@@ -454,6 +485,17 @@ export function RuleList({
           </TableBody>
         </Table>
       </div>
+      {yaml && (
+        <RuleYamlEditor
+          plan={plan}
+          nodes={nodes}
+          onClose={() => setYaml(false)}
+          onApply={(rules) => {
+            setPage(Math.floor(Math.max(0, domainMatch(rules, host)) / size));
+            change(rules);
+          }}
+        />
+      )}
       {editing && (
         <RuleDialog
           {...props}
