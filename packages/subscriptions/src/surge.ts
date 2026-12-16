@@ -33,12 +33,88 @@ function tls(node: { sni?: string; alpn?: string[]; skip_cert_verify?: boolean }
     ...(node.alpn?.length ? [`alpn=${value(node.alpn.join(","))}`] : []),
   ];
 }
-/** Same protocol scope as Xboard's Surge adapter; incompatible settings fail explicitly. */
+type VlessNode = Extract<ManualNode, { protocol: "vless" }>;
+
+function vlessTransport(node: VlessNode): string[] {
+  switch (node.network) {
+    case "ws":
+    case "httpupgrade": {
+      const upgrade = node.network === "httpupgrade";
+      const host = upgrade ? node.httpupgrade_host : node.ws_host;
+      const path = upgrade ? node.httpupgrade_path : node.ws_path;
+      return [
+        "ws=true",
+        ...(upgrade ? ["ws-http-upgrade=true"] : []),
+        "ws-path=" + value(path ?? "/"),
+        ...(host ? ["ws-headers=" + value("Host:" + host)] : []),
+      ];
+    }
+    case "grpc":
+      return ["grpc=true", "grpc-service-name=" + value(node.grpc_service_name ?? "GunService")];
+    case "xhttp": {
+      const extra = node.xhttp_extra;
+      const xmux = extra?.xmux;
+      const headers = Object.entries(extra?.headers ?? {}).map(([key, val]) => key + ":" + val);
+      const fields = {
+        path: node.xhttp_path ?? "/",
+        host: node.xhttp_host || undefined,
+        mode: node.xhttp_mode,
+        headers: headers.length ? headers.join("|") : undefined,
+        "padding-bytes": extra?.xPaddingBytes,
+        "padding-obfs": extra?.xPaddingObfsMode,
+        "padding-key": extra?.xPaddingKey,
+        "padding-header": extra?.xPaddingHeader,
+        "padding-placement": extra?.xPaddingPlacement,
+        "padding-method": extra?.xPaddingMethod,
+        "uplink-method": extra?.uplinkHTTPMethod,
+        "session-placement": extra?.sessionPlacement,
+        "session-key": extra?.sessionKey,
+        "seq-placement": extra?.seqPlacement,
+        "seq-key": extra?.seqKey,
+        "uplink-data-placement": extra?.uplinkDataPlacement,
+        "uplink-data-key": extra?.uplinkDataKey,
+        "uplink-chunk-size": extra?.uplinkChunkSize,
+        "no-grpc-header": extra?.noGRPCHeader,
+        "max-each-post-bytes": extra?.scMaxEachPostBytes,
+        "min-posts-interval": extra?.scMinPostsIntervalMs,
+        "xmux-max-concurrency": xmux?.maxConcurrency,
+        "xmux-max-connections": xmux?.maxConnections,
+        "xmux-max-reuse-times": xmux?.cMaxReuseTimes,
+        "xmux-max-request-times": xmux?.hMaxRequestTimes,
+        "xmux-max-reusable-secs": xmux?.hMaxReusableSecs,
+        "xmux-keep-alive": xmux?.hKeepAlivePeriod,
+      };
+      const params = ["xhttp=true"];
+      for (const [key, field] of Object.entries(fields))
+        if (field !== undefined) params.push("xhttp-" + key + "=" + value(String(field)));
+      return params;
+    }
+    case "tcp":
+    case undefined:
+      return [];
+    default:
+      throw new RenderError("surge_unsupported_transport");
+  }
+}
+
+function vlessSecurity(node: VlessNode): string[] {
+  if (node.security === "none") return ["tls=false"];
+  if (node.security !== "reality") return ["tls=true", ...tls(node)];
+  // The public key enables REALITY. Its handshake authenticates the peer.
+  if (!node.reality_public_key || !node.sni) throw new RenderError("surge_unsupported_value");
+  return [
+    "reality-public-key=" + value(node.reality_public_key),
+    ...(node.reality_short_id ? ["reality-short-id=" + value(node.reality_short_id)] : []),
+    "sni=" + value(node.sni),
+    ...(node.alpn.length ? ["alpn=" + value(node.alpn.join(","))] : []),
+  ];
+}
+
 function proxy(node: ManualNode): string {
   if ("multiplex" in node && node.multiplex) throw new RenderError("surge_unsupported_transport");
   if (
     incompatibleNodeOption("surge", node) ||
-    ("security" in node && node.security === "reality")
+    (node.protocol !== "vless" && "security" in node && node.security === "reality")
   )
     throw new RenderError("surge_unsupported_transport");
   const address = [value(node.server), String(node.port)];
@@ -74,6 +150,14 @@ function proxy(node: ManualNode): string {
           ? tls(node.protocol === "http" ? node : { sni: node.server })
           : []),
         ...(node.protocol === "socks" ? [udp] : []),
+      ].join(", ");
+    case "vless":
+      return [
+        "vless", ...address, "username=" + value(node.password),
+        ...vlessTransport(node),
+        ...(node.flow ? ["flow=" + value(node.flow)] : []),
+        ...(node.encryption && node.encryption !== "none" ? ["encryption=" + value(node.encryption)] : []),
+        ...vlessSecurity(node),
       ].join(", ");
     case "vmess": {
       if (!node.udp || (node.network && !["tcp", "ws"].includes(node.network)))
@@ -112,6 +196,7 @@ function proxy(node: ManualNode): string {
       );
     case "anytls":
       if (!node.udp) throw new RenderError("surge_unsupported_transport");
+      // Leave session pooling to Surge. The idle settings are client-side tuning only.
       return ["anytls", ...address, password, ...(node.tfo === undefined ? [] : [`tfo=${node.tfo}`]), ...tls(node)].join(", ");
     case "hysteria2":
       if (

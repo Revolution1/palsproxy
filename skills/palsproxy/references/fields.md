@@ -34,7 +34,7 @@ Persisted subscription defaults are clash-meta, sing-box or surge. For live outp
 
 普通 TLS 的 Trojan 来源节点可传 `udp`、`client_fingerprint` 和 `skip_cert_verify`。仅当可信来源明确要求跳过证书校验时才保留 `skip_cert_verify: true`，默认省略并校验证书。Reality 禁止跳过校验。导入 URI 时 `sni` 与 `peer` 同时非空需一致。Surge 使用默认客户端指纹，保留节点。
 
-AnyTLS 来源节点支持可选的 `client_fingerprint`、`idle_session_check_interval`、`idle_session_timeout`（两项时间均为正整数秒）、`min_idle_session`（0–100）与布尔值 `tfo`。Mihomo 和 sing-box 可输出这些选项。Surge 保留 TFO，使用默认客户端指纹。指定空闲会话参数的节点仍列入 Surge 不兼容清单。直接提交 `subscription_text` 或订阅链接时，任何无效节点都会阻止整批导入。仅网页粘贴提供逐项检查和确认跳过。
+AnyTLS 来源节点支持可选的 `client_fingerprint`、`idle_session_check_interval`、`idle_session_timeout`（两项时间均为正整数秒）、`min_idle_session`（0–100）与布尔值 `tfo`。Mihomo 和 sing-box 可输出这些选项。Surge 和 Surge (macOS) 保留 TFO，使用默认客户端指纹和空闲会话设置。上述三项会话参数不影响节点导出，也不产生不兼容提示。直接提交 `subscription_text` 或订阅链接时，任何无效节点都会阻止整批导入。仅网页粘贴提供逐项检查和确认跳过。
 
 编排版本上传已提供 createRecipe（POST /api/v1/recipes）、appendRecipeVersion（POST /api/v1/recipes/{id}/versions）、listRecipes（GET /api/v1/recipes）和 getRecipeVersion（GET /api/v1/recipes/{id}/versions/{version}）。有效成员可使用普通 Key 上传、读取与修改自己的模板或脚本。资产和来源按当前成员的实际访问权读取。两个 POST 都需要 Idempotency-Key；追加另需 If-Match，值为当前资产 revision 的带引号整数（不能用 version 或 latest_version 代替）。
 
