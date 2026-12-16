@@ -50,8 +50,7 @@ export class CircleService {
     if (!member) throw new AppError("not_found", 404, "成员不存在。");
     return publicMemberSchema.parse(member);
   }
-  profile(name:string,bio?:string,avatar?:string|null){return new MemberService(this.env,this.p).profile(name,bio,avatar);}
-  avatar(id:string,hash:string){return new MemberService(this.env,this.p).avatar(id,hash);}
+  profile(name:string,bio?:string){return new MemberService(this.env,this.p).profile(name,bio);}
   updateMember(id:string,revision:number,input:z.infer<typeof memberUpdateSchema>){return new MemberService(this.env,this.p).updateMember(id,revision,input);}
   site(){return new SiteService(this.env,this.p).site();}
   updateSite(revision:number,input:string|z.infer<typeof siteInputSchema>){return new SiteService(this.env,this.p).updateSite(revision,input);}

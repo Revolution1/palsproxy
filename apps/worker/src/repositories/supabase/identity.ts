@@ -12,7 +12,6 @@ const member = z.object({
   normalized_email: z.string(),
   display_name: z.string(),
   bio: z.string(),
-  avatar_hash: z.string().nullable(),
   role: z.enum(["owner", "admin", "member"]),
   status: z.enum(["pending_verification", "active", "suspended"]),
   email_verified: bit,
@@ -107,6 +106,7 @@ export class SupabaseAuthRepository implements AuthStore {
       { hash, now },
       member
         .extend({
+          avatar_url: z.string().nullable(),
           method: z.enum(["password", "github"]),
           policy_epoch: integer,
           credential_version: integer,
@@ -129,10 +129,11 @@ export class SupabaseAuthRepository implements AuthStore {
     version: number,
     now: number,
     days = 7,
+    device: string | null = null,
   ) {
     await this.rpc.call(
       "issue",
-      { hash, id, method, epoch, version, now, days },
+      { hash, id, method, epoch, version, now, days, device },
       z.null(),
       this.requestId,
     );

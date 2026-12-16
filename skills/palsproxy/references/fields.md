@@ -120,7 +120,7 @@ listSubscriptions 使用 q/status/target 组合查询，先根据当前发现的
 
 成员目录 listMembers 支持 q（最多 80 字，昵称字面包含、ASCII 忽略大小写）和 group_id（有效分组 UUID），两者同时指定时取交集，筛选后再分页。未指定分组仍能浏览全部有效成员。公开目录按当前成员身份筛选；普通成员可查有效组，管理员还可筛选归档组。翻页须保留原筛选，修改筛选后清空 cursor。
 
-公开资料 updateMyProfile 接受 display_name 和可选 bio，bio 为最多 280 字的纯文本。省略 bio 保留原简介，空字符串显式清空；网页与有效 Key 共用本人资料更新服务。成员目录返回公开 bio，禁止把邮箱、凭证或私人配置写入公开简介。头像使用下述 avatar_png 操作。
+公开资料 updateMyProfile 接受 display_name 和可选 bio，bio 为最多 280 字的纯文本。省略 bio 保留原简介，空字符串显式清空；网页与有效 Key 共用本人资料更新服务。成员目录返回公开 bio，禁止把邮箱、凭证或私人配置写入公开简介。
 
 ## 成员与活动
 
@@ -128,9 +128,9 @@ listSubscriptions 使用 q/status/target 组合查询，先根据当前发现的
 
 成员目录 visible_share_count 是对当前身份可见的有效非私有来源总数，包含所有分页。查看对应列表使用 listSources 的 view=visible_shared 与 owner_id，翻页保留两者。不含私有、归档、删除或失去访问权的来源，暂停分发仍可发现，不表示可下载或在线。调用方获准读取成员目录时，分享数与当前成员在来源目录实际可见的分享一致。
 
-### 更新本人头像
+### 成员头像
 
-使用本人会话或有效 Key 调用 PATCH /me，display_name 保持必填，avatar_png 省略保留、null 移除、Base64 正文替换。先在本地转换为非交错 8 位 RGB/RGBA PNG，每边最多 256 像素、至多 128 KiB；不得传 data URL、远程 URL 或 SVG。可与 bio 一次保存，失败保留本地草稿后重试。成员响应 avatar_hash 为 null 时显示占位，否则用当前成员会话或有效 Key 请求 GET /members/{id}/avatar/{hash} 获取 PNG。路径需身份认证，旧 hash 失效后重新读取资料，不无限重试旧图片。
+已绑定 GitHub 的成员使用只读的 avatar_url，由绑定的数字 ID 生成。无绑定或头像加载失败时可显示昵称首字。修改头像请前往 GitHub 个人设置，PATCH /me 只接受 display_name 与可选 bio。不要发送图片、头像地址或凭证给外部服务。
 
 分组列表 member_preview 仅为至多三人的摘要，完整名单调用 listMembers 并传 group_id，继续翻页时保留该条件。Key 与会话读取相同的当前有效组员摘要。管理员能查看归档组名单，普通成员只能查看有效组。
 

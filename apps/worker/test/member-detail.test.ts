@@ -12,7 +12,7 @@ test("public member detail matches directory projection and hides inactive membe
   const directory = await (await f.request("/members?q=bob", "alice")).json();
   assert.deepEqual(detail, directory.items[0]);
   assert.deepEqual(Object.keys(detail).sort(), [
-    "avatar_hash",
+    "avatar_url",
     "bio",
     "display_name",
     "groups",

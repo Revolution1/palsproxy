@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { memberBioSchema, avatarHashSchema } from "./public-profile.ts";
+import { memberBioSchema, avatarUrlSchema } from "./public-profile.ts";
 export const emailSchema = z
   .string()
   .trim()
@@ -24,7 +24,7 @@ export const bootstrapPasswordSchema = z
   .strict();
 export const githubStartSchema = z
   .object({
-    reauthenticate: z.literal("api_key").optional(),
+    reauthenticate: z.enum(["api_key","account"]).optional(),
     invitation: z
       .string()
       .regex(/^[a-f0-9]{64}$/)
@@ -53,7 +53,7 @@ export const currentMemberSchema = z
     id: z.string(),
     display_name: z.string(),
     bio: memberBioSchema.default(""),
-    avatar_hash: avatarHashSchema,
+    avatar_url: avatarUrlSchema,
     email: z.string(),
     email_verified: z.boolean(),
     role: z.enum(["owner", "admin", "member"]),
@@ -82,6 +82,7 @@ export const sessionListSchema = z.object({
   items: z.array(z.object({
     id: z.string().regex(/^[a-f0-9]{32}$/), method: z.enum(["password", "github"]),
     created_at: z.number().int().nonnegative(), expires_at: z.number().int().nonnegative(), current: z.boolean(),
+    device: z.string().max(64).nullable(), last_active_at: z.number().int().nonnegative().nullable(),
   }).strict()).max(50),
   total: z.number().int().nonnegative(), other_sessions: z.number().int().nonnegative(),
   observed_at: z.number().int().nonnegative(), next_cursor: sessionCursorSchema.nullable(),

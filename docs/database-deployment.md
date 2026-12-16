@@ -125,7 +125,9 @@ DO使用WITHOUT ROWID小表，正常预占/结算逻辑各2行写入，共4行/�
 
 2026-11-13邀请切片：PG迁移完整应用至0004后，重新安装固定RPC包装函数，支持/invitations创建/列表/恢复/撤销与/me/access个人参数。须将DATA_ENCRYPTION_KEY（64位hex）作为Worker Secret，部署期间保持稳定，不为普通发布轮换；邀请回执加密恢复依赖此密钥。原生PG和RPC共同验证策略/角色/会话与回执，成员API Key仍未启用。非管理业务按usage_policy.daily_requests和usage_daily的数据库UTC日执行请求准入；本批未开放依赖来源/订阅统计的/admin/limits，不能声称其配置界面已适配。具体行为与验收见[同批记录](records/2026-11-13-dual-database.md)。
 
-2026-11-13成员切片：完整应用至0005_member_management.sql并重新安装RPC包装后，支持GET /admin/members、GET/PATCH /admin/members/{id}、PATCH /me、GET /members/{id}/avatar/{hash}。后台列表只对管理角色开放，公开目录不因此启用。迁移建立真实分组关系与Key表用于筛选、统计和停用撤销，不代表支持分组成员变更/删除、Key创建或Key认证；PG仍仅session认证。头像沿用现有有界PNG规范化，单图上限128KiB；仅managed_members/member_profile/member_avatar三个固定RPC动作的传输界限为256KiB以容纳base64或分页，其余仍64KiB。SQL操作保持8秒/单事务授权与审计，未知提交结果不自动重试。后台成员停用原子撤销会话和Key，恢复不恢复旧凭据。完整证据见[同批记录](records/2026-11-13-dual-database.md)。
+2026-12-16 账号设置使用 PostgreSQL 0101 或 D1 0145。Supabase 应用迁移后需重新安装 RPC 包装函数。GitHub 头像改为只读地址，上传字段和图片读取接口已移除，旧图片数据保留。
+
+以下为 2026-11-13 成员切片的历史记录。完整应用至0005_member_management.sql并重新安装RPC包装后，支持GET /admin/members、GET/PATCH /admin/members/{id}、PATCH /me、GET /members/{id}/avatar/{hash}。后台列表只对管理角色开放，公开目录不因此启用。迁移建立真实分组关系与Key表用于筛选、统计和停用撤销，不代表支持分组成员变更/删除、Key创建或Key认证；PG仍仅session认证。头像沿用现有有界PNG规范化，单图上限128KiB；仅managed_members/member_profile/member_avatar三个固定RPC动作的传输界限为256KiB以容纳base64或分页，其余仍64KiB。SQL操作保持8秒/单事务授权与审计，未知提交结果不自动重试。后台成员停用原子撤销会话和Key，恢复不恢复旧凭据。完整证据见[同批记录](records/2026-11-13-dual-database.md)。
 
 2026-11-13治理扩展：完整应用0006后重新安装RPC包装，支持GET/PATCH /admin/site、/api-keys创建/列表/撤销，以及已迁移业务的受限Key认证；前述“仅session”的段落描述0005之前状态。Key管理和邀请原链接恢复仍仅会话；安全设置的会话操作不接受Key。Key创建/原Token恢复要求实际会话10分钟内登录，单成员20个有效Key，寿命服从key_days；恢复只读取加密回执，撤销/过期后不可恢复。business_actor_v1在最终事务核对当前Key、成员、scope和资源名单，不相信缓存Principal。仅key_create传输上限128KiB，keys_list上限2MiB；其他原有动作上限保持。
 

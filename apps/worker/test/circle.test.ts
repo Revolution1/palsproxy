@@ -10,7 +10,7 @@ test("directory is available to members without private fields; administration a
   const directory = await (await f.request("/members", "alice")).json();
   assert.equal(directory.items.length, 4);
   for (const m of directory.items)
-    assert.deepEqual(Object.keys(m).sort(), ["avatar_hash", "bio", "display_name", "groups", "id", "role", "visible_share_count"]);
+    assert.deepEqual(Object.keys(m).sort(), ["avatar_url", "bio", "display_name", "groups", "id", "role", "visible_share_count"]);
   assert.equal((await f.request("/admin/members", "alice")).status, 403);
   assert.equal(
     (await f.request("/groups", "alice", "POST", { name: "forbidden" })).status,

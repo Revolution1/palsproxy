@@ -1,4 +1,3 @@
-import { encode } from "fast-png";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -202,22 +201,13 @@ test(
       t.diagnostic(
         "Cloud invitation create/replay/list/reveal/revoke and personal access passed.",
       );
-      const image = Buffer.from(
-        encode({
-          width: 1,
-          height: 1,
-          channels: 4,
-          depth: 8,
-          data: new Uint8Array([0, 128, 255, 255]),
-        }),
-      ).toString("base64");
+
       r = await api(
         "/me",
         "PATCH",
         {
           display_name: "Cloud owner",
           bio: "Cloud profile",
-          avatar_png: image,
         },
         { Cookie: cookie },
       );
@@ -225,18 +215,7 @@ test(
       r = await api("/auth/session", "GET", undefined, { Cookie: cookie });
       const current = sessionResponseSchema.parse(await r.json()).session!;
       assert.equal(current.member.bio, "Cloud profile");
-      assert.ok(current.member.avatar_hash);
-      r = await api(
-        "/members/" +
-          current.member.id +
-          "/avatar/" +
-          current.member.avatar_hash,
-        "GET",
-        undefined,
-        { Cookie: cookie },
-      );
-      assert.equal(r.status, 200);
-      assert.equal(r.headers.get("content-type"), "image/png");
+      assert.equal(current.member.avatar_url, null);
       r = await api("/admin/members?role=owner&q=Cloud", "GET", undefined, {
         Cookie: cookie,
       });
@@ -255,25 +234,8 @@ test(
         { Cookie: cookie, "If-Match": '"' + detail.revision + '"' },
       );
       assert.equal(r.status, 409);
-      r = await api(
-        "/me",
-        "PATCH",
-        { display_name: "Cloud owner", avatar_png: null },
-        { Cookie: cookie },
-      );
-      assert.equal(r.status, 200);
-      r = await api(
-        "/members/" +
-          current.member.id +
-          "/avatar/" +
-          current.member.avatar_hash,
-        "GET",
-        undefined,
-        { Cookie: cookie },
-      );
-      assert.equal(r.status, 404);
       t.diagnostic(
-        "Cloud managed-member read/owner protection and profile/avatar lifecycle passed.",
+        "Cloud managed-member read/owner protection and profile lifecycle passed.",
       );
       const noticeInput = {
         title: "Cloud maintenance",

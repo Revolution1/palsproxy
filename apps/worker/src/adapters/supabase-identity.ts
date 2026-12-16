@@ -140,7 +140,6 @@ export const identityActions = [
   "member_access",
   "member_update",
   "member_profile",
-  "member_avatar",
   "requests_admit",
   "usage_admit",
   "source_refresh_actor",
@@ -306,9 +305,7 @@ export class SupabaseIdentity {
             ? 2097152
             : action === "key_create"
               ? 131072
-              : ["managed_members", "member_profile", "member_avatar"].includes(
-                    action,
-                  )
+              : action === "managed_members"
                 ? 262144
                 : 65536;
     const body = JSON.stringify({

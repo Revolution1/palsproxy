@@ -23,7 +23,6 @@ export type MemberStore = {
   | "managedMember"
   | "memberAccess"
   | "profile"
-  | "avatar"
   | "updateMember"
 >;
 export const memberActions = [
@@ -33,7 +32,6 @@ export const memberActions = [
   "member_access",
   "member_update",
   "member_profile",
-  "member_avatar",
 ] as const;
 type Action = (typeof memberActions)[number];
 const statuses: Record<string, AppError["status"]> = {
@@ -149,7 +147,6 @@ class PgMembers implements MemberStore {
     p: Principal,
     name: string,
     bio?: string,
-    avatar?: { hash: string; png: string } | null,
   ) {
     await this.call(
       "member_profile",
@@ -157,21 +154,10 @@ class PgMembers implements MemberStore {
       {
         name,
         bio,
-        avatar,
         audit_id: crypto.randomUUID(),
         created_at: new Date().toISOString(),
       },
       z.null(),
-    );
-  }
-  async avatar(p: Principal, id: string, hash: string) {
-    return (
-      (await this.call(
-        "member_avatar",
-        p,
-        { id, hash },
-        z.object({ png: z.string() }).nullable(),
-      )) ?? undefined
     );
   }
   async updateMember(

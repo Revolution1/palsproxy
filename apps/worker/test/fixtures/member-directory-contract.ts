@@ -78,7 +78,7 @@ export async function memberDirectoryContract(
   await manager.setGroupMembers(group.id, 1, [alice.id, owner.id]);
   const publicOwner = await reader.publicMember(owner.id);
   assert.deepEqual(Object.keys(publicOwner).sort(), [
-    "avatar_hash",
+    "avatar_url",
     "bio",
     "display_name",
     "groups",

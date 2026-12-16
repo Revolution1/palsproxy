@@ -81,7 +81,7 @@ test(
       assert.equal(r.status, 200, await r.clone().text());
       const member = (await r.json()).items[0];
       assert.deepEqual(Object.keys(member).sort(), [
-        "avatar_hash",
+        "avatar_url",
         "bio",
         "display_name",
         "groups",

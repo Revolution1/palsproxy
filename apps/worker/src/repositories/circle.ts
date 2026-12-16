@@ -1,6 +1,6 @@
 import { groupSchema } from "@palsproxy/contracts";
 import type { z, siteInputSchema, siteSchema } from "@palsproxy/contracts";
-type StoredAvatar = { hash: string; png: string };
+
 import { sourceReadAccess, sharedSourceFilter } from "./source-access.ts";
 import type { Receipt } from "../services/idempotency.ts";
 import type { KeyInput, ManagedMemberListFilters } from "@palsproxy/contracts";
@@ -157,7 +157,7 @@ export class CircleRepository extends AuthRepository {
   ) {
     let fields = managed
       ? "id,display_name,bio,role,normalized_email AS email,status,revision,created_at"
-      : "id,display_name,bio,role,avatar_hash";
+      : "id,display_name,bio,role,(SELECT 'https://avatars.githubusercontent.com/u/'||i.provider_user_id||'?s=128' FROM member_identities i WHERE i.member_id=members.id AND i.provider='github' AND i.provider_user_id GLOB '[1-9]*' AND i.provider_user_id NOT GLOB '*[^0-9]*' AND length(i.provider_user_id)<=16) AS avatar_url";
     const args: string[] = [cursor];
     const projectionArgs: string[] = [];
     if (!managed) {
@@ -212,7 +212,6 @@ export class CircleRepository extends AuthRepository {
     p: Principal,
     name: string,
     bio?: string,
-    avatar?: StoredAvatar | null,
   ) {
     return this.write(p, "member.profile_updated", p.id, [
       this.statement(
@@ -222,41 +221,7 @@ export class CircleRepository extends AuthRepository {
         p.id,
       ),
       ...this.guard(),
-      ...(avatar === undefined
-        ? []
-        : [
-            this.statement(
-              "UPDATE members SET avatar_hash=? WHERE id=?",
-              avatar?.hash ?? null,
-              p.id,
-            ),
-            this.statement(
-              "DELETE FROM member_avatars WHERE member_id=?",
-              p.id,
-            ),
-            ...(avatar
-              ? [
-                  this.statement(
-                    "INSERT INTO member_avatars(member_id,hash,png) VALUES(?,?,?)",
-                    p.id,
-                    avatar.hash,
-                    avatar.png,
-                  ),
-                ]
-              : []),
-          ]),
     ]);
-  }
-  async avatar(p: Principal, memberId: string, hash: string) {
-    const results = await this.db.batch([
-      ...this.principalGuard(p),
-      this.statement(
-        "SELECT a.png FROM member_avatars a JOIN members m ON m.id=a.member_id WHERE m.id=? AND m.status='active' AND m.avatar_hash=a.hash AND a.hash=?",
-        memberId,
-        hash,
-      ),
-    ]);
-    return results.at(-1)!.results[0] as { png: string } | undefined;
   }
   async updateMember(
     p: Principal,
@@ -325,7 +290,7 @@ export class CircleRepository extends AuthRepository {
         ...this.principalGuard(p),
         this.statement(`SELECT g.id,g.name,g.status,g.revision,
           (SELECT json_group_array(id) FROM (SELECT m.id FROM member_group_members gm JOIN members m ON m.id=gm.member_id AND m.status='active' WHERE gm.group_id=g.id ORDER BY m.id)) AS member_ids,
-          (SELECT json_group_array(json_object('id',id,'display_name',display_name,'avatar_hash',avatar_hash)) FROM (SELECT m.id,m.display_name,m.avatar_hash FROM member_group_members gm JOIN members m ON m.id=gm.member_id AND m.status='active' WHERE gm.group_id=g.id ORDER BY m.display_name,m.id LIMIT 3)) AS member_preview
+          (SELECT json_group_array(json_object('id',id,'display_name',display_name,'avatar_url',avatar_url)) FROM (SELECT m.id,m.display_name,(SELECT 'https://avatars.githubusercontent.com/u/'||i.provider_user_id||'?s=128' FROM member_identities i WHERE i.member_id=m.id AND i.provider='github' AND i.provider_user_id GLOB '[1-9]*' AND i.provider_user_id NOT GLOB '*[^0-9]*' AND length(i.provider_user_id)<=16) AS avatar_url FROM member_group_members gm JOIN members m ON m.id=gm.member_id AND m.status='active' WHERE gm.group_id=g.id ORDER BY m.display_name,m.id LIMIT 3)) AS member_preview
           FROM member_groups g WHERE g.id>? AND (?<>'member' OR g.status='active') ORDER BY g.id LIMIT 51`,
           cursor,p.role),
       ]);

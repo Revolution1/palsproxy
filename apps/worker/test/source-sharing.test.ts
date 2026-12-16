@@ -343,7 +343,7 @@ test("sharing previews account for member status and the current group roster", 
   assert.equal((await f.request(`/sources/${s.id}`, "admin")).status, 200);
 });
 test("0141 preserves source and group revisions, exclusions and the live audience when removing historical grants", async (t) => {
-  const f = await circleFixture(t, { migrationsThrough: "0140_member_key_permissions.sql" });
+  const f = await circleFixture(t, { migrationsThrough: "0140_member_key_permissions.sql", extraMigrations: ["0145_account_sessions.sql"] });
   const s = await source(f);
   const group = await (await f.request("/groups", "owner", "POST", { name: "Current members" })).json();
   await f.request("/groups/" + group.id + "/members", "owner", "PUT", { member_ids: [f.ids.bob, f.ids.admin] }, { "If-Match": '"1"' });

@@ -54,7 +54,7 @@ test("group preview and full roster use active public members, complete paginati
     ["Friend 00", "Friend 01", "Friend 02"],
   );
   assert.deepEqual(Object.keys(publicGroup.member_preview[0]).sort(), [
-    "avatar_hash",
+    "avatar_url",
     "display_name",
     "id",
   ]);

@@ -210,7 +210,6 @@ export const openapi = {
         {in:"query",name:"q",required:false,schema:{type:"string",maxLength:100},description:"Literal source or owner name search, applied before pagination."},
         {in:"query",name:"state",required:false,schema:{type:"string",enum:["quarantined","review","clear"]}},
       );
-      if (op.id === "getMemberAvatar") parameters.push({ in: "path", name: "hash", required: true, schema: { type: "string", pattern: "^[a-f0-9]{64}$" } });
       if (op.id === "listMembers" || op.id === "listManagedMembers") parameters.push(
         { in: "query", name: "q", required: false, schema: { type: "string", maxLength: 80 }, description: "昵称字面包含搜索，分页前执行，ASCII 字母不区分大小写。" },
         { in: "query", name: "group_id", required: false, schema: { type: "string", format: "uuid" }, description: op.id === "listMembers" ? "按分组筛选公开成员。普通成员限有效分组，管理员可查归档组。" : "管理入口按当前管理角色筛选分组。" },
@@ -397,7 +396,7 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
                 ? [{ SetupSecret: [] }]
                 : [];
       const success =
-        op.id === "getMemberAvatar" ? { "200": { description: "当前有效成员头像，需要登录或 members:read Key；不缓存，旧版本或停用成员返回 404。", content: { "image/png": { schema: { type: "string", format: "binary" } } } } } : op.id === "downloadSubscription"
+        op.id === "downloadSubscription"
           ? {
               "200": {
                 description:
@@ -458,6 +457,7 @@ if (op.id === "listActivity" || op.id === "listAdminAudit") {
           ...(op.id === "updateSource" ? {description: "purposes 包含名称、可选节点标签和一个目标：hostname（完整域名）、suffix（本域及子域）或 cidr（IPv4/IPv6 网络起始地址与前缀长度），省略保留，空数组清除。record 省略时保留。自建来源不能改变记录，名称等编辑应省略 record；显式改变记录返回 source_kind_mismatch。"} : {}),
           ...(["listSources", "getSource"].includes(op.id) ? {description: "会话和有效 API Key 均以所属成员当前权限读取来源目录和详情。分享、排除及撤回在下次读取时生效，响应不包含上游地址或节点凭据。"} : {}),
           ...(op.id === "getPublicMember" ? { description: "有效会话及 Key 均可读取成员公开资料、有效分组标签及当前可见分享数。停用或不存在返回 404。" } : {}),
+          ...(op.id === "updateMyProfile" ? {description:"Edit display name and optional biography. The read-only avatar_url comes from the linked GitHub account."} : {}),
           ...(op.id === "listGroups" ? {description: "member_ids 为有效组员；member_preview 最多三人的公开昵称与头像，按昵称/ID 排序。完整名单用 listMembers 的 group_id 并保留游标。"} : {}),
           ...(op.id === "updateSourceImportSettings" ? { description: "仅当前 URL 来源所有者可修改。If-Match 为来源 revision。保存设置不抓取、不改变当前节点/原 URL/最后检测格式；取消旧同步且最终禁止旧结果提交。upstream_headers 省略保留，{} 清空，否则替换全部；仅 User-Agent(256)/Accept(512)/Authorization(2048) 可打印 ASCII，值加密不回显，remote.header_names 仅含名称。HTTP 认证按 origin 参与严格名额关联，合并时重验全部受影响本地来源的当前归属。refresh_interval_seconds 省略保留委托，null 关闭，3600/21600/43200/86400 显式授权周期；会话委托退出后继续，Key 委托绑定原 Key 与来源当前归属，失效后须显式重新授权。所有者 remote.refresh 返回状态及预计时间，其他成员不返回委托信息。暂停刷新时可修改，归档/删除后拒绝。响应不确定先读当前来源，不盲目重放。" } : {}),
           ...(op.id === "updateSourceUpstream" ? { description: "只写新 URL。原 URL 不回显，空值无效；仅成功抓取/校验后原子更换。upstream_headers 省略保留，{} 清空，否则替换全部。若跨 origin 且已配置自定义头，省略会在抓取前返回 source_headers_origin_changed；明确清空或重新填写后才可继续，失败保留旧 URL/头/节点。同源重定向保留显式头，跨源重定向移除并不在返回原站时恢复。" } : {}),

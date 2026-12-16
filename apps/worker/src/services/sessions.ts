@@ -9,6 +9,35 @@ import { digest } from "./setup.ts";
 import { AppError } from "./errors.ts";
 import { sessionStore, type SessionStore } from "../repositories/security.ts";
 
+// Hints for the account owner only. No raw UA, version, IP or fingerprint.
+export function describeDevice(agent = "") {
+  const browser = /Edg(?:e|A|iOS)?\//.test(agent)
+    ? "Edge"
+    : /OPR\//.test(agent)
+      ? "Opera"
+      : /Firefox\/|FxiOS\//.test(agent)
+        ? "Firefox"
+        : /Chrome\/|CriOS\//.test(agent)
+          ? "Chrome"
+          : /Safari\//.test(agent)
+            ? "Safari"
+            : "";
+  const os = /iPhone|iPad|iPod/.test(agent)
+    ? "iOS"
+    : /Android/.test(agent)
+      ? "Android"
+      : /Windows/.test(agent)
+        ? "Windows"
+        : /Macintosh/.test(agent)
+          ? "macOS"
+          : /CrOS/.test(agent)
+            ? "ChromeOS"
+            : /Linux/.test(agent)
+              ? "Linux"
+              : "";
+  return [browser, os].filter(Boolean).join(" · ") || null;
+}
+
 export class SessionService {
   private repo: SessionStore;
   private p: Principal;

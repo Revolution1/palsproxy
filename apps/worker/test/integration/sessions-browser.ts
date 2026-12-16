@@ -27,7 +27,7 @@ test("account lists real own sessions in both languages and refreshes after anot
     await section
       .getByText(en ? "Current session" : "当前会话", { exact: true })
       .waitFor();
-    assert.equal(await section.locator("li").count(), 2);
+    assert.equal(await section.locator("tbody tr").count(), 2);
     assert.equal((await section.innerText()).includes(other), false);
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
@@ -76,7 +76,7 @@ test("account lists real own sessions in both languages and refreshes after anot
         const heading = [...document.querySelectorAll("h2")].find(
           (node) => node.textContent === label,
         );
-        return heading?.closest("section")?.querySelectorAll("li").length === 1;
+        return heading?.closest("section")?.querySelectorAll("tbody tr").length === 1;
       },
       en ? "Sign-in sessions" : "登录会话",
     );
@@ -229,7 +229,7 @@ test("an older login can recover through normal password sign-in before revoking
       .locator("form")
       .getByRole("button", { name: "使用邮箱密码登录", exact: true }),
   );
-  await page.getByRole("heading", { name: "账户设置", exact: true }).waitFor();
+  await page.getByRole("heading", { name: "账号设置", exact: true }).waitFor();
   await activateWithKeyboard(
     page.getByRole("button", { name: "退出其他会话", exact: true }),
   );

@@ -372,11 +372,27 @@ test("GitHub state, PKCE, one-use flow and explicit owner binding are validated 
   assert.equal(a.calls.length, 3);
   const verify = async (service: GithubService, session = token) => {
     const v = await service.start({ reauthenticate: "api_key" }, token);
-    return service.finish(callback(v.state), v.state + "." + v.verifier, {session});
+    return service.finish(callback(v.state), v.state + "." + v.verifier, {session, intent: "api_key"});
   };
   await assert.rejects(() => verify(flow, "other"), {code:"oauth_invalid"});
   await assert.rejects(() => verify(new GithubService(auth, adapter(999, email).adapter)), {code:"identity_binding_failed"});
-  assert.equal((await auth.requireSession(await verify(flow))).id, s!.id);
+  const refreshed = await verify(flow);
+  assert.equal((await auth.requireSession(refreshed)).id, s!.id);
+  assert.equal(await auth.session(token), null);
+  const swapped = await flow.start({ reauthenticate: "account" }, refreshed);
+  await assert.rejects(
+    flow.finish(callback(swapped.state), swapped.state + "." + swapped.verifier, {
+      session: refreshed, intent: "api_key",
+    }),
+    { code: "oauth_invalid" },
+  );
+  const account = await flow.start({ reauthenticate: "account" }, refreshed);
+  const renewed = await flow.finish(
+    callback(account.state), account.state + "." + account.verifier,
+    { session: refreshed, intent: "account" }, "Safari · iOS",
+  );
+  assert.equal((await auth.requireSession(renewed)).id, s!.id);
+  assert.equal(await auth.session(refreshed), null);
   await assert.rejects(
     () =>
       flow.finish(callback(start.state), start.state + "." + start.verifier),

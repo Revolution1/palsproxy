@@ -3299,3 +3299,17 @@ td strong {
   .source-line > :nth-child(4) { grid-row: 3; }
   .source-line > :nth-child(5) { grid-row: 3; }
 }
+
+.live-workspace .account-page .page-heading { margin-bottom: 0; }
+.live-workspace .account-page .panel { margin: 0; padding: clamp(16px, 1.6vw, 24px); }
+.account-page dl > div { display: grid; grid-template-columns: minmax(6rem, 27%) 1fr; gap: 10px; align-items: baseline; }
+.account-page dt { color: var(--muted-foreground); }
+.account-page dd { min-width: 0; margin: 0; }
+.live-workspace .account-sessions :is(td, th) { white-space: normal; height: auto; padding: 10px 12px; }
+@media (max-width: 999px) {
+  .account-sessions, .account-sessions tbody { display: block; }
+  .account-sessions thead { display: none; }
+  .account-sessions tbody tr { display: grid; gap: 8px; padding: 14px; }
+  .live-workspace .account-sessions td { border: 0; display: flex; justify-content: space-between; gap: 8px; padding: 0; }
+  .account-sessions td[data-label]::before { content: attr(data-label); color: var(--muted-foreground); }
+}

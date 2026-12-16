@@ -35,8 +35,10 @@ test("own sessions paginate without credentials and exclude revoked, expired and
   assert.deepEqual(Object.keys(items[0]).sort(), [
     "created_at",
     "current",
+    "device",
     "expires_at",
     "id",
+    "last_active_at",
     "method",
   ]);
   assert.equal((await f.request("/auth/sessions", "none")).status, 401);
@@ -101,7 +103,9 @@ test("session ID migration preserves old credentials and assigns independent IDs
   const f = await circleFixture(t);
   await f.db.prepare("DROP INDEX sessions_public_id").run();
   await f.db.prepare("DROP INDEX sessions_member_order").run();
-  await f.db.prepare("ALTER TABLE sessions DROP COLUMN public_id").run();
+  // Restore the schema immediately before 0048, then apply both session migrations in order.
+  for (const field of ["last_active_at", "device", "public_id"])
+    await f.db.prepare(`ALTER TABLE sessions DROP COLUMN ${field}`).run();
   const before = (
     await f.db.prepare("SELECT * FROM sessions ORDER BY token_hash").all()
   ).results;
@@ -125,6 +129,19 @@ test("session ID migration preserves old credentials and assigns independent IDs
     before,
   );
   assert.equal(new Set(after.map((row) => row.public_id)).size, 4);
+  const activity = await readFile(new URL(
+    "../../../packages/database/migrations/0145_account_sessions.sql", import.meta.url,
+  ), "utf8");
+  for (const statement of migrationStatements(activity))
+    await f.db.prepare(statement).run();
+  const legacy = sessionListSchema.parse(await (await f.request("/auth/sessions","alice")).json()).items[0];
+  assert.equal(legacy.device,null);
+  assert.equal(legacy.last_active_at,null);
+  await f.db.prepare("UPDATE sessions SET created_at=created_at-901 WHERE member_id=?").bind(f.ids.alice).run();
+  const active = sessionListSchema.parse(await (await f.request("/auth/sessions","alice")).json()).items[0];
+  assert.equal(active.id, legacy.id);
+  assert.equal(active.created_at, legacy.created_at-901);
+  assert.ok(active.last_active_at && active.last_active_at >= legacy.created_at);
   assert.equal((await f.request("/auth/sessions", "alice")).status, 200);
   const auth = await AuthService.create(f.env);
   const token = await auth.issue(f.ids.alice, "github", 0);

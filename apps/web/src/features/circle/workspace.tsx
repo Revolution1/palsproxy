@@ -32,6 +32,7 @@ import {
   Activity,
   Settings2,
   Mail,
+  LogOut,
   UserRound,
   Menu,
   ArrowLeft,
@@ -59,6 +60,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
 } from "../../components/ui/dropdown-menu";
 import { LanguageSwitch } from "../../components/language-switch";
 import {
@@ -68,7 +70,9 @@ import {
 } from "../../components/page-trail";
 import { PageBoundary } from "../../components/page-boundary";
 import { useInstanceStatus } from "../instance/hooks";
-import { UnsavedChangesProvider } from "../../components/unsaved-changes";
+import { useLogout } from "../auth/hooks";
+import { errorKey } from "../../i18n";
+import { useUnsavedChanges, UnsavedChangesProvider } from "../../components/unsaved-changes";
 import { preservesSubscriptionDraft } from "../../lib/subscription-node-view";
 import { pages, preloadPage } from "./pages";
 const Sources = lazy(pages["/sources"]);
@@ -183,6 +187,8 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
   const { t } = useTranslation();
   const location = useLocation();
   const site = useInstanceStatus();
+  const logout = useLogout();
+  const guard = useUnsavedChanges(false);
   const [menu, setMenu] = useState(false);
   const manager = session.member.role !== "member";
   const admin = location.pathname.startsWith("/admin");
@@ -306,8 +312,13 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
                 {t("circle.activity")}
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={logout.isPending} onSelect={()=>{setMenu(false);guard.discard(()=>logout.mutate())}}>
+              <LogOut size={16}/>{t("common.logout")}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {logout.error && <p role="alert" className="text-sm text-destructive">{t(errorKey(logout.error))}</p>}
       </div>
     </>
   );

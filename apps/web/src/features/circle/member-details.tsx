@@ -26,10 +26,12 @@ export function MemberDetails({
   member,
   close,
   restoreFocus,
+  self = false,
 }: {
   member: Pick<Member, "id" | "display_name">;
   close: () => void;
   restoreFocus: () => void;
+  self?: boolean;
 }) {
   const { t } = useTranslation(),
     query = useCircleQuery("/members/" + member.id, publicMemberSchema);
@@ -51,7 +53,9 @@ export function MemberDetails({
         {(!query.data || query.isError) && (
           <SheetHeader className="p-0">
             <SheetTitle>{member.display_name}</SheetTitle>
-            <SheetDescription>{t("circle.directoryHint")}</SheetDescription>
+            <SheetDescription>
+              {t(self ? "sessions.previewHint" : "circle.directoryHint")}
+            </SheetDescription>
             <SheetClose asChild>
               <Button variant="ghost">{t("common.close")}</Button>
             </SheetClose>
@@ -59,25 +63,15 @@ export function MemberDetails({
         )}
         <QueryView query={query}>
           {query.data && !query.isError && (
-            <MemberProfile member={query.data} />
+            <MemberProfile member={query.data} self={self} />
           )}
         </QueryView>
       </SheetContent>
     </Sheet>
   );
 }
-function MemberProfile({ member }: { member: Member }) {
-  const { t } = useTranslation(),
-    [cursor, setCursor] = useState(""),
-    query = useCircleQuery(
-      "/sources?" +
-        new URLSearchParams({
-          owner_id: member.id,
-          view: "visible_shared",
-          ...(cursor ? { cursor } : {}),
-        }),
-      sourcesResponseSchema,
-    );
+function MemberProfile({ member, self }: { member: Member; self: boolean }) {
+  const { t } = useTranslation();
   return (
     <>
       <SheetHeader className="p-0">
@@ -95,7 +89,9 @@ function MemberProfile({ member }: { member: Member }) {
             <Button variant="ghost">{t("common.close")}</Button>
           </SheetClose>
         </div>
-        <SheetDescription>{t("circle.directoryHint")}</SheetDescription>
+        <SheetDescription>
+          {t(self ? "sessions.previewHint" : "circle.directoryHint")}
+        </SheetDescription>
       </SheetHeader>
       {member.bio && (
         <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
@@ -103,6 +99,24 @@ function MemberProfile({ member }: { member: Member }) {
         </p>
       )}
       <MemberGroups groups={member.groups} />
+      {!self && <MemberShares member={member} />}
+    </>
+  );
+}
+function MemberShares({ member }: { member: Member }) {
+  const { t } = useTranslation(),
+    [cursor, setCursor] = useState(""),
+    query = useCircleQuery(
+      "/sources?" +
+        new URLSearchParams({
+          owner_id: member.id,
+          view: "visible_shared",
+          ...(cursor ? { cursor } : {}),
+        }),
+      sourcesResponseSchema,
+    );
+  return (
+    <>
       <div className="space-y-2">
         <h3>{t("shell.visibleShares")}</h3>
         <MemberShareCount count={member.visible_share_count} />

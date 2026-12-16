@@ -13,7 +13,7 @@ export class GithubService {
     input: {
       invitation?: string;
       setup_secret?: string;
-      reauthenticate?: "api_key";
+      reauthenticate?: "api_key" | "account";
     },
     session?: string,
   ) {
@@ -43,7 +43,9 @@ export class GithubService {
       state_hash: await digest(flow.state),
       // Bind the one-time transaction to its intent and original session.
       verifier_hash: await digest(
-        input.reauthenticate ? flow.verifier + ":" + session : flow.verifier,
+        input.reauthenticate
+          ? flow.verifier + ":" + input.reauthenticate + ":" + session
+          : flow.verifier,
       ),
       invitation_hash: input.invitation ? await digest(input.invitation) : null,
       bootstrap_member_id: ownerId,
@@ -55,7 +57,8 @@ export class GithubService {
   async finish(
     url: URL,
     cookie: string | undefined,
-    reauth?: { session?: string },
+    reauth?: { session?: string; intent: "account" | "api_key" },
+    device?: string | null,
   ) {
     let stage = "flow_validation";
     try {
@@ -73,7 +76,11 @@ export class GithubService {
         throw new AppError("oauth_invalid", 401, "登录已过期，请重试。");
       const transaction = await this.auth.repo.consumeOAuth(
         await digest(state),
-        await digest(reauth ? verifier + ":" + reauth.session : verifier),
+        await digest(
+          reauth
+            ? verifier + ":" + reauth.intent + ":" + reauth.session
+            : verifier,
+        ),
         nowSeconds(),
       );
       if (
@@ -92,7 +99,17 @@ export class GithubService {
             403,
             "请使用当前账号绑定的 GitHub 身份。",
           );
-        return this.auth.issue(current.id, "github", 0);
+        const replacement = await this.auth.issue(
+          current.id,
+          "github",
+          0,
+          device,
+        );
+        await this.auth.repo.revoke(
+          await digest(reauth.session!),
+          nowSeconds(),
+        );
+        return replacement;
       }
       stage = "member_binding";
       const id = await this.auth.repo.bindGithub(
@@ -103,7 +120,7 @@ export class GithubService {
         nowSeconds(),
       );
       stage = "session_issue";
-      return await this.auth.issue(id, "github", 0);
+      return await this.auth.issue(id, "github", 0, device);
     } catch (error) {
       console.warn(
         JSON.stringify({

@@ -87,20 +87,11 @@ circleRoutes.get("/members", async (c) => {
     );
   return c.json(await s.members(cursor(c), false, parsed.data));
 });
-circleRoutes.use("/me", bodyLimit({ maxSize: 180224, onError: () => { throw new AppError("request_too_large", 413, "资料请求过大。"); } }));
-circleRoutes.get("/members/:id/avatar/:hash", async (c) => {
-  const s = await memberService(c, "authenticated");
-  const hash = c.req.param("hash");
-  if (!/^[a-f0-9]{64}$/.test(hash)) throw new AppError("invalid_input", 400, "头像版本无效。");
-  const png = await s.avatar(id(c), hash);
-  c.header("Content-Type", "image/png");
-  c.header("Content-Security-Policy", "default-src 'none'; sandbox");
-  return c.body(png);
-});
+circleRoutes.use("/me", bodyLimit({ maxSize: 4096, onError: () => { throw new AppError("request_too_large", 413, "资料请求过大。"); } }));
 circleRoutes.patch("/me", async (c) => {
   const s = await memberService(c, "authenticated");
   const input = await body(c, profileUpdateSchema);
-  await s.profile(input.display_name, input.bio, input.avatar_png);
+  await s.profile(input.display_name, input.bio);
   return c.json({ ok: true });
 });
 circleRoutes.get("/admin/overview", async c => {
