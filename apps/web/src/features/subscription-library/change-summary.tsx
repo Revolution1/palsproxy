@@ -1,3 +1,4 @@
+import type { useSubscriptionSources } from "./source-queries";
 import { useTranslation } from "react-i18next";
 import type { SubscriptionInput } from "@palsproxy/contracts";
 import { subscriptionChanges } from "./node-preview";
@@ -6,13 +7,13 @@ import { SubscriptionNodeChanges } from "./node-changes";
 export function SubscriptionChangeSummary({
   saved,
   draft,
-  includeNodeChanges = true,
+  draftQueries,
   title,
   hint,
 }: {
   saved: SubscriptionInput;
   draft: SubscriptionInput;
-  includeNodeChanges?: boolean;
+  draftQueries?: ReturnType<typeof useSubscriptionSources>;
   title?: string;
   hint?: string;
 }) {
@@ -75,8 +76,8 @@ export function SubscriptionChangeSummary({
       <p className="text-sm text-muted-foreground">
         {hint ?? t("subscriptionChanges.hint")}
       </p>
-      {includeNodeChanges && inputsChanged && (
-        <SubscriptionNodeChanges saved={saved.inputs} draft={draft.inputs} />
+      {draftQueries && inputsChanged && (
+        <SubscriptionNodeChanges saved={saved.inputs} draft={draft.inputs} draftQueries={draftQueries} />
       )}
     </section>
   );

@@ -90,7 +90,6 @@ export function Application({
       <SubscriptionChangeSummary
         saved={saved}
         draft={draft}
-        includeNodeChanges={false}
       />
       <div className="panel space-y-3">
         <h2>{t("assetApply.preview")}</h2>
