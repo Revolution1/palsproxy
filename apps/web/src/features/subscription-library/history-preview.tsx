@@ -270,7 +270,6 @@ function HistoryPreviewContent({
             draft={data.historical}
             title={t("historyPreview.changes")}
             hint={t("historyPreview.changeHint")}
-            includeNodeChanges={false}
           />
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <Snapshot

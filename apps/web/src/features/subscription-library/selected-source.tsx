@@ -1,7 +1,7 @@
 import { useNodeLabel } from "../source-library/use-node-label";
 import { useTranslation } from "react-i18next";
-import { sourceSchema, type OutputInputs } from "@palsproxy/contracts";
-import { useCircleQuery } from "../circle/hooks";
+import type { OutputInputs } from "@palsproxy/contracts";
+import type { useSubscriptionSources } from "./source-queries";
 import { QueryView } from "../circle/common";
 import { Label } from "../../components/ui/label";
 import { Button } from "../../components/ui/button";
@@ -11,19 +11,20 @@ import { OutputAliases } from "./output-aliases";
 import { SelectionRules } from "./selection-rules";
 export function SelectedSource({
   input,
+  query,
   inlineInventory,
   onChange,
   remove,
   disabled,
 }: {
   inlineInventory?: boolean;
+  query: ReturnType<typeof useSubscriptionSources>[number];
   input: OutputInputs[number];
   onChange: (input: OutputInputs[number]) => void;
   remove: () => void;
   disabled: boolean;
 }) {
-  const { t } = useTranslation(),
-    query = useCircleQuery("/sources/" + input.source_id, sourceSchema);
+  const { t } = useTranslation();
   const label = useNodeLabel(query.data);
   const exclusions =
     input.selector.mode !== "fixed" && input.selector.excluded_node_ids?.length

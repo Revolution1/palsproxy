@@ -21,11 +21,13 @@ function SourceName({ id }: { id: string }) {
 }
 export function SourceAliasFields({
   inputs,
+  sources,
   onChange,
   disabled,
   compact,
 }: {
   inputs: OutputInputs;
+  sources?: readonly ({ name: string } | undefined)[];
   onChange: (inputs: OutputInputs) => void;
   disabled: boolean;
   compact?: boolean;
@@ -74,7 +76,7 @@ export function SourceAliasFields({
             >
               {!compact &&
                 t("sourceAliases.label", { index: index + 1 }) + " · "}
-              <SourceName id={input.source_id} />
+              {sources ? sources[index]?.name ?? t("sourceAliases.unavailable") : <SourceName id={input.source_id} />}
             </Label>
             <Input
               id={id + input.source_id}

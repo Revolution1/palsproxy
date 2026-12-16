@@ -33,7 +33,7 @@ test("structured field errors preserve paths and remain compatible with old erro
       failure instanceof ApiError && failure.fields.length === 0,
   );
 });
-test("response body cancellation is reported as a network failure", async (t) => {
+test("response body cancellation is distinct from network failure", async (t) => {
   const controller = new AbortController();
   t.mock.method(
     globalThis,
@@ -49,7 +49,7 @@ test("response body cancellation is reported as a network failure", async (t) =>
       }) as unknown as Response,
   );
   await assert.rejects(api("/test", schema, { signal: controller.signal }), {
-    code: "network_error",
+    code: "request_canceled",
   });
 });
 test("malformed or incompatible response bodies remain invalid responses", async (t) => {
@@ -77,6 +77,8 @@ test("failed requests preserve network classification and valid requests preserv
 test("unconfirmed mutations distinguish transport failures from explicit rejections", () => {
   for (const code of [
     "network_error",
+    "request_timeout",
+    "request_canceled",
     "invalid_response",
     "request_failed",
     "internal_error",
@@ -145,4 +147,12 @@ test("request references survive structured and malformed responses without expo
     (failure: unknown) =>
       failure instanceof ApiError && failure.requestId === undefined,
   );
+});
+
+test("timeouts are distinct and local diagnostics omit request data", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => {
+    throw new DOMException("synthetic", "TimeoutError");
+  });
+  await assert.rejects(api("/api/v1/sources/private", schema), { code: "request_timeout" });
+  assert.equal(performance.getEntriesByName("palsproxy:sources:request_timeout").length, 1);
 });

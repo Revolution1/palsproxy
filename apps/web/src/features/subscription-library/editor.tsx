@@ -139,7 +139,7 @@ export function SubscriptionEditor({
   const { form } = state;
   const draft = form.watch();
   const preview = useRoutingPreview(id, draft);
-  const model = usePlanDraft(draft);
+  const model = usePlanDraft(draft, !!id);
   const [undo, setUndo] = useState<Pick<SubscriptionInput, "routing">>();
   const withNodeId = (
     routing: SubscriptionInput["routing"],
@@ -264,8 +264,9 @@ export function SubscriptionEditor({
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
           data-slot="source-usage"
         >
-          {inputs.map((input) => (
+          {inputs.map((input, index) => (
             <SourceSummary
+              query={model.queries[index]}
               key={input.source_id}
               input={input}
               added={addedIds.has(input.source_id)}
@@ -324,6 +325,7 @@ export function SubscriptionEditor({
           <CollapsibleContent className="grid gap-3 pt-4">
             {inputs.map((input, index) => (
               <SelectedSource
+                query={model.queries[index]}
                 inlineInventory={!!id}
                 key={input.source_id}
                 input={input}
@@ -441,6 +443,8 @@ export function SubscriptionEditor({
       )}
       {id && !model.plan && (
         <SubscriptionNodes
+          queries={model.queries}
+          describe={model.describeNode}
           naming={namingTrigger}
           inputs={inputs}
           draft={initialDirty || !!form.formState.dirtyFields.inputs}
@@ -589,7 +593,18 @@ export function SubscriptionEditor({
             <p role="status">
               {t(model.loading ? "common.loading" : "composer.loadFailed")}
             </p>
-            <Feedback error={model.loadError} />
+            {model.templateError && (
+              <div>
+                <p>{t("composer.templateFailed")}</p>
+                <Feedback error={model.templateError} />
+              </div>
+            )}
+            {model.queries.map((query, index) => query.isError && (
+              <div key={inputs[index].source_id}>
+                <p>{t("subscriptionNodes.unavailableSource", { index: index + 1 })}</p>
+                <Feedback error={query.error} />
+              </div>
+            ))}
             <Button
               type="button"
               variant="recovery"
@@ -794,6 +809,7 @@ export function SubscriptionEditor({
               }
             >
               <SourceAliasFields
+                sources={model.sources}
                 compact
                 inputs={inputs}
                 onChange={setInputs}
@@ -811,7 +827,7 @@ export function SubscriptionEditor({
           </div>
         </DetailPanel>
         {saved && state.dirty && (
-          <SubscriptionChangeSummary saved={saved} draft={form.watch()} />
+          <SubscriptionChangeSummary saved={saved} draft={form.watch()} draftQueries={model.queries} />
         )}
         <Feedback error={uncertain ? null : command.error} />
 

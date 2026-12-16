@@ -110,7 +110,7 @@ function MachineInventory() {
   );
   const cached = query.isError && query.data && query.error instanceof ApiError &&
     ![401,403,404].includes(query.error.status ?? 0) &&
-    (["network_error","database_write_budget_exceeded","database_budget_unavailable","usage_budget_exceeded"].includes(query.error.code) ||
+    (["network_error","request_timeout","database_write_budget_exceeded","database_budget_unavailable","usage_budget_exceeded"].includes(query.error.code) ||
       (query.error.status ?? 0) >= 500);
   const check = useHeartbeatCheck(query, query.data?.items ?? [], now);
   const noServers = !!query.data && !query.data.items.length && !filtered && !cursor;

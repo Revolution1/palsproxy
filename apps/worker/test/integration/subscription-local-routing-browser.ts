@@ -98,6 +98,11 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
       const path = "/subscriptions/" + saved.id;
       const broken = "**/api/v1/sources/" + sources[1].id;
       let attempts = 0;
+      let originalReads = 0;
+      page.on("request", (request: import("playwright").Request) => {
+        if (original.inputs.some(i => request.url() === origin + "/api/v1/sources/" + i.source_id))
+          originalReads++;
+      });
       await page.route(broken, (route: import("playwright").Route) => {
         attempts++;
         return route.fulfill({ status: 503, json: {} });
@@ -113,7 +118,8 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
       await done.click();
       const retry = page.getByRole("button", { name: "重试加载失败的项目" });
       await retry.waitFor();
-      assert.ok(attempts >= 2);
+      assert.equal(originalReads, original.inputs.length);
+      assert.equal(attempts, 2);
       assert.equal(
         await page
           .getByText(/以下出口或规则缺少候选节点|已选 0 个节点/)
@@ -146,12 +152,14 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
       await done.click();
       assert.equal(await daily.isChecked(), false);
       await daily.check();
+      const save = page.waitForResponse(
+        (response: import("playwright").Response) =>
+          response.request().method() === "PUT" && response.url() === origin + "/api/v1" + path,
+      );
       await page
         .getByRole("button", { name: "保存并更新", exact: true })
         .click();
-      await page
-        .getByRole("button", { name: "保存并更新", exact: true })
-        .waitFor({ state: "hidden" });
+      assert.equal((await save).status(), 200);
       const updated = await (await f.request(path, "alice")).json();
       assert.deepEqual(updated.template, original.template);
       assert.equal(updated.inputs.length, 3);
