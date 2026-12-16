@@ -17,7 +17,26 @@
       window.workspaceStart = { bootstrap: read("/auth/bootstrap") };
       const path = location.hash.slice(1).split("?")[0];
       if (/^\/(machines|sources|subscriptions)\/[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(path)) {
-        window.workspaceStart.detail = {path, response: read(path, {"X-Workspace-Preview":"1"})};
+        const headers = {"X-Workspace-Preview":"1"};
+        const response = read(path, headers);
+        const related = new Map();
+        window.workspaceStart.detail = {path, response, related};
+        // Overlap a bounded set of authorized reads with the first JS download.
+        if (path.startsWith("/subscriptions/")) response.then(async res => {
+          if (!res?.ok || res.bodyUsed || !res.headers.has("X-Workspace-Actor")) return;
+          const {inputs, template} = await res.clone().json();
+          if (window.workspaceStart?.detail?.response !== response ||
+              location.hash.slice(1).split("?")[0] !== path) return;
+          const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+          if (uuid.test(template?.recipe_id) && Number.isSafeInteger(template.version)) {
+            const key = "/recipes/" + template.recipe_id + "/versions/" + template.version;
+            related.set(key, read(key, headers));
+          }
+          for (const {source_id} of inputs.slice(0, 4)) {
+            const key = "/sources/" + source_id;
+            if (uuid.test(source_id) && !related.has(key)) related.set(key, read(key, headers));
+          }
+        }).catch(() => {});
       }
       setTimeout(() => { delete window.workspaceStart }, 15000);
     }

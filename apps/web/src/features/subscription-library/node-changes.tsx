@@ -15,16 +15,19 @@ import { subscriptionNodeChanges, type PreviewSource } from "./node-preview";
 export function SubscriptionNodeChanges({
   saved,
   draft,
+  draftQueries,
 }: {
   saved: OutputInputs;
   draft: OutputInputs;
+  draftQueries: ReturnType<typeof useSubscriptionSources>;
 }) {
   const { t, i18n } = useTranslation();
   const [page, setPage] = useState(0);
-  const ids = [
-    ...new Set([...saved, ...draft].map((input) => input.source_id)),
-  ];
-  const queries = useSubscriptionSources(ids);
+  const current = draft.map((input) => input.source_id);
+  const removed = saved.map((input) => input.source_id).filter(id => !current.includes(id));
+  const removedQueries = useSubscriptionSources(removed);
+  const ids = [...current, ...removed];
+  const queries = [...draftQueries, ...removedQueries];
   const sources = new Map<string, PreviewSource>();
   for (const query of queries)
     if (query.data && !query.isError) sources.set(query.data.id, query.data);

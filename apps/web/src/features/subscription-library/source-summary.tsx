@@ -3,20 +3,21 @@ import { useNodeLabel } from "../source-library/use-node-label";
 import { UpstreamUsage } from "../source-library/upstream-usage";
 import { matchesNodeSelector } from "@palsproxy/subscriptions/selection";
 import { useTranslation } from "react-i18next";
-import { useCircleQuery } from "../circle/hooks";
+import type { useSubscriptionSources } from "./source-queries";
 import { QueryView } from "../circle/common";
-import { sourceSchema, type OutputInputs } from "@palsproxy/contracts";
+import type { OutputInputs } from "@palsproxy/contracts";
 export function SourceSummary({
   input,
+  query,
   compact = false,
   added = false,
 }: {
   input: OutputInputs[number];
+  query: ReturnType<typeof useSubscriptionSources>[number];
   compact?: boolean;
   added?: boolean;
 }) {
-  const { t, i18n } = useTranslation(),
-    query = useCircleQuery("/sources/" + input.source_id, sourceSchema);
+  const { t, i18n } = useTranslation();
   const label = useNodeLabel(query.data);
   return (
     <li

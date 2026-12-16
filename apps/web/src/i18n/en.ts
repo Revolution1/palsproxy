@@ -98,6 +98,7 @@ export const en: typeof zhCN = {
     followSelection: "Choose one or more groups. They will follow the nodes selected from this source in this subscription.",
     includedByRule: "Included by a rule",
     unknownCount: "Node count unavailable",
+    templateFailed: "Could not load the routing plan.",
     loadFailed: "Some sources or the routing plan failed to load. Retry to check nodes without losing your edits.",
     retryFailed: "Retry failed items",
     "nodes": "Sources & nodes",
@@ -3374,6 +3375,8 @@ reauthenticateGithub: "Verify again with GitHub",
     invitation_creation_failed:
       "The invitation was not created. Sign in again and retry.",
     generic: "The action could not be completed. Please try again.",
+    request_timeout: "The request timed out. Try again.",
+    request_canceled: "The request was canceled.",
     network_error: "Unable to connect. Check your network and try again.",
     invalid_response:
       "The instance returned incomplete data. Check the service version.",

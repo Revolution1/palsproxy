@@ -1,4 +1,4 @@
-import { useNodeDescriptions } from "../source-library/use-node-label";
+import type { useNodeDescriptions } from "../source-library/use-node-label";
 import { useState } from "react";
 import { Search, SlidersHorizontal, ChevronRight } from "lucide-react";
 import { UrlSearchInput } from "../../components/url-search-input";
@@ -16,8 +16,7 @@ import {
 import { NodeLabels } from "../../components/node-labels";
 import { useTranslation } from "react-i18next";
 import { type OutputInputs } from "@palsproxy/contracts";
-import { useSubscriptionSources } from "./source-queries";
-import { Feedback } from "../circle/common";
+import type { useSubscriptionSources } from "./source-queries";
 import { sourceProtocolLabels } from "../../lib/protocols";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -33,6 +32,8 @@ import {
 import { previewSourceNodes } from "./node-preview";
 
 export function SubscriptionNodes({
+  queries,
+  describe,
   inputs,
   draft = false,
   onChange,
@@ -41,6 +42,8 @@ export function SubscriptionNodes({
   usage,
   naming,
 }: {
+  describe: ReturnType<typeof useNodeDescriptions>;
+  queries: ReturnType<typeof useSubscriptionSources>;
   inputs: OutputInputs;
   draft?: boolean;
   onChange: (inputs: OutputInputs) => void;
@@ -50,12 +53,6 @@ export function SubscriptionNodes({
   usage?: (row: PreviewNode) => React.ReactNode;
 }) {
   const { t, i18n } = useTranslation();
-  const queries = useSubscriptionSources(
-    inputs.map((input) => input.source_id),
-  );
-  const describe = useNodeDescriptions(
-    queries.map((q) => (q.isError ? undefined : q.data)),
-  );
   const { search: params, updateSearch } = useSearchUpdate();
   const { search, sourceId, protocol, region, inclusion, page } =
     readNodeView(params);
@@ -344,27 +341,6 @@ export function SubscriptionNodes({
             </div>
           </div>
         </Modal>
-      )}
-      {queries.map(
-        (query, index) =>
-          query.isError && (
-            <div
-              key={inputs[index].source_id}
-              className="rounded-lg border p-3 space-y-2"
-            >
-              <p>
-                {t("subscriptionNodes.unavailableSource", { index: index + 1 })}
-              </p>
-              <Feedback error={query.error} />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void query.refetch()}
-              >
-                {t("common.retry")}
-              </Button>
-            </div>
-          ),
       )}
       {visible.length > 0 ? (
         <Table className="subscription-node-table">

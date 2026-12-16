@@ -1,3 +1,4 @@
+import { useNodeDescriptions } from "../source-library/use-node-label";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -51,7 +52,7 @@ import {
   type Plan,
 } from "./local-routing";
 
-export function usePlanDraft(input: SubscriptionInput) {
+export function usePlanDraft(input: SubscriptionInput, detail: boolean) {
   const binding = input.template;
   const template = useCircleQuery(
     "/recipes/" + binding?.recipe_id + "/versions/" + binding?.version,
@@ -67,6 +68,8 @@ export function usePlanDraft(input: SubscriptionInput) {
   const sources = queries.map((q) => (q.isError ? undefined : q.data));
   const nodes = candidates(input, sources);
   const plan = planFor(input, base);
+  // Keep machine reads alive when the plan replaces the initial inventory.
+  const describeNode = useNodeDescriptions(detail || plan ? sources : []);
   const failed = queries.filter((q) => q.isError);
   const templateFailed = !!binding && template.isError;
   const incomplete = failed.length > 0 || templateFailed;
@@ -102,7 +105,9 @@ export function usePlanDraft(input: SubscriptionInput) {
     geoip,
     loading,
     incomplete,
-    loadError: templateFailed ? template.error : failed[0]?.error,
+    queries,
+    describeNode,
+    templateError: templateFailed ? template.error : null,
     retry() {
       for (const query of failed) void query.refetch();
       if (templateFailed) void template.refetch();
@@ -632,6 +637,8 @@ export function RoutingWorkspace({
               </div>
             )}
             <SubscriptionNodes
+              queries={model.queries}
+              describe={model.describeNode}
               inputs={input.inputs}
               draft={dirty}
               disabled={disabled}
