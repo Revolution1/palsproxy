@@ -33,7 +33,7 @@ import { QueryView, Pager, Feedback } from "../circle/common";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import { Badge } from "../../components/ui/badge";
+import { ConnectionBadge, MachineStatusBadge } from "./setup-state-badge";
 import { Modal } from "../../components/ui/common";
 import {
   Table,
@@ -115,6 +115,15 @@ function MachineInventory() {
   const check = useHeartbeatCheck(query, query.data?.items ?? [], now);
   const noServers = !!query.data && !query.data.items.length && !filtered && !cursor;
   const number = new Intl.NumberFormat(i18n.language);
+  const year = siteDateTimeFormat(i18n.language, { year: "numeric" });
+  const currentYear = year.format(now);
+  const heartbeatDate = siteDateTimeFormat(i18n.language, {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
   const date = siteDateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -215,136 +224,184 @@ function MachineInventory() {
           )}
         </form>}
         <QueryView query={query} layout="list">
-          {cached && <p role="status">{t("heartbeat.cached", {time: date.format(query.dataUpdatedAt)})}</p>}
+          {cached && (
+            <p role="status" className="text-warning">
+              {t("heartbeat.cached", {
+                time: date.format(query.dataUpdatedAt),
+              })}
+            </p>
+          )}
           {(!query.isError || cached) &&
             (query.data?.items.length ? (
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("machines.name")}</TableHead>
-                    <TableHead>{t("machines.connection")}</TableHead>
-                    <TableHead>{t("machines.last")}</TableHead>
+                    <TableHead>{t("machineInventory.connection")}</TableHead>
                     <TableHead>{t("machineInventory.nodes")}</TableHead>
-                    <TableHead>
-                      {t("machineInventory.runtime")}
-                      <HelpTip label={t("machineInventory.runtime")}>
-                        {t("nodeDetail.appliedHint")}
-                      </HelpTip>
-                    </TableHead>
+                    <TableHead>{t("machineInventory.runtime")}</TableHead>
                     <TableHead>{t("machineAttention.title")}</TableHead>
-                    <TableHead>{t("sources.record")}</TableHead>
+                    <TableHead>{t("machineInventory.record")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {query.data.items.map((machine: Machine) => {
                     const notice = check(machine);
+                    const state = machineInventoryState(machine, now);
+                    const report = notice
+                      ? t(notice)
+                      : t("machineInventory.states." + state);
+                    const detail = notice
+                      ? t("heartbeat.hint")
+                      : t(
+                          state === "idle"
+                            ? "machineInventory.idle"
+                            : "machineSetup.states." + state,
+                        );
+                    const versions = t("nodes.versions", {
+                      desired: number.format(machine.desired_revision),
+                      applied: machine.heartbeat
+                        ? number.format(machine.heartbeat.applied_revision)
+                        : t("machines.never"),
+                    });
+                    const counts = machine.node_counts;
+                    const countLabel =
+                      counts &&
+                      t("machineInventory.counts", {
+                        current: number.format(counts.current),
+                        paused: number.format(counts.paused),
+                        archived: number.format(counts.archived),
+                      });
+                    const received =
+                      machine.last_received_at &&
+                      new Date(machine.last_received_at);
                     return (
-                    <TableRow key={machine.id}>
-                      <TableCell className="font-medium break-all"><div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                        <Button
-                          variant="link"
-                          className="h-auto p-0 whitespace-normal text-left"
-                          onClick={() => navigate("/machines/" + machine.id)}
-                        >
-                          {machine.name}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={t("machineListMonitor.open", {
-                            name: machine.name,
-                          })}
-                          onClick={() => selectMonitor(machine.id)}
-                        >
-                          <Activity aria-hidden className="text-info" />
-                          {t("machineDetail.monitoring")}
-                        </Button></div>
-                      </TableCell>
-                      <TableCell data-label={t("machines.connection")}>
-                        <Badge variant="outline">
-                          {t(
-                            notice ?? "machines." + machineConnectionState(machine, now),
-                          )}
-                        </Badge>
-                      </TableCell>
-                      <TableCell data-label={t("machines.last")}>
-                        {machine.last_received_at
-                          ? date.format(new Date(machine.last_received_at))
-                          : t("machines.never")}
-                      </TableCell>
-                      <TableCell
-                        className="max-md:col-span-2"
-                        data-label={t("machineInventory.nodes")}
-                      >
-                        {machine.node_counts ? (
-                          <Button
-                            asChild
-                            variant="link"
-                            className="h-auto whitespace-normal p-0 text-left"
-                          >
-                            <Link to={"/machines/" + machine.id + "?tab=nodes"}>
-                              {t("machineInventory.counts", {
-                                current: number.format(
-                                  machine.node_counts.current,
-                                ),
-                                paused: number.format(
-                                  machine.node_counts.paused,
-                                ),
-                                archived: number.format(
-                                  machine.node_counts.archived,
-                                ),
+                      <TableRow key={machine.id}>
+                        <TableCell className="font-medium">
+                          <div className="server-identity">
+                            <Button
+                              variant="link"
+                              className="server-name h-auto p-0 whitespace-normal text-left"
+                              title={machine.name}
+                              onClick={() =>
+                                navigate("/machines/" + machine.id)
+                              }
+                            >
+                              {machine.name}
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              className="server-monitor text-info hover:text-info"
+                              aria-label={t("machineListMonitor.open", {
+                                name: machine.name,
                               })}
-                            </Link>
-                          </Button>
-                        ) : (
-                          t("machineInventory.unknown")
-                        )}
-                        <HelpTip label={t("machineInventory.nodes")}>
-                          {t("machineInventory.countHint")}
-                        </HelpTip>
-                      </TableCell>
-                      <TableCell
-                        className="max-md:col-span-2"
-                        data-label={t("machineInventory.runtime")}
-                      >
-                        <Badge
-                          variant="secondary"
-                          className="max-w-full whitespace-normal! text-left"
+                              onClick={() => selectMonitor(machine.id)}
+                            >
+                              <Activity aria-hidden />
+                              {t("machineDetail.monitoring")}
+                            </Button>
+                          </div>
+                        </TableCell>
+                        <TableCell
+                          data-label={t("machineInventory.connection")}
                         >
-                          {t(
-                            notice ?? (machineInventoryState(machine, now) === "idle"
-                              ? "machineInventory.idle"
-                              : "machineSetup.states." +
-                                  machineInventoryState(machine, now)),
+                          <ConnectionBadge
+                            state={
+                              notice ?? machineConnectionState(machine, now)
+                            }
+                          />
+                          <div className="mt-1 tabular-nums text-muted-foreground">
+                            {received ? (
+                              <time
+                                dateTime={received.toISOString()}
+                                title={date.format(received)}
+                                aria-label={
+                                  t("machines.last") +
+                                  " " +
+                                  date.format(received)
+                                }
+                              >
+                                {year.format(received) === currentYear
+                                  ? heartbeatDate.format(received)
+                                  : date.format(received)}
+                              </time>
+                            ) : (
+                              t("machines.never")
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell data-label={t("machineInventory.nodes")}>
+                          {counts && countLabel ? (
+                            <div className="flex items-center">
+                              <Button
+                                asChild
+                                variant="link"
+                                className="h-auto min-w-0 shrink whitespace-normal p-0 tabular-nums"
+                              >
+                                <Link
+                                  to={"/machines/" + machine.id + "?tab=nodes"}
+                                  aria-label={countLabel}
+                                >
+                                  {[
+                                    counts.current,
+                                    counts.paused,
+                                    counts.archived,
+                                  ]
+                                    .map((value) => number.format(value))
+                                    .join("/")}
+                                </Link>
+                              </Button>
+                              <HelpTip label={t("machineInventory.nodes")}>
+                                {t("machineInventory.countHint", {
+                                  counts: countLabel,
+                                })}
+                              </HelpTip>
+                            </div>
+                          ) : (
+                            t("machineInventory.unknown")
                           )}
-                        </Badge>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {t("nodes.versions", {
-                            desired: number.format(machine.desired_revision),
-                            applied: machine.heartbeat
-                              ? number.format(
-                                  machine.heartbeat.applied_revision,
-                                )
-                              : t("machines.never"),
-                          })}
-                        </p>
-                      </TableCell>
-                      <TableCell className="max-md:col-span-2" data-label={t("machineAttention.title")}><MachineAttentionSummary statusText={notice ? t(notice) : undefined} machine={machine} now={now} refreshMachine={()=>query.refetch()}/></TableCell>
-                      <TableCell data-label={t("sources.record")}>
-                        {machine.record.monthly_cost === null
-                          ? "—"
-                          : new Intl.NumberFormat(i18n.language, {
-                              style: "currency",
-                              currency: machine.record.currency,
-                            }).format(machine.record.monthly_cost)}
-                        {machine.record.monthly_traffic_gb !== null &&
-                          " · " +
-                            new Intl.NumberFormat(i18n.language).format(
-                              machine.record.monthly_traffic_gb,
-                            ) +
-                            " GB"}
-                      </TableCell>
-                    </TableRow>
+                        </TableCell>
+                        <TableCell data-label={t("machineInventory.runtime")}>
+                          <HelpTip
+                            label={
+                              t("machineInventory.runtime") + " · " + report
+                            }
+                            trigger={
+                              <MachineStatusBadge
+                                state={notice ?? state}
+                                label={report}
+                              />
+                            }
+                          >
+                            {t("machineInventory.reportHint", {
+                              detail,
+                              versions,
+                              hint: t("nodeDetail.appliedHint"),
+                            })}
+                          </HelpTip>
+                        </TableCell>
+                        <TableCell data-label={t("machineAttention.title")}>
+                          <MachineAttentionSummary
+                            notice={notice}
+                            machine={machine}
+                            now={now}
+                            refreshMachine={() => query.refetch()}
+                          />
+                        </TableCell>
+                        <TableCell data-label={t("machineInventory.record")}>
+                          {machine.record.monthly_cost === null
+                            ? "—"
+                            : new Intl.NumberFormat(i18n.language, {
+                                style: "currency",
+                                currency: machine.record.currency,
+                              }).format(machine.record.monthly_cost)}
+                          {machine.record.monthly_traffic_gb !== null &&
+                            " · " +
+                              number.format(machine.record.monthly_traffic_gb) +
+                              "\u00a0GB"}
+                        </TableCell>
+                      </TableRow>
                     );
                   })}
                 </TableBody>

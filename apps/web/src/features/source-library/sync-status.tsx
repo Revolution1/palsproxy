@@ -66,7 +66,7 @@ export function SourceSyncStatus({
             status === "succeeded"
               ? "success"
               : status === "failed"
-                ? "destructive"
+                ? "error"
                 : status === "cancelled"
                   ? "warning"
                   : status === "queued" ||
@@ -114,8 +114,8 @@ export function SourceSyncStatus({
         <p role="status">{t("sourceSync.cancelledHint")}</p>
       )}
       {!compact && remote.last_error && (
-        <p className="flex items-start gap-2">
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+        <p className={`flex items-start gap-2 ${status === "failed" ? "text-error" : "text-warning"}`}>
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>
             {status === "failed"
               ? formatErrorCode(remote.last_error)

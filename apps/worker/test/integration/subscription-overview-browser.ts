@@ -226,6 +226,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       })
       .waitFor();
     assert.equal(await show.isDisabled(), true);
+    assert.equal(await panel.locator('[data-slot="badge"]').getAttribute("data-variant"), "warning");
     assert.equal((await readSubscription()).status, "paused");
     assert.equal((await download(rotated)).status, 404);
     await panel
@@ -243,6 +244,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       })
       .waitFor();
     assert.equal(await readLink(), rotated);
+    assert.equal(await panel.locator('[data-slot="badge"]').getAttribute("data-variant"), "success");
     assert.equal((await download(rotated)).status, 200);
     assert.equal(await page.getByRole("button", { name: en ? "Add record" : "添加记录", exact: true }).count(), 0);
     assert.equal((await readSubscription()).record, null);
@@ -260,8 +262,13 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
       200,
     );
     await expand();
+    // The outdated disclosure must refresh the subscription before retrying.
+    // networkidle can already be satisfied before the button starts its request.
+    const previousButton = await show.elementHandle();
+    const refreshed = page.waitForResponse(origin + "/api/v1" + path);
     await show.click();
-    await page.waitForLoadState("networkidle");
+    assert.equal((await refreshed).status(), 200);
+    await previousButton.waitForElementState("hidden");
     assert.equal(
       await input.count(),
       0,
