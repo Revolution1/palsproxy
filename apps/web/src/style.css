@@ -3482,3 +3482,6 @@ td strong {
   .routing-actions:lang(en) { grid-template-columns: 1fr; }
   .routing-actions:lang(en) { justify-items: stretch; }
 }
+
+.monitor-plot { --monitor-primary: #2563eb; --monitor-secondary: #7c3aed; }
+.dark .monitor-plot { --monitor-primary: #60a5fa; --monitor-secondary: #c4b5fd; }

@@ -63,13 +63,26 @@ test("five-minute Trojan usage displays measured deltas in both languages and vi
     page.setDefaultTimeout(20000);
     const errors: string[] = [];
     page.on("pageerror", (e: Error) => errors.push(e.message));
-    await page.goto(origin + `/#/machines/${x.machine}?tab=overview`);
+    await page.goto(origin + `/#/machines/${x.machine}?tab=monitoring`);
     const chart = page.getByRole("group", {
       name: en ? "Traffic history" : "流量曲线",
       exact: true,
     });
     await chart.waitFor();
-    await chart.getByText(/E[-−]/).first().waitFor();
+    await page.getByText("0.0333", { exact: true }).first().waitFor();
+    assert.equal(await chart.getByText(/E[-−]/).count(), 0);
+    await page.getByText("B/s", { exact: true }).first().waitFor();
+    const upload = page.getByRole("button", {
+      name: en ? "Upload" : "上传",
+      exact: true,
+    });
+    const download = page.getByRole("button", {
+      name: en ? "Download" : "下载",
+      exact: true,
+    });
+    await upload.click();
+    assert(await download.isDisabled());
+    await upload.click();
     // Keep labels in sync with the public i18n contract, not chart internals.
     const tableButton = page.getByRole("button", {
       name: en ? "Sample data" : "采样数据表",
