@@ -19,6 +19,8 @@ test("subscription import titles and downloaded filenames use the same extension
 
 test("Surge formal lifecycle preserves populated migration, preview privacy, downloads, current key access and revocation", async (t) => {
   const f = await circleFixture(t, { runtime: true });
+  const uuid = crypto.randomUUID();
+  const publicKey = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64url");
   const sourceResponse = await f.request("/sources", "alice", "POST", {
     name: "Surge source",
     kind: "manual",
@@ -30,6 +32,18 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
         port: 443,
         password: "surge-private-secret",
         cipher: "aes-128-gcm",
+      },
+      {
+        name: "Vision",
+        protocol: "vless",
+        server: "vision.invalid",
+        port: 443,
+        password: uuid,
+        security: "reality",
+        sni: "tls.invalid",
+        reality_public_key: publicKey,
+        reality_short_id: "1234abcd",
+        flow: "xtls-rprx-vision",
       },
     ],
   });
@@ -61,7 +75,10 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
     await previewResponse.json(),
   );
   assert.equal(preview.format, "conf");
-  assert.deepEqual(preview.routing, { nodes: 1, groups: 5, specific_rules: 77 });
+  assert.deepEqual(preview.routing, { nodes: 2, groups: 7, specific_rules: 77 });
+  assert.deepEqual(preview.incompatible, []);
+  for (const secret of [uuid, publicKey, "1234abcd", "vision.invalid", "tls.invalid"])
+    assert(!JSON.stringify(preview).includes(secret));
   assert(!JSON.stringify(preview).includes("surge-private-secret"));
   assert(!JSON.stringify(preview).includes("surge-target.invalid"));
   const link = await (await f.request(path + "/link", "alice")).json();
@@ -156,14 +173,18 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
   const yamlExport = await f.request(path + "/configuration", secret.token, "POST", { target: "clash-meta" });
   assert.equal(yamlExport.status, 200);
   assert.equal(subscriptionFullConfigurationSchema.parse(await yamlExport.json()).format, "yaml");
-  for (const target of ["clash-meta", "sing-box", "surge"]) {
+  for (const target of ["clash-meta", "sing-box", "surge", "surge-mac"]) {
     const response = await f.dispatch(`${link.url}?target=${target}`, { method: "GET", headers: {} });
     assert.equal(response.status, 200, await response.clone().text());
     assert.equal(response.headers.get("content-disposition"),
       `attachment; filename=PalsProxy; filename*=UTF-8''${encodeURIComponent(input.name)}`);
     const content = await response.text();
     if (target === "sing-box") assert.ok(JSON.parse(content).outbounds);
-    if (target === "surge") assert.ok(content.startsWith(`#!MANAGED-CONFIG ${link.url}?target=surge `));
+    if (target === "surge" || target === "surge-mac") {
+      assert.ok(content.startsWith(`#!MANAGED-CONFIG ${link.url}?target=${target} `));
+      assert.ok(content.includes("= vless, vision.invalid, 443, username=" + uuid));
+      assert.ok(content.includes("flow=xtls-rprx-vision, reality-public-key=" + publicKey + ", reality-short-id=1234abcd"));
+    }
   }
   assert.equal((await f.dispatch(`${link.url}?target=unknown`, { method: "GET", headers: {} })).status, 400);
   assert.equal(
