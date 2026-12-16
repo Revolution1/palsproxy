@@ -73,3 +73,22 @@ func TestReporterConcurrentSamples(t *testing.T) {
 		t.Fatal(len(seen))
 	}
 }
+
+func TestRecentLogsAreBoundedAndSamplesAreImmutable(t *testing.T) {
+	r, _ := NewReporter("test")
+	r.Log(AgentLog{Code: "managed_started"})
+	for range 20 {
+		r.Log(AgentLog{Code: "sync_ok", Revision: 1})
+	}
+	first, _ := r.Sample(time.Now(), 1, "running")
+	for revision := uint64(2); revision <= 20; revision++ {
+		r.Log(AgentLog{Code: "listeners_started", Revision: revision})
+	}
+	last, _ := r.Sample(time.Now(), 20, "running")
+	if len(first.Logs) != 2 || first.Logs[0].Code != "managed_started" || first.Logs[1].Revision != 1 {
+		t.Fatal("repeated polls displaced startup or changed an earlier heartbeat")
+	}
+	if len(last.Logs) != 12 || last.Logs[0].Revision != 9 || last.Logs[11].Revision != 20 || last.Logs[11].At == 0 {
+		t.Fatal("incorrect log tail")
+	}
+}

@@ -1,9 +1,10 @@
-import { Cable, ChartColumn, History, LayoutDashboard, Network, Settings2 } from "lucide-react";
+import { Cable, ChartColumn, History, LayoutDashboard, Logs, Network, Settings2 } from "lucide-react";
 
 export const machineTabIcons = {
   overview: LayoutDashboard,
   nodes: Network,
   usage: ChartColumn,
+  logs: Logs,
   events: History,
   settings: Settings2,
   connection: Cable,
@@ -13,6 +14,7 @@ export const machineTabs = [
   "overview",
   "nodes",
   "usage",
+  "logs",
   "events",
   "settings",
 ] as const;

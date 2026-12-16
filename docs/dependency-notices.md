@@ -2,7 +2,7 @@
 
 ## 当前清单
 
-当前登记 326 个依赖版本，其中 npm 275 个、Go 模块 50 个、Go 标准库及其 vendor 告知 1 组。按 SHA-256 去重后交付 541 份文本，含发布方告知、原始声明和配套许可全文。包级告知缺失 0 项。两个 sharp 预编译包的二进制归因仍为 `partial`，见[本轮核对](records/2026-12-16-node-health-and-notices.md)。
+当前登记 327 个依赖版本，其中 npm 275 个、Go 模块 51 个、Go 标准库及其 vendor 告知 1 组。按 SHA-256 去重后交付 541 份文本，含发布方告知、原始声明和配套许可全文。包级告知缺失 0 项。两个 sharp 预编译包的二进制归因仍为 `partial`，见[本轮核对](records/2026-12-16-node-health-and-notices.md)。
 
 - [版本、构建范围、输入指纹和缺口](third-party/manifest.json)
 - [可阅读的逐包告知索引](third-party/NOTICE.txt)

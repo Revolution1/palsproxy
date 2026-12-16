@@ -318,6 +318,9 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <p className="mt-2 px-3 text-xs text-muted-foreground">
+          PalsProxy v{__PP_BUILD__.version} · {t("release." + __PP_BUILD__.channel)}
+        </p>
         {logout.error && <p role="alert" className="text-sm text-destructive">{t(errorKey(logout.error))}</p>}
       </div>
     </>

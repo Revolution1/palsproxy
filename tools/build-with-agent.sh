@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=dev-$(git rev-parse HEAD | cut -c1-12)
-bash tools/package-agent.sh "$version"
+# A panel-only release must not interrupt existing proxy connections.
+bash tools/package-agent.sh
+version=$(node --input-type=module -e 'import {agentVersion} from "./tools/release.mts"; console.log(agentVersion)')
 dir="apps/agent/bin/$version"
 sed -e "s/@AMD64@/$(awk '/amd64/{print $1}' "$dir/SHA256SUMS")/" \
     -e "s/@ARM64@/$(awk '/arm64/{print $1}' "$dir/SHA256SUMS")/" \
@@ -10,4 +11,4 @@ sed -e "s/@AMD64@/$(awk '/amd64/{print $1}' "$dir/SHA256SUMS")/" \
 VITE_BUNDLED_AGENT=1 pnpm run build:web
 dest=apps/web/dist/downloads/agent
 mkdir -p "$dest"
-cp "$dir"/{install.sh,SHA256SUMS,palsproxy-agent-linux-amd64.tar.gz,palsproxy-agent-linux-arm64.tar.gz} "$dest/"
+cp "$dir"/{install.sh,SHA256SUMS,release.json,palsproxy-agent-linux-amd64.tar.gz,palsproxy-agent-linux-arm64.tar.gz} "$dest/"

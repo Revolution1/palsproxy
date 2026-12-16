@@ -6,12 +6,21 @@ import { sharedManagedSource } from "../fixtures/managed-record.ts";
 import { digest } from "../../src/services/setup.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 test("server tasks have stable deep links, scoped events, records in settings and responsive layout", async (t) => {
-  const origin = "http://127.0.0.1:18888",
+  const origin = "https://127.0.0.1:18888",
     f = await circleFixture(t, { runtime: true, origin, databaseBudget: "{}" });
   const m = { id: await sharedManagedSource(f) };
   await f.request("/machines", "alice", "POST", { name: "Other server" });
   const token = "pm_" + "e".repeat(64),
     boot = crypto.randomUUID();
+  const at = Math.floor(Date.now() / 1000);
+  const logs = [
+    { at: at - 180, code: "managed_started" },
+    { at: at - 179, code: "certificate_idle" },
+    { at: at - 178, code: "listeners_started", revision: 1 },
+    { at: at - 118, code: "sync_retry", status: 503 },
+    { at: at - 108, code: "update_installed" },
+    { at: at - 58, code: "sync_ok", revision: 1 },
+  ];
   await f.db
     .prepare(
       "INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)",
@@ -27,9 +36,12 @@ test("server tasks have stable deep links, scoped events, records in settings an
         boot_id: boot,
         sequence: i + 1,
         sampled_at: new Date(Date.now() - 60000 + i * 10000).toISOString(),
-        agent_version: "test",
+        agent_version: "0.1.0-rc.1",
+        last_update: { at: at - 108, code: "update_installed", version: "0.1.0-rc.1" },
+        auto_update: true,
         applied_revision: 1,
         core_state: "running",
+        logs,
         resources: {
           scope: "system_visible",
           cpu: { percent: 20 + i * 10, interval_ms: 10000 },
@@ -105,12 +117,13 @@ test("server tasks have stable deep links, scoped events, records in settings an
       context = await spaContext(browser, f, origin, lang),
       page = await context.newPage();
     const labels = en
-      ? ["Overview", "Proxy endpoints", "Usage", "Activity", "Server settings"]
-      : ["运行概览", "代理入口", "使用情况", "操作记录", "服务器设置"];
+      ? ["Overview", "Proxy endpoints", "Usage", "Agent logs", "Activity", "Server settings"]
+      : ["运行概览", "代理入口", "使用情况", "Agent 日志", "操作记录", "服务器设置"];
     for (const [index, tab] of [
       "overview",
       "nodes",
       "usage",
+      "logs",
       "events",
       "settings",
     ].entries()) {
@@ -132,6 +145,40 @@ test("server tasks have stable deep links, scoped events, records in settings an
       }
       if (tab === "settings") await recordAction.waitFor();
       else assert.equal(await recordAction.count(), 0);
+      if (tab === "logs") {
+        await page.reload();
+        const panel = page.getByRole("region", { name: en ? "Recent runtime logs" : "最近运行日志" });
+        await panel.getByText("HTTP 503").waitFor();
+        await panel.getByText(en ? "Auto-update enabled" : "自动更新已开启").waitFor();
+        await panel.getByText(en ? "Last update" : "最近更新", { exact:true }).waitFor();
+        await panel.getByText(en ? "New Agent passed runtime checks" : "新版 Agent 已通过运行检查").first().waitFor();
+        if (process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0") {
+          const manifest = await page.evaluate(async () => (await fetch("/downloads/agent/release.json")).json());
+          const target = panel.getByText(en ? "Site target version" : "本站目标版本", {exact:true});
+          await target.locator("..").getByText(manifest.version, {exact:true}).waitFor();
+        }
+        const rows = panel.getByRole("listitem");
+        assert.equal(await rows.count(), logs.length);
+        assert.match(await rows.first().innerText(), en ? /No reload needed/ : /无需重新加载/);
+        const endpoint = origin + "/api/v1/machines/" + m.id;
+        const snapshot = await (await f.request("/machines/" + m.id, "alice")).json();
+        await page.route(endpoint, (route: any) => route.fulfill({
+          json: { ...snapshot, heartbeat: { ...snapshot.heartbeat, logs: undefined, auto_update: undefined, last_update: undefined } },
+        }));
+        const refresh = page.getByRole("button", { name: en ? "Refresh" : "刷新", exact: true });
+        await refresh.click();
+        await panel.getByText(en ? /no logs/ : /未包含日志/).waitFor();
+        assert.equal(await rows.count(), 0);
+        if (process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0") {
+          const cmd = await panel.locator("code").innerText();
+          assert.ok(cmd.includes(`'${origin}' '${m.id}' enable-updates`));
+          assert.doesNotMatch(cmd, /p[em]_[0-9a-f]{64}/);
+        }
+        await page.unroute(endpoint);
+        await refresh.click();
+        await panel.getByText("HTTP 503").waitFor();
+        assert.equal(await panel.getByText(/enable-updates/).count(), 0);
+      }
       assert.equal(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -322,12 +369,17 @@ test("server tasks have stable deep links, scoped events, records in settings an
       });
     await attention.getByRole("link").first().click();
     assert(page.url().includes("setup=1"));
-    await page
-      .getByRole("heading", {
+    if (process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0") {
+      await page.getByText(`sudo systemctl restart palsproxy-agent-${m.id}.service`, { exact: false }).waitFor();
+    } else {
+      await page.getByRole("heading", {
         name: en ? "Prepare the Agent" : "准备 Agent",
         exact: true,
-      })
-      .waitFor();
+      }).waitFor();
+    }
+    await page.goto(origin + `/#/machines/${m.id}?tab=logs`);
+    await page.getByText(en ? /Newer events may be missing/ : /可能缺少后续事件/).waitFor();
+    await page.getByText("HTTP 503").waitFor();
     await context.close();
   }
 });

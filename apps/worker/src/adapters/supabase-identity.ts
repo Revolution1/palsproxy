@@ -308,6 +308,9 @@ export class SupabaseIdentity {
               : action === "managed_members"
                 ? 262144
                 : 65536;
+    // A directory page carries up to 51 serialized heartbeats before the
+    // public list projection removes their logs. Keep single reads and writes bounded as before.
+    const maxResponseBytes = action === "machine_directory" && !input.id ? 262144 : maxBytes;
     const body = JSON.stringify({
       p_action: action,
       p_input: input,
@@ -339,7 +342,7 @@ export class SupabaseIdentity {
             const chunk = await reader.read();
             if (chunk.done) break;
             bytes += chunk.value.length;
-            if (bytes > maxBytes) {
+            if (bytes > maxResponseBytes) {
               await reader.cancel();
               throw Error("response limit");
             }

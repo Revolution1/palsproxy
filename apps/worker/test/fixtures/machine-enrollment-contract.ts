@@ -160,6 +160,9 @@ export async function machineEnrollmentContract(
     sequence: 1,
     sampled_at: new Date().toISOString(),
     agent_version: "contract",
+    auto_update: true,
+    last_update: { code: "update_installed" as const, version: "0.1.0-rc.1", at: 1793404800 },
+    logs: [{ at: 1793404800, code: "managed_started" as const }],
     applied_revision: 0,
     core_state: "unknown" as const,
   };
@@ -168,6 +171,11 @@ export async function machineEnrollmentContract(
   assert.deepEqual(await heartbeat.receive(credentialHash, report, stamp), {
     accepted: true,
   });
+  assert.deepEqual((await machines.get(created.id)).heartbeat?.logs, report.logs);
+  assert.deepEqual((await machines.get(created.id)).heartbeat?.last_update, report.last_update);
+  const listed = (await machines.list()).items[0].heartbeat!;
+  assert.equal("logs" in listed, false);
+  assert.equal("last_update" in listed, false);
   assert.deepEqual(await heartbeat.receive(credentialHash, report, stamp), {
     accepted: false,
   });

@@ -1,3 +1,4 @@
+import { releaseVersionSchema } from "./release.ts";
 import {machineCertificateSummarySchema} from "./machine-attention.ts";
 import { z } from "zod";
 import { sourceRecordSchema } from "./sources.ts";
@@ -70,9 +71,34 @@ export const machineResourcesSchema = z
   })
   .strict();
 
+export const agentLogLimit = 12;
+// Logs are data, never arbitrary text from the host or a proxy engine.
+const agentLogSchema = z.strictObject({
+  at: z.int().min(0).max(253402300799).describe("Agent clock, Unix seconds"),
+  code: z.enum([
+    "managed_started", "listeners_started", "no_listeners", "sync_ok", "sync_retry",
+    "apply_failed", "listener_start_failed", "certificate_load_failed",
+    "usage_retry", "usage_recovered", "certificate_idle", "certificate_prepared",
+    "update_trial", "update_stage_failed", "update_rolled_back", "update_installed",
+    "certificate_waiting_for_current_tasks", "certificate_awaiting_deployment",
+    "certificate_poll_failed", "certificate_configuration_failed", "certificate_storage_failed",
+    "certificate_submission_failed", "certificate_receive_failed",
+  ]),
+  revision: z.int().nonnegative().optional(),
+  status: z.int().min(400).max(999).optional(),
+});
+
 // Machine identity comes from authentication, never from a report body.
 export const machineHeartbeatSchema = z
   .object({
+    auto_update: z.boolean().optional().describe("Managed by the local automatic update supervisor"),
+    last_update: z.strictObject({
+      at: z.int().min(0).max(253402300799),
+      code: z.enum(["update_trial", "update_stage_failed", "update_installed", "update_rolled_back"]),
+      version: releaseVersionSchema.optional(),
+    }).optional().describe("Last Agent update attempt or result. Time in Unix seconds."),
+    logs: z.array(agentLogSchema).max(agentLogLimit).optional()
+      .describe("Recent managed Agent events for this boot, oldest first. Available in getMachine."),
     resources: machineResourcesSchema.optional(),
     observed_ip: z.union([z.ipv4(), z.ipv6()]).optional(),
     observed_region: z.string().regex(/^[A-Z]{2}$/).optional(),
@@ -118,9 +144,13 @@ export const machineSchema = machineInputSchema
   .strict();
 
 export type Machine = z.infer<typeof machineSchema>;
+// The directory polls many servers at once. Only expose logs on the detail read.
+const machineListItemSchema = machineSchema.extend({
+  heartbeat: machineHeartbeatSchema.omit({ logs: true, last_update: true }).strip().nullable(),
+});
 export const machinesResponseSchema = z
   .object({
-    items: z.array(machineSchema).max(50),
+    items: z.array(machineListItemSchema).max(50),
     next_cursor: z.uuid().nullable(),
   })
   .strict();

@@ -52,7 +52,7 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	port := uint16(listener.Addr().(*net.TCPAddr).Port)
-	listener.Close()
+	defer listener.Close()
 	machine := "11111111-1111-4111-8111-111111111111"
 	snapshot := nodeconfig.Snapshot{MachineID: machine, Revision: 1, Nodes: []nodeconfig.Node{{ID: "22222222-2222-4222-8222-222222222222", MachineID: machine, Revision: 1, Settings: nodeconfig.Settings{Protocol: "trojan", Listen: "127.0.0.1", Port: port, Server: "127.0.0.1", ServerPort: port, ServerName: leaf.DNSNames[0], CertificateRef: "main"}, Members: []nodeconfig.Member{}}}}
 	var configStatus, heartbeatStatus, usageStatus atomic.Int32
@@ -82,6 +82,13 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 			json.NewEncoder(w).Encode(map[string]any{"batch_id": batch.ID, "replayed": false})
 		case "/api/v1/agent/presence":
 			w.Write([]byte(`{"ok":true}`))
+		case "/api/v1/agent/heartbeat":
+			var beat control.Heartbeat
+			if err := json.NewDecoder(r.Body).Decode(&beat); err != nil {
+				t.Error(err)
+			}
+			heartbeats <- beat
+			w.WriteHeader(503) // A failed last report must not mask a fatal bind error.
 		case "/api/v1/agent/exchange", "/api/v1/agent/telemetry":
 			var input struct {
 				Heartbeat control.Heartbeat `json:"heartbeat"`
@@ -128,6 +135,22 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 	defer queue.Close()
 	fleet := core.NewFleet(machine, store)
 	defer fleet.Close()
+	t.Run("occupied port reports failure without acknowledging the revision", func(t *testing.T) {
+		attempt, _ := control.NewReporter("test")
+		if err := Sync(context.Background(), panel, attempt, fleet, machine, queue); !errors.Is(err, core.ErrListenerStart) {
+			t.Fatal("listener startup failure not preserved")
+		}
+		select {
+		case failed := <-heartbeats:
+			if failed.CoreState != "failed" || failed.AppliedRevision != 0 || len(failed.Logs) != 1 ||
+				failed.Logs[0].Code != "listener_start_failed" || failed.Logs[0].Revision != 1 {
+				t.Fatal("incorrect failure report")
+			}
+		default:
+			t.Fatal("missing failure report")
+		}
+	})
+	listener.Close()
 	if err := Sync(context.Background(), panel, reporter, fleet, machine, queue); err != nil {
 		t.Fatal(err)
 	}
@@ -138,6 +161,9 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 	}
 	if beat.CoreState != "running" || beat.AppliedRevision != 1 {
 		t.Fatal("reported unapplied configuration")
+	}
+	if len(beat.Logs) != 1 || beat.Logs[0].Code != "listeners_started" || beat.Logs[0].Revision != 1 {
+		t.Fatal("missing listener log")
 	}
 	requestDir := t.TempDir()
 	os.Chmod(requestDir, 0700)
@@ -202,6 +228,12 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 	configStatus.Store(200)
 	if err := Sync(context.Background(), panel, reporter, fleet, machine, queue); err != nil {
 		t.Fatal("same revision could not recover", err)
+	}
+	<-heartbeats // 429
+	<-heartbeats // 503
+	recovered := <-heartbeats
+	if len(recovered.Logs) != 3 || recovered.Logs[1].Status != 429 || recovered.Logs[2].Status != 503 || recovered.Logs[2].Code != "sync_retry" {
+		t.Fatal("missing retry logs on reconnect")
 	}
 	heartbeatStatus.Store(401)
 	if err := Sync(context.Background(), panel, reporter, fleet, machine, queue); err == nil {

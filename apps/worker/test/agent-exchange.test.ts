@@ -12,7 +12,10 @@ test("Worker exchange returns current configuration without acknowledging an old
     boot_id: crypto.randomUUID(),
     sequence: 1,
     sampled_at: new Date().toISOString(),
-    agent_version: "test",
+    agent_version: "0.1.0-rc.1",
+    auto_update: true,
+    last_update: { at: 1793404800, code: "update_rolled_back", version: "0.1.0-rc.2" },
+    logs: [{ at: 1793404800, code: "sync_retry", status: 503 }],
     applied_revision: configuration.revision,
     core_state: "running",
   };
@@ -55,6 +58,15 @@ test("Worker exchange returns current configuration without acknowledging an old
   const reply = await r.json();
   assert.equal(reply.presence_status, "accepted");
   assert.equal(reply.configuration.revision, configuration.revision);
+  const path = "/machines/" + x.machine;
+  const detail = (await (await f.request(path, "alice")).json()).heartbeat;
+  assert.deepEqual(detail.logs, heartbeat.logs);
+  assert.deepEqual(detail.last_update, heartbeat.last_update);
+  assert.equal((await send({ ...heartbeat, last_update: { ...heartbeat.last_update, version: "invalid" } })).status, 400);
+  for (const reader of ["bob", "owner"]) {
+    assert.equal((await f.request(path, reader)).status, 404);
+  }
+  assert.equal((await send({ ...heartbeat, logs: [{ ...heartbeat.logs[0], code: "private data" }] })).status, 400);
   assert.equal((await (await send()).json()).presence_status, "ignored");
   const previewBody = {
     sharing: { visibility: "private", groups: [], excluded_member_ids: [] },

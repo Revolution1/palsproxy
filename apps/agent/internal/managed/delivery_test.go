@@ -49,7 +49,8 @@ func TestDeliveryBackoffPreservesBatchAndCancels(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			done := make(chan error, 1)
-			go func() { done <- deliver(ctx, panel, q) }()
+			reporter, _ := control.NewReporter("test")
+			go func() { done <- deliverWithInterval(ctx, panel, q, reporter, DefaultTimings().UsageFlush) }()
 			select {
 			case <-received:
 			case <-time.After(5 * time.Second):
@@ -62,6 +63,10 @@ func TestDeliveryBackoffPreservesBatchAndCancels(t *testing.T) {
 			}
 			if requests.Load() != 1 {
 				t.Fatal("failure retried without backoff")
+			}
+			beat, _ := reporter.Sample(time.Now(), 0, "running")
+			if len(beat.Logs) != 1 || beat.Logs[0].Code != "usage_retry" || beat.Logs[0].Status != status {
+				t.Fatal("missing usage retry log")
 			}
 			cancel()
 			select {

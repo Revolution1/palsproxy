@@ -41,6 +41,7 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 		if ctx.Err() != nil || !errors.As(err, &request) || !request.Retryable {
 			return stop(err)
 		}
+		reporter.Log(control.AgentLog{Code: "sync_retry", Status: request.Status})
 		if fleet.State().CoreState == "running" {
 			if captureErr := Capture(fleet, queue); captureErr != nil {
 				return stop(captureErr)
@@ -74,18 +75,27 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 				return stop(gapErr)
 			}
 		}
+		code := "apply_failed"
+		switch {
+		case errors.Is(err, core.ErrCertificateLoad):
+			code = "certificate_load_failed"
+		case errors.Is(err, core.ErrListenerStart):
+			code = "listener_start_failed"
+		}
+		reporter.Log(control.AgentLog{Code: code, Revision: snapshot.Revision})
 		err = stop(err)
-		if errors.Is(err, core.ErrCertificateUnavailable) {
+		recovering := errors.Is(err, core.ErrCertificateUnavailable)
+		if recovering {
 			panel.CertificateRecovery(true)
-			// Report failure without acknowledging an unapplied revision, while
-			// the independent certificate loop prepares and receives material.
-			heartbeat, sampleErr := reporter.Sample(time.Now(), fleet.State().AppliedRevision, "failed")
-			if sampleErr != nil {
-				return sampleErr
-			}
-			if _, heartbeatErr := panel.Heartbeat(ctx, heartbeat); heartbeatErr != nil {
-				return heartbeatErr
-			}
+		}
+		// Send the failure before exiting or awaiting certificates. Never
+		// acknowledge the failed revision or turn a fatal error into a retry.
+		heartbeat, reportErr := reporter.Sample(time.Now(), fleet.State().AppliedRevision, "failed")
+		if reportErr == nil {
+			_, reportErr = panel.Heartbeat(ctx, heartbeat)
+		}
+		if recovering && reportErr != nil {
+			return reportErr
 		}
 		return err
 	}
@@ -108,6 +118,11 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 	}
 	if runtimeChanged || before.AppliedRevision != fleet.State().AppliedRevision || before.CoreState != fleet.State().CoreState {
 		state := fleet.State()
+		code := "listeners_started"
+		if state.CoreState == "stopped" {
+			code = "no_listeners"
+		}
+		reporter.Log(control.AgentLog{Code: code, Revision: state.AppliedRevision})
 		heartbeat, err := reporter.Sample(time.Now(), state.AppliedRevision, state.CoreState)
 		if err != nil {
 			return stop(err)
@@ -147,9 +162,15 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 			}
 			observation = &presence
 		}
-		if _, err = panel.Report(ctx, heartbeat, observation); err != nil {
+		accepted, err := panel.Report(ctx, heartbeat, observation)
+		if err != nil {
 			return panelFailure(err)
 		}
+		if accepted && reporter.OnApplied != nil {
+			reporter.OnApplied()
+		}
+	} else {
+		reporter.Log(control.AgentLog{Code: "sync_ok", Revision: snapshot.Revision})
 	}
 
 	return nil
@@ -168,7 +189,7 @@ func runWithTimings(ctx context.Context, panel *control.Panel, reporter *control
 	deliveryDone := make(chan struct{})
 	go func() {
 		defer close(deliveryDone)
-		cancel(deliverWithInterval(ctx, panel, queue, timings.UsageFlush))
+		cancel(deliverWithInterval(ctx, panel, queue, reporter, timings.UsageFlush))
 	}()
 	defer func() { cancel(context.Canceled); <-deliveryDone }()
 	defer func() {

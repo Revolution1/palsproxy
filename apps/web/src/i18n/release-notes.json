@@ -1,0 +1,15 @@
+[
+  {
+    "version": "0.1.0-rc.1",
+    "zh-CN": [
+      "在自建服务器详情查看 Agent 运行日志、目标版本和最近更新结果。",
+      "一键安装的 Agent 支持静默升级，启动检查失败时自动回退。",
+      "面板和 Agent 分别发布版本，仅更新面板时无需重启 Agent。"
+    ],
+    "en": [
+      "View Agent logs, the target version and the latest update result under My servers.",
+      "One-click installations update silently and roll back after failed startup checks.",
+      "The panel and Agent have separate versions. Panel-only changes leave the Agent running."
+    ]
+  }
+]

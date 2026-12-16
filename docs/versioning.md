@@ -1,0 +1,40 @@
+# PalsProxy 版本与发布
+
+## 我运行的是哪一版
+
+侧栏底部显示 PalsProxy 版本与渠道。管理后台的「站点设置 → 版本信息」提供构建提交、版本上传时间、随附 Agent 和双语更新记录。上传时间来自当前 Worker 版本，可能早于流量切换。没有该绑定时显示构建时间。含本地改动的构建会标注，提交号只表示基线。
+
+「自建服务器 → 选择服务器 → Agent 日志」分别显示最后心跳上报的运行版本、本站清单的目标版本和最近更新结果。心跳超时先核对时间。出现回退后，目标版本可能暂时高于运行版本。目标版本更低时不会自动降级。
+
+| 需要核对的内容 | 权威来源 |
+| --- | --- |
+| PP 产品版本 | 根目录 `package.json` 的 `version`，对应 `/api/v1/capabilities` 的 `release` 和 OpenAPI 的 `info.version` |
+| 当前面板构建 | 站点 `/release.json` 的 `commit`、`channel`、`dirty`、`built_at`、`version` 和 `agent_version` |
+| Agent 程序版本 | `apps/agent/release.json` 的 `version`。打包后按站点 `/downloads/agent/release.json` 的 `version`、`channel`、`commit` 和分架构 `sha256` 核对 |
+| 实际运行的 Agent | `getMachine` 的 `heartbeat.agent_version`、`auto_update`、`last_update` 和 `last_received_at` |
+| API 兼容性 | API 路径 `v1`、能力清单的 `schema_version` 与实际 `operations`。数据库迁移编号继续独立递增 |
+
+## 选择渠道
+
+- **Preview 预览版**适合持续跟进开发。Workers Builds 的 main 分支默认使用此渠道，未标记的提交、候选版和含本地改动的构建也属于 Preview。同一产品版本下可能有多个预览构建，通过完整提交号区分。
+- **Stable 稳定版**适合希望自己控制升级时点的自建站点。选择上游非预发布的 GitHub Release，核对标签与提交。检出对应标签的干净工作区再执行 `pnpm build`，版本和标签必须一致，随附的 Agent 也必须是正式版本。
+- 从 Fork 运行 Workers Builds 时，将独立生产分支快进到选中版本，并配置 `INSTANCE_BRANCH`。浅克隆无法取得标签时，可将构建环境的 `INSTANCE_RELEASE` 设为已核实的 `v<PP版本>@<完整40位提交号>`。构建和部署使用同一变量。版本或提交不符、存在本地改动时会失败。每次升级同步更新固定值。固定候选版仍会显示 Preview。
+- 两种渠道都只跟随配对面板分发的 Agent。站点从 Stable 切换到 Preview 可能触发更高版本的候选 Agent。切回旧面板不会强制 Agent 降级。
+- `pnpm build:web` 仅构建面板，`agent_version` 为 `null`。已开启自动更新的站点应持续使用完整构建，避免中断更新清单供应。
+
+## 准备一次发布
+
+PP 和 Agent 均使用三段版本号。小修复增加补丁号，新增功能增加次版本号，不兼容变更增加主版本号。预览和候选后缀只接受 `-preview.N` 和 `-rc.N`。Git 标签使用 `v` 前缀，版本字段不带该前缀。示例顺序为 `0.1.0-preview.9 < 0.1.0-rc.2 < 0.1.0-rc.10 < 0.1.0 < 0.1.1`。
+
+1. 在根 `package.json` 确定这次 PP 版本，在 `apps/web/src/i18n/release-notes.json` 首项维护对应中英文说明。站点和 GitHub 共用说明。发布过的版本不复用，不移动已有标签。
+2. 只改面板时保留 Agent 版本。Agent 代码、嵌入资源或依赖发生变化时，单独提高 `apps/agent/release.json` 的版本并用 `node tools/agent-version.mjs --digest` 的完整输出更新 `source_sha256`。打包会核对源码摘要，避免遗漏变更。它不会代替维护者审核新版本号。测试文件与文档不参与摘要。Agent 有修复时即使 PP 功能没变，也用一个新的 PP 发布版本分发它。
+3. 按[发布验收](playbooks/release-verification.md)核对依赖告知、迁移与真实运行结果。先在预览实例确认更新及失败回退。非稳定版本只进入 GitHub 预发布。
+4. 需要正式发布时，按已授权范围为选定提交创建并推送 `v<PP版本>` 标签。检出干净的标签提交，执行 `pnpm build` 和 `pnpm release:github`。后者默认仅在本地显示发布说明并校验产物，未创建标签或发布。
+5. 获得发布授权后执行 `pnpm release:github --publish`。该命令要求已登录的 GitHub CLI，本地和 origin 的标签都必须指向构建提交。上传双架构 Agent、校验清单、安装脚本与 Agent 版本清单。候选版会标为预发布。GitHub Release 与 [Worker 发布](self-hosting.md#升级与恢复)分别执行。
+6. 核对 Cloudflare 当前流量版本、站点清单和 API 版本，抽查真实节点心跳与代理连通性。标准部署命令把渠道、PP 版本及提交写入部署说明。
+
+## 回退
+
+Agent 启动或确认失败会恢复上一版。失败版本与更低版本不会再次自动安装。发布修复版时使用比失败版本更高的 Agent 版本，必要时可将原来可用的代码重新打包为修复版。具体时限和中断范围见[自动更新与回退](self-hosting.md#agent-自动更新与回退)。
+
+面板回退前确认旧 Worker 能读取当前数据库、接受已升级 Agent 的心跳和配置协议。回退 Worker 不会恢复数据库、替换已有服务的启动器或退回全部节点程序。

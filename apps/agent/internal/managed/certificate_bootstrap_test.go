@@ -114,6 +114,9 @@ func TestCertificateBootstrapKeepsControlAliveWithoutOpeningListener(t *testing.
 				if beat.CoreState != "failed" || beat.AppliedRevision != 0 {
 					t.Fatal("unapplied configuration acknowledged")
 				}
+				if len(beat.Logs) != 1 || beat.Logs[0].Code != "certificate_load_failed" || beat.Logs[0].Revision != 1 {
+					t.Fatal("missing failed certificate revision")
+				}
 			case <-time.After(5 * time.Second):
 				t.Fatal("missing failed heartbeat")
 			}

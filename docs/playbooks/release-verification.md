@@ -6,6 +6,8 @@
 
 ## 构建与来源
 
+先读[版本与发布](../versioning.md)。核对 Preview 或 Stable、PP 版本、Agent 版本和构建提交。用 `pnpm release:github` 做本地校验。发布后比较站点 `/release.json`、API 的 `release` 与 Agent 清单。已启用的节点会自动选择更高版本，检查启动、业务连接与失败回退，见[独立版本验证](../records/2026-12-16-release-versions.md)。
+
 记录代码基线/工作区差异、依赖锁文件、构建命令、运行时与输出摘要。前端包括被入口引用的 chunk、字体、品牌与 skill 下载包；Agent 包括实际二进制、镜像和本地 replace/补丁。不要把无关 work/references 私有目录打包。
 
 Workers Builds 和本地的压缩包摘要有差异时，先校验线上 Agent 包与线上清单、安装脚本中的对应架构摘要，再比对归档内的文件名、内容和二进制版本。分别记录归档与内容的比对结果。见[订阅规则发布复核](../records/2026-12-16-rule-yaml.md#生产复核)。

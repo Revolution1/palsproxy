@@ -174,6 +174,18 @@ test("profile RPC uses the ordinary payload limit", async () => {
   await assert.rejects(rpc.call("member_profile", {bio:"A".repeat(100000)},z.null()), {code:"invalid_input"});
 });
 
+test("only directory pages accept the combined log tails of 51 machines", async () => {
+  const page = { data: Array(51).fill({ heartbeat: "x".repeat(1600) }) };
+  const rpc = new SupabaseIdentity({ ...options, fetcher: async () => Response.json(page) });
+  await rpc.call("machine_directory", {}, z.unknown());
+  await assert.rejects(rpc.call("machine_directory", { id: crypto.randomUUID() }, z.unknown()), {
+    code: "database_operation_failed",
+  });
+  await assert.rejects(rpc.call("machine_directory", page, z.unknown()), { code: "invalid_input" });
+  const oversized = new SupabaseIdentity({ ...options, fetcher: async () => Response.json("x".repeat(262144)) });
+  await assert.rejects(oversized.call("machine_directory", {}, z.unknown()), { code: "database_operation_failed" });
+});
+
 test("credential RPC payloads are bounded by fixed actions without widening ordinary calls", async () => {
   const payload = "A".repeat(100000);
   const rpc = new SupabaseIdentity({
