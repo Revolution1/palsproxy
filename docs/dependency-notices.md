@@ -2,7 +2,7 @@
 
 ## 当前清单
 
-当前登记 326 个依赖版本，其中 npm 275 个、Go 模块 50 个、Go 标准库及其 vendor 告知 1 组。526 份原始许可/版权文本按 SHA-256 去重保存。安装包缺少的许可原文已按固定上游提交、发布标签或经文件哈希验证的同源代码补齐来源记录。另有 2 个预编译包的完整嵌入告知仍待签收，生成及校验命令都会以非零状态报告。
+当前登记 326 个依赖版本，其中 npm 275 个、Go 模块 50 个、Go 标准库及其 vendor 告知 1 组。按 SHA-256 去重后交付 541 份文本，含发布方告知、原始声明和配套许可全文。包级告知缺失 0 项。两个 sharp 预编译包的二进制归因仍为 `partial`，见[本轮核对](records/2026-12-16-node-health-and-notices.md)。
 
 - [版本、构建范围、输入指纹和缺口](third-party/manifest.json)
 - [可阅读的逐包告知索引](third-party/NOTICE.txt)
@@ -30,14 +30,22 @@ Agent 部分通过 `go list -deps` 解析 `cmd/palsproxy-agent` 的 Linux amd64�
 
 包声明的许可证标识按原样记录。Go 模块通过原文保留许可信息，未自动猜测 SPDX 分类。上游补充记录绑定具体包版本和提交，后续升级需要重新核对。预编译原生库中的嵌入依赖、项目发布许可证、最终产物的源码与版权告知交付仍需逐项确认。
 
-## 当前待补原文
+## sharp 预编译包的许可与版权告知（2026-12-16）
+
+按 npm 发布包的 SHA-512 和文件树分别核对 `@img/sharp-libvips-darwin-arm64` 的 [1.3.1 原始告知](third-party/licenses/47083f1ae7e990f74a56f576bcb8434051cb84ed1982fa57932720869e5147fe.txt) 与 [1.3.4 原始告知](third-party/licenses/5dd6d3c034f925604681d49b7bedc71bd08dcf3d0cfc6d16b9f0569497d700dc.txt)。两份 README 各自保留，含不同的 Cairo 条目。两个版本均声明 `LGPL-3.0-or-later`，分别关联 GNU 发布的 [LGPL v3](https://www.gnu.org/licenses/lgpl-3.0.txt) 和 [GPL v3](https://www.gnu.org/licenses/gpl-3.0.txt) 全文。仓库根目录构建脚本的许可不作替代。
+
+| 版本 | 原生库原文 | 目标 Rust 图中已有完整告知 | 另附发布声明与标准全文 | 两类合计 |
+| --- | --- | --- | --- | --- |
+| 1.3.1 | 28/28 | 162 | 5 | 167/167 |
+| 1.3.4 | 28/28 | 161 | 4 | 165/165 |
+
+[原生来源索引](third-party-sources/sharp-native-provenance.json)保留每个声明的精确归档路径、摘要和标准文本来源。两个锁文件合计 576 个不同版本，568 个已有原文。其余 8 个均按锁文件校验发布包并保存原始 Cargo.toml，其中 5 个进入目标构建图，另外 3 个是 difflib 和两个 Windows 目标包。同步保留 mac 的 README 和 Windows 包的源码版权头。标准文本采用 [SPDX 的 MIT 原文](https://github.com/spdx/license-list-data/blob/v3.26.0/text/MIT.txt) 和 [ASF 的 Apache 2.0 原文](https://www.apache.org/licenses/LICENSE-2.0.txt)，按各包声明分别关联。
+
+`missing_notice_files` 统计缺少包级告知的依赖。`pending_required_crate_originals` 仍列出没有随版本发布独立许可全文的目标依赖。MIT 模板中的年份与版权人占位符保持原样，不从作者字段推断。精确二进制链接集合、剩余版权归因和项目分发许可仍须分别核对。下方日期记录保留当时的计数与校验结果。
+
+## 历史记录
 
 2026-11-13：工具链采用官方核对的最新稳定Wrangler4.161.0、Go1.27.4。Wrangler传递依赖Miniflare5.20261110.2-beta为显式工具链例外，产品直接Miniflare仍稳定4系列。四个新增CLI/模拟器/workerd版本按准确registry integrity和官方发布提交补齐顶层原文；Miniflare缺npm gitHead时通过官方精确版本标签解析提交。workerd平台包使用同版本主包的发布提交，不能据此声称原生二进制全部嵌入依赖已审计。生成及检查仍报告下面两个既有sharp缺口，非零状态不改成通过。
-
-| 依赖版本 | 已有证据 | 待补内容 |
-| --- | --- | --- |
-| `@img/sharp-libvips-darwin-arm64@1.3.1` | 包声明 LGPL-3.0-or-later，README列出所含原生库及许可证，versions.json列出版本 | 各原生库的原始许可与版权告知。仓库根许可证对应构建脚本，已排除该文件作为二进制许可的替代依据 |
-| `@img/sharp-libvips-darwin-arm64@1.3.4` | 同上，按本版本独立记录 | 同上 |
 
 ### sharp原生包覆盖（2026-11-08）
 

@@ -2003,19 +2003,14 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       not_applicable: "Not applicable",
     },
     descriptions: {
-      control: "A received Agent heartbeat proves control communication only.",
-      configuration:
-        "Compares the applied server configuration version with the desired version.",
-      core: "Agent-reported process state for the server. This is not an independent test of this endpoint listener.",
-      certificate:
-        "Agent-reported leaf certificate for this endpoint version. It does not prove that the public endpoint serves the same certificate.",
-      listener:
-        "No independent public TCP/UDP listener observation is available.",
-      handshake:
-        "No independent authenticated protocol handshake observation is available.",
-      egress:
-        "No restricted probe through this proxy to a fixed test target is available.",
-      dns: "Stored DNS resolution for this endpoint version. Resolved addresses do not prove they match the intended server or that it is reachable.",
+      control: "An Agent heartbeat confirms only the control connection.",
+      configuration: "Compares the desired version with the one the Agent applied.",
+      core: "The Agent reports process status. The listener is untested.",
+      certificate: "The local certificate may differ from the public one.",
+      listener: "Public TCP/UDP listeners have not been tested independently.",
+      handshake: "No live handshake has verified protocol authentication.",
+      egress: "No request through this proxy to a test destination has verified egress.",
+      dns: "Saved DNS results alone cannot confirm server identity or reachability.",
     },
   },
   machineListMonitor: {
