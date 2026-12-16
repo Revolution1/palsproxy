@@ -114,20 +114,21 @@ test("my shares records and stop-sharing flow preserve drafts, retry and revoke 
       name: en ? "Member usage" : "成员使用明细",
       exact: true,
     });
+    const usageDrawer = page.getByRole("dialog", {name:en ? "Member usage" : "成员使用明细",exact:true});
     await members.click();
-    await card.getByRole("alert").waitFor();
-    await card
+    await usageDrawer.getByRole("alert").waitFor();
+    await usageDrawer
       .getByRole("button", {
         name: en ? "Check again" : "重新检查",
         exact: true,
       })
       .click();
-    await card.getByRole("table").waitFor();
+    await usageDrawer.getByRole("table").waitFor();
     assert.equal(memberRequests, 2);
-    assert.equal(await members.getAttribute("aria-expanded"), "true");
-    const memberButton = card.getByRole("button", { name: "bob", exact: true });
+    await usageDrawer.waitFor();
+    const memberButton = usageDrawer.getByRole("button", { name: "bob", exact: true });
     await memberButton.click();
-    const profile = page.getByRole("dialog");
+    const profile = page.getByRole("dialog",{name:"bob",exact:true});
     await profile.getByRole("heading", { name: "bob", exact: true }).waitFor();
     await profile
       .getByRole("heading", {
@@ -156,14 +157,18 @@ test("my shares records and stop-sharing flow preserve drafts, retry and revoke 
       ),
       true,
     );
-    assert.ok((await card.getByRole("table").innerText()).includes("bob"));
+    assert.ok((await usageDrawer.getByRole("table").innerText()).includes("bob"));
+    await page.keyboard.press("Escape");
+    await usageDrawer.waitFor({state:"hidden"});
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-haspopup") === "dialog");
+    assert.ok(await members.evaluate((el:HTMLElement) => el === document.activeElement));
     await members.click();
-    await card.getByRole("table").waitFor({ state: "hidden" });
-    assert.equal(await members.getAttribute("aria-expanded"), "false");
-    await members.click();
-    await card.getByRole("table").waitFor();
+    await usageDrawer.getByRole("table").waitFor();
     await page.waitForFunction(
-      () => !document.querySelector(".source-usage button:disabled"),
+      () => {
+        const drawer = document.querySelector(".source-usage");
+        return drawer && getComputedStyle(drawer).transform === "none" && !drawer.querySelector("button:disabled");
+      },
     );
     await page.evaluate(() => window.scrollTo(0, 0));
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
@@ -213,7 +218,7 @@ test("my shares records and stop-sharing flow preserve drafts, retry and revoke 
       }
       await page.setViewportSize({ width: 1440, height: 1000 });
     }
-    const bobRow = card
+    const bobRow = usageDrawer
       .getByRole("row")
       .filter({ has: page.getByRole("button", { name: "bob", exact: true }) });
     await bobRow
@@ -222,7 +227,7 @@ test("my shares records and stop-sharing flow preserve drafts, retry and revoke 
         exact: true,
       })
       .click();
-    const memberConfirm = page.getByRole("dialog");
+    const memberConfirm = page.getByRole("dialog").filter({has:page.getByRole("button",{name:en ? "Save sharing settings" : "保存分享设置",exact:true})});
     await memberConfirm
       .getByRole("button", {
         name: en ? "Save sharing settings" : "保存分享设置",
@@ -268,6 +273,8 @@ test("my shares records and stop-sharing flow preserve drafts, retry and revoke 
     assert.equal((await f.request(download, "none")).status, 409);
     assert.equal((await f.request(otherDownload, "none")).status, 200);
     if (process.env.PALSPROXY_SCREENSHOT_DIR) await page.screenshot({ path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `my-shares-excluded-${lang}.png`), animations: "disabled", fullPage: true });
+    await page.keyboard.press("Escape");
+    await usageDrawer.waitFor({state:"hidden"});
     download = otherDownload;
     await card
       .getByRole("button", {

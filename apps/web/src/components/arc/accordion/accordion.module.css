@@ -1,0 +1,9 @@
+@layer components {
+/* Arc Accordion's entry, with independent Radix Collapsible roots for forms
+   that can open several sections and keep registered fields mounted. */
+.panel { min-width: 0; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .panel[data-state="open"] { animation: reveal var(--duration-standard) var(--ease-enter); }
+  @keyframes reveal { from { opacity: 0; transform: translateY(-6px); filter: blur(2px); } }
+}
+}

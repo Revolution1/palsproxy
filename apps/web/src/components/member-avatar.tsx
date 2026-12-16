@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
+import { Avatar } from "./ui/avatar";
 
 export function MemberAvatar({
   member,
@@ -8,16 +8,10 @@ export function MemberAvatar({
   className?: string;
 }) {
   return (
-    <Avatar className={className}>
-      {member.avatar_url && (
-        <AvatarImage
-          src={member.avatar_url}
-          referrerPolicy="no-referrer"
-          alt=""
-          className="object-cover"
-        />
-      )}
-      <AvatarFallback>{Array.from(member.display_name)[0]}</AvatarFallback>
-    </Avatar>
+    <Avatar
+      name={member.display_name}
+      src={member.avatar_url ?? undefined}
+      className={className}
+    />
   );
 }

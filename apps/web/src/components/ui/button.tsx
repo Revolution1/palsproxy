@@ -1,65 +1,76 @@
-import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "cn";
 import { Slot } from "radix-ui";
+import { cn } from "cn";
+import { Button as ArcButton, type ButtonProps } from "../arc/button/button";
+import styles from "../arc/button/button.module.css";
 
-const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-  {
-    variants: {
-      variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive:
-          "bg-destructive text-white hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:bg-destructive/60 dark:focus-visible:ring-destructive/40",
-        dangerGhost: "text-error hover:bg-error-soft hover:text-error focus-visible:ring-error/25",
-        recovery: "border border-info/25 bg-info-soft text-info hover:bg-info/15 focus-visible:ring-info/25",
-        outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-        secondary:
-          "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
-        link: "text-primary underline-offset-4 hover:underline",
-      },
-      size: {
-        default: "h-(--control-height) min-h-(--control-height) px-4 py-2 has-[>svg]:px-3",
-        xs: "h-6 max-sm:min-h-(--control-height) gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 min-h-(--control-height) gap-1.5 rounded-md px-3 has-[>svg]:px-2.5",
-        lg: "h-10 min-h-(--control-height) rounded-md px-6 has-[>svg]:px-4",
-        icon: "size-(--control-height)",
-        "icon-xs": "size-6 max-sm:size-(--control-height) rounded-md [&_svg:not([class*='size-'])]:size-3",
-        "icon-sm": "size-8 max-sm:size-(--control-height)",
-        "icon-lg": "size-10 max-sm:size-(--control-height)",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-      size: "default",
-    },
-  },
-);
+const variants = {
+  default: "primary",
+  outline: "secondary",
+  secondary: "secondary",
+  destructive: "danger",
+  ghost: "ghost",
+  dangerGhost: "ghost",
+  recovery: "secondary",
+  link: "ghost",
+} as const;
 
-function Button({
-  className,
+export function Button({
   variant = "default",
   size = "default",
-  asChild = false,
+  asChild,
+  className,
+  children,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-  }) {
-  const Comp = asChild ? Slot.Root : "button";
-
+}: Omit<ButtonProps, "variant" | "size" | "direct"> & {
+  variant?: keyof typeof variants;
+  size?:
+    "default" | "sm" | "xs" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg";
+  asChild?: boolean;
+  ref?: React.Ref<HTMLButtonElement>;
+}) {
+  const tone = variants[variant];
+  const scale =
+    size === "sm" || size === "xs" ? "sm" : size === "lg" ? "lg" : "md";
+  const shared = {
+    "data-slot": "button",
+    "data-size": size,
+    "data-variant": variant,
+    className: cn(
+      "shrink-0 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
+      variant === "link" && "underline-offset-4 hover:underline",
+      variant === "secondary" && "bg-muted border-transparent",
+      size.startsWith("icon") && "size-(--control-height) p-0",
+      size === "icon-xs" && "sm:size-6 sm:min-h-6 sm:[&_svg]:size-3",
+      size === "icon-sm" && "sm:size-8 sm:min-h-8",
+      size === "icon-lg" && "size-10",
+      size === "xs" && "px-2 text-xs sm:min-h-6",
+      className,
+    ),
+  };
+  if (asChild)
+    return (
+      <Slot.Root
+        {...props}
+        {...shared}
+        className={cn(
+          styles.button,
+          styles[tone],
+          styles[scale],
+          shared.className,
+        )}
+      >
+        {children}
+      </Slot.Root>
+    );
   return (
-    <Comp
-      data-slot="button"
-      data-variant={variant}
-      data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+    <ArcButton
       {...props}
-    />
+      {...shared}
+      variant={tone}
+      size={scale}
+      direct={typeof children !== "string" || !!className}
+    >
+      {children}
+    </ArcButton>
   );
 }
-
-export { Button, buttonVariants };

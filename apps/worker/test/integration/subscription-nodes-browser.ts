@@ -67,7 +67,9 @@ test("node inventory filters all candidates; draft review and discard preserve s
       exact: true,
     });
     await inventory
-      .getByText(en ? "Matching nodes · 13" : "13 个匹配节点", { exact: true })
+      .getByText(en ? "11 of 13 nodes selected" : "已选 11 / 13 个节点", {
+        exact: true,
+      })
       .waitFor();
     await inventory
       .getByRole("button", { name: en ? "Next" : "下一页", exact: true })
@@ -90,6 +92,13 @@ test("node inventory filters all candidates; draft review and discard preserve s
       })
       .click();
     await inventory
+      .getByRole("button", {
+        name: en ? "Filter nodes" : "筛选节点",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("dialog")
       .getByRole("combobox", { name: en ? "Selection result" : "选择结果" })
       .click();
     await page
@@ -97,6 +106,10 @@ test("node inventory filters all candidates; draft review and discard preserve s
         name: en ? "Not included" : "未纳入",
         exact: true,
       })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
       .click();
     await inventory
       .getByText(en ? "Matching nodes · 2" : "2 个匹配节点", { exact: true })
@@ -118,16 +131,34 @@ test("node inventory filters all candidates; draft review and discard preserve s
         exact: true,
       })
       .click();
-    await page.getByRole("button",{name:en?"More actions":"更多操作",exact:true}).click();
-    await page.getByRole("button",{name:en?"Rename":"重命名",exact:true}).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
+      .click();
+    await page
+      .getByRole("button", {
+        name: en ? "More actions" : "更多操作",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("menuitem", { name: en ? "Rename" : "重命名", exact: true })
+      .click();
     const name = page.getByRole("textbox", {
       name: en ? "Subscription name" : "订阅名称",
       exact: true,
     });
     await name.fill("Trip");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
+      .click();
     await inventory.getByRole("checkbox",{name:/Node 12/}).click();
     await inventory.getByRole("button",{name:en?"Clear filters":"清除筛选",exact:true}).click();
     await inventory.getByRole("checkbox",{name:/Node 02/}).uncheck();
+    await page
+      .getByRole("button", { name: en ? /^Node names/ : /^节点命名/ })
+      .click();
     await page
       .getByRole("button", {
         name: en ? "Output aliases" : "输出别名",
@@ -145,6 +176,10 @@ test("node inventory filters all candidates; draft review and discard preserve s
         name: en ? "Output aliases" : "输出别名",
         exact: true,
       })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
       .click();
     const summary = page.getByRole("region", {
       name: en ? "Review changes" : "保存前检查",
@@ -205,7 +240,9 @@ test("node inventory filters all candidates; draft review and discard preserve s
         exact: true,
       })
       .click();
-    assert.equal(await name.inputValue(), "Trip");
+    await page
+      .getByText(en ? "Rename to “Trip”" : "名称改为“Trip”", { exact: true })
+      .waitFor();
     await page
       .getByRole("button", {
         name: en ? "Discard changes" : "放弃修改",
@@ -234,6 +271,10 @@ test("node inventory filters all candidates; draft review and discard preserve s
     await page.goto(
       origin + "/#" + path + "?tab=inputs&edit=1&addSource=" + extra.id,
     );
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
+      .click();
     await page
       .getByText(en ? "Add sources (1)" : "添加 1 个来源", { exact: true })
       .waitFor();
@@ -299,6 +340,10 @@ test("node inventory filters all candidates; draft review and discard preserve s
       })
       .click();
     await page.getByRole("checkbox",{name:/Extra source/}).check();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
+      .click();
     await delta
       .getByText(
         en

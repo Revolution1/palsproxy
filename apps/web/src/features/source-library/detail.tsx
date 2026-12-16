@@ -622,7 +622,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                   {s.kind === "managed" && (
                     <TrafficPanel target={"source_id=" + s.id} />
                   )}
-                  {owner && <SourceUsage sourceId={s.id} embedded />}
+                  {owner && <SourceUsage sourceId={s.id} />}
                 </TabsContent>
               )}
               {owner && (

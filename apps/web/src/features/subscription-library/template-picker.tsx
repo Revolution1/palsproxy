@@ -5,7 +5,7 @@ import { PlanParts } from "./plan-parts";
 import { SavePlan } from "./save-plan";
 import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useContext, useState, useMemo } from "react";
+import { useContext, useState, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   recipeDraftTemplateSchema,
@@ -41,6 +41,7 @@ type Binding = NonNullable<SubscriptionInput["template"]>;
 const capabilities = z.object({ script_sdk_versions: z.array(z.string()) });
 
 export function TemplatePicker({
+  summary,
   value,
   onChange,
   disabled,
@@ -56,6 +57,7 @@ export function TemplatePicker({
   onReset,
   target,
 }: {
+  summary?: ReactNode;
   value: Binding | null;
   onChange: (value: Binding | null, kind?: "script" | "template") => void;
   disabled: boolean;
@@ -204,8 +206,11 @@ export function TemplatePicker({
   const label = t(kind ? "subscriptionBindings.chooseScript" : "plans.change");
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2>{t(kind ? "subscriptionBindings.script" : "plans.title")}</h2>
+      <div className="routing-section-heading flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+          <h2>{t(kind ? "subscriptionBindings.script" : "plans.title")}</h2>
+          {summary}
+        </div>
         <div className="flex flex-wrap gap-2">
           {value && (
             <Button

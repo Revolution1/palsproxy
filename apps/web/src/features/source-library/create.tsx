@@ -87,7 +87,7 @@ export function SourceCreateEditor({
     <Modal
       open
       focusTitle
-      className="flex flex-col overflow-hidden sm:max-w-[680px] max-sm:inset-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:p-4"
+      className="flex flex-col overflow-hidden sm:max-w-[680px] max-sm:inset-0 max-sm:w-full max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:p-4"
       onOpenChange={(open) => {
         if (!open && !pending) state.discard(close);
       }}
@@ -171,7 +171,7 @@ export function SourceCreateEditor({
               >
                 <Icon aria-hidden />
                 {t("sources." + key)}
-                <span className="text-xs font-normal text-muted-foreground sm:w-full">
+                <span className="text-xs font-normal text-muted-foreground w-full">
                   {t("libraryUX." + mode)}
                 </span>
               </Button>

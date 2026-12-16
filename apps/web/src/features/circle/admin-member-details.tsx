@@ -48,7 +48,7 @@ export function AdminMemberDetails({
       restoreFocus={restoreFocus}
     />
   ) : (
-    <Modal
+    <Modal presentation="drawer"
       open
       focusTitle
       onCloseAutoFocus={(event) => {
@@ -111,7 +111,7 @@ function MemberDetailDialog({
     </Button>
   );
   return (
-    <Modal
+    <Modal presentation="drawer"
       open
       focusTitle
       onCloseAutoFocus={(event) => {

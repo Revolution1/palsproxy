@@ -311,7 +311,7 @@ test("desktop members create and edit subscriptions without changing their link"
 
       await page.getByRole("button",{name:en?"More actions":"更多操作"}).click();
       await page
-        .getByRole("button", {
+        .getByRole("menuitem", {
           name: en ? "Rename" : "重命名",
           exact: true,
         })
@@ -332,6 +332,10 @@ test("desktop members create and edit subscriptions without changing their link"
         ? "Updated daily subscription"
         : "已更新的日常订阅";
       await name.fill(updatedName);
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: en ? "Done" : "完成", exact: true })
+        .click();
       await summary.waitFor();
       assert.equal(await candidates.count(), 0);
       const save = page.getByRole("button", {
@@ -358,13 +362,22 @@ test("desktop members create and edit subscriptions without changing their link"
       );
 
       // Removing and restoring the last binding keeps its order unchanged.
-      const selected = page.getByRole("checkbox", {
+      const manage = page.getByRole("button", {
+        name: en ? "Manage sources" : "管理来源", exact:true,
+      });
+      const drawer = page.getByRole("dialog");
+      const done = drawer.getByRole("button",{name:en?"Done":"完成",exact:true});
+      await manage.click();
+      const selected = drawer.getByRole("checkbox", {
         name: sources.at(-1)!.name,
         exact: false,
       });
       await selected.uncheck();
+      await done.click();
       await candidates.waitFor();
+      await manage.click();
       await selected.check();
+      await done.click();
       await candidates.waitFor({ state: "hidden" });
       assert.equal(
         await page.evaluate(

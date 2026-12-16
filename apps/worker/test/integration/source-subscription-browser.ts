@@ -127,12 +127,12 @@ test("selected sources create one subscription and joining an existing subscript
     const manage = page.getByRole("button", {name:"管理来源",exact:true}).first();
     const summary = page.locator('[data-slot="source-usage"]');
     await page.reload();
-    await manage.and(page.locator('[aria-expanded="false"]')).waitFor();
+    await manage.waitFor();
     await manage.click();
     await summary.getByText(sources[0].name,{exact:true}).waitFor();
     await summary.getByText(sources[2].name,{exact:true}).waitFor();
     await page.waitForLoadState("networkidle");
-    await manage.click();
+    await page.keyboard.press("Escape");
     await summary.waitFor({state:"hidden"});
     // Revoke the grant for both the picker list and the cached detail.
     const source = sources[0];

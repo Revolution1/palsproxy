@@ -4,6 +4,8 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <link rel="icon" type="image/svg+xml" href="/brand/palsproxy-icon.svg"/>
+  <!-- Lazy CSS modules may arrive before Tailwind. Declare the cascade order once. -->
+  <style>@layer theme, base, components, utilities;</style>
   <title>PalsProxy</title>
   <script>
     // Start before module download. Never persist a response or fetch an arbitrary hash.

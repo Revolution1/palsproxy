@@ -33,7 +33,9 @@ test("smart routing preferences survive a reload and update the same subscriptio
     await page.getByRole("checkbox", { name: /Smart exits/ }).check();
     const action = (name: string) =>
       page.getByRole("button", { name, exact: true });
-    await action(en ? "View source" : "查看源码").click();
+    const official = action(en ? "Official smart routing" : "官方智能分流");
+    await official.click();
+    await page.getByRole("menuitem", { name: en ? "View source" : "查看源码", exact:true }).click();
     await page
       .getByRole("dialog")
       .locator("pre")
@@ -41,7 +43,8 @@ test("smart routing preferences survive a reload and update the same subscriptio
       .first()
       .waitFor();
     await page.keyboard.press("Escape");
-    await action(en ? "Copy and customize" : "复制并自定义").click();
+    await official.click();
+    await page.getByRole("menuitem",{name: en ? "Copy and customize" : "复制并自定义",exact:true}).click();
     await action(en ? "Copy to my library" : "复制到我的资产").click();
     await page
       .getByRole("link", { name: en ? /Open your new script/ : /打开个人脚本/ })
@@ -110,7 +113,10 @@ test("smart routing preferences survive a reload and update the same subscriptio
     await netflix.waitFor();
     assert.match(await netflix.innerText(), /JP/);
     const tokyo=page.getByRole("checkbox",{name:/Tokyo 02/});
-    await page.getByText(/1 (candidate|个候选).*Tokyo 02/).first().waitFor();
+    await action(en ? "Netflix candidates (1)" : "Netflix 的候选节点（1）").click();
+    await page.getByRole("dialog").getByText("Tokyo 02", {exact:true}).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({state:"hidden"});
     await tokyo.click();
     await page.getByRole("status").filter({hasText:/Netflix/}).waitFor();
     await netflix.click();

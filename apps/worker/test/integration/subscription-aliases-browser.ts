@@ -49,10 +49,10 @@ test("edit aliases in both languages, preserve source names and subscription URL
     await page.goto(origin + "/#/subscriptions/" + sub.id + "?tab=inputs");
     await page
       .getByRole("button", {
-        name: en ? "Manage sources" : "管理来源",
-        exact: true,
+        name: en ? /^Node names/ : /^节点命名/,
       })
       .click();
+
     const alias = page.getByRole("textbox", {
       name: en ? "Alias for Tokyo" : "Tokyo的输出别名",
       exact: false,
@@ -78,12 +78,21 @@ test("edit aliases in both languages, preserve source names and subscription URL
       true,
     );
     await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
+      .click();
+    await page
       .getByRole("button", {
         name: en ? "Save and update" : "保存并更新",
         exact: true,
       })
       .click();
-    await alias.waitFor({ state: "hidden" });
+    await page
+      .getByRole("button", {
+        name: en ? "Save and update" : "保存并更新",
+        exact: true,
+      })
+      .waitFor({ state: "hidden" });
     assert.equal(
       (await (await f.request(path, "alice")).json()).inputs[0].output_aliases[
         source.nodes[0].id
@@ -105,13 +114,20 @@ test("edit aliases in both languages, preserve source names and subscription URL
     assert.ok((await preview.json()).conf.includes("\n" + name + " = ss,"));
     await page.reload();
     await page.getByText("[JP]My Tokyo", { exact: true }).first().waitFor({ state: "attached" });
+    await page
+      .getByRole("button", { name: en ? /^Node names/ : /^节点命名/ })
+      .click();
     assert.equal(await ids.isChecked(), true);
     if (output) {
-      await page.locator("#subscription-inputs").screenshot({
+      await page.getByRole("dialog").screenshot({
         path: resolve(output, `node-names-${language}.png`),
       });
     }
     await ids.uncheck();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
+      .click();
     const save = page.getByRole("button", { name: en ? "Save and update" : "保存并更新", exact: true });
     const notice = page.getByText(en ? "Exported node names will no longer include IDs" : "导出节点名将不再追加防重名 ID");
     await notice.waitFor();
@@ -119,6 +135,9 @@ test("edit aliases in both languages, preserve source names and subscription URL
     await notice.waitFor({ state: "hidden" });
     assert.equal(await downloadName(), "[JP]My Tokyo");
     await page.reload();
+    await page
+      .getByRole("button", { name: en ? /^Node names/ : /^节点命名/ })
+      .click();
     assert.equal(await ids.isChecked(), false);
     await context.close();
   }
