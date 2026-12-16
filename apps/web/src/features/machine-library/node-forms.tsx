@@ -161,12 +161,14 @@ export function NodeArchive({
 export function NodeEditor({
   machineId,
   machineName,
+  observedIP,
   snapshot,
   node,
   close,
 }: {
   machineId: string;
   machineName: string;
+  observedIP?: string;
   snapshot: Snapshot;
   node?: Node;
   close: () => void;
@@ -177,12 +179,13 @@ export function NodeEditor({
     );
   const [invalid, setInvalid] = useState(false);
   const [name, setName] = useState(node?.name ?? "");
+  const [initialIP] = useState(() => !node && snapshot.site_dns_template ? observedIP : undefined);
   const [settings, setSettings] = useState(
     node?.settings ?? {
       protocol: "trojan" as const,
       listen: "0.0.0.0",
       port: 443,
-      server: "",
+      server: initialIP ?? "",
       server_port: 443,
       server_name: "",
       certificate_ref: "main",
@@ -287,12 +290,12 @@ export function NodeEditor({
         </div>}
         {node?.settings.protocol==="shadowsocks"&&settings.protocol==="shadowsocks"&&node.settings.cipher!==settings.cipher&&<p role="status" className="rounded-lg border bg-muted/40 p-3 text-sm">{t("ss2022.cipherChange")}</p>}
         {settings.protocol==="shadowsocks"&&shadowsocksKeySize(settings.cipher)>0&&<p className="hint">{t(settings.protocol==="shadowsocks"&&settings.cipher==="2022-blake3-chacha20-poly1305"?"chachaPorts.hint":"ss2022.managedHint")}</p>}
-        {!node && snapshot.site_dns_template && <p className="hint">{t("siteDNS.createHint",{template:snapshot.site_dns_template})}</p>}
+        {!node && snapshot.site_dns_template && <p className="hint">{t(initialIP ? "siteDNS.detectedHint" : "siteDNS.createHint", {template:snapshot.site_dns_template})}</p>}
         {node?.site_dns && <p className="hint">{t("siteDNS.editHint")}</p>}
         <div className="grid gap-4 sm:grid-cols-2">
           {fields.filter(field=>settings.protocol!=="socks"||field!=="server_name").map((field) => (
             <div key={field} className="space-y-2">
-              <Label htmlFor={"node-" + field}>{t("nodes." + field)}</Label>
+              <Label htmlFor={"node-" + field}>{field === "server" && !node && snapshot.site_dns_template ? t("siteDNS.target") : t("nodes." + field)}</Label>
               <Input
                 id={"node-" + field}
                 value={settings[field] ?? ""}

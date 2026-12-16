@@ -8,7 +8,7 @@ export class AgentExchangeService {
   constructor(env: Bindings) {
     this.env = env;
   }
-  async receive(authorization: string | undefined, input: unknown, observed_region?: string) {
+  async receive(authorization: string | undefined, input: unknown, observed_region?: string, observed_ip?: string) {
     const { report, hash, repo } = await new AgentTelemetryService(
       this.env,
     ).admit(authorization, input);
@@ -21,7 +21,7 @@ export class AgentExchangeService {
         : undefined;
     const result = await repo.receive(
       hash,
-      { ...report.heartbeat, observed_region },
+      { ...report.heartbeat, observed_region, observed_ip },
       new Date().toISOString(),
       matching,
     );
