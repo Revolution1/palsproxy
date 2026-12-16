@@ -73,7 +73,9 @@ export function MachineCertificates({
           {t("machines.refresh")}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{t(nodeId ? "certificates.summary" : "certificates.serverSummary")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(nodeId ? "certificates.summary" : "certificates.serverSummary")}
+      </p>
       {node && <CertificateApplication machineId={machineId} node={node} />}
       {nodeId && (
         <CertificateDeployment machineId={machineId} nodeId={nodeId} />
@@ -87,42 +89,21 @@ export function MachineCertificates({
         )}
         {!query.isError && certificates.length ? (
           certificates.map((item) => {
-            const cert = item.certificate,
-              state =
-                item.observation_state === "current" &&
-                (!query.data?.valid_until ||
-                  Date.parse(query.data.valid_until) <= now)
-                  ? "stale"
-                  : item.observation_state;
-            const validity = !cert
-              ? "unknown"
-              : Date.parse(cert.not_after) < now
-                ? "expired"
-                : Date.parse(cert.not_before) > now
-                  ? "not_yet_valid"
-                  : item.validity;
+            const cert = item.certificate;
             return (
               <article
                 key={item.node_id}
                 className="min-w-0 space-y-3 border-t pt-4"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="font-medium [overflow-wrap:anywhere]">{item.node_name}</h4>
-                  <StatusBadge
-                    tone={state === "current" ? "info" : "warning"}
-                    icon={state === "current" ? Radio : undefined}
-                  >
-                    {t("certificates." + state)}
-                  </StatusBadge>
-                  <StatusBadge
-                    tone={
-                      validity === "valid"
-                        ? state === "current" ? "success" : "secondary"
-                        : validity === "unknown" ? "warning" : "error"
-                    }
-                  >
-                    {t("certificates." + validity)}
-                  </StatusBadge>
+                  <h4 className="font-medium [overflow-wrap:anywhere]">
+                    {item.node_name}
+                  </h4>
+                  <CertificateStatus
+                    item={item}
+                    validUntil={query.data?.valid_until}
+                    now={now}
+                  />
                 </div>
                 {cert?.reload_state === "retained_previous" && (
                   <Alert className="border-warning/20 bg-warning-soft text-warning">
@@ -169,5 +150,60 @@ export function MachineCertificates({
         )}
       </QueryView>
     </section>
+  );
+}
+
+type Observation = z.infer<typeof machineCertificatesSchema>["items"][number];
+
+export function CertificateStatus({
+  item,
+  validUntil,
+  now,
+  compact = false,
+}: {
+  item: Observation;
+  validUntil?: string | null;
+  now: number;
+  compact?: boolean;
+}) {
+  const { t } = useTranslation();
+  const cert = item.certificate,
+    state =
+      item.observation_state === "current" &&
+      (!validUntil || Date.parse(validUntil) <= now)
+        ? "stale"
+        : item.observation_state;
+  const validity = !cert
+    ? "unknown"
+    : Date.parse(cert.not_after) < now
+      ? "expired"
+      : Date.parse(cert.not_before) > now
+        ? "not_yet_valid"
+        : item.validity;
+  return (
+    <>
+      <StatusBadge
+        tone={state === "current" ? "info" : "warning"}
+        icon={state === "current" ? Radio : undefined}
+      >
+        {t("certificates." + state)}
+      </StatusBadge>
+      <StatusBadge
+        tone={
+          validity === "valid"
+            ? state === "current"
+              ? "success"
+              : "secondary"
+            : validity === "unknown"
+              ? "warning"
+              : "error"
+        }
+      >
+        {t("certificates." + validity)}
+      </StatusBadge>
+      {compact && cert?.reload_state === "retained_previous" && (
+        <StatusBadge tone="warning">{t("monitorView.retained")}</StatusBadge>
+      )}
+    </>
   );
 }

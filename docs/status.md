@@ -1,5 +1,7 @@
 # 项目状态
 
+[服务器详情与运行监控](records/2026-12-16-server-monitoring.md)已接入 UIArc。服务器列表与代理入口直达详情中的运行监控，点击页首名称下拉切换服务器。运行概览、成员用量与入口证书各自显示对应范围。仅前端调整，无数据库迁移。
+
 [单进程 Agent 与迁移验证](records/2026-12-16-agent-single-process.md)已在本地完成，PP 和 Agent 均为 `0.1.0-rc.3`，未发布。Linux 一键安装仅运行一个常驻 Agent，随心跳检查更新，新版确认前由 systemd 保留原版启动路径。旧版服务需[一次性切换](playbooks/agent-and-clients.md#切换到单进程-agent)，本批未操作线上机器。
 
 [PP 与 Agent `0.1.0-rc.2` 已发布](records/2026-12-16-release-versions.md#rc2-生产发布与存量自动升级)。三台存量工作进程都已自动升级并回报安装成功，未手动重启。新启动器[通过心跳检查更新](records/2026-12-16-release-versions.md#随心跳检查更新)，连续 10 分钟未成功同步时启用低频检查。三台仍使用 `0.1.0-rc.1` 启动器，每 30 秒独立轮询。此处为 rc.2 发布时的现场记录。
