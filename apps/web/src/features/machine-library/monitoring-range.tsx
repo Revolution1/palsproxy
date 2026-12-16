@@ -51,7 +51,7 @@ export function MonitoringRangeControls({
       </h3>
       {scope}
       <Select value={range.hours} onValueChange={range.change}>
-        <SelectTrigger aria-label={t("machineTraffic.range")}>
+        <SelectTrigger className="w-auto" aria-label={t("machineTraffic.range")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

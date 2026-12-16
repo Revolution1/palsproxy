@@ -163,7 +163,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
         assert.match(await rows.first().innerText(), en ? /No reload needed/ : /无需重新加载/);
         const endpoint = origin + "/api/v1/machines/" + m.id;
         const snapshot = await (await f.request("/machines/" + m.id, "alice")).json();
-        const refresh = page.getByRole("button", { name: en ? "Refresh" : "刷新", exact: true });
+        const refresh = page.getByRole("button", { name: en ? "Refresh status" : "刷新状态", exact: true });
         if (process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0") {
           await page.route(endpoint, (route: any) => route.fulfill({
             json: {
