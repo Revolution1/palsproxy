@@ -104,6 +104,9 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 			if input.Heartbeat.CoreState == "running" {
 				heartbeats <- input.Heartbeat
 			}
+			if r.URL.Path == "/api/v1/agent/exchange" {
+				w.Header().Set("PalsProxy-Agent-Version", "0.1.0-rc.2")
+			}
 			w.WriteHeader(status)
 			presence := "not_reported"
 			if len(input.Presence) > 0 {
@@ -151,6 +154,8 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 		}
 	})
 	listener.Close()
+	var versions []string
+	reporter.OnApplied = func(version string) { versions = append(versions, version) }
 	if err := Sync(context.Background(), panel, reporter, fleet, machine, queue); err != nil {
 		t.Fatal(err)
 	}
@@ -232,6 +237,9 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 	<-heartbeats // 429
 	<-heartbeats // 503
 	recovered := <-heartbeats
+	if len(versions) != 2 || versions[0] != "0.1.0-rc.2" || versions[1] != versions[0] {
+		t.Fatal("expected version only on initial apply and successful unchanged sync", versions)
+	}
 	if len(recovered.Logs) != 3 || recovered.Logs[1].Status != 429 || recovered.Logs[2].Status != 503 || recovered.Logs[2].Code != "sync_retry" {
 		t.Fatal("missing retry logs on reconnect")
 	}

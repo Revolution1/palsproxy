@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"sync"
 
 	"palsproxy/agent/internal/control"
 	"palsproxy/agent/internal/update"
@@ -41,12 +40,6 @@ func superviseCommand(ctx context.Context, args []string, _ io.Writer) error {
 }
 
 func supervisedReporter(reporter *control.Reporter) {
-	reporter.OnApplied = sync.OnceFunc(func() {
-		if ready := os.NewFile(3, "update-ready"); ready != nil {
-			_, _ = ready.Write([]byte{1})
-			_ = ready.Close()
-		}
-	})
 	report := func(status control.UpdateStatus, initial bool) {
 		switch status.Code {
 		case "update_trial", "update_stage_failed", "update_rolled_back", "update_installed":

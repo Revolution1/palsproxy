@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.1.0-rc.2",
+    "zh-CN": [
+      "Agent 随心跳检查更新。已开启自动更新的服务器需单独升级一次启动器，才能停止每 30 秒一次的轮询。"
+    ],
+    "en": [
+      "Agents now check for updates with each heartbeat. If automatic updates are already enabled, upgrade the launcher once to stop polling every 30 seconds."
+    ]
+  },
+  {
     "version": "0.1.0-rc.1",
     "zh-CN": [
       "在自建服务器详情查看 Agent 运行日志、目标版本和最近更新结果。",

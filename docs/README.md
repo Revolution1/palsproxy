@@ -12,6 +12,8 @@
 
 ## 设计与历史记录
 
+[Agent 通过心跳发现更新、断线检查与回退验证](records/2026-12-16-release-versions.md#随心跳检查更新)
+
 [分流方案库、订阅详情与智能分流布局，234 节点桌面和手机对照](records/2026-12-16-layout.md)
 
 [UIArc 全站迁移和弹窗、抽屉对照截图](records/2026-12-16-uiarc.md) · [前端组件分层与选用](engineering.md#2-前端分层)

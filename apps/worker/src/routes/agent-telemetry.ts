@@ -1,6 +1,6 @@
 import { observedPublicIP, observedRegion } from "../services/machine-heartbeats.ts";
 import {AgentExchangeService} from '../services/agent-exchange.ts';
-import {agentTelemetrySchema} from '@palsproxy/contracts';
+import { agentTelemetrySchema, agentVersionHeader, releaseVersionSchema } from "@palsproxy/contracts";
 import {body} from './input.ts';
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -45,7 +45,33 @@ agentTelemetryRoutes.post(
   },
 );
 
-agentTelemetryRoutes.post('/agent/exchange',bodyLimit({maxSize:16*1024*1024+4096,onError:()=>{throw new AppError('request_too_large',413,'上报请求过大。');}}),async c=>{
- c.header('Cache-Control','no-store');
- try{return c.json(await new AgentExchangeService(c.env).receive(c.req.header('Authorization'),await body(c,agentTelemetrySchema),observedRegion(c.req.raw), observedPublicIP(c.req.raw, c.env)));}catch(error){if(error instanceof AppError&&error.status===429)c.header('Retry-After','60');throw error;}
-});
+agentTelemetryRoutes.post(
+  "/agent/exchange",
+  bodyLimit({
+    maxSize: 16 * 1024 * 1024 + 4096,
+    onError: () => {
+      throw new AppError("request_too_large", 413, "上报请求过大。");
+    },
+  }),
+  async (c) => {
+    c.header("Cache-Control", "no-store");
+    try {
+      const reply = await new AgentExchangeService(c.env).receive(
+        c.req.header("Authorization"),
+        await body(c, agentTelemetrySchema),
+        observedRegion(c.req.raw),
+        observedPublicIP(c.req.raw, c.env),
+      );
+      // Release metadata is independent of the strictly decoded control snapshot.
+      if (reply.accepted && c.env.BUNDLED_AGENT_VERSION) {
+        const version = releaseVersionSchema.safeParse(c.env.BUNDLED_AGENT_VERSION);
+        if (version.success) c.header(agentVersionHeader, version.data);
+      }
+      return c.json(reply);
+    } catch (error) {
+      if (error instanceof AppError && error.status === 429)
+        c.header("Retry-After", "60");
+      throw error;
+    }
+  },
+);

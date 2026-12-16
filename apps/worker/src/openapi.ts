@@ -1,4 +1,4 @@
-import { subscriptionTargetSchema } from "@palsproxy/contracts";
+import { agentVersionHeader, releaseVersionSchema, subscriptionTargetSchema } from "@palsproxy/contracts";
 import {agentTelemetrySchema} from '@palsproxy/contracts';
 import {operationStateSchema} from "@palsproxy/contracts";
 import {sourceAttentionReasonSchema} from "@palsproxy/contracts";
@@ -51,6 +51,14 @@ import {
 } from "@palsproxy/contracts";
 const jsonResponse = (description: string, name: string) => ({
   description,
+  ...(name === "AgentExchange" ? {
+    headers: {
+      [agentVersionHeader]: {
+        description: "心跳已接受且本站附带 Agent 安装包时返回目标版本。升级前仍须校验本站发布清单与对应架构包。",
+        schema: z.toJSONSchema(releaseVersionSchema),
+      },
+    },
+  } : {}),
   content: {
     "application/json": { schema: { $ref: "#/components/schemas/" + name } },
   },

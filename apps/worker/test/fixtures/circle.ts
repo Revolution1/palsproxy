@@ -21,6 +21,7 @@ export async function circleFixture(
     // Independent current schema needed while exercising an older migration.
     extraMigrations?: string[];
     resourceProfile?: "free" | "paid";
+    bundledAgentVersion?: string;
     backgroundRuntime?: boolean;
     databaseBudget?: string;
     siteDNS?: Pick<
@@ -91,6 +92,7 @@ export async function circleFixture(
     ...options.github,
     ...options.issuer,
     APP_ORIGIN: origin,
+    BUNDLED_AGENT_VERSION: options.bundledAgentVersion ?? "",
     SCRIPT_EXECUTION_ENABLED: options.scriptExecution ? "true" : "false",
     DATA_ENCRYPTION_KEY: "ab".repeat(32),
     AUTH_EMAIL_PASSWORD_ENABLED: "true",

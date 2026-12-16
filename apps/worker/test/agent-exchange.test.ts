@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./fixtures/certificate-task.ts";
 test("Worker exchange returns current configuration without acknowledging an older applied presence", async (t) => {
-  const x = await fixture(t, true),
+  const x = await fixture(t, true, { bundledAgentVersion: "0.1.0-rc.3" }),
     f = x.f,
     auth = { Authorization: "Bearer " + x.token };
   const configuration = await (
@@ -55,6 +55,7 @@ test("Worker exchange returns current configuration without acknowledging an old
   const r = await send();
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("Cache-Control"), "no-store");
+  assert.equal(r.headers.get("PalsProxy-Agent-Version"), "0.1.0-rc.3");
   const reply = await r.json();
   assert.equal(reply.presence_status, "accepted");
   assert.equal(reply.configuration.revision, configuration.revision);
@@ -67,7 +68,9 @@ test("Worker exchange returns current configuration without acknowledging an old
     assert.equal((await f.request(path, reader)).status, 404);
   }
   assert.equal((await send({ ...heartbeat, logs: [{ ...heartbeat.logs[0], code: "private data" }] })).status, 400);
-  assert.equal((await (await send()).json()).presence_status, "ignored");
+  const duplicate = await send();
+  assert.equal(duplicate.headers.get("PalsProxy-Agent-Version"), null);
+  assert.equal((await duplicate.json()).presence_status, "ignored");
   const previewBody = {
     sharing: { visibility: "private", groups: [], excluded_member_ids: [] },
     distribution: null,
@@ -147,6 +150,10 @@ test("Worker exchange returns current configuration without acknowledging an old
     401,
   );
   const spec = await (await f.request("/openapi.json")).json();
+  assert.equal(
+    spec.paths["/api/v1/agent/exchange"].post.responses["200"].headers["PalsProxy-Agent-Version"].schema.type,
+    "string",
+  );
   assert.equal(
     spec.paths["/api/v1/agent/exchange"].post.operationId,
     "exchangeAgentControl",
