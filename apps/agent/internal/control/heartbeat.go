@@ -30,7 +30,7 @@ type Heartbeat struct {
 
 type Reporter struct {
 	// Set once before starting managed workers.
-	OnApplied  func()
+	OnApplied  func(agentVersion string)
 	resources  *hoststats.Sampler
 	mu         sync.Mutex
 	bootID     string

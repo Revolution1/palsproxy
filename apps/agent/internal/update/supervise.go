@@ -1,6 +1,7 @@
 package update
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -92,10 +93,25 @@ func (m *manager) save(s state) error {
 }
 
 type child struct {
-	cmd   *exec.Cmd
-	done  chan struct{}
-	ready chan struct{}
-	input io.WriteCloser
+	cmd      *exec.Cmd
+	done     chan struct{}
+	ready    chan struct{}
+	versions chan string
+	input    io.WriteCloser
+}
+
+// AppliedNotifier runs on the managed sync loop. The first byte confirms
+// readiness once. Each accepted sync then supplies one line, empty if the
+// panel has no bundled release. Only version numbers cross the pipe.
+func AppliedNotifier(pipe io.Writer) func(string) {
+	prefix := "\x01"
+	return func(version string) {
+		if !validVersion(version) {
+			version = ""
+		}
+		_, _ = io.WriteString(pipe, prefix+version+"\n")
+		prefix = ""
+	}
 }
 
 func (m *manager) start(b build, status control.UpdateStatus) (*child, error) {
@@ -119,12 +135,22 @@ func (m *manager) start(b build, status control.UpdateStatus) (*child, error) {
 		input.Close()
 		return nil, err
 	}
-	c := &child{cmd: cmd, done: make(chan struct{}), ready: make(chan struct{}), input: input}
+	c := &child{cmd: cmd, done: make(chan struct{}), ready: make(chan struct{}), versions: make(chan string), input: input}
 	go func() {
 		defer read.Close()
 		var ack [1]byte
-		if _, err := io.ReadFull(read, ack[:]); err == nil && ack[0] == 1 {
-			close(c.ready)
+		if _, err := io.ReadFull(read, ack[:]); err != nil || ack[0] != 1 {
+			return
+		}
+		close(c.ready)
+		lines := bufio.NewScanner(read)
+		lines.Buffer(make([]byte, 64), 64)
+		for lines.Scan() {
+			select {
+			case c.versions <- lines.Text():
+			case <-c.done:
+				return
+			}
 		}
 	}()
 	go func() { _ = cmd.Wait(); close(c.done) }()
@@ -227,7 +253,10 @@ func Run(ctx context.Context, config, origin, version string) error {
 	client := control.Client()
 	client.Timeout = 2 * time.Minute
 	defer client.CloseIdleConnections()
-	m := manager{dir: filepath.Join(filepath.Dir(config), "updates"), config: config, origin: u.String(), client: client, timeout: 45 * time.Second, grace: 70 * time.Second}
+	m := manager{
+		dir: filepath.Join(filepath.Dir(config), "updates"), config: config, origin: u.String(), client: client,
+		timeout: 45 * time.Second, grace: 70 * time.Second,
+	}
 	return m.run(ctx, build{Slot: "seed", Version: version})
 }
 
@@ -257,29 +286,35 @@ func (m *manager) run(ctx context.Context, seed build) error {
 	if err != nil {
 		return err
 	}
+	return m.watch(ctx, s, current)
+}
+
+func (m *manager) watch(ctx context.Context, s state, current *child) error {
 	defer func() { current.stop() }()
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
+	// Healthy exchanges postpone the fallback indefinitely, including on a
+	// panel-only deployment. An outage must not strand the updater forever.
+	const fallbackInterval = 10 * time.Minute
+	fallback := time.NewTimer(fallbackInterval)
+	defer fallback.Stop()
 	type result struct {
 		next *build
 		err  error
 	}
 	var staged chan result
 	for {
+		var hint string
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-current.done:
 			return errors.New("managed Agent exited")
-		case <-ticker.C:
-			if staged != nil {
+		case hint = <-current.versions:
+			fallback.Reset(fallbackInterval)
+			if !validVersion(hint) || !(release{Version: hint}).newerThan(s) {
 				continue
 			}
-			staged = make(chan result, 1)
-			go func(s state, ch chan result) {
-				next, err := m.prepare(ctx, s)
-				ch <- result{next, err}
-			}(s, staged)
+		case <-fallback.C:
+			fallback.Reset(fallbackInterval)
 		case r := <-staged:
 			staged = nil
 			if r.err != nil {
@@ -289,10 +324,21 @@ func (m *manager) run(ctx context.Context, seed build) error {
 			if r.next == nil {
 				continue
 			}
+			var err error
 			current, err = m.switchTo(ctx, &s, current, *r.next)
 			if err != nil {
 				return err
 			}
+			fallback.Reset(fallbackInterval)
+			continue
 		}
+		if staged != nil {
+			continue
+		}
+		staged = make(chan result, 1)
+		go func(s state, ch chan result) {
+			next, err := m.prepare(ctx, s, hint)
+			ch <- result{next, err}
+		}(s, staged)
 	}
 }

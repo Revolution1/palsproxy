@@ -54,7 +54,7 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 	if err != nil {
 		return stop(err)
 	}
-	snapshot, err := panel.Exchange(ctx, machineID, observationHeartbeat, observationPresence)
+	snapshot, agentVersion, err := panel.Exchange(ctx, machineID, observationHeartbeat, observationPresence)
 	if err != nil {
 		return panelFailure(err)
 	}
@@ -166,11 +166,14 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 		if err != nil {
 			return panelFailure(err)
 		}
-		if accepted && reporter.OnApplied != nil {
-			reporter.OnApplied()
+		if !accepted {
+			return nil
 		}
 	} else {
 		reporter.Log(control.AgentLog{Code: "sync_ok", Revision: snapshot.Revision})
+	}
+	if reporter.OnApplied != nil {
+		reporter.OnApplied(agentVersion)
 	}
 
 	return nil

@@ -156,6 +156,8 @@ if (!origin.hostname.endsWith(".workers.dev")) {
 }
 
 const release = verifyBuild();
+// Use this deployment's verified assets, never a binding from a prior release.
+config.vars.BUNDLED_AGENT_VERSION = release.agent_version ?? "";
 const message = [release.channel, "v" + release.version, release.commit, release.dirty ? "(dirty)" : ""].join(" ").trim();
 const path = `.instance-${randomUUID()}.jsonc`;
 function run(...command) {

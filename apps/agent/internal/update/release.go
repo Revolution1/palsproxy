@@ -73,7 +73,10 @@ func (m *manager) get(ctx context.Context, file string, max int64, dst io.Writer
 	return nil
 }
 
-func (m *manager) prepare(ctx context.Context, s state) (*build, error) {
+func (m *manager) prepare(ctx context.Context, s state, hint string) (*build, error) {
+	if hint != "" && hint == m.retryVersion && time.Now().Before(m.retryAfter) {
+		return nil, nil
+	}
 	var body strings.Builder
 	if err := m.get(ctx, "release.json", 4096, &body); err != nil {
 		return nil, err
@@ -82,7 +85,9 @@ func (m *manager) prepare(ctx context.Context, s state) (*build, error) {
 	if json.Unmarshal([]byte(body.String()), &r) != nil || !r.valid() {
 		return nil, errors.New("invalid release manifest")
 	}
-	if !r.newerThan(s) {
+	// A rolling deployment can briefly expose different builds at the two
+	// endpoints. Wait for a consistent pair before downloading the archive.
+	if (hint != "" && r.Version != hint) || !r.newerThan(s) {
 		return nil, nil
 	}
 	if m.retryVersion == r.Version && time.Now().Before(m.retryAfter) {

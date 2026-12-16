@@ -8,12 +8,15 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"palsproxy/agent/internal/control"
@@ -67,12 +70,17 @@ func TestVerifiedUpdate(t *testing.T) {
 	m, seed := fixture(t)
 	s := state{Active: seed}
 	const version = "0.1.0"
+	var pipe bytes.Buffer
+	notify := AppliedNotifier(&pipe)
+	notify(version)
+	notify("invalid\n1.0.0")
+	notify("0.2.0")
 	pkg := packaged(t, `#!/bin/sh
 case "$1" in
   version) echo 'PalsProxy Agent `+version+`'; exit ;;
   supervise) test "$2" = --check && test -f "$4"; exit ;;
 esac
-printf '\001' >&3
+printf '%s' '`+pipe.String()+`' >&3
 exec sleep 15
 `)
 	r := release{Version: version, Channel: "stable", SHA256: map[string]string{runtime.GOARCH: fmt.Sprintf("%x", sha256.Sum256(pkg))}}
@@ -107,7 +115,7 @@ exec sleep 15
 		{version, fmt.Sprintf("%064d", 0), false}, {"0.1.1", fmt.Sprintf("%x", sha256.Sum256(pkg)), false},
 	} {
 		r.Version, r.SHA256[runtime.GOARCH] = invalid.version, invalid.digest
-		if next, err := m.prepare(ctx, s); next != nil || (err == nil) != invalid.skip {
+		if next, err := m.prepare(ctx, s, ""); next != nil || (err == nil) != invalid.skip {
 			t.Fatal("unexpected release decision", invalid)
 		}
 		select {
@@ -117,17 +125,20 @@ exec sleep 15
 		}
 	}
 	r.Version = version
-	if next, err := m.prepare(ctx, s); next != nil || err == nil {
+	if next, err := m.prepare(ctx, s, "0.2.0"); next != nil || err != nil {
+		t.Fatal("manifest from a different deployment should not start an update")
+	}
+	if next, err := m.prepare(ctx, s, version); next != nil || err == nil {
 		t.Fatal("candidate failed to read configuration but was staged")
 	}
 	if err := os.WriteFile(m.config, []byte("{}"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if next, err := m.prepare(ctx, s); next != nil || err != nil {
+	if next, err := m.prepare(ctx, s, version); next != nil || err != nil {
 		t.Fatal("same broken release should back off")
 	}
 	m.retryAfter = time.Now()
-	next, err := m.prepare(ctx, s)
+	next, err := m.prepare(ctx, s, version)
 	if err != nil || next == nil {
 		t.Fatal(err)
 	}
@@ -136,10 +147,20 @@ exec sleep 15
 		t.Fatal(err)
 	}
 	defer current.stop()
+	for _, expected := range []string{version, "", "0.2.0"} {
+		select {
+		case got := <-current.versions:
+			if got != expected {
+				t.Fatalf("unexpected sync version %q", got)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("missing version from managed pipe")
+		}
+	}
 	if persisted(t, m).Active != *next || s.Active != *next || s.lastUpdate().Code != "update_installed" {
 		t.Fatal("healthy release not committed")
 	}
-	if again, err := m.prepare(ctx, s); again != nil || err != nil {
+	if again, err := m.prepare(ctx, s, version); again != nil || err != nil {
 		t.Fatal("reinstalled current version")
 	}
 }
@@ -199,4 +220,50 @@ func TestReleaseOrder(t *testing.T) {
 			t.Fatal("rollback floor", v)
 		}
 	}
+}
+
+type manifestCounter int
+
+func (n *manifestCounter) RoundTrip(*http.Request) (*http.Response, error) {
+	*n++
+	return &http.Response{
+		StatusCode: 200,
+		Body:       io.NopCloser(strings.NewReader(`{"version":"0.1.0","channel":"stable"}`)),
+	}, nil
+}
+
+func TestHeartbeatChecksAndOutageFallback(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var requests manifestCounter
+		m := manager{origin: "https://panel.invalid", client: &http.Client{Transport: &requests}}
+		c := &child{done: make(chan struct{}), versions: make(chan string)}
+		defer close(c.done)
+		s := state{Active: build{Version: "0.1.0"}, Blocked: "0.1.1"}
+		go m.watch(t.Context(), s, c)
+		check := func(want manifestCounter) {
+			t.Helper()
+			synctest.Wait()
+			if requests != want {
+				t.Fatalf("got %d manifest requests, want %d", requests, want)
+			}
+		}
+		for i := range 24 * 60 {
+			time.Sleep(time.Minute)
+			c.versions <- []string{"0.1.0", "0.1.1", "0.0.9", "", "bad"}[i%5]
+		}
+		check(0)
+		c.versions <- "0.1.2"
+		check(1)
+		time.Sleep(10*time.Minute - time.Second)
+		check(1)
+		time.Sleep(time.Second)
+		check(2)
+		time.Sleep(10 * time.Minute)
+		check(3)
+		for range 15 {
+			time.Sleep(time.Minute)
+			c.versions <- "0.1.0"
+		}
+		check(3)
+	})
 }

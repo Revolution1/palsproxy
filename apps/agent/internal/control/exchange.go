@@ -7,21 +7,21 @@ import (
 	"palsproxy/agent/internal/nodeconfig"
 )
 
-func (p *Panel) Exchange(ctx context.Context, machine string, heartbeat Heartbeat, presence *Presence) (nodeconfig.Snapshot, error) {
+func (p *Panel) Exchange(ctx context.Context, machine string, heartbeat Heartbeat, presence *Presence) (nodeconfig.Snapshot, string, error) {
 	body, err := json.Marshal(struct {
 		Heartbeat Heartbeat `json:"heartbeat"`
 		Presence  *Presence `json:"presence,omitempty"`
 	}{heartbeat, presence})
 	if err != nil {
-		return nodeconfig.Snapshot{}, err
+		return nodeconfig.Snapshot{}, "", err
 	}
-	data, err := p.agentRequest(ctx, "POST", "/exchange", body, nodeconfig.MaxBytes+8192)
+	data, headers, err := p.agentRequestWithHeaders(ctx, "POST", "/exchange", body, nodeconfig.MaxBytes+8192)
 	if err != nil {
 		p.hintsMu.Lock()
 		p.hints = nil
 		p.hintsMu.Unlock()
 
-		return nodeconfig.Snapshot{}, err
+		return nodeconfig.Snapshot{}, "", err
 	}
 	var reply struct {
 		Accepted       *bool           `json:"accepted"`
@@ -29,11 +29,11 @@ func (p *Panel) Exchange(ctx context.Context, machine string, heartbeat Heartbea
 		Configuration  json.RawMessage `json:"configuration"`
 		Tasks          *taskHints      `json:"tasks"`
 	}
-	invalid := func() (nodeconfig.Snapshot, error) {
+	invalid := func() (nodeconfig.Snapshot, string, error) {
 		p.hintsMu.Lock()
 		p.hints = nil
 		p.hintsMu.Unlock()
-		return nodeconfig.Snapshot{}, errors.New("invalid control exchange")
+		return nodeconfig.Snapshot{}, "", errors.New("invalid control exchange")
 	}
 	if strictAgentJSON(data, &reply) != nil || reply.Accepted == nil || reply.Tasks == nil || reply.Tasks.CertificateRequests == nil || reply.Tasks.IssuedCertificates == nil {
 		return invalid()
@@ -68,5 +68,5 @@ func (p *Panel) Exchange(ctx context.Context, machine string, heartbeat Heartbea
 		return invalid()
 	}
 	p.storeTaskHints(reply.Tasks, machine)
-	return snapshot, nil
+	return snapshot, headers.Get("PalsProxy-Agent-Version"), nil
 }

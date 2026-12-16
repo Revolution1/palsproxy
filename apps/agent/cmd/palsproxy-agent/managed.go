@@ -22,6 +22,7 @@ import (
 	"palsproxy/agent/internal/core"
 	"palsproxy/agent/internal/managed"
 	"palsproxy/agent/internal/nodeconfig"
+	"palsproxy/agent/internal/update"
 	"palsproxy/agent/internal/usagequeue"
 )
 
@@ -159,6 +160,9 @@ func managedCommand(ctx context.Context, args []string, output io.Writer) error 
 	}
 	reporter.Log(control.AgentLog{Code: "managed_started"})
 	if os.Getenv("PALSPROXY_SUPERVISED") == "1" {
+		pipe := os.NewFile(3, "update-ready")
+		defer pipe.Close()
+		reporter.OnApplied = update.AppliedNotifier(pipe)
 		supervisedReporter(reporter)
 	}
 	return managed.RunWithTimings(ctx, panel, reporter, fleet, config.MachineID, queue, requests, func(status managed.CertificatePreparation) {

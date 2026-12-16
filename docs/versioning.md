@@ -20,7 +20,8 @@
 - **Stable 稳定版**适合希望自己控制升级时点的自建站点。选择上游非预发布的 GitHub Release，核对标签与提交。检出对应标签的干净工作区再执行 `pnpm build`，版本和标签必须一致，随附的 Agent 也必须是正式版本。
 - 从 Fork 运行 Workers Builds 时，将独立生产分支快进到选中版本，并配置 `INSTANCE_BRANCH`。浅克隆无法取得标签时，可将构建环境的 `INSTANCE_RELEASE` 设为已核实的 `v<PP版本>@<完整40位提交号>`。构建和部署使用同一变量。版本或提交不符、存在本地改动时会失败。每次升级同步更新固定值。固定候选版仍会显示 Preview。
 - 两种渠道都只跟随配对面板分发的 Agent。站点从 Stable 切换到 Preview 可能触发更高版本的候选 Agent。切回旧面板不会强制 Agent 降级。
-- `pnpm build:web` 仅构建面板，`agent_version` 为 `null`。已开启自动更新的站点应持续使用完整构建，避免中断更新清单供应。
+- `pnpm run deploy` 将本次构建校验通过的 `agent_version` 写入 Worker 的 `BUNDLED_AGENT_VERSION`。心跳响应直接读取这个值。使用自定义部署流程时须与同批安装包保持一致，保留 `PalsProxy-Agent-Version` 响应头。
+- `pnpm build:web` 仅构建面板，`agent_version` 为 `null`。部署时该绑定置空，心跳不提示更新。已开启自动更新的站点应持续使用完整构建，避免中断更新清单供应。
 
 ## 准备一次发布
 

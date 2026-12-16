@@ -1,4 +1,5 @@
 import { z } from "zod";
+export const agentVersionHeader = "PalsProxy-Agent-Version";
 export const releaseVersionSchema = z
   .string()
   .max(48)

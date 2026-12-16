@@ -370,7 +370,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
     await attention.getByRole("link").first().click();
     assert(page.url().includes("setup=1"));
     if (process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0") {
-      await page.getByText(`sudo systemctl restart palsproxy-agent-${m.id}.service`, { exact: false }).waitFor();
+      await page.getByText(`systemctl status palsproxy-agent-${m.id}.service`, { exact: true }).waitFor();
     } else {
       await page.getByRole("heading", {
         name: en ? "Prepare the Agent" : "准备 Agent",

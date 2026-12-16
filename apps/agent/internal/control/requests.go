@@ -19,9 +19,14 @@ func strictAgentJSON(data []byte, value any) error {
 	return nil
 }
 func (p *Panel) agentRequest(ctx context.Context, method, path string, body []byte, limit int64) ([]byte, error) {
+	data, _, err := p.agentRequestWithHeaders(ctx, method, path, body, limit)
+	return data, err
+}
+
+func (p *Panel) agentRequestWithHeaders(ctx context.Context, method, path string, body []byte, limit int64) ([]byte, http.Header, error) {
 	request, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(p.endpoint, "/heartbeat")+path, bytes.NewReader(body))
 	if err != nil {
-		return nil, errors.New("invalid agent request")
+		return nil, nil, errors.New("invalid agent request")
 	}
 	request.Header.Set("Authorization", "Bearer "+p.token)
 	if body != nil {
@@ -30,17 +35,17 @@ func (p *Panel) agentRequest(ctx context.Context, method, path string, body []by
 	response, err := p.client.Do(request)
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil, ctx.Err()
+			return nil, nil, ctx.Err()
 		}
-		return nil, &RequestError{Retryable: true}
+		return nil, nil, &RequestError{Retryable: true}
 	}
 	defer response.Body.Close()
 	if response.StatusCode != 200 {
-		return nil, &RequestError{Status: response.StatusCode, Retryable: response.StatusCode == 429 || response.StatusCode >= 500}
+		return nil, nil, &RequestError{Status: response.StatusCode, Retryable: response.StatusCode == 429 || response.StatusCode >= 500}
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil || int64(len(data)) > limit {
-		return nil, errors.New("invalid agent response")
+		return nil, nil, errors.New("invalid agent response")
 	}
-	return data, nil
+	return data, response.Header, nil
 }

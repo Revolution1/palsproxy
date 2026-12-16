@@ -20,6 +20,7 @@ func TestExchangeValidatesReplyWithoutProtocolFallback(t *testing.T) {
 				if r.URL.Path != "/api/v1/agent/exchange" || r.Method != "POST" {
 					t.Error("unexpected transport")
 				}
+				w.Header().Set("PalsProxy-Agent-Version", "0.1.0-rc.2")
 				w.WriteHeader(status)
 				w.Write([]byte(`{"accepted":true,"presence_status":"not_reported","configuration":{"machine_id":"` + machine + `","revision":0,"nodes":[]},"tasks":{"certificate_requests":false,"issued_certificates":false}}`))
 			}))
@@ -28,7 +29,10 @@ func TestExchangeValidatesReplyWithoutProtocolFallback(t *testing.T) {
 			defer p.Close()
 			reporter, _ := NewReporter("test")
 			h, _ := reporter.Sample(time.Now(), 0, "unknown")
-			_, e := p.Exchange(context.Background(), machine, h, nil)
+			_, version, e := p.Exchange(context.Background(), machine, h, nil)
+			if (status == 200 && version != "0.1.0-rc.2") || (status != 200 && version != "") {
+				t.Fatal("unexpected update hint", version)
+			}
 			if (e == nil) != (status == 200) {
 				t.Fatal("incorrect exchange result", e)
 			}
