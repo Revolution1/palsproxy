@@ -6,7 +6,6 @@ import {
 } from "./activity.ts";
 export const adminAuditFiltersSchema = activityFiltersSchema.safeExtend({
   actor_id: z.uuid().optional(),
-  result: activityResultSchema.optional(),
 });
 export type AdminAuditFilters = z.infer<typeof adminAuditFiltersSchema>;
 export const adminAuditSchema = z

@@ -13,7 +13,7 @@ import {nodeDNSPreviewInputSchema} from "@palsproxy/contracts";
 import {dnsConnectionResponses,dnsConnectionRequests} from "@palsproxy/contracts";
 import {nodeDNSExpectationInputSchema} from "@palsproxy/contracts";
 import {recipeSharingInputSchema,recipeCopyInputSchema} from "@palsproxy/contracts";
-import {activityObjectSchema, recipePreviewInputSchema, builtinPreviewInputSchema} from "@palsproxy/contracts";
+import {activityResultSchema, activityObjectSchema, recipePreviewInputSchema, builtinPreviewInputSchema} from "@palsproxy/contracts";
 import {sourceNodeRequests,sourceNodeResponseNames,} from '@palsproxy/contracts';
 import {sourceSharingRequests,sourceSharingResponseNames,} from '@palsproxy/contracts';
 import {recipeCreateSchema,recipeBundleSchema,recipeApplicationInputSchema,recipeResponseNames} from "@palsproxy/contracts";
@@ -260,9 +260,9 @@ export const openapi = {
       if (op.id === "listRecipes") parameters.push({in:"query",name:"kind",required:false,schema:{type:"string",enum:["template","script"]}});
       if (op.id === "listAdminAudit") {
  parameters.push({in:"query",name:"actor_id",required:false,schema:{type:"string",format:"uuid"}});
- parameters.push({in:"query",name:"result",required:false,schema:{type:"string",enum:["recorded","failed","queued","cancelled","succeeded"]}});
-}
-if (op.id === "listActivity" || op.id === "listAdminAudit") {
+      }
+      if (op.id === "listActivity" || op.id === "listAdminAudit") {
+        parameters.push({in:"query",name:"result",required:false,schema:{type:"string",enum:activityResultSchema.options}});
         parameters.push({in:"query",name:"object",required:false,schema:{type:"string",enum:activityObjectSchema.options}});
         parameters.push({in:"query",name:"resource_id",required:false,schema:{type:"string",minLength:1,maxLength:128}});
         for (const name of ["from","to"]) parameters.push({in:"query",name,required:false,schema:{type:"string",format:"date-time"},description:"UTC 时间，from 包含、to 不包含；from 必须早于 to。"});

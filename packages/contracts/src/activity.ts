@@ -5,8 +5,8 @@ export const activityIdSchema = z.union([
   z.string().regex(/^[a-f0-9]{64}$/),
 ]);
 export const activityObjectSchema = z.enum([
- "operation",
- "notice",
+  "operation",
+  "notice",
   "source",
   "subscription",
   "machine",
@@ -22,9 +22,18 @@ export const activityObjectSchema = z.enum([
   "instance",
   "agent",
 ]);
+export const activityResultSchema = z.enum([
+  "recorded",
+  "failed",
+  "queued",
+  "cancelled",
+  "succeeded",
+]);
+
 export const activityFiltersSchema = z
   .object({
     object: activityObjectSchema.optional(),
+    result: activityResultSchema.optional(),
     resource_id: z.string().min(1).max(128).optional(),
     from: z.iso.datetime().optional(),
     to: z.iso.datetime().optional(),
@@ -36,14 +45,6 @@ export const activityFiltersSchema = z
     { message: "Invalid activity time range", path: ["to"] },
   );
 export type ActivityFilters = z.infer<typeof activityFiltersSchema>;
-export const activityResultSchema = z.enum([
-  "recorded",
-  "failed",
-  "queued",
-  "cancelled",
-  "succeeded",
-]);
-
 export const activityTargetSchema = z
   .object({
     kind: z.enum([

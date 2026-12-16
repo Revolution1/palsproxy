@@ -37,6 +37,7 @@ export function SubscriptionDetail({ id }: { id: string }) {
       : "");
   const selection = readSourceSelection(search, "add");
   const section = subscriptionTab(search.get("tab"));
+  const fromActivity = section === "history" && !!search.get("generation");
   const history = search.has("historyOpen")
     ? search.get("historyOpen") === "1"
     : section === "history";
@@ -74,14 +75,14 @@ export function SubscriptionDetail({ id }: { id: string }) {
     input?.scrollIntoView({ block: "nearest" });
   }, [rename, data?.id]);
   useEffect(() => {
-    if (!data || rename || section === "overview") return;
+    if (!data || rename || section === "overview" || fromActivity) return;
     const frame = requestAnimationFrame(() => {
       document
         .getElementById("subscription-" + section)
         ?.scrollIntoView({ block: "start" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [section, rename, data?.id]);
+  }, [section, rename, data?.id, fromActivity]);
   if (selection.error)
     return (
       <ResourcePage

@@ -148,7 +148,7 @@ getPublicMember（GET /api/v1/members/{id}）读取单个有效成员公开资�
 
 listMySessions（GET /api/v1/auth/sessions）仅使用本人浏览器会话认证，API Key 不适用。分页原样回传 next_cursor；只解释有效登录会话与当前标记，不推断在线设备或代理连接。不得把公开会话 ID 当凭证，勿记录 Cookie。revokeOtherSessions（POST /api/v1/auth/sessions/revoke-others）同样只接受近期浏览器会话，正文 {} 与 Idempotency-Key；不得尝试用 Key 替代或收集 Cookie。用户从账户页确认操作。响应丢失可由原会话用同一键重试，保留首次操作后新登录的会话；新操作需新键。reauthentication_required 需要用户重新登录。
 
-listActivity 可用 object/resource_id/from/to 筛选本人事件，from 包含、to 不包含，保持条件并原样传回 next_cursor。页面与 Key 均按当前成员本人读取。记录结果 recorded 表示事件已写入，不能据此推断节点健康或任务完成；failed/queued/cancelled/succeeded 依据具体事件。不要把事件 ID 当作凭证或资源 ID。
+listActivity 可用 object/resource_id/result/from/to 筛选本人事件，result 可选 recorded、failed、queued、cancelled、succeeded，筛选在分页前执行，from 包含、to 不包含，保持条件并原样传回 next_cursor。页面与 Key 均按当前成员本人读取。记录结果 recorded 表示事件已写入，不能据此推断节点健康或任务完成；failed/queued/cancelled/succeeded 依据具体事件。不要把事件 ID 当作凭证或资源 ID。
 
 活动 target 是当前权限下的元数据引用，可为 null。以 kind/id/parent_id 选择业务读取操作，不把所有 resource_id 当来源或订阅 ID。读取时重新检查资源归属和当前分享，目标失权后不猜测名称或沿用已缓存私有名称。target.version 是当前可读资产版本，不代表事件发生时的版本。
 

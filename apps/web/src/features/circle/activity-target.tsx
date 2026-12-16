@@ -4,7 +4,6 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { activityTargetSchema, z } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
-import { HelpTip } from "../../components/help-tip";
 import { MemberDetails } from "./member-details";
 
 type Target = z.infer<typeof activityTargetSchema>;
@@ -15,7 +14,9 @@ function destination(target: Target) {
     case "subscription":
       return "/profiles/" + target.id;
     case "subscription_generation":
-      return target.version ? `/subscriptions/${target.id}?tab=history&generation=${target.version}` : null;
+      return target.version
+        ? `/subscriptions/${target.id}?tab=history&generation=${target.version}`
+        : null;
     case "subscription_link":
       return target.parent_id
         ? "/profiles/" + target.parent_id + "?tab=overview"
@@ -45,13 +46,7 @@ function destination(target: Target) {
   }
 }
 
-export function ActivityTarget({
-  target,
-  resourceId,
-}: {
-  target: Target | null;
-  resourceId: string;
-}) {
+export function ActivityTarget({ target }: { target: Target | null }) {
   const { t } = useTranslation();
   const [memberOpen, setMemberOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -61,17 +56,24 @@ export function ActivityTarget({
     (target
       ? t("activityView.targetKinds." + target.kind)
       : t("activityView.unavailable"));
+  const hint =
+    target && ["node", "group", "api_key", "invitation"].includes(target.kind)
+      ? t("activityView.destinations." + target.kind)
+      : undefined;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+    <div
+      className="flex min-w-0 items-center text-sm"
+      title={hint ? name + " · " + hint : name}
+    >
       {target?.kind === "member" ? (
         <>
           <Button
             ref={trigger}
             variant="link"
-            className="h-auto max-w-full whitespace-normal break-words p-0 text-left"
+            className="h-auto min-w-0 max-w-full p-0 has-[>svg]:px-0 text-left"
             onClick={() => setMemberOpen(true)}
           >
-            <span className="min-w-0 break-words">{name}</span>
+            <span className="min-w-0 truncate">{name}</span>
             <ChevronRight aria-hidden="true" className="size-3.5" />
           </Button>
           {memberOpen && (
@@ -86,26 +88,16 @@ export function ActivityTarget({
         <Button
           asChild
           variant="link"
-          className="h-auto max-w-full whitespace-normal p-0 text-left text-foreground!"
+          className="h-auto min-w-0 max-w-full p-0 has-[>svg]:px-0 text-left text-foreground!"
         >
-          <Link to={href}>
-            <span className="min-w-0 break-words">{name}</span>
+          <Link to={href} aria-description={hint}>
+            <span className="min-w-0 truncate">{name}</span>
             <ChevronRight aria-hidden="true" className="size-3.5" />
           </Link>
         </Button>
       ) : (
-        <span className="text-muted-foreground">{name}</span>
+        <span className="truncate text-muted-foreground">{name}</span>
       )}
-      {target &&
-        ["node", "group", "api_key", "invitation"].includes(target.kind) && (
-          <span className="text-xs text-muted-foreground">
-            {t("activityView.destinations." + target.kind)}
-          </span>
-        )}
-      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-        <code>{resourceId.slice(0, 8)}</code>
-        <HelpTip label={t("activityView.resource")}>{resourceId}</HelpTip>
-      </span>
     </div>
   );
 }
