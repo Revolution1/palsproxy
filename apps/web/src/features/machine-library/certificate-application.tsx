@@ -1,3 +1,4 @@
+import { CertificateStep } from "./certificate-step";
 import {CertificateRenewal} from "./certificate-renewal";
 import { CertificateCancel } from "./certificate-cancel";
 import { useRef, useState } from "react";
@@ -23,6 +24,7 @@ import {
   CollapsibleContent,
 } from "../../components/ui/collapsible";
 type Props = {
+  summary?: boolean;
   machineId: string;
   node: z.infer<typeof nodeDetailSchema>["node"];
 };
@@ -30,6 +32,14 @@ export function CertificateApplication(props: Props) {
   const {t}=useTranslation();
   const base = `/machines/${props.machineId}/nodes/${props.node.node_id}/certificate-tasks`;
   const latest = useCircleQuery(base, latestCertificateTaskSchema, "", (data) => props.node.site_dns?.certificate_automation && !data?.task ? 15000 : false);
+  if (props.summary) {
+    if (latest.isError || !latest.data) return <QueryView query={latest}>{null}</QueryView>;
+    const task = latest.data.task;
+    if (!task) {
+      return <p>{t("machineSetup.pendingTask")}</p>;
+    }
+    return <WorkflowStatus {...props} base={base} task={task} />;
+  }
   return (
     <div className="space-y-3 border-t pt-4">
       <QueryView query={latest}>
@@ -67,11 +77,22 @@ function WorkflowStatus({
         data?.workflow &&
         ["active", "cancel_requested"].includes(data.workflow.state) &&
         !data.workflow.last_error
-          ? 5000
+          ? props.summary ? 30000 : 5000
           : false,
     ),
     command = useCircleCommand(certificateWorkflowResponseSchema);
-  const w = query.data?.workflow;
+  const w = query.isError ? undefined : query.data?.workflow;
+  const step = w && <CertificateStep workflow={w} base={base} production={task.environment === "production"} />;
+  if (props.summary && w?.state === "completed") return null;
+  if (props.summary && w?.state === "attention" && task.node_revision !== props.node.revision) {
+    return <p>{t("machineSetup.changedTask")}</p>;
+  }
+  if (props.summary) return (
+    <QueryView query={query}>
+      {step}
+      {w?.last_error && <p>{t("certificateWorkflow.errors." + w.last_error)}</p>}
+    </QueryView>
+  );
   return (
     <>
       <QueryView query={query}>
@@ -89,11 +110,11 @@ function WorkflowStatus({
                 {t("certificateWorkflow.states." + w.state)}
               </StatusBadge>
             </div>
-            <p className="text-sm text-muted-foreground">
+            {w.state === "active" ? step : <p className="text-sm text-muted-foreground">
               {w.state === "cancelled"
                 ? t("certificateWorkflow.cancelledHint")
                 : w.state==='completed'?t('certificateWorkflow.completedHint'):t("certificateWorkflow.stages." + w.stage)}
-            </p>
+            </p>}
             {w.last_error && (
               <p className={w.state === "failed" ? "text-sm text-error" : "text-sm text-warning"} role="status">
                 {t("certificateWorkflow.errors." + w.last_error)}

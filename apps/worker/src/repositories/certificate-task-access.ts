@@ -8,7 +8,13 @@ export const certificateResourceAuthority = `owner.status='active' AND m.owner_i
 export const certificateTaskLive = `c.completed_at IS NULL AND ${certificateResourceAuthority}
  AND (d.site_node_id IS NULL OR EXISTS(SELECT 1 FROM site_node_dns sd WHERE sd.node_id=c.node_id AND sd.state='configured'))
  AND m.enrollment_state='paired' AND n.archived_at IS NULL AND n.paused=0
- AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)=c.node_revision
+ AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)=COALESCE((
+   SELECT selected.member_revision
+   FROM node_certificate_selections selected
+   JOIN certificate_workflows flow ON flow.request_id=selected.request_id
+   WHERE selected.node_id=c.node_id AND selected.request_id=c.id
+     AND flow.stage='loading' AND flow.deploy=1 AND flow.state IN ('active','attention')
+ ),c.node_revision)
  AND c.expires_at>unixepoch()
  AND (c.renewal_node_id IS NULL OR EXISTS(SELECT 1 FROM certificate_renewal_policies rp WHERE rp.node_id=c.renewal_node_id AND rp.owner_id=c.owner_id AND rp.state='active' AND rp.revision=c.renewal_revision AND rp.active_request_id=c.id))
  AND NOT EXISTS(SELECT 1 FROM certificate_workflows stopped WHERE stopped.request_id=c.id AND stopped.state IN ('cancel_requested','cancelled'))`;
