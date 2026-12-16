@@ -12,10 +12,6 @@ export class AdminAuditRepository extends CircleRepository {
       conditions.push("actor_id=?");
       bindings.push(filters.actor_id);
     }
-    if (filters.result) {
-      conditions.push("(" + resultSQL + ")=?");
-      bindings.push(filters.result);
-    }
     if (cursor) {
       conditions.push(
         "(created_at,id)<(SELECT created_at,id FROM audit_events WHERE id=?)",

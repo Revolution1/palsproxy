@@ -755,7 +755,7 @@ rules:
     (group: { name: string }) => group.name === "G-ai AI candidates",
   );
   const hk = config.proxies.find((proxy: { name: string }) =>
-    proxy.name.startsWith("N- HK "),
+    proxy.name === "HK",
   );
   const hkGroup = config["proxy-groups"].find(
     (group: { name: string }) => group.name === "G-region-HK HK",
@@ -764,7 +764,7 @@ rules:
   assert.ok(config["proxy-groups"][0].proxies.includes(hkGroup.name));
   assert.deepEqual(aiGroup.proxies, [
     config.proxies.find((proxy: { name: string }) =>
-      proxy.name.startsWith("N- Special "),
+      proxy.name === "Special",
     ).name,
   ]);
   assert.match(mihomo.text, /DOMAIN,restricted\.example,G-ai/);

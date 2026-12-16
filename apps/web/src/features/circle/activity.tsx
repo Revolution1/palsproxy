@@ -1,27 +1,28 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, RefreshCw, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Input } from "../../components/ui/input";
-import { Modal } from "../../components/ui/common";
+import { useTranslation } from "react-i18next";
 import {
-  adminAuditSchema,
+  activityObjectSchema,
   activityResultSchema,
+  activitySchema,
+  adminAuditSchema,
   z,
 } from "@palsproxy/contracts";
-import { formatErrorCode } from "../../i18n";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../../components/ui/collapsible";
-import { AuditMemberFilter } from "./audit-member-filter";
-import { ActivityTarget } from "./activity-target";
-import { useTranslation } from "react-i18next";
-import { activitySchema, activityObjectSchema } from "@palsproxy/contracts";
-import { useCircleQuery } from "./hooks";
-import { QueryView, Pager, queryAccessDenied } from "./common";
-import { Heading } from "../../components/ui/common";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
 import { ListFilters, FilterSelect } from "../../components/list-filters";
-import { HelpTip } from "../../components/help-tip";
+import { Button } from "../../components/ui/button";
+import { Heading, Modal } from "../../components/ui/common";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "../../components/ui/collapsible";
+import { Input } from "../../components/ui/input";
+import { formatNumber, siteDateTimeFormat } from "../../i18n";
 import { useSearchUpdate } from "../../lib/use-search-update";
-import { formatDate, formatNumber } from "../../i18n";
+import { ActivityTable, EventReference } from "./activity-table";
+import { AuditMemberFilter } from "./audit-member-filter";
+import { QueryView, Pager, queryAccessDenied } from "./common";
+import { useCircleQuery } from "./hooks";
 
 export function Activity({
   audit = false,
@@ -34,7 +35,16 @@ export function Activity({
   embedded?: boolean;
   description?: string;
 } = {}) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const rangeTime = siteDateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  });
+  function formatBound(value: string | null) {
+    return value && Number.isFinite(Date.parse(value))
+      ? rangeTime.format(new Date(value))
+      : "—";
+  }
   const [detail, setDetail] = useState<
     z.infer<typeof adminAuditSchema>["items"][number] | null
   >(null);
@@ -46,7 +56,8 @@ export function Activity({
     "resource_id",
     "from",
     "to",
-    ...(audit ? ["actor_id", "result"] : []),
+    "result",
+    ...(audit ? ["actor_id"] : []),
   ];
   for (const key of filterKeys)
     if (search.has(key)) filters.set(key, search.get(key)!);
@@ -68,9 +79,10 @@ export function Activity({
     updateSearch((next) => {
       if (value) next.set(key, value);
       else next.delete(key);
+      if (key === "object") next.delete("resource_id");
       if (key !== "cursor") next.delete("cursor");
     });
-  const setPeriod = (period: string) =>
+  const setPeriod = (period: string, refresh = false) =>
     updateSearch((next) => {
       next.delete("cursor");
       if (period === "all") {
@@ -84,9 +96,25 @@ export function Activity({
         );
         next.set("to", end.toISOString());
       }
-    });
+    }, refresh);
+  const period = search.get("period");
+  const resource = search.get("resource_id");
+  const visibleName =
+    !query.isError &&
+    query.data?.items.find(
+      (event) => event.resource_id === resource && event.target?.name,
+    )?.target?.name;
+  function refresh() {
+    if (period && ["1", "7", "30"].includes(period)) setPeriod(period, true);
+    else if (cursor) setFilter("cursor", "");
+    else void query.refetch();
+  }
   return (
-    <div className="space-y-6">
+    <div
+      className="activity-view space-y-4"
+      data-audit={audit}
+      data-embedded={embedded}
+    >
       {embedded ? (
         <p className="text-sm text-muted-foreground">
           {description ?? t("machineDetail.eventsHint")}
@@ -100,35 +128,24 @@ export function Activity({
           )}
         />
       )}
-      <section className="panel grid gap-5">
-        <ListFilters onClear={filtered ? () => updateSearch((next) => {
-          for (const key of [...filterKeys, "period", "cursor"]) next.delete(key);
-        }) : undefined}>
+      <section className="panel activity-panel">
+        <ListFilters
+          className="activity-filters"
+          onClear={
+            filtered
+              ? () =>
+                  updateSearch((next) => {
+                    for (const key of [...filterKeys, "period", "cursor"])
+                      next.delete(key);
+                  })
+              : undefined
+          }
+        >
           {audit && (
-            <>
-              <AuditMemberFilter
-                id={search.get("actor_id") ?? ""}
-                onChange={(id) => setFilter("actor_id", id)}
-              />
-              <FilterSelect
-                label={t("listFilters.result")}
-                className="sm:w-44"
-                value={search.get("result") || "all"}
-                onChange={(e) =>
-                  setFilter(
-                    "result",
-                    e.target.value === "all" ? "" : e.target.value,
-                  )
-                }
-              >
-                <option value="all">{t("adminAudit.allResults")}</option>
-                {activityResultSchema.options.map((result) => (
-                  <option key={result} value={result}>
-                    {t("activityView.results." + result)}
-                  </option>
-                ))}
-              </FilterSelect>
-            </>
+            <AuditMemberFilter
+              id={search.get("actor_id") ?? ""}
+              onChange={(id) => setFilter("actor_id", id)}
+            />
           )}
           {!resourceId && (
             <FilterSelect
@@ -169,183 +186,143 @@ export function Activity({
               {t("activityView.custom")}
             </option>
           </FilterSelect>
+          <FilterSelect
+            label={t("listFilters.result")}
+            help={t("activityView.resultHint")}
+            className="sm:w-44"
+            value={search.get("result") || "all"}
+            onChange={(e) =>
+              setFilter(
+                "result",
+                e.target.value === "all" ? "" : e.target.value,
+              )
+            }
+          >
+            <option value="all">{t("adminAudit.allResults")}</option>
+            {activityResultSchema.options.map((result) => (
+              <option key={result} value={result}>
+                {t("activityView.results." + result)}
+              </option>
+            ))}
+          </FilterSelect>
+          <Button
+            type="button"
+            variant="outline"
+            className="activity-refresh"
+            onClick={refresh}
+            disabled={query.isFetching}
+          >
+            <RefreshCw
+              aria-hidden="true"
+              className={query.isFetching ? "motion-safe:animate-spin" : ""}
+            />
+            {t("activityView.refresh")}
+          </Button>
         </ListFilters>
-        {(search.has("from") || search.has("to")) && (
-          <p className="m-0! text-sm text-muted-foreground">
-            {t("activityView.range", {
-              from:
-                search.get("from") &&
-                Number.isFinite(Date.parse(search.get("from")!))
-                  ? formatDate(Date.parse(search.get("from")!) / 1000)
-                  : "—",
-              to:
-                search.get("to") &&
-                Number.isFinite(Date.parse(search.get("to")!))
-                  ? formatDate(Date.parse(search.get("to")!) / 1000)
-                  : "—",
-            })}
-          </p>
-        )}
-        {!resourceId && search.has("resource_id") && (
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span>{t("activityView.resource")}</span>
-            <code className="break-all">{search.get("resource_id")}</code>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setFilter("resource_id", "")}
-            >
-              {t("activityView.removeObject")}
-            </Button>
+        {((!resourceId && resource) ||
+          search.has("from") ||
+          search.has("to") ||
+          audit) && (
+          <div className="activity-applied flex flex-wrap items-center gap-x-3 gap-y-1">
+            {!resourceId && resource && (
+              <Button
+                type="button"
+                size="xs"
+                variant="secondary"
+                className="min-w-0 max-w-full"
+                title={resource}
+                aria-label={t("activityView.removeObject")}
+                onClick={() => setFilter("resource_id", "")}
+              >
+                {t("activityView.only")}{" "}
+                <span className="truncate">{visibleName || resource}</span>
+                <X aria-hidden="true" />
+              </Button>
+            )}
+            {(search.has("from") || search.has("to")) && (
+              <p className="m-0! text-xs text-muted-foreground">
+                {t("activityView.range", {
+                  from: formatBound(search.get("from")),
+                  to: formatBound(search.get("to")),
+                })}
+              </p>
+            )}
+            {audit && (
+              <Collapsible className="min-w-0 max-w-full">
+                <CollapsibleTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="[&[aria-expanded=true]>svg]:rotate-180"
+                  >
+                    {t("listFilters.byId")} <ChevronDown aria-hidden="true" />
+                  </Button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="pt-2">
+                  <form
+                    className="flex max-w-md gap-2"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const value = new FormData(event.currentTarget).get(
+                        "actor_id",
+                      );
+                      setFilter("actor_id", String(value ?? "").trim());
+                    }}
+                  >
+                    <Input
+                      key={search.get("actor_id") ?? ""}
+                      name="actor_id"
+                      aria-label={t("adminAudit.actor")}
+                      placeholder={t("adminAudit.actor")}
+                      className="min-w-0"
+                      defaultValue={search.get("actor_id") ?? ""}
+                    />
+                    <Button type="submit" variant="outline">
+                      {t("adminAudit.filter")}
+                    </Button>
+                  </form>
+                </CollapsibleContent>
+              </Collapsible>
+            )}
           </div>
         )}
-        {audit && (
-          <Collapsible>
-            <CollapsibleTrigger asChild>
-              <Button variant="ghost" size="sm" className="[&[aria-expanded=true]>svg]:rotate-180">
-                {t("listFilters.byId")} <ChevronDown aria-hidden="true" />
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pt-2">
-              <form className="flex max-w-md gap-2" onSubmit={(event) => {
-                event.preventDefault();
-                const value = new FormData(event.currentTarget).get("actor_id");
-                setFilter("actor_id", String(value ?? "").trim());
-              }}>
-                <Input
-                  key={search.get("actor_id") ?? ""}
-                  name="actor_id"
-                  aria-label={t("adminAudit.actor")}
-                  placeholder={t("adminAudit.actor")}
-                  className="min-w-0"
-                  defaultValue={search.get("actor_id") ?? ""}
-                />
-                <Button type="submit" variant="outline">{t("adminAudit.filter")}</Button>
-              </form>
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-        <div className="flex items-center gap-1 text-sm font-medium">
-          {t("listFilters.records")}
-          <HelpTip label={t("activityView.result")}>
-            {t("activityView.resultHint")}
-          </HelpTip>
-        </div>
         <QueryView query={query}>
-          <ol className="m-0! grid list-none divide-y divide-border p-0!">
-            {!query.isError &&
-              query.data?.items.map((event) => (
-                <li
-                  key={event.id}
-                  className="grid gap-2 py-5 first:pt-0 last:pb-0"
-                >
-                  <div className="min-w-0 grid gap-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <span className="font-medium">
-                        {t(
-                          "circle.events." + event.action.replaceAll(".", "_"),
-                          {
-                            defaultValue: event.action,
-                          },
-                        )}
-                      </span>
-                      <Badge
-                        className="w-fit shrink-0"
-                        variant={
-                          event.result === "failed"
-                            ? "destructive"
-                            : "secondary"
-                        }
-                      >
-                        {t("activityView.results." + event.result)}
-                      </Badge>
-                    </div>
-                    {audit && "actor_id" in event && (
-                      <div className="flex flex-wrap items-center gap-2 text-sm">
-                        <span>
-                          {event.actor_name ??
-                            event.actor_id ??
-                            t("adminAudit.system")}
-                        </span>
-                        {event.actor_id && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              setFilter("actor_id", event.actor_id!)
-                            }
-                          >
-                            {t("adminAudit.onlyActor")}
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setDetail(event)}
-                        >
-                          {t("adminAudit.details")}
-                        </Button>
-                      </div>
-                    )}
-                    <time
-                      className="text-sm text-muted-foreground"
-                      dateTime={event.created_at}
-                    >
-                      {formatDate(Date.parse(event.created_at) / 1000)}
-                    </time>
-                    {event.error_code && (
-                      <div className="space-y-1 text-muted-foreground">
-                        <p className="text-sm">
-                          {formatErrorCode(event.error_code)}
-                        </p>
-                        <p className="text-xs">
-                          {t("activityView.taskReference")}{" "}
-                          <code className="select-all break-all">
-                            {event.id}
-                          </code>
-                        </p>
-                      </div>
-                    )}
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      {audit ? (
-                        <span>
-                          {t("adminAudit.object")}:{" "}
-                          <code className="break-all">{event.resource_id}</code>
-                        </span>
-                      ) : (
-                        <ActivityTarget
-                          target={event.target}
-                          resourceId={event.resource_id}
-                        />
-                      )}
-                      {!resourceId && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() =>
-                            setFilter("resource_id", event.resource_id)
-                          }
-                        >
-                          {t("activityView.onlyObject")}
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </li>
-              ))}
-          </ol>
+          {!query.isError && !!query.data?.items.length && (
+            <ActivityTable
+              key={query.data.items[0].id + filters.toString()}
+              items={query.data.items}
+              audit={audit}
+              embedded={embedded}
+              filterResource={
+                resourceId || resource
+                  ? undefined
+                  : (id) => setFilter("resource_id", id)
+              }
+              filterActor={
+                search.has("actor_id")
+                  ? undefined
+                  : (id) => setFilter("actor_id", id)
+              }
+              onDetail={setDetail}
+            />
+          )}
           {!query.isError && !query.data?.items.length && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t(
-                filtered ? "activityView.noMatches" : "activityView.empty",
-              )}
+            <p
+              role="status"
+              className="px-4 py-6 text-sm text-muted-foreground"
+            >
+              {t(filtered ? "activityView.noMatches" : "activityView.empty")}
             </p>
           )}
-          <Pager
-            cursor={cursor}
-            next={query.isError ? null : query.data?.next_cursor}
-            onChange={(value) => setFilter("cursor", value)}
-          />
+          {(cursor || query.data?.next_cursor) && (
+            <div className="px-4 pb-4">
+              <Pager
+                cursor={cursor}
+                next={query.isError ? null : query.data?.next_cursor}
+                onChange={(value) => setFilter("cursor", value)}
+              />
+            </div>
+          )}
         </QueryView>
       </section>
       <Modal
@@ -385,7 +362,15 @@ export function Activity({
                   {t("adminAudit." + label)}
                 </dt>
                 <dd className="mt-1 break-all select-all">
-                  {value ?? t("adminAudit.unrecorded")}
+                  {value &&
+                  ["event", "object", "request", "task"].includes(label) ? (
+                    <EventReference
+                      label={t("adminAudit." + label)}
+                      value={value}
+                    />
+                  ) : (
+                    (value ?? t("adminAudit.unrecorded"))
+                  )}
                 </dd>
               </div>
             ))}

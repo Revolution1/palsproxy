@@ -181,7 +181,7 @@ subscription-library/base-node-count 统一列表与概览的基础配置节点�
 
 个人会话读取由 services/sessions.ts 与 repositories/sessions.ts 分层处理；认证契约在 contracts/auth.ts，Account 组合 features/auth/session-list.tsx。0048 提供与凭证无关的公开会话 ID；0049 为退出其他会话保存按当前会话隔离的命令回执。SessionService/SessionRepository 同时处理撤销、事务内认证检查、幂等与审计，SessionList 复用 ConfirmAction 和命令 hook。
 
-个人活动的筛选与分页由 contracts/activity.ts、services/activity.ts 和 repositories/activity.ts 维护，circle 路由转交该服务。features/circle/activity.tsx 组合 URL 筛选、查询和时间线展示；结果口径见活动筛选记录。
+个人活动的筛选与分页由 contracts/activity.ts、services/activity.ts 和 repositories/activity.ts 维护，circle 路由转交该服务。features/circle/activity.tsx 组合 URL 筛选与查询。activity-table.tsx 为个人活动、后台审计、服务器和节点详情提供共用表格，见筛选与页面复核。
 
 活动对象元数据在 repositories/activity-targets.ts 集合解析，与 ActivityRepository 最终读取同一事务。contracts/activity.ts 定义安全 target 引用；features/circle/activity-target.tsx 映射现有页面入口并复用 MemberDetails，不自行加载私有资源摘要。
 
@@ -305,7 +305,7 @@ Supabase身份RPC：`adapters/supabase-identity.ts`负责固定HTTP访问/边界
 
 治理凭据：`services/credentials.ts`/`site.ts`与`repositories/governance.ts`共享API Key/站点业务；0006_governance_credentials.sql包含governance_v1与业务事务用business_actor_v1，principal从该repository认证Key。Key创建每条命令独立receipt，D1真实会话新鲜度也在回执事务内校验。
 
-活动/审计：原服务经`repositories/audit.ts`选择D1/原生PG/RPC，0007_audit_activity.sql固定audit_v1承载可见性/筛选/游标与当前目标解析，维护UTC排序键和关联字段。该迁移同时补强管理成员分组筛选的数据库名单守卫；不接未迁移来源/Agent的目标内容。
+活动/审计：原服务经`repositories/audit.ts`选择D1/原生PG/RPC，0007_audit_activity.sql固定audit_v1承载可见性/筛选/游标与当前目标解析，维护UTC排序键和关联字段。0102 更新 audit_v1，个人与后台均在分页前筛选结果。服务器与节点名称仅对未删除服务器的所有者解析。
 
 公告：`services/notices.ts`每次创建独立noticeStore；`repositories/notice-store.ts`接D1及PG/RPC，0008_notices.sql承载固定notice_v1和实际公告表。三后端共同契约分别为test/fixtures/{credential,audit,notice}-contract.ts，真实Worker在supabase-identity-worker.ts集中验收。
 

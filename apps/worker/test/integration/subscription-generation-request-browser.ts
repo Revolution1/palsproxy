@@ -5,7 +5,7 @@ import { SubscriptionGenerationService } from "../../src/services/subscription-g
 import { circleFixture } from "../fixtures/circle.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 
-test("overview requests a real generation check and recovers a lost acknowledgment without repeating it", async (t) => {
+test("subscription history requests a real generation check and recovers a lost acknowledgment without repeating it", async (t) => {
   const origin = "http://127.0.0.1:18886",
     f = await circleFixture(t, { runtime: true, origin });
   const source = await (
@@ -39,14 +39,18 @@ test("overview requests a real generation check and recovers a lost acknowledgme
       ).json();
     const context = await spaContext(browser, f, origin, lang),
       page = await context.newPage();
-    await page.goto(origin + `/#/subscriptions/${sub.id}`);
+    await page.goto(origin + `/#/subscriptions/${sub.id}?tab=history`);
+    await page.getByRole("tab", {
+      name: en ? "Configuration checks" : "配置检查",
+      exact: true,
+    }).click();
     const region = page.getByRole("region", {
-      name: en ? "Automatic generation checks" : "自动生成检查",
+      name: en ? "Configuration checks" : "配置检查",
       exact: true,
     });
     await region
       .getByText(
-        en ? "Current configuration awaits a check" : "等待检查当前配置",
+        en ? "No check for this configuration yet" : "尚未检查当前配置",
         { exact: true },
       )
       .waitFor();
@@ -112,7 +116,7 @@ test("overview requests a real generation check and recovers a lost acknowledgme
       .getByText(en ? "Generation check passed" : "生成检查通过", {
         exact: true,
       })
-      .waitFor({ timeout: 15000 });
+      .first().waitFor({ timeout: 15000 });
     assert.equal(
       await f.db
         .prepare(
@@ -139,12 +143,6 @@ test("overview requests a real generation check and recovers a lost acknowledgme
         animations: "disabled",
       });
     await region
-      .getByRole("link", {
-        name: en ? "View check history" : "查看检查记录",
-        exact: true,
-      })
-      .click();
-    await region
       .getByText(en ? "Output nodes: 1" : "检查结果：1 个节点", { exact: true })
       .waitFor();
     await page.reload();
@@ -152,7 +150,7 @@ test("overview requests a real generation check and recovers a lost acknowledgme
       .getByText(en ? "Output nodes: 1" : "检查结果：1 个节点", { exact: true })
       .waitFor();
     await page.goto(origin + "/#/activity?object=subscription");
-    const event = page.getByRole("listitem").filter({hasText: en ? "Requested check succeeded" : "订阅重检成功"}).first();
+    const event = page.locator('.event-row[data-result="succeeded"]').filter({hasText: en ? "Recheck subscription" : "重检订阅"}).first();
     await event.getByRole("link",{name:"Daily connection",exact:true}).waitFor();
     if(process.env.PALSPROXY_SCREENSHOT_DIR) await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,`generation-activity-${lang}.png`),fullPage:false,animations:"disabled"});
     await event.getByRole("link",{name:"Daily connection",exact:true}).click();
@@ -160,19 +158,24 @@ test("overview requests a real generation check and recovers a lost acknowledgme
     assert.match(page.url(),/generation=[1-9][0-9]*/);
     await page.reload();
     await region.getByText(en ? "Result opened from activity" : "从活动打开的结果",{exact:true}).waitFor();
-    await region.scrollIntoViewIfNeeded();
+    async function checkSelectionInView() {
+      await page.waitForLoadState("networkidle");
+      const row = await region.locator('[aria-current="true"]').boundingBox();
+      assert.ok(row && row.y > 64 && row.y + row.height <= page.viewportSize().height);
+    }
+    await checkSelectionInView();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     if(process.env.PALSPROXY_SCREENSHOT_DIR) await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,`generation-selected-${lang}.png`),fullPage:false,animations:"disabled"});
     await f.db.prepare("UPDATE sources SET distribution_paused=1,revision=revision+1 WHERE id=?").bind(source.id).run();
     await f.db.prepare("UPDATE subscription_generation_state SET due_at=0 WHERE subscription_id=?").bind(sub.id).run();
     await new SubscriptionGenerationService(f.env).runPending();
     await page.goto(origin + "/#/activity?object=subscription");
-    const failed = page.getByRole("listitem").filter({hasText:en?"Automatic check failed":"自动检查失败"}).first();
+    const failed = page.locator('.event-row[data-result="failed"]').filter({hasText:en?"Automatic subscription check":"自动检查订阅"}).first();
     await failed.getByRole("link",{name:"Daily connection",exact:true}).click();
     await region.getByText(en?"Result opened from activity":"从活动打开的结果",{exact:true}).waitFor();
     const selected = region.locator('[aria-current="true"]');
     await selected.getByText(en?"Generation check failed":"生成检查失败",{exact:true}).waitFor();
-    await selected.scrollIntoViewIfNeeded();
+    await checkSelectionInView();
     if(process.env.PALSPROXY_SCREENSHOT_DIR) await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,`generation-selected-failed-${lang}.png`),fullPage:false,animations:"disabled"});
     await f.db.prepare("UPDATE sources SET distribution_paused=0,revision=revision+1 WHERE id=?").bind(source.id).run();
     if(process.env.PALSPROXY_DEMO_URL && process.env.PALSPROXY_SCREENSHOT_DIR) {

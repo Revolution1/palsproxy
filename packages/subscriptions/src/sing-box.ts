@@ -1,3 +1,4 @@
+import { exportNodeNames, type RenderOptions } from "./export-names.ts";
 import { singBoxECH } from "./ech.ts";
 import {singBoxPlugin} from "./shadowsocks-plugin.ts";
 import {singBoxClientTLS} from "./reality.ts";
@@ -13,7 +14,6 @@ import { builtinRecipe, recipeNodeRef } from "./recipe.ts";
 import {
   redactRenderNodes,
   renderInputSchema,
-  renderNodeId,
   RenderError,
   type RenderNode,
 } from "./render.ts";
@@ -187,7 +187,7 @@ export function renderSingBox(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings: unknown = {},
-  onPlan?: (plan: RecipePlan) => void,
+  output: RenderOptions = {},
 ) {
   const parsed = renderInputSchema.safeParse(input);
   if (!parsed.success)
@@ -198,18 +198,13 @@ export function renderSingBox(
     recipe === undefined ? builtinRecipe(parsed.data, parsed.data, undefined, undefined, "sing-box") : recipe);
   if (plan.rules.some(rule => rule.type === "GEOIP"))
     throw new RenderError("sing_box_unsupported_geoip");
-  onPlan?.(plan);
+  output.onPlan?.(plan);
   const options = recipeSettingsSchema.safeParse(settings);
   if (!options.success) throw new RenderError("invalid_recipe_settings");
-  const nodeTags = new Map(
-    nodes.map((node) => [
-      recipeNodeRef(node),
-      `N- ${node.node.name} ${renderNodeId(node)}`,
-    ]),
-  );
   const groupTags = new Map(
     plan.groups.map((group) => [group.id, `G-${group.id} ${group.name}`]),
   );
+  const nodeTags = exportNodeNames(nodes, output.appendNodeId, (name) => name, groupTags.values());
   const policyTag = (policy: RecipePlan["rules"][number]["policy"]) => {
     if (policy.kind === "node") return nodeTags.get(policy.ref)!;
     if (policy.kind === "group") return groupTags.get(policy.id)!;
@@ -274,7 +269,7 @@ export function renderRedactedSingBox(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings: unknown = {},
-  onPlan?: (plan: RecipePlan) => void,
+  output: RenderOptions = {},
 ) {
-  return renderSingBox(redactRenderNodes(input), recipe, settings, onPlan);
+  return renderSingBox(redactRenderNodes(input), recipe, settings, output);
 }

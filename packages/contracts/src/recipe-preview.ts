@@ -42,6 +42,7 @@ export const recipePreviewInputSchema = z
     script: subscriptionTemplateSchema.omit({ params: true }).optional(),
     params: recipeParameterValuesSchema.optional(),
     custom: customRoutingSchema.optional(),
+    append_node_id: subscriptionRoutingSchema.shape.append_node_id,
     include_redacted_config: z.boolean().optional(),
     script_params: recipeParameterValuesSchema.optional(),
   })

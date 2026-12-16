@@ -75,6 +75,11 @@ test("activity filters apply before stable pagination and include opaque session
     new Set(second.items.map((row) => row.result)),
     new Set(["succeeded", "queued", "cancelled", "failed"]),
   );
+  const failures = activitySchema.parse(
+    await (await f.request("/activity?" + filter + "&result=failed", "alice")).json(),
+  );
+  assert.deepEqual(failures.items, [second.items.at(-1)]);
+  assert.equal(failures.next_cursor, null);
   const boundary = activitySchema.parse(
     await (
       await f.request(
@@ -86,6 +91,7 @@ test("activity filters apply before stable pagination and include opaque session
   assert.equal(boundary.items.length, 1);
   for (const query of [
     "object=bad",
+    "result=bad",
     "from=bad",
     "from=2026-11-02T00:00:00Z&to=2026-11-01T00:00:00Z",
     "actor_id=" + f.ids.bob,
@@ -117,7 +123,7 @@ test("activity filters apply before stable pagination and include opaque session
       .filter((p: any) => p.in === "query")
       .map((p: any) => p.name)
       .sort(),
-    ["cursor", "from", "object", "resource_id", "to"],
+    ["cursor", "from", "object", "resource_id", "result", "to"],
   );
 });
 

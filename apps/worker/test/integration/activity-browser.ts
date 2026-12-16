@@ -32,7 +32,8 @@ test("activity filters, pagination and refresh preserve the task in both languag
     await page.goto(origin + "/#/activity");
     const main = page.locator("main");
     await main
-      .getByText(en ? "Source sync failed" : "来源同步失败", { exact: true })
+      .locator('.event-row[data-result="failed"]')
+      .getByText(en ? "Sync source" : "同步来源", { exact: true })
       .waitFor();
     await page
       .getByRole("combobox", { name: en ? "Object type" : "对象类型" })
@@ -49,8 +50,12 @@ test("activity filters, pagination and refresh preserve the task in both languag
         exact: true,
       })
       .click();
-    await page.waitForFunction(() => document.querySelectorAll("main ol > li").length === 50);
-    assert.equal(await main.locator("ol > li").count(), 50);
+    await page.waitForURL(/from=/);
+    await page.waitForLoadState("networkidle");
+    await page.waitForFunction(
+      () => document.querySelectorAll("main .event-row").length === 50,
+    );
+    assert.equal(await main.locator(".event-row").count(), 50);
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
         path: resolve(
@@ -63,7 +68,7 @@ test("activity filters, pagination and refresh preserve the task in both languag
       .getByRole("button", { name: en ? "Next page" : "下一页", exact: true })
       .click();
     await page.waitForFunction(
-      () => document.querySelectorAll("main ol > li").length === 5,
+      () => document.querySelectorAll("main .event-row").length === 5,
     );
     const url = page.url();
     assert.ok(url.includes("cursor="));
@@ -71,7 +76,7 @@ test("activity filters, pagination and refresh preserve the task in both languag
     assert.ok(url.includes("from="));
     await page.reload();
     await page.waitForFunction(
-      () => document.querySelectorAll("main ol > li").length === 5,
+      () => document.querySelectorAll("main .event-row").length === 5,
     );
     await page
       .getByRole("button", {
@@ -81,10 +86,36 @@ test("activity filters, pagination and refresh preserve the task in both languag
       .first()
       .click();
     await page.waitForFunction(
-      () => document.querySelectorAll("main ol > li").length === 50,
+      () => document.querySelectorAll("main .event-row").length === 50,
     );
     assert.ok(page.url().includes("resource_id="));
     assert.equal(page.url().includes("cursor="), false);
+    assert.equal(
+      await main
+        .getByRole("button", {
+          name: en ? "Only this object" : "仅看此对象",
+          exact: true,
+        })
+        .count(),
+      0,
+    );
+    await main
+      .getByRole("combobox", { name: en ? "Result" : "操作结果", exact: true })
+      .click();
+    await page
+      .getByRole("option", { name: en ? "Failed" : "失败", exact: true })
+      .click();
+    await page.waitForFunction(
+      () => document.querySelectorAll(".event-row").length === 1,
+    );
+    assert.match(page.url(), /result=failed/);
+    const beforeRefresh = page.url();
+    await main
+      .getByRole("button", { name: en ? "Refresh" : "刷新", exact: true })
+      .click();
+    await page.waitForURL((url: URL) => url.href !== beforeRefresh);
+    assert.ok(page.url().includes("resource_id="));
+    await main.locator('.event-row[data-result="failed"]').waitFor();
     await page
       .getByRole("combobox", { name: en ? "Object type" : "对象类型" })
       .click();
@@ -94,6 +125,7 @@ test("activity filters, pagination and refresh preserve the task in both languag
         exact: true,
       })
       .click();
+    await page.waitForURL((url: URL) => !url.href.includes("resource_id="));
     await page
       .getByRole("status")
       .filter({ hasText: en ? "No matching records" : "没有符合筛选条件" })
@@ -105,7 +137,7 @@ test("activity filters, pagination and refresh preserve the task in both languag
       })
       .click();
     await page.waitForFunction(
-      () => document.querySelectorAll("main ol > li").length === 50,
+      () => document.querySelectorAll("main .event-row").length === 50,
     );
     assert.equal(
       await page.evaluate(
@@ -158,7 +190,7 @@ test("activity filters, pagination and refresh preserve the task in both languag
       })
       .click();
     await page.waitForFunction(
-      () => document.querySelectorAll("main ol > li").length === 50,
+      () => document.querySelectorAll("main .event-row").length === 50,
     );
     assert.equal(await page.getByText(requestId, { exact: true }).count(), 0);
     if (
