@@ -165,6 +165,7 @@ Cloudflare 原生签发迁移：见[原生 ACME 决策](decisions/0011-cloudflar
 | A3 分组名称/名单一次保存与演示对照 | [原子编辑记录](records/2026-11-03-a3-group-atomic-edit.md) |
 | A3 分组编辑关闭与名称/成员草稿保护 | [分组草稿记录](records/2026-11-03-a3-group-editor-drafts.md) |
 | A3 分组摘要、完整名单与归档组读取 | [分组名单记录](records/2026-11-03-a3-group-roster.md) |
+| 入口健康状态与许可核对 | [桌面截图、证书恢复和两版原生包告知](records/2026-12-16-node-health-and-notices.md) |
 | 服务器列表与跨页状态提示 | [桌面密度、告警详情与状态颜色截图](records/2026-12-16-server-inventory.md) |
 | 我的活动与操作审计 | [紧凑表格、筛选与订阅跳转截图](records/2026-12-16-activity.md) |
 | 账号设置与 GitHub 头像 | [桌面与移动端复核](records/2026-12-16-account-settings.md) · [头像说明](circle-access.md#成员头像) |
