@@ -98,7 +98,7 @@ test("blocked preview rechecks sharing before returning a node name and omits wi
     kind: "manual", name: "Office", sharing: { visibility: "circle", groups: [], excluded_member_ids: [] },
     nodes: [{
       name: "Private office node", protocol: "vless", server: "private.invalid", sni: "private.invalid",
-      port: 443, password: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", network: "tcp", security: "tls",
+      port: 443, password: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", network: "h2", udp: false, security: "tls",
     }],
   })).json();
   const sub = await (await f.request("/subscriptions", "bob", "POST", {
@@ -108,7 +108,7 @@ test("blocked preview rechecks sharing before returning a node name and omits wi
   const granted = await preview();
   assert.equal(granted.status, 409);
   const diagnosis = (await granted.json()).error.incompatible;
-  assert.deepEqual(diagnosis, [{ source_id: source.id, node_id: source.nodes[0].id, name: "Private office node", protocol: "vless" }]);
+  assert.deepEqual(diagnosis, [{ source_id: source.id, node_id: source.nodes[0].id, name: "Private office node", protocol: "vless", unsupported_option: "transport" }]);
   const assertCurrent = SubscriptionHistoryRepository.prototype.assertCurrent;
   const revoke = t.mock.method(SubscriptionHistoryRepository.prototype, "assertCurrent",
     async function (this: SubscriptionHistoryRepository, ...args: Parameters<typeof assertCurrent>) {
