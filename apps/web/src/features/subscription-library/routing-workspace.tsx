@@ -67,12 +67,17 @@ export function usePlanDraft(input: SubscriptionInput) {
   const sources = queries.map((q) => (q.isError ? undefined : q.data));
   const nodes = candidates(input, sources);
   const plan = planFor(input, base);
-  const result = plan ? usage(plan, nodes) : undefined;
+  const failed = queries.filter((q) => q.isError);
+  const templateFailed = !!binding && template.isError;
+  const incomplete = failed.length > 0 || templateFailed;
+  const result = plan && !incomplete ? usage(plan, nodes) : undefined;
   const incompatible =
     input.target === "sing-box" &&
     plan?.groups.some((g) => g.type === "fallback");
   const loading =
-    queries.some((q) => q.isPending) || (!!binding && template.isPending);
+    queries.some((q) => q.isPending || (q.isError && q.isFetching)) ||
+    (!!binding &&
+      (template.isPending || (template.isError && template.isFetching)));
   const geoip =
     input.target === "sing-box" && plan?.rules.some((r) => r.type === "GEOIP");
   const invalidGroups =
@@ -81,6 +86,7 @@ export function usePlanDraft(input: SubscriptionInput) {
       new Set(plan.groups.map((g) => g.name.trim())).size !==
         plan.groups.length);
   const invalid =
+    ((loading || incomplete) && !!(binding || plan)) ||
     !!invalidGroups ||
     !!incompatible ||
     !!geoip ||
@@ -95,6 +101,12 @@ export function usePlanDraft(input: SubscriptionInput) {
     incompatible,
     geoip,
     loading,
+    incomplete,
+    loadError: templateFailed ? template.error : failed[0]?.error,
+    retry() {
+      for (const query of failed) void query.refetch();
+      if (templateFailed) void template.refetch();
+    },
     invalidGroups,
     invalid,
   };
@@ -488,12 +500,14 @@ export function RoutingWorkspace({
         <strong>
           {model.loading
             ? t("common.loading")
-            : t("composer.count", {
-                selected: nodes.length,
-                used: result?.used.size ?? 0,
-                groups: plan.groups.length,
-                rules: plan.rules.length,
-              })}
+            : model.incomplete
+              ? t("composer.unknownCount")
+              : t("composer.count", {
+                  selected: nodes.length,
+                  used: result?.used.size ?? 0,
+                  groups: plan.groups.length,
+                  rules: plan.rules.length,
+                })}
         </strong>
         <span className="text-muted-foreground">
           {t(dirty ? "composer.pending" : "composer.scope")}
@@ -505,13 +519,15 @@ export function RoutingWorkspace({
           </Button>
         )}
       </div>
-      <Mapping
-        onChange={onChange}
-        plan={plan}
-        input={input}
-        model={model}
-        onInputs={onInputs}
-      />
+      {!model.loading && !model.incomplete && (
+        <Mapping
+          onChange={onChange}
+          plan={plan}
+          input={input}
+          model={model}
+          onInputs={onInputs}
+        />
+      )}
       {!model.loading && !!result?.missing.size && (
         <p role="alert" className="text-sm text-destructive">
           {t("composer.missing", { names: [...result.missing].join(", ") })}
@@ -537,10 +553,10 @@ export function RoutingWorkspace({
           {t("reuse.invalid")}
         </p>
       )}
-      <div className="@container grid min-w-0 gap-4">
+      <div className="grid min-w-0 gap-4">
         <div
           data-slot="composition"
-          className="grid min-w-0 items-start gap-4 @min-[52rem]:grid-cols-[minmax(0,1fr)_minmax(22rem,39%)]"
+          className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,39%)]"
         >
           <div className="grid min-w-0 gap-2 [&_[data-slot=table-cell]]:py-2!">
             {children}
@@ -548,7 +564,7 @@ export function RoutingWorkspace({
               <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
                 {batch
                   ? t("composer.selection", { count: selected.length })
-                  : !model.loading && unused.length
+                  : !model.loading && !model.incomplete && unused.length
                     ? t("composer.unusedList", {
                         names: unused
                           .slice(0, 3)
@@ -625,7 +641,7 @@ export function RoutingWorkspace({
           </div>
           <aside
             aria-label={t("composer.groups")}
-            className="grid min-w-0 gap-2 @min-[52rem]:sticky @min-[52rem]:top-20 @min-[52rem]:max-h-[calc(100dvh-10rem)] @min-[52rem]:overflow-y-auto @min-[52rem]:pr-1"
+            className="grid min-w-0 gap-2 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-10rem)] xl:overflow-y-auto xl:pr-1"
           >
             <GroupList
               plan={plan}
