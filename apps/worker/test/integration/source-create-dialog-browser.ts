@@ -18,6 +18,7 @@ test("source creation retains the library, uses a desktop dialog and full-screen
     const dialog = page.getByRole("dialog", {name: en ? "Add source" : "添加来源", exact: true});
     await dialog.waitFor();
     assert.equal(await dialog.getByRole("combobox", {name: en ? "Refresh interval" : "刷新周期", exact: true}).innerText(), en ? "Every 6 hours" : "每 6 小时");
+    await dialog.evaluate(async (el: Element) => { await Promise.allSettled(el.getAnimations().map(animation => animation.finished)); });
     const nameBox = await dialog.getByRole("textbox", {name: en ? "Source name" : "来源名称", exact: true}).boundingBox();
     const kinds = dialog.getByRole("group", { name: en ? "Source type" : "来源类型", exact: true });
     assert.equal(await kinds.getByRole("button").count(), 3);
@@ -58,7 +59,7 @@ test("source creation retains the library, uses a desktop dialog and full-screen
     await dialog.waitFor();
     await page.reload();
     await dialog.waitFor();
-    if (process.env.PALSPROXY_SCREENSHOT_DIR) await page.screenshot({path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `source-create-dialog-${lang}.png`)});
+    if (process.env.PALSPROXY_SCREENSHOT_DIR) await page.screenshot({animations:"disabled",path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `source-create-dialog-${lang}.png`)});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await dialog.getByRole("button", {name: en ? "Cancel" : "取消", exact: true}).click();
     await page.waitForURL(/#\/sources\?q=preserved$/);

@@ -1,6 +1,5 @@
 import { sourceConfigurationChanged } from "../features/resource-records/model";
-import { toast } from "sonner";
-import { Toaster } from "../components/ui/sonner";
+import {useToastStack} from "../components/arc/toast-stack/toast-stack";
 import { Button } from "../components/ui/button";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,10 +14,11 @@ type Context = {
 };
 const DemoContext = createContext<Context | null>(null);
 export function DemoProvider({ children }: { children: ReactNode }) {
+  const {toast} = useToastStack();
   const client = useQueryClient();
   const [role, setRole] = useState<"owner" | "member">("owner");
   const setNotice = (message: string) => {
-    toast(message);
+    toast({title:message});
   };
   const result = useQuery({
     queryKey: ["demo"],
@@ -69,7 +69,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       value={{ data: result.data, update, role, setRole, notify: setNotice }}
     >
       {children}
-      <Toaster theme="light" closeButton position="bottom-right" />
     </DemoContext.Provider>
   );
 }

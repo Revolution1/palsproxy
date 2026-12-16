@@ -1,5 +1,9 @@
 import { useNodeDescriptions } from "../source-library/use-node-label";
 import { useState } from "react";
+import { Search, SlidersHorizontal, ChevronRight } from "lucide-react";
+import { UrlSearchInput } from "../../components/url-search-input";
+import { HelpTip } from "../../components/help-tip";
+import { Modal } from "../../components/ui/common";
 import { Checkbox } from "../../components/ui/checkbox";
 import type { RoutingPreview } from "./routing-preview";
 import { toggleCandidate, type PreviewNode } from "./node-preview";
@@ -17,7 +21,7 @@ import { Feedback } from "../circle/common";
 import { sourceProtocolLabels } from "../../lib/protocols";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
-import { ListFilters, FilterSelect, FilterSearch } from "../../components/list-filters";
+import { FilterSelect } from "../../components/list-filters";
 import {
   Table,
   TableHeader,
@@ -35,27 +39,41 @@ export function SubscriptionNodes({
   disabled,
   preview,
   usage,
+  naming,
 }: {
   inputs: OutputInputs;
   draft?: boolean;
   onChange: (inputs: OutputInputs) => void;
   disabled: boolean;
   preview?: RoutingPreview;
-  usage?: (row:PreviewNode)=>React.ReactNode;
+  naming?: React.ReactNode;
+  usage?: (row: PreviewNode) => React.ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const queries = useSubscriptionSources(
     inputs.map((input) => input.source_id),
   );
-  const describe = useNodeDescriptions(queries.map(q => q.isError ? undefined : q.data));
+  const describe = useNodeDescriptions(
+    queries.map((q) => (q.isError ? undefined : q.data)),
+  );
   const { search: params, updateSearch } = useSearchUpdate();
   const { search, sourceId, protocol, region, inclusion, page } =
     readNodeView(params);
   const [filtering, setFiltering] = useState(false);
-  const filtered = nodeViewKeys.some((key) => params.has(key));
-  const regions = new Map(
-    preview?.nodes.map((node) => [node.ref, node]),
-  );
+  const filterCount = [sourceId, protocol, region, inclusion].filter(
+    (value) => value !== "all",
+  ).length;
+  const filtered = !!search || filterCount > 0;
+  const clear = () =>
+    updateSearch(
+      (next) => nodeViewKeys.forEach((key) => next.delete(key)),
+      true,
+    );
+  const [detail, setDetail] = useState<Pick<PreviewNode, "sourceId" | "id">>();
+  const displayRegion = new Intl.DisplayNames(i18n.language, {
+    type: "region",
+  });
+  const regions = new Map(preview?.nodes.map((node) => [node.ref, node]));
   const rows = inputs.flatMap((input, index) => {
     const query = queries[index];
     return query.data && !query.isError
@@ -73,6 +91,15 @@ export function SubscriptionNodes({
       };
     }
   }
+  const current =
+    detail &&
+    rows.find(
+      (row) => row.id === detail.id && row.sourceId === detail.sourceId,
+    );
+  const regionLabel = (row: PreviewNode) => {
+    const code = row.metadata?.region;
+    return code ? (displayRegion.of(code) ?? code) : t("nodeMetadata.unknown");
+  };
   const selected = rows.filter((r) => r.reason === "included").length;
   const toggle = (row: PreviewNode) => {
     const input = inputs.find((i) => i.source_id === row.sourceId)!;
@@ -113,6 +140,7 @@ export function SubscriptionNodes({
         row.protocol ?? "",
         describe(row.id, row.protocol),
         row.metadata?.region ?? "",
+        regionLabel(row),
         ...(row.metadata?.tags ?? []),
       ].some((value) => value.toLocaleLowerCase(i18n.language).includes(q)),
   );
@@ -134,129 +162,189 @@ export function SubscriptionNodes({
       if (page > 0) next.set("node_page", String(page + 1));
       else next.delete("node_page");
     });
+  const matchesText = fetching
+    ? t("common.loading")
+    : t(errors ? "subscriptionNodes.partial" : "subscriptionNodes.count", {
+        count: matches.length,
+      });
+  const countText = fetching
+    ? t("common.loading")
+    : errors
+      ? t("subscriptionNodes.partial", { count: rows.length })
+      : selected > 0 && selected === rows.length
+        ? t(selected === 1 ? "detail.oneNode" : "detail.allNodes", {
+            count: selected,
+          })
+        : t("detail.count", { selected, total: rows.length });
+  const protocolName = (row: PreviewNode) =>
+    row.protocol
+      ? (sourceProtocolLabels[
+          row.protocol as keyof typeof sourceProtocolLabels
+        ] ?? row.protocol)
+      : "—";
   return (
     <section
-      className="min-w-0 space-y-3"
+      className="node-inventory grid min-w-0 gap-4"
       aria-label={t("subscriptionNodes.title")}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <strong>
-            {fetching
-              ? t("common.loading")
-              : errors
-                ? t("subscriptionNodes.partial", { count: rows.length })
-                : t("detail.count", { selected, total: rows.length })}
-          </strong>
+      <div className="inventory-tools">
+        <div className="inventory-count flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 items-center gap-1">
+            <strong>{countText}</strong>
+            <HelpTip label={t("subscriptionNodes.title")}>
+              {t("detail.exclude") +
+                " " +
+                t("subscriptionOverview.candidatesHint")}
+            </HelpTip>
+          </div>
           {draft && (
             <Badge variant="outline">{t("subscriptionNodes.draft")}</Badge>
           )}
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-expanded={filtering || filtered}
-          onClick={() => {
-            if (filtered)
-              updateSearch(
-                (next) => nodeViewKeys.forEach((k) => next.delete(k)),
-                true,
-              );
-            setFiltering(filtered || !filtering);
-          }}
-        >
-          {t(filtered ? "subscriptionNodes.clear" : "detail.filter")}
-        </Button>
-      </div>
-      <p className="text-sm text-muted-foreground">{t("detail.exclude")}</p>
-      {(filtering || filtered) && (
-        <ListFilters>
-          <FilterSearch
-            label={t("listFilters.nodeOrSource")}
-            className="max-sm:col-span-full"
+        <div className="inventory-search relative flex min-w-0 items-center">
+          <Search
+            className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+            aria-hidden
+          />
+          <UrlSearchInput
+            className="min-w-0 pl-9"
+            placeholder={t("detail.shortSearch")}
             aria-label={t("subscriptionNodes.search")}
             maxLength={80}
             value={search}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.preventDefault();
+            }}
             onChange={(event) => setFilter("node_q", event.target.value)}
           />
-          <FilterSelect
-            className="sm:w-40"
-            label={t("subscriptionNodes.source")}
-            value={sourceId}
-            onChange={(event) => setFilter("node_source", event.target.value)}
-          >
-            <option value="all">{t("subscriptionNodes.allSources")}</option>
-            {sourceId !== "all" &&
-              !inputs.some((input) => input.source_id === sourceId) && (
-                <option value={sourceId}>
-                  {t("subscriptions.selectedSource")}
-                </option>
-              )}
-            {inputs.map((input, index) => (
-              <option key={input.source_id} value={input.source_id}>
-                {queries[index].isError
-                  ? t("subscriptions.selectedSource")
-                  : (queries[index].data?.name ??
-                    t("subscriptions.selectedSource"))}
-              </option>
-            ))}
-          </FilterSelect>
-          <FilterSelect
-            className="sm:w-40"
-            label={t("sources.protocol")}
-            value={protocol}
-            onChange={(event) =>
-              setFilter("node_protocol", event.target.value)
-            }
-          >
-            <option value="all">{t("sourceNodes.allProtocols")}</option>
-            {Object.entries(sourceProtocolLabels).map(([value, name]) => (
-              <option key={value} value={value}>{name}</option>
-            ))}
-          </FilterSelect>
-          <FilterSelect
-            className="sm:w-40"
-            label={t("nodeMetadata.regions")}
-            value={region}
-            onChange={(event) => setFilter("node_region", event.target.value)}
-          >
-            <option value="all">{t("nodeMetadata.allRegions")}</option>
-            <option value="unknown">{t("nodeMetadata.unknown")}</option>
-            {[
-              ...new Set([
-                ...(region !== "all" && region !== "unknown" ? [region] : []),
-                ...rows.flatMap((row) =>
-                  row.metadata?.region ? [row.metadata.region] : [],
-                ),
-              ]),
-            ]
-              .sort()
-              .map((value) => (
-                <option key={value} value={value}>
-                  {value}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="inventory-filter"
+          aria-haspopup="dialog"
+          aria-label={t("detail.filter")}
+          onClick={() => setFiltering(true)}
+        >
+          <SlidersHorizontal aria-hidden />
+          {t("detail.filterLabel")}
+          {filterCount > 0 && <Badge variant="secondary">{filterCount}</Badge>}
+        </Button>
+        {naming}
+      </div>
+      {filtered && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <span role="status">{matchesText}</span>
+          {filterCount > 0 && (
+            <span>{t("detail.selectedFilters", { count: filterCount })}</span>
+          )}
+          <Button type="button" variant="ghost" size="sm" onClick={clear}>
+            {t("subscriptionNodes.clear")}
+          </Button>
+        </div>
+      )}
+      {filtering && (
+        <Modal
+          presentation="drawer"
+          open
+          title={t("detail.filter")}
+          description={t("subscriptionNodes.hint")}
+          onOpenChange={setFiltering}
+        >
+          <div className="grid gap-4">
+            <FilterSelect
+              className="sm:w-full"
+              label={t("subscriptionNodes.source")}
+              value={sourceId}
+              onChange={(event) => setFilter("node_source", event.target.value)}
+            >
+              <option value="all">{t("subscriptionNodes.allSources")}</option>
+              {sourceId !== "all" &&
+                !inputs.some((input) => input.source_id === sourceId) && (
+                  <option value={sourceId}>
+                    {t("subscriptions.selectedSource")}
+                  </option>
+                )}
+              {inputs.map((input, index) => (
+                <option key={input.source_id} value={input.source_id}>
+                  {queries[index].isError
+                    ? t("subscriptions.selectedSource")
+                    : (queries[index].data?.name ??
+                      t("subscriptions.selectedSource"))}
                 </option>
               ))}
-          </FilterSelect>
-          <FilterSelect
-            className="sm:w-40"
-            label={t("subscriptionNodes.inclusion")}
-            value={inclusion}
-            onChange={(event) =>
-              setFilter("node_inclusion", event.target.value)
-            }
-          >
-            <option value="all">{t("subscriptionNodes.allNodes")}</option>
-            <option value="included">
-              {t("subscriptionNodes.included")}
-            </option>
-            <option value="excluded">
-              {t("subscriptionNodes.excluded")}
-            </option>
-          </FilterSelect>
-        </ListFilters>
+            </FilterSelect>
+            <FilterSelect
+              className="sm:w-full"
+              label={t("sources.protocol")}
+              value={protocol}
+              onChange={(event) =>
+                setFilter("node_protocol", event.target.value)
+              }
+            >
+              <option value="all">{t("sourceNodes.allProtocols")}</option>
+              {Object.entries(sourceProtocolLabels).map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect
+              className="sm:w-full"
+              label={t("nodeMetadata.regions")}
+              value={region}
+              onChange={(event) => setFilter("node_region", event.target.value)}
+            >
+              <option value="all">{t("nodeMetadata.allRegions")}</option>
+              <option value="unknown">{t("nodeMetadata.unknown")}</option>
+              {[
+                ...new Set([
+                  ...(region !== "all" && region !== "unknown" ? [region] : []),
+                  ...rows.flatMap((row) =>
+                    row.metadata?.region ? [row.metadata.region] : [],
+                  ),
+                ]),
+              ]
+                .sort()
+                .map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+            </FilterSelect>
+            <FilterSelect
+              className="sm:w-full"
+              label={t("subscriptionNodes.inclusion")}
+              value={inclusion}
+              onChange={(event) =>
+                setFilter("node_inclusion", event.target.value)
+              }
+            >
+              <option value="all">{t("subscriptionNodes.allNodes")}</option>
+              <option value="included">
+                {t("subscriptionNodes.included")}
+              </option>
+              <option value="excluded">
+                {t("subscriptionNodes.excluded")}
+              </option>
+            </FilterSelect>
+            <p role="status">{matchesText}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!filtered}
+                onClick={clear}
+              >
+                {t("subscriptionNodes.clear")}
+              </Button>
+              <Button type="button" onClick={() => setFiltering(false)}>
+                {t("detail.applyDraft")}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
-      {fetching && <p role="status">{t("common.loading")}</p>}
       {queries.map(
         (query, index) =>
           query.isError && (
@@ -278,88 +366,87 @@ export function SubscriptionNodes({
             </div>
           ),
       )}
-      {(errors || filtered || rows.length > 10) && (
-        <p className="text-sm text-muted-foreground">
-          {t(
-            errors || fetching
-              ? "subscriptionNodes.partial"
-              : "subscriptionNodes.count",
-            { count: matches.length },
-          )}
-        </p>
-      )}
       {visible.length > 0 ? (
-        <>
-          <div className="hidden sm:block">
-            <Table className={usage ? "table-fixed" : undefined}>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className={usage ? "w-[39%]" : undefined}>{t("subscriptionNodes.node")}</TableHead>
-                  <TableHead>{t("subscriptionNodes.source")}{usage && " · " + t("sources.protocol")}</TableHead>
-                  {!usage && <TableHead>{t("sources.protocol")}</TableHead>}
-                  {!usage && <TableHead>{t("subscriptionNodes.inclusion")}</TableHead>}
-                  {usage && <TableHead>{t("composer.used")}</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {visible.map((row) => (
-                  <TableRow key={row.sourceId + row.id}>
-                    <TableCell className="max-w-64 whitespace-normal [overflow-wrap:anywhere]">
-                      <div className="flex items-center gap-3">
-                        {toggle(row)}
-                        <strong>{row.name}</strong>
-                      </div>
-                      <NodeLabels metadata={row.metadata} hint={{ region: row.metadata?.region ?? undefined, region_source: row.region_source }} />
-                      {row.name !== row.originalName && row.originalName && (
-                        <p className="text-xs text-muted-foreground">
-                          {t("subscriptionNodes.original", {
-                            name: row.originalName,
-                          })}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell className="max-w-48 whitespace-normal [overflow-wrap:anywhere]">
-                      {row.sourceName}
-                      {usage && <p className="text-xs text-muted-foreground">{describe(row.id, row.protocol)}</p>}
-                    </TableCell>
-                    {!usage && <TableCell className="whitespace-normal break-all">{describe(row.id, row.protocol)}</TableCell>}
-                    <TableCell className={usage ? "whitespace-normal [overflow-wrap:anywhere]" : undefined}>
-                      {usage && row.reason === "included" ? usage(row) : t("subscriptionNodes." + row.reason)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <ul className="grid gap-3 sm:hidden">
+        <Table className="subscription-node-table">
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("subscriptionNodes.node")}</TableHead>
+              <TableHead>{t("subscriptionNodes.source")}</TableHead>
+              <TableHead>{t("detail.nodeRegion")}</TableHead>
+              <TableHead>{t("sources.protocol")}</TableHead>
+              {usage && <TableHead>{t("composer.used")}</TableHead>}
+              <TableHead>
+                <span className="sr-only">{t("detail.nodeInfo")}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {visible.map((row) => (
-              <li
-                key={row.sourceId + row.id}
-                className="rounded-lg border p-4 space-y-2 break-words"
-              >
-                <div className="flex items-center gap-3">
-                  {toggle(row)}
-                  <strong>{row.name}</strong>
-                </div>
-                <NodeLabels metadata={row.metadata} hint={{ region: row.metadata?.region ?? undefined, region_source: row.region_source }} />
-                {row.name !== row.originalName && row.originalName && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("subscriptionNodes.original", {
-                      name: row.originalName,
-                    })}
-                  </p>
+              <TableRow key={row.sourceId + row.id}>
+                <TableCell>
+                  <div className="flex min-w-0 items-center gap-3">
+                    {toggle(row)}
+                    <div className="grid min-w-0 gap-1">
+                      <strong className="font-medium">{row.name}</strong>
+                      <span className="node-mobile-summary text-xs text-muted-foreground">
+                        {row.sourceName} · {regionLabel(row)} ·{" "}
+                        {protocolName(row)}
+                      </span>
+                      {row.reason !== "included" && (
+                        <span
+                          className={
+                            [
+                              "missing",
+                              "selectionUnavailable",
+                              "sourceUnavailable",
+                            ].includes(row.reason)
+                              ? "text-xs text-destructive"
+                              : "text-xs text-muted-foreground"
+                          }
+                        >
+                          {t("subscriptionNodes." + row.reason)}
+                        </span>
+                      )}
+                      {!!row.metadata?.blocked_hostnames?.length && (
+                        <Badge
+                          variant="outline"
+                          className="w-fit text-destructive"
+                        >
+                          {t("nodeMetadata.blockedCount", {
+                            count: row.metadata.blocked_hostnames.length,
+                          })}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                </TableCell>
+                <TableCell>{row.sourceName}</TableCell>
+                <TableCell>{regionLabel(row)}</TableCell>
+                <TableCell>{protocolName(row)}</TableCell>
+                {usage && (
+                  <TableCell className="node-plan-usage">
+                    {row.reason === "included" ? usage(row) : "—"}
+                  </TableCell>
                 )}
-                <p className="text-sm">
-                  {row.sourceName} · {describe(row.id, row.protocol)}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {t("subscriptionNodes." + row.reason)}
-                </p>
-                {usage && row.reason === "included" && usage(row)}
-              </li>
+                <TableCell>
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    className="text-muted-foreground"
+                    aria-label={t("detail.viewNode", { name: row.name })}
+                    aria-haspopup="dialog"
+                    onClick={() =>
+                      setDetail({ sourceId: row.sourceId, id: row.id })
+                    }
+                  >
+                    <ChevronRight aria-hidden />
+                  </Button>
+                </TableCell>
+              </TableRow>
             ))}
-          </ul>
-        </>
+          </TableBody>
+        </Table>
       ) : (
         !fetching && (
           <p role="status">
@@ -370,6 +457,51 @@ export function SubscriptionNodes({
             )}
           </p>
         )
+      )}
+      {current && (
+        <Modal
+          presentation="drawer"
+          open
+          onOpenChange={(open) => {
+            if (!open) setDetail(undefined);
+          }}
+          title={current.name}
+          description={t("subscriptionNodes.hint")}
+        >
+          <dl className="grid min-w-0 divide-y">
+            {[
+              [t("subscriptionNodes.source"), current.sourceName],
+              [t("detail.nodeOriginal"), current.originalName || "—"],
+              [t("sources.protocol"), describe(current.id, current.protocol)],
+              [
+                t("subscriptionNodes.inclusion"),
+                t("subscriptionNodes." + current.reason),
+              ],
+            ].map(([label, value]) => (
+              <div
+                className="flex flex-wrap items-baseline justify-between gap-2 py-3"
+                key={label}
+              >
+                <dt className="text-muted-foreground">{label}</dt>
+                <dd className="min-w-0 [overflow-wrap:anywhere]">{value}</dd>
+              </div>
+            ))}
+            <div className="py-3">
+              <dt>
+                {t("detail.nodeRegion")} · {regionLabel(current)}
+              </dt>
+              <dd>
+                <NodeLabels
+                  metadata={current.metadata}
+                  hint={{
+                    region: current.metadata?.region ?? undefined,
+                    region_source: current.region_source,
+                  }}
+                />
+              </dd>
+            </div>
+          </dl>
+        </Modal>
       )}
       {matches.length > 10 && (
         <div className="flex items-center justify-end gap-3">

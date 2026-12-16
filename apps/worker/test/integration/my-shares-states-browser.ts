@@ -64,10 +64,11 @@ test("ordinary sharer browses all recipients, retries the failed page and refres
         exact: true,
       })
       .click();
+    const usageDrawer = page.getByRole("dialog",{name:en?"Member usage":"成员使用明细",exact:true});
     const member = (name: string) =>
-      card.getByRole("button", { name, exact: true });
+      usageDrawer.getByRole("button", { name, exact: true });
     await member("Recipient 01").waitFor();
-    assert.equal(await card.locator("tbody tr").count(), 50);
+    assert.equal(await usageDrawer.locator("tbody tr").count(), 50);
     const failedCursors: string[] = [];
     const usagePath = origin + `/api/v1/sources/${source.id}/usage*`;
     await page.route(usagePath, async (route: any) => {
@@ -78,34 +79,34 @@ test("ordinary sharer browses all recipients, retries the failed page and refres
       }
       return route.fallback();
     });
-    await card
+    await usageDrawer
       .getByRole("button", { name: en ? "Next page" : "下一页", exact: true })
       .click();
-    await card.getByRole("alert").waitFor();
+    await usageDrawer.getByRole("alert").waitFor();
     assert.ok(failedCursors.length > 0);
     assert.ok(failedCursors.every((value) => value === ids[49]));
     await page.unroute(usagePath);
-    await card
+    await usageDrawer
       .getByRole("button", {
         name: en ? "Check again" : "重新检查",
         exact: true,
       })
       .click();
     await member("Recipient 51").waitFor();
-    assert.equal(await card.locator("tbody tr").count(), 1);
+    assert.equal(await usageDrawer.locator("tbody tr").count(), 1);
     await f.db
       .prepare(
         "DELETE FROM source_usage_summaries WHERE source_id=? AND member_id=?",
       )
       .bind(source.id, ids[50])
       .run();
-    await card
+    await usageDrawer
       .getByRole("button", {
         name: en ? "Refresh usage" : "刷新使用情况",
         exact: true,
       })
       .click();
-    await card
+    await usageDrawer
       .getByText(en ? "No records on this page" : "此页暂无记录", {
         exact: true,
       })
@@ -121,7 +122,7 @@ test("ordinary sharer browses all recipients, retries the failed page and refres
         animations: "disabled",
       });
     }
-    await card
+    await usageDrawer
       .getByRole("button", {
         name: en ? "First page" : "回到第一页",
         exact: true,
@@ -152,13 +153,14 @@ test("ordinary sharer browses all recipients, retries the failed page and refres
       ).status,
       200,
     );
-    await card
+    await usageDrawer
       .getByRole("button", {
         name: en ? "Refresh usage" : "刷新使用情况",
         exact: true,
       })
       .click();
-    await card.waitFor({ state: "hidden" });
+    await usageDrawer.waitFor({ state: "hidden" });
+    await card.waitFor({state:"hidden"});
     await context.close();
     const restore = {
       sharing: { visibility: "circle", groups: [], excluded_member_ids: [] },

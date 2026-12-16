@@ -9,7 +9,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Checkbox } from "../../components/ui/checkbox";
-import { Avatar, AvatarFallback } from "../../components/ui/avatar";
+import { Avatar } from "../../components/ui/avatar";
 import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { SelectField } from "../../components/fields";
 import { Heading, Badge, Modal, Empty } from "../../components/ui/common";
@@ -106,9 +106,7 @@ export default function Circle() {
               return (
                 <article className="panel member-card" key={m.id}>
                   <div className="row between">
-                    <Avatar className="size-12">
-                      <AvatarFallback>{m.name[0]}</AvatarFallback>
-                    </Avatar>
+                    <Avatar className="size-12" name={m.name} />
                     <Badge>{m.id === "you" ? "我" : "圈内成员"}</Badge>
                   </div>
                   <h2>{m.name}</h2>
@@ -301,9 +299,7 @@ export default function Circle() {
         {current && (
           <>
             <div className="row">
-              <Avatar className="size-14">
-                <AvatarFallback>{current.name[0]}</AvatarFallback>
-              </Avatar>
+              <Avatar className="size-14" name={current.name} />
               <div>
                 <h2>{current.name}</h2>
                 <p>{bios[current.id]}</p>

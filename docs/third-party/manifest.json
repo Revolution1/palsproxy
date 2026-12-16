@@ -29,7 +29,7 @@
     "apps/agent/third_party/sing-shadowsocks/": "44af518b3d0bf54f6581732e5e2197f147082b2b100ff96ac4a45e38cda12bea",
     "apps/agent/third_party/sing/": "b68d0b2025d64e2288f89599f4622ec01ea3d1ea5a6970b4665338be326abb2b",
     "apps/agent/third_party/xray-core/": "ca9685c7abbbbc8b4e7d5675e5014b5a4e81c0569011d8e4bcf672ecd5b32705",
-    "apps/web/package.json": "c6634acbda3c64e9374c0bdca9065ae33d3d7e85265f93a77dfe04c83a8e6257",
+    "apps/web/package.json": "a1d982884ab086845025cedfeb8630566688f4c9646eb62b278aaf1079f37da9",
     "apps/worker/package.json": "f3135af6a2b97767ab0905b8a9b79c19561300592b8794817fb309d0d5da7b5b",
     "docs/third-party-sources/002c2696d92b5c8cf956c11072baa58eaf9f6ade995c031ea635c6a1ee342ad1.txt": "002c2696d92b5c8cf956c11072baa58eaf9f6ade995c031ea635c6a1ee342ad1",
     "docs/third-party-sources/003736bc98408b53511b9cc8ff5d1af3bf0a8f17d53841cc39d8ab1b96a195b0.txt": "003736bc98408b53511b9cc8ff5d1af3bf0a8f17d53841cc39d8ab1b96a195b0",
@@ -387,8 +387,8 @@
     "package.json": "594e869f9e678da2056a28fb2e3d2e7079366d48075dca2c6ff14becc245bf6e",
     "packages/contracts/package.json": "6b049df580a68413b812d2ac6492d2df2691dd36076407c1c715c346e3b58863",
     "packages/subscriptions/package.json": "3d5b0e9f45a8c07782e3a305e9c4f75f7a96e610dcc02c31774949a1efde99ed",
-    "pnpm-lock.yaml": "a062ca32021e5cbe4e4a4351c3dd016f011547e552def4c2df014c25b0bb2bb6",
-    "pnpm-workspace.yaml": "4ec647edefc05aa0a0d60a907731269e5cf84e444818778689d246d346f986be",
+    "pnpm-lock.yaml": "fffed43dc9b8822cb7521fa03d250ac2b30afdf0729bb186f47ae79e9e5c7b37",
+    "pnpm-workspace.yaml": "aa2b5ba3fafe1e7b49140f5f69a5e17df332ea408cc692d260ab1f75c574569e",
     "tools/export-licenses.mjs": "72af56662bd8c22d08d91e9996152840ce0aa976dc1e182e7da7a0ae64b05d4b"
   },
   "components": [
@@ -4216,23 +4216,6 @@
       ]
     },
     {
-      "id": "npm:class-variance-authority@0.7.1",
-      "ecosystem": "npm",
-      "name": "class-variance-authority",
-      "version": "0.7.1",
-      "declared_license": "Apache-2.0",
-      "targets": [
-        "installed-workspace-including-development"
-      ],
-      "notices": [
-        {
-          "source": "LICENSE",
-          "sha256": "0ccbf956cffc8dcf515809433cb5242ee67c94513d46e48c261d68d0880de406",
-          "file": "licenses/0ccbf956cffc8dcf515809433cb5242ee67c94513d46e48c261d68d0880de406.txt"
-        }
-      ]
-    },
-    {
       "id": "npm:cloudflare@7.3.0",
       "ecosystem": "npm",
       "name": "cloudflare",
@@ -4668,6 +4651,23 @@
       ]
     },
     {
+      "id": "npm:framer-motion@15.0.3",
+      "ecosystem": "npm",
+      "name": "framer-motion",
+      "version": "15.0.3",
+      "declared_license": "MIT",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE.md",
+          "sha256": "5ff46083b88563822b0560dd6221ab89d2f74bc97a52d4c97a75020fd62c6f32",
+          "file": "licenses/5ff46083b88563822b0560dd6221ab89d2f74bc97a52d4c97a75020fd62c6f32.txt"
+        }
+      ]
+    },
+    {
       "id": "npm:fsevents@2.3.3",
       "ecosystem": "npm",
       "name": "fsevents",
@@ -5074,6 +5074,57 @@
       ]
     },
     {
+      "id": "npm:motion-dom@15.0.3",
+      "ecosystem": "npm",
+      "name": "motion-dom",
+      "version": "15.0.3",
+      "declared_license": "MIT",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE.md",
+          "sha256": "1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1",
+          "file": "licenses/1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:motion-utils@15.0.0",
+      "ecosystem": "npm",
+      "name": "motion-utils",
+      "version": "15.0.0",
+      "declared_license": "MIT",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE.md",
+          "sha256": "1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1",
+          "file": "licenses/1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:motion@15.0.3",
+      "ecosystem": "npm",
+      "name": "motion",
+      "version": "15.0.3",
+      "declared_license": "MIT",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE.md",
+          "sha256": "1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1",
+          "file": "licenses/1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1.txt"
+        }
+      ]
+    },
+    {
       "id": "npm:nanoid@3.3.20",
       "ecosystem": "npm",
       "name": "nanoid",
@@ -5087,23 +5138,6 @@
           "source": "LICENSE",
           "sha256": "da4db1480d9beea3483a2eda5c53b22238d0827d57da162b48f122e04d2d9987",
           "file": "licenses/da4db1480d9beea3483a2eda5c53b22238d0827d57da162b48f122e04d2d9987.txt"
-        }
-      ]
-    },
-    {
-      "id": "npm:next-themes@0.4.6",
-      "ecosystem": "npm",
-      "name": "next-themes",
-      "version": "0.4.6",
-      "declared_license": "MIT",
-      "targets": [
-        "installed-workspace-including-development"
-      ],
-      "notices": [
-        {
-          "source": "license.md",
-          "sha256": "b5acfd21b3b61508365224c40ec1b03ec71091248baaf989d4be916551e7d532",
-          "file": "licenses/b5acfd21b3b61508365224c40ec1b03ec71091248baaf989d4be916551e7d532.txt"
         }
       ]
     },
@@ -6029,23 +6063,6 @@
           "source": "LICENSE",
           "sha256": "73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68",
           "file": "licenses/73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68.txt"
-        }
-      ]
-    },
-    {
-      "id": "npm:sonner@2.0.8",
-      "ecosystem": "npm",
-      "name": "sonner",
-      "version": "2.0.8",
-      "declared_license": "MIT",
-      "targets": [
-        "installed-workspace-including-development"
-      ],
-      "notices": [
-        {
-          "source": "LICENSE.md",
-          "sha256": "da9201378c36ffd81f51ad0b305f3f0981e90bc558789210ad65d1161eec3b7d",
-          "file": "licenses/da9201378c36ffd81f51ad0b305f3f0981e90bc558789210ad65d1161eec3b7d.txt"
         }
       ]
     },

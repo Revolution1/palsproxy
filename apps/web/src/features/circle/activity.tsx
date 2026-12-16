@@ -325,7 +325,7 @@ export function Activity({
           )}
         </QueryView>
       </section>
-      <Modal
+      <Modal presentation="drawer"
         title={t("adminAudit.details")}
         description={t("adminAudit.safeDetails")}
         open={!!detail && !denied}

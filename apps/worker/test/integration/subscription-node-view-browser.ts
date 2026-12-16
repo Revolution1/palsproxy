@@ -43,7 +43,9 @@ test("inventory view survives reload, tabs and editing while real navigation pro
       exact: true,
     });
     await inventory
-      .getByText(en ? "Matching nodes · 13" : "13 个匹配节点", { exact: true })
+      .getByText(en ? "All 13 nodes selected" : "已选全部 13 个节点", {
+        exact: true,
+      })
       .waitFor();
     await inventory
       .getByRole("button", { name: en ? "Next" : "下一页", exact: true })
@@ -55,23 +57,44 @@ test("inventory view survives reload, tabs and editing while real navigation pro
       .first()
       .waitFor({ state: "attached" });
     await page.getByRole("button",{name:en?"More actions":"更多操作",exact:true}).click();
-    await page.getByRole("button",{name:en?"Rename":"重命名",exact:true}).click();
+    await page
+      .getByRole("menuitem", { name: en ? "Rename" : "重命名", exact: true })
+      .click();
     const name = page.getByRole("textbox", {
       name: en ? "Subscription name" : "订阅名称",
       exact: true,
     });
     await name.fill("Unsaved draft");
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
+      .click();
     await inventory.getByRole("textbox").fill("Node 01");
     await inventory
+      .getByRole("button", {
+        name: en ? "Filter nodes" : "筛选节点",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("dialog")
       .getByRole("combobox", { name: en ? "Protocol" : "协议", exact: true })
       .click();
     await page
       .getByRole("option", { name: "Shadowsocks", exact: true })
       .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: en ? "Done" : "完成", exact: true })
+      .click();
     await inventory
       .getByText(en ? "Matching nodes · 1" : "1 个匹配节点", { exact: true })
       .waitFor();
-    assert.equal(await name.inputValue(), "Unsaved draft");
+    await page
+      .getByText(en ? "Rename to “Unsaved draft”" : "名称改为“Unsaved draft”", {
+        exact: true,
+      })
+      .waitFor();
     assert.equal(await page.getByRole("alertdialog").count(), 0);
     const params = new URLSearchParams(page.url().split("?")[1]);
     assert.equal(params.get("node_q"), "Node 01");
@@ -82,7 +105,11 @@ test("inventory view survives reload, tabs and editing while real navigation pro
     await page.waitForURL(/node_page=2/);
     await page.goBack();
     await inventory.getByText("Node 01", { exact: true }).first().waitFor({ state: "attached" });
-    assert.equal(await name.inputValue(), "Unsaved draft");
+    await page
+      .getByText(en ? "Rename to “Unsaved draft”" : "名称改为“Unsaved draft”", {
+        exact: true,
+      })
+      .waitFor();
     assert.equal(await page.getByRole("alertdialog").count(), 0);
     await inventory.getByRole("textbox").fill("Node 01");
     assert.equal(
@@ -98,7 +125,11 @@ test("inventory view survives reload, tabs and editing while real navigation pro
         exact: true,
       })
       .click();
-    assert.equal(await name.inputValue(), "Unsaved draft");
+    await page
+      .getByText(en ? "Rename to “Unsaved draft”" : "名称改为“Unsaved draft”", {
+        exact: true,
+      })
+      .waitFor();
     await page.evaluate(() => window.scrollTo(0, 0));
     if (process.env.PALSPROXY_SCREENSHOT_DIR)
       await page.screenshot({
@@ -135,7 +166,9 @@ test("inventory view survives reload, tabs and editing while real navigation pro
       })
       .click();
     await inventory
-      .getByText(en ? "Matching nodes · 13" : "13 个匹配节点", { exact: true })
+      .getByText(en ? "All 13 nodes selected" : "已选全部 13 个节点", {
+        exact: true,
+      })
       .waitFor();
     assert.equal(
       new URLSearchParams(page.url().split("?")[1]).get("tab"),

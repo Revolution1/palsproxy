@@ -6,6 +6,7 @@ import {
   isNodeListTarget,
   type SubscriptionTarget,
 } from "@palsproxy/contracts";
+import { HelpTip } from "../../components/help-tip";
 import { Label } from "../../components/ui/label";
 import {
   Select,
@@ -48,11 +49,13 @@ export function OutputFormat({
   onChange,
   disabled,
   compact,
+  inline,
 }: {
   value: SubscriptionTarget;
   onChange: (value: SubscriptionTarget) => void;
   disabled?: boolean;
   compact?: boolean;
+  inline?: boolean;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -73,17 +76,26 @@ export function OutputFormat({
   return (
     <div
       className={
-        compact
-          ? "flex min-w-0 items-center gap-2"
-          : "grid min-w-0 grid-cols-1 gap-1.5"
+        inline
+          ? "subscription-format"
+          : compact
+            ? "flex min-w-0 items-center gap-2"
+            : "grid min-w-0 grid-cols-1 gap-1.5"
       }
     >
-      <Label
-        htmlFor={id}
-        className={compact ? "format-label text-muted-foreground" : undefined}
-      >
-        {t("configurationPreview.outputFormat")}
-      </Label>
+      <div className={inline ? "flex items-center gap-1" : "contents"}>
+        <Label
+          htmlFor={id}
+          className={compact ? "format-label text-muted-foreground" : undefined}
+        >
+          {t("configurationPreview.outputFormat")}
+        </Label>
+        {inline && hint && (
+          <HelpTip label={t("configurationPreview.outputFormat")}>
+            {t("configurationPreview." + hint)}
+          </HelpTip>
+        )}
+      </div>
       <Select
         value={value}
         disabled={disabled}
@@ -91,11 +103,15 @@ export function OutputFormat({
       >
         <SelectTrigger
           id={id}
-          aria-describedby={!compact && hint ? id + "-hint" : undefined}
+          aria-describedby={
+            !compact && !inline && hint ? id + "-hint" : undefined
+          }
           className={
-            compact
-              ? "min-w-0 w-full sm:w-40 *:data-[slot=select-value]:truncate"
-              : "min-h-11 w-full min-w-0 max-w-full sm:w-fit *:data-[slot=select-value]:truncate"
+            inline
+              ? "min-w-0 w-full"
+              : compact
+                ? "min-w-0 w-full sm:w-40 *:data-[slot=select-value]:truncate"
+                : "min-h-11 w-full min-w-0 max-w-full sm:w-fit *:data-[slot=select-value]:truncate"
           }
         >
           <SelectValue>{outputLabel(value, autoLabel, compact)}</SelectValue>
@@ -120,7 +136,7 @@ export function OutputFormat({
           </SelectGroup>
         </SelectContent>
       </Select>
-      {!compact && hint && (
+      {!compact && !inline && hint && (
         <p id={id + "-hint"} className="text-sm text-muted-foreground">
           {t("configurationPreview." + hint)}
         </p>
