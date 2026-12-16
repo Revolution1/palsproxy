@@ -14,6 +14,7 @@ import {
 import { useCircleQuery, useCircleCommand } from "../circle/hooks";
 import { QueryView, Feedback } from "../circle/common";
 import { Button } from "../../components/ui/button";
+import { StatusBadge } from "../../components/status-badge";
 import { Badge } from "../../components/ui/badge";
 import { Label } from "../../components/ui/label";
 import { SelectField } from "../../components/fields";
@@ -52,6 +53,15 @@ export function CertificateApplication(props: Props) {
     </div>
   );
 }
+const workflowTones = {
+  active: "info",
+  cancel_requested: "info",
+  attention: "warning",
+  failed: "error",
+  completed: "success",
+  cancelled: "secondary",
+} as const;
+
 function WorkflowStatus({
   base,
   task,
@@ -96,9 +106,9 @@ function WorkflowStatus({
               <h4 className="text-sm font-medium">
                 {t("certificateWorkflow.title")}
               </h4>
-              <Badge variant="outline">
+              <StatusBadge tone={workflowTones[w.state]}>
                 {t("certificateWorkflow.states." + w.state)}
-              </Badge>
+              </StatusBadge>
             </div>
             {w.state === "active" ? step : <p className="text-sm text-muted-foreground">
               {w.state === "cancelled"
@@ -106,14 +116,14 @@ function WorkflowStatus({
                 : w.state==='completed'?t('certificateWorkflow.completedHint'):t("certificateWorkflow.stages." + w.stage)}
             </p>}
             {w.last_error && (
-              <p className="text-sm" role="status">
+              <p className={w.state === "failed" ? "text-sm text-error" : "text-sm text-warning"} role="status">
                 {t("certificateWorkflow.errors." + w.last_error)}
               </p>
             )}
             {(w.state === "attention" ||
               (w.state === "cancel_requested" && !!w.last_error)) && (
               <Button
-                variant="outline"
+                variant="recovery"
                 disabled={
                   command.isPending ||
                   (w.state === "attention" && !task.authorization_current)

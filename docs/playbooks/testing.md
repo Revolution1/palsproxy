@@ -39,6 +39,8 @@
 
 订阅输出变更可用 `node --test packages/subscriptions/test/client-output.test.ts apps/worker/test/subscription-exports.test.ts` 比较同一份输入的预览、导出和链接。Base64 先解码再检查脱敏，通用链接单独验证客户端识别、固定格式优先级和响应类型。用带目标地址限制的必选来源验证列表无法绕过限制。见多格式输出验收。
 
+服务器列表用 `machine-inventory-browser.ts` 与 `machine-attention-browser.ts` 检查计数链接、提示、异常重试和按需展开。桌面同时检查表格容器与页面的横向滚动，页面没有溢出时仍可能看不到末列。首版订阅链接按 [M02](../product-rules.md) 运行 `subscription-overview-browser.ts` 验证默认链接，`subscription-links-browser.ts` 依赖后置的多链接管理入口。见状态与密度复核。
+
 列表筛选与选择保留可复用 `source-cards-browser.ts` 和 `subscription-list-browser.ts`。从列表进入订阅详情会触发只读的 `POST /api/v1/subscriptions/preview`。按路径和动作核对请求，单独断言列表筛选无写入。见列表与页签复核。
 
 ```sh
