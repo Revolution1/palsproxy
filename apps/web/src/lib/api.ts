@@ -35,6 +35,8 @@ export function isUnconfirmedMutation(error: unknown) {
     error instanceof ApiError &&
     [
       "network_error",
+      "request_timeout",
+      "request_canceled",
       "invalid_response",
       "request_failed",
       "internal_error",
@@ -50,6 +52,21 @@ export async function api<T>(
   const signal = options.signal
     ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)])
     : AbortSignal.timeout(15000);
+  const started = performance.now();
+  function transportError(error: unknown, requestId?: string) {
+    const reason = signal.aborted ? signal.reason : error;
+    const code = reason instanceof DOMException && reason.name === "TimeoutError"
+      ? "request_timeout"
+      : signal.aborted || (reason instanceof DOMException && reason.name === "AbortError")
+        ? "request_canceled"
+        : "network_error";
+    // Keep only the latest local timing per category. Never include paths or payloads.
+    const resource = /^\/api\/v1\/(subscriptions|sources|recipes|auth)\//.exec(path)?.[1] ?? "other";
+    const name = "palsproxy:" + resource + ":" + code;
+    performance.clearMeasures(name);
+    performance.measure(name, { start: started });
+    return new ApiError(code, code, [], requestId);
+  }
   let response: Response;
   try {
     response = (await initial) ?? await fetch(path, {
@@ -59,8 +76,8 @@ export async function api<T>(
       cache: "no-store",
       redirect: "error",
     });
-  } catch {
-    throw new ApiError("network_error", "无法连接实例，请检查网络后重试。");
+  } catch (error) {
+    throw transportError(error);
   }
   const requestId = z
     .uuid()
@@ -68,14 +85,9 @@ export async function api<T>(
   let data: unknown;
   try {
     data = await response.json();
-  } catch {
-    if (signal.aborted)
-      throw new ApiError(
-        "network_error",
-        "无法连接实例，请检查网络后重试。",
-        [],
-        requestId,
-      );
+  } catch (error) {
+    if (signal.aborted || error instanceof DOMException || error instanceof TypeError)
+      throw transportError(error, requestId);
     throw new ApiError(
       "invalid_response",
       "实例没有返回有效响应，请检查 API 服务。",
