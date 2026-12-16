@@ -1,5 +1,7 @@
 # 项目状态
 
+[新增代理入口](records/2026-12-16-agent-public-ip.md)在站点托管 DNS 开启时预填已连接 Agent 的公网出口 IP，可手动覆盖。已发布，生产心跳地址与目标主机公网 IP 一致。
+
 [Surge 原生 VLESS 输出](records/2026-12-16-surge-vless.md)支持 Surge 和 Surge (macOS) 预览与下载，包含 TCP REALITY、Vision、WS、HTTPUpgrade、TLS gRPC 和 XHTTP。已通过 Surge Mac 6.13.0 本地离线校验，尚未部署。
 
 [订阅规则与诊断](records/2026-12-16-rule-yaml.md)已发布，生产已验证 YAML 实时高亮、错误行提示、草稿试运行、撤销和历史分类。结构化方案的分流规则可在当前订阅按 YAML 批量编辑。可选注释随规则保存，编译前移除。开发者选项并排展示来源别名与试运行，更新记录、配置检查、保存失败和来源同步按需加载。沿用订阅写入和恢复接口，无数据库迁移。

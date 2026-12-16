@@ -34,11 +34,11 @@ export class AgentTelemetryService {
     );
     return { report: parsed.data, hash, repo };
   }
-  async receive(authorization: string | undefined, input: unknown, observed_region?: string) {
+  async receive(authorization: string | undefined, input: unknown, observed_region?: string, observed_ip?: string) {
     const { report, hash, repo } = await this.admit(authorization, input);
     return repo.receive(
       hash,
-      { ...report.heartbeat, observed_region },
+      { ...report.heartbeat, observed_region, observed_ip },
       new Date().toISOString(),
       report.presence,
     );
