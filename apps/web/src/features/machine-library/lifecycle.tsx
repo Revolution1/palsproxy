@@ -12,7 +12,7 @@ import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { bundledAgent } from "./install-command";
 
-function Uninstall({ id }: { id: string }) {
+export function AgentCommand({ id, update = false }: { id: string; update?: boolean }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState("");
   if (
@@ -21,10 +21,11 @@ function Uninstall({ id }: { id: string }) {
     !/^[a-f0-9-]{36}$/.test(id)
   )
     return null;
-  const command = `curl -fsS '${location.origin}/downloads/agent/install.sh' | bash -s -- uninstall '${id}'`;
+  const args = update ? `'${location.origin}' '${id}' enable-updates` : `uninstall '${id}'`;
+  const command = `curl -fsS '${location.origin}/downloads/agent/install.sh' | bash -s -- ${args}`;
   return (
     <div className="mt-4 space-y-2 text-sm">
-      <p>{t("machines.uninstallHint")}</p>
+      <p>{t(update ? "agentLogs.enableHint" : "machines.uninstallHint")}</p>
       <code className="block break-all rounded-md bg-muted p-3 select-all">
         {command}
       </code>
@@ -40,7 +41,7 @@ function Uninstall({ id }: { id: string }) {
           }
         }}
       >
-        {t("machines.copyUninstall")}
+        {t(update ? "agentLogs.copyEnable" : "machines.copyUninstall")}
       </Button>
       <span role="status" className="ml-2">
         {status && t("machines." + status)}
@@ -105,7 +106,7 @@ function DeleteDialog({
           )}
         </div>
       )}
-      <Uninstall id={machine.id} />
+      <AgentCommand id={machine.id} />
       <Feedback
         error={query.error || mutation.error}
         pending={busy || query.isFetching}
@@ -168,7 +169,7 @@ export function MachineLifecycle({
           {t("machines.deleteServer")}
         </Button>
       </div>
-      <Uninstall id={machine.id} />
+      <AgentCommand id={machine.id} />
       {dialog === "delete" && (
         <DeleteDialog machine={machine} close={close} done={done} />
       )}

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import app from "../src/index.ts";
 import { postgresOptions } from "../src/database/postgres-config.ts";
 import type { Bindings } from "../src/types.ts";
-import { capabilitiesSchema } from "@palsproxy/contracts";
+import { apiRelease, capabilitiesSchema } from "@palsproxy/contracts";
 const env: Bindings = {
   DATABASE_PROVIDER: "postgres",
   POSTGRES_FEATURE_SET: "identity-preview",
@@ -13,6 +13,7 @@ const env: Bindings = {
 test("PG capabilities expose adapted node workflows and reject unknown operations", async () => {
   const noDatabase = {
     ...env,
+    PP_VERSION: { timestamp: "2026-12-16T00:01:02.000Z" },
     get DB() {
       throw Error("D1 must not be touched");
     },
@@ -30,6 +31,10 @@ test("PG capabilities expose adapted node workflows and reject unknown operation
   const spec = await (
     await app.request("/api/v1/openapi.json", {}, noDatabase)
   ).json();
+  assert.equal(data.release, apiRelease);
+  assert.equal(data.uploaded_at, noDatabase.PP_VERSION.timestamp);
+  assert.equal(spec.info.version, apiRelease);
+  assert.equal(data.api_version, "v1");
   assert.ok(spec.paths["/api/v1/machines"]);
   assert.ok(spec.paths["/api/v1/agent/exchange"]);
   assert.ok(spec.paths["/api/v1/dns-connections"]);

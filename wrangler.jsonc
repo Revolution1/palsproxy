@@ -4,6 +4,7 @@
   "main": "apps/worker/src/entry-supabase.ts",
   "compatibility_date": "2026-08-06",
   "workers_dev": true,
+  "version_metadata": { "binding": "PP_VERSION" },
   "rules": [
     {
       "type": "CompiledWasm",

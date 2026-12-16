@@ -1,3 +1,4 @@
+import { ReleaseInfo } from "./release-info";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Eye } from "lucide-react";
 import {
@@ -143,43 +144,46 @@ export function SiteEditor({ site }: { site: z.infer<typeof siteSchema> }) {
             </div>
           </div>
         </section>
-        <Collapsible className="min-w-0 rounded-xl border bg-muted/40 p-4 lg:sticky lg:top-6">
-          <CollapsibleTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              className="group w-full justify-start text-muted-foreground"
-            >
-              <Eye aria-hidden="true" />
-              {t("siteSettings.preview")}
-              <ChevronDown
-                aria-hidden="true"
-                className="ml-auto group-data-[state=open]:rotate-180"
-              />
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <div className="flex! flex-col items-center gap-5 py-6 text-center">
-              <img
-                src="/brand/palsproxy-icon.svg"
-                width="72"
-                height="72"
-                alt=""
-                aria-hidden="true"
-                className="rounded-2xl"
-              />
-              <strong className="text-xl break-words max-w-full">
-                {draft.site_name}
-              </strong>
-              <p className="whitespace-pre-wrap break-words">
-                {draft.description}
-              </p>
-              <p className="break-all text-sm text-muted-foreground">
-                {draft.help_url}
-              </p>
-            </div>
-          </CollapsibleContent>
-        </Collapsible>
+        <div className="min-w-0 space-y-5">
+          <Collapsible className="min-w-0 rounded-xl border bg-muted/40 p-4">
+            <CollapsibleTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                className="group w-full justify-start text-muted-foreground"
+              >
+                <Eye aria-hidden="true" />
+                {t("siteSettings.preview")}
+                <ChevronDown
+                  aria-hidden="true"
+                  className="ml-auto group-data-[state=open]:rotate-180"
+                />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="flex! flex-col items-center gap-5 py-6 text-center">
+                <img
+                  src="/brand/palsproxy-icon.svg"
+                  width="72"
+                  height="72"
+                  alt=""
+                  aria-hidden="true"
+                  className="rounded-2xl"
+                />
+                <strong className="text-xl break-words max-w-full">
+                  {draft.site_name}
+                </strong>
+                <p className="whitespace-pre-wrap break-words">
+                  {draft.description}
+                </p>
+                <p className="break-all text-sm text-muted-foreground">
+                  {draft.help_url}
+                </p>
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+          <ReleaseInfo />
+        </div>
       </div>
     </form>
   );

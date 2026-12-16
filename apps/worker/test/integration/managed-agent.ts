@@ -101,6 +101,9 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
   });
  }
  await until(()=>applied(2),10000);
+ const detail=await (await f.request('/machines/'+machine,'alice')).json();
+ assert.ok(detail.heartbeat.logs.some((log:{code:string})=>log.code==='managed_started'));
+ assert.ok(detail.heartbeat.logs.some((log:{code:string;revision:number})=>log.code==='listeners_started'&&log.revision===2));
  const firstExchange=gateway.faults.exchangeRequests,firstConfiguration=gateway.faults.configurationRequests,firstTelemetry=gateway.faults.telemetryRequests;
  await until(async()=>gateway.faults.exchangeRequests>firstExchange,45000);
  assert.equal(gateway.faults.configurationRequests,firstConfiguration,'steady exchange still polls configuration');
@@ -185,7 +188,12 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  const batchRows=async()=> (await f.db.prepare('SELECT member_id,upload_bytes,download_bytes FROM node_usage_delta_observations WHERE machine_id=? AND batch_id=? ORDER BY member_id').bind(machine,lost.id).all()).results;
  const committed=await batchRows();assert(committed.length>0);
  await until(async()=>gateway.faults.configurationFailures>0,45000);
- await assert.rejects(transfer(alicePassword,Buffer.from('offline must stop listeners')));
+ // A temporary 503 keeps an already authorized listener alive. The panel
+ // can only show the last accepted heartbeat while the connection is down.
+ assert.deepEqual(await transfer(alicePassword,resumedPayload),resumedPayload);
+ const offline=await (await f.request('/machines/'+machine,'alice')).json();
+ assert.equal(offline.heartbeat.boot_id,bootBefore?.boot);
+ assert.ok(offline.heartbeat.logs.some((log:{code:string;revision:number})=>log.code==='listeners_started'&&log.revision===resumeRevision));
  child.kill('SIGKILL');await exited;
  await share({visibility:'private',groups:[],excluded_member_ids:[]});
  // An offline startup must not revive a cached configuration or open listeners.
@@ -205,7 +213,7 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  assert.notEqual(bootAfter?.boot,bootBefore?.boot);
  await assert.rejects(transfer(newBobPassword,Buffer.from('revoked while offline')));
  assert.deepEqual(await transfer(alicePassword,resumedPayload),resumedPayload);
- t.diagnostic('Real CLI stopped offline, retained a committed unacknowledged batch across SIGKILL, replayed without duplicate usage and applied current sharing after restart.');
+ t.diagnostic('Real CLI kept listeners during a transient outage, refused offline startup, replayed a committed batch after SIGKILL without duplicate usage and applied current sharing.');
  await f.db.prepare('UPDATE machine_credentials SET revoked_at=? WHERE machine_id=?').bind(new Date().toISOString(),machine).run();
  await until(async()=>child.exitCode!==null,40000);
  assert.equal(await exited,1,'revoked machine must exit unsuccessfully');

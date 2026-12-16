@@ -4,6 +4,8 @@
 
 ## 本地按版本发布
 
+先[选择 Preview 或 Stable](versioning.md#选择渠道)。管理后台「站点设置 → 版本信息」可核对当前构建。
+
 默认推荐[部署 Skill](../skills/palsproxy-deploy/SKILL.md)。把仓库地址和 Skill 路径交给能运行本地命令的 Agent，或直接在仓库中指定该文件。需要长期使用时可将整个 `skills/palsproxy-deploy` 目录复制到客户端的 Skills 目录。安装 Skill 本身不会部署站点。
 
 1. 用 Git 检出可信版本，安装 Node 24、pnpm 11.25.0 和[构建工具](#linux-agent-安装包)。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
@@ -58,15 +60,15 @@
 
 ## Linux Agent 安装包
 
-根目录 `pnpm run build` 默认从当前 Git 检出构建 Linux amd64 和 arm64 安装包、SHA256SUMS 和 install.sh，输出到 `apps/web/dist/downloads/agent/`，发布后可从站点的 `/downloads/agent/` 公开下载各文件。发布前核对[依赖告知和项目许可](dependency-notices.md)及源码交付范围。仅需手动接入时可用 `pnpm run build:web`，不分发安装包。两种方式的部署命令相同。
+根目录 `pnpm run build` 默认从当前 Git 检出构建 Linux amd64 和 arm64 安装包、SHA256SUMS、release.json 和 install.sh，输出到 `apps/web/dist/downloads/agent/`，发布后可从站点的 `/downloads/agent/` 公开下载各文件。发布前核对[依赖告知和项目许可](dependency-notices.md)及源码交付范围。仅需手动接入时可用 `pnpm run build:web`，不分发安装包或更新清单。两种方式的部署命令相同。
 
 构建机需 Git、Bash、tar、sha256sum 或 shasum，以及 [go.mod](../apps/agent/go.mod) 指定的 Go 工具链（当前 go1.27.4）。[Workers Builds 镜像](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/)提供 Go，先使用默认配置。若自动下载工具链失败，可在构建变量中指定 `GO_VERSION=1.27.4`，并检查 Go 模块下载。节点服务器无需 Go。
 
-发布后核对线上 install.sh、SHA256SUMS 及两个压缩包与本次产物一致。升级面板会更新下载文件，已运行的节点不会自动升级。
+发布后核对线上 install.sh、SHA256SUMS 及两个压缩包与本次产物一致。同时检查 `release.json` 中的版本和分架构摘要。新的一键安装会自动跟随本站发布的 Agent。
 
 在 HTTPS 面板选择「配对 Agent」→「生成配对令牌」→「复制安装命令」。仅在信任面板及其安装包时，在运行 systemd 的 Linux 主机用 Bash 执行，需 root 或 sudo，以及 useradd、runuser、curl、tar、sha256sum。面板明文显示完整命令。命令通过 HTTPS 下载脚本并直接交给 Bash 执行，执行前不再单独校验脚本摘要。脚本仍校验 Agent 压缩包的 SHA-256。命令含十分钟有效的一次性令牌，可能进入进程列表、历史记录或剪贴板，不要发给他人或贴进工单。若泄露，重新生成令牌以撤销旧的未使用令牌。面板版本变化导致校验失败时刷新面板，重新生成命令。不要对已有手动配对的服务器重复安装。
 
-安装器为每台服务器创建独立系统账号和 `/var/lib/palsproxy-agent-<服务器ID>` 目录，配对后立即启动 managed 服务并启用开机自启，异常退出后 5 秒重试。令牌不会保存到服务文件。关闭终端后刷新面板确认心跳。自行放置的 TLS 私钥请确保服务账号可读并设为 0600。
+安装器为每台服务器创建独立系统账号和 `/var/lib/palsproxy-agent-<服务器ID>` 目录，配对后立即启动 supervise，由它管理 managed 进程并启用开机自启，异常退出后 5 秒重试。令牌不会保存到服务文件。关闭终端后刷新面板确认心跳。自行放置的 TLS 私钥请确保服务账号可读并设为 0600。
 
 将下方 ID 替换为面板服务器 ID。若配对成功但启动失败，检查日志后执行最后两条命令，无需再次配对。
 
@@ -77,6 +79,18 @@ sudo journalctl -u "$unit" -n 50
 sudo systemctl daemon-reload
 sudo systemctl enable --now "$unit"
 ```
+
+### Agent 自动更新与回退
+
+**新的一键安装默认启用。** 在「自建服务器 → 选择服务器 → Agent 日志」核对实际运行版本与自动更新状态。更新由 Linux 上的普通服务账号执行，只访问原配对面板。自动更新意味着持续信任该站点发布的代码，SHA-256 用于检查文件是否匹配该站点清单。需要独立审核每个版本时自行部署 `managed` 进程。
+
+**已安装的旧服务**无法自行取得更新能力。先发布新面板，确认原 Agent 已连接，在原主机执行日志页的「复制启用自动更新命令」一次。该命令只适用于本站旧版一键安装，检查服务和面板地址，备份旧程序并切换启动方式。保留原身份、证书、用量队列与配置，不需要配对令牌。启用和后续切换都会短暂中断现有连接。离线时不要重启。
+
+- `pnpm build` 生成 `/downloads/agent/release.json` 和两个 Linux 包。Agent 使用独立的语义版本号。只改面板不重启 Agent。升级只接受高于当前版本和上次失败版本的程序，正式渠道拒绝候选 Agent。详见[发版步骤](versioning.md#准备一次发布)。
+- 每 30 秒检查一次。服务继续运行期间下载对应架构，核对 SHA-256、运行版本和面板配置读取。清单与下载包来自同一 HTTPS 面板，不接受跳转。准备失败保留当前进程。下载、校验或切换前配置检查失败，同版等待 10 分钟再试。
+- 监督进程先记录原版本，再关闭旧进程，避免两版同时抢占监听端口和用量队列。新版 45 秒内须应用配置并获得面板确认，随后保持运行 70 秒才确认更新。此时新版已在提供服务。启动失败、超时、观察期退出或无法保存确认状态时回退。确认前主机重启也会选择原版本。回退后跳过该版本，等待修复版。
+- 服务目录中 `palsproxy-agent` 是安装时的启动程序。自动更新在 `updates/` 目录轮换工作程序和对应发行包，`updates/state.json` 记录确认版本与跳过的版本。用面板心跳核对当前运行版本。版本切换不会替换 systemd 服务文件或启动程序。
+- 回退需要旧版仍可执行、存储可用，且面板可以重新授权。检查本机服务状态和 [Agent 日志](agent-usage.md#查看-agent-日志)，另用客户端验证实际入口。超出观察期才出现的故障需要诊断并发布修复版。
 
 ### 重新配对、删除与卸载
 

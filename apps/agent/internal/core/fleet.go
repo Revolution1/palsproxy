@@ -21,6 +21,10 @@ import (
 // remain stopped until a fully validated certificate can be applied.
 var ErrCertificateUnavailable = errors.New("managed certificate material is unavailable")
 
+// Preserve the failed stage without propagating private listener or TLS details.
+var ErrCertificateLoad = errors.New("certificate could not be loaded")
+var ErrListenerStart = errors.New("listener could not be started")
+
 // Fleet replaces a machine's complete node set. This conservative first adapter
 // restarts the set on changes; callers must persist final usage before applying.
 type retainedCertificate struct {
@@ -117,7 +121,7 @@ func (f *Fleet) Apply(snapshot nodeconfig.Snapshot) error {
 		return errors.New("machine configuration could not be applied")
 	}
 	certificateFailure := func() error {
-		err := fail()
+		err := errors.Join(fail(), ErrCertificateLoad)
 		if f.issued != nil && f.issuedRoots != nil {
 			return errors.Join(err, ErrCertificateUnavailable)
 		}
@@ -236,7 +240,7 @@ func (f *Fleet) Apply(snapshot nodeconfig.Snapshot) error {
 		var err error
 		if binding := node.IssuedCertificate; binding != nil {
 			if f.issued == nil || f.issuedRoots == nil {
-				return fail()
+				return certificateFailure()
 			}
 			local, e := f.issued.SelectedMaterial(certrequest.Intent{RequestID: binding.RequestID, MachineID: node.MachineID, NodeID: node.ID, NodeRevision: node.Revision, ServerName: node.Settings.ServerName}, binding.CSRHash, binding.Fingerprint, f.issuedRoots, time.Now())
 			err = e
@@ -312,7 +316,7 @@ func (f *Fleet) Apply(snapshot nodeconfig.Snapshot) error {
 	for i, input := range inputs {
 		node := &Runtime{}
 		if err := input.apply(node, checked.Nodes[i].Revision); err != nil {
-			return fail()
+			return errors.Join(fail(), ErrListenerStart)
 		}
 		f.nodes[checked.Nodes[i].ID] = node
 	}

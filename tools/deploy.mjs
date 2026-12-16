@@ -1,3 +1,4 @@
+import { verifyBuild } from "./release.mts";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -154,6 +155,8 @@ if (!origin.hostname.endsWith(".workers.dev")) {
   throw new Error("Worker name does not match workers.dev origin");
 }
 
+const release = verifyBuild();
+const message = [release.channel, "v" + release.version, release.commit, release.dirty ? "(dirty)" : ""].join(" ").trim();
 const path = `.instance-${randomUUID()}.jsonc`;
 function run(...command) {
   const result = spawnSync("wrangler", [...command, "--config", path], {
@@ -166,7 +169,7 @@ writeFileSync(path, JSON.stringify(config), { mode: 0o600, flag: "wx" });
 try {
   run("deploy", "--dry-run");
   if (!dry) {
-    run("deploy", ...(secrets ? ["--secrets-file", secrets] : []));
+    run("deploy", "--message", message, ...(secrets ? ["--secrets-file", secrets] : []));
   }
 } finally {
   unlinkSync(path);

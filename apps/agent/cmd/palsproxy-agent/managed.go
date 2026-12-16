@@ -157,7 +157,16 @@ func managedCommand(ctx context.Context, args []string, output io.Writer) error 
 	if err := timings.Validate(); err != nil {
 		return err
 	}
+	reporter.Log(control.AgentLog{Code: "managed_started"})
+	if os.Getenv("PALSPROXY_SUPERVISED") == "1" {
+		supervisedReporter(reporter)
+	}
 	return managed.RunWithTimings(ctx, panel, reporter, fleet, config.MachineID, queue, requests, func(status managed.CertificatePreparation) {
+		switch status.State {
+		case "idle", "prepared", "waiting_for_current_tasks", "awaiting_deployment",
+			"poll_failed", "configuration_failed", "storage_failed", "submission_failed", "receive_failed":
+			reporter.Log(control.AgentLog{Code: "certificate_" + status.State})
+		}
 		fmt.Fprintf(output, "certificate preparation: %s (submitted=%d skipped=%d failed=%d received=%d cached=%d)\n", status.State, status.Submitted, status.Skipped, status.Failed, status.Received, status.Cached)
 	}, receiveRoots, timings)
 }

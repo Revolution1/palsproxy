@@ -16,6 +16,40 @@ async function get(path) {
 }
 if (!(await get("/")).headers.get("content-type")?.includes("text/html"))
   throw new Error("Missing site HTML");
+const release = await (await get("/release.json")).json();
+const cap = await (await get("/api/v1/capabilities")).json();
+if (
+  !["stable", "preview"].includes(release.channel) ||
+  !/^[a-f0-9]{40}$/.test(release.commit) ||
+  !release.version ||
+  release.version !== cap.release ||
+  (release.channel === "stable" &&
+    (release.dirty || release.version.includes("-")))
+)
+  throw Error("Panel and Worker release mismatch");
+if (release.agent_version !== null) {
+  const agent = await (await get("/downloads/agent/release.json")).json();
+  if (
+    !agent.version ||
+    agent.version !== release.agent_version ||
+    agent.commit !== release.commit ||
+    agent.channel !== release.channel ||
+    (agent.channel === "stable" && agent.version.includes("-")) ||
+    !["amd64", "arm64"].every((arch) =>
+      /^[a-f0-9]{64}$/.test(agent.sha256?.[arch]),
+    )
+  )
+    throw Error("Agent release mismatch");
+}
+console.log(
+  "PalsProxy",
+  release.version,
+  release.channel,
+  release.commit,
+  release.dirty ? "(dirty)" : "",
+  "Agent",
+  release.agent_version ?? "not bundled",
+);
 const status = await (await get("/api/v1/system/status")).json();
 if (
   typeof status.initialized !== "boolean" ||

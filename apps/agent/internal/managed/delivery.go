@@ -12,10 +12,7 @@ import (
 // deliver runs independently from configuration polling so queued samples can
 // drain during control-plane backoff. One worker owns delivery for this queue.
 // Permanent rejection retains the batch and ends managed operation for repair.
-func deliver(ctx context.Context, panel *control.Panel, queue *usagequeue.Queue) error {
-	return deliverWithInterval(ctx, panel, queue, DefaultTimings().UsageFlush)
-}
-func deliverWithInterval(ctx context.Context, panel *control.Panel, queue *usagequeue.Queue, interval time.Duration) error {
+func deliverWithInterval(ctx context.Context, panel *control.Panel, queue *usagequeue.Queue, reporter *control.Reporter, interval time.Duration) error {
 	if queue == nil {
 		return errors.New("usage queue is required")
 	}
@@ -32,9 +29,13 @@ func deliverWithInterval(ctx context.Context, panel *control.Panel, queue *usage
 			if !errors.As(err, &requestError) || !requestError.Retryable {
 				return err
 			}
+			reporter.Log(control.AgentLog{Code: "usage_retry", Status: requestError.Status})
 			delay = backoff
 			backoff = min(2*backoff, 5*time.Minute)
 		} else {
+			if sent && backoff > time.Minute {
+				reporter.Log(control.AgentLog{Code: "usage_recovered"})
+			}
 			backoff = time.Minute
 			if sent {
 				sentBefore = true

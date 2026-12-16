@@ -1,6 +1,6 @@
 {
   "name": "palsproxy",
-  "version": "0.1.0",
+  "version": "0.1.0-rc.1",
   "private": true,
   "packageManager": "pnpm@11.25.0",
   "engines": {
@@ -35,11 +35,12 @@
     "dev:web": "pnpm --filter @palsproxy/web dev",
     "dev:api": "pnpm --filter @palsproxy/web build && pnpm --filter @palsproxy/worker dev",
     "check": "tsc --noEmit",
-    "test": "node --test --test-concurrency=4 tools/worker-settings.test.mjs packages/subscriptions/test/*.test.ts apps/worker/test/*.test.ts apps/web/test/*.test.ts",
+    "test": "node --test --test-concurrency=4 tools/worker-settings.test.mjs tools/release.test.mjs packages/subscriptions/test/*.test.ts apps/worker/test/*.test.ts apps/web/test/*.test.ts",
     "build": "bash tools/build-with-agent.sh",
     "build:agent": "pnpm run build",
     "build:web": "pnpm --filter @palsproxy/web build",
     "deploy": "node tools/deploy.mjs",
+    "release:github": "node tools/github-release.mjs",
     "check:worker": "pnpm build && pnpm --filter @palsproxy/worker check:bundle",
     "db:migrate:local": "pnpm --filter @palsproxy/worker db:migrate:local",
     "dev:live": "pnpm --filter @palsproxy/web dev:live",

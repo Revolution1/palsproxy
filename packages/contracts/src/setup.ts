@@ -1,3 +1,5 @@
+import { releaseVersionSchema } from "./release.ts";
+import project from "../../../package.json" with { type: "json" };
 import { subscriptionTargetSchema } from "./subscriptions.ts";
 import {agentExchangeResponseSchema} from './agent-exchange.ts';
 import {agentControlSnapshotSchema} from './agent-control-snapshot.ts';
@@ -51,7 +53,7 @@ import { fieldIssueSchema } from "./validation.ts";
 import { machineDeleteImpactSchema, machineEnrollmentIssuedSchema, machineEnrollmentResponseSchema, machineSchema, machinesResponseSchema } from "./machines.ts";
 import { authMethodsSchema, sessionResponseSchema, authOperations, authResponseSchemas } from "./auth.ts";
 import { circleOperations, circleResponseSchemas } from "./circle.ts";
-export const apiRelease = "0.1.0-alpha.10" as const;
+export const apiRelease = project.version;
 export type ResponseSchema<T> = z.ZodType<T>;
 export const setupSchema = z
   .object({
@@ -205,7 +207,8 @@ export const capabilitiesSchema = z
   .object({
     api_version: z.literal("v1"),
     schema_version: z.literal(1),
-    release: z.literal(apiRelease),
+    release: releaseVersionSchema,
+    uploaded_at: z.iso.datetime({ offset: true }).optional(),
     operations: z.array(
       z
         .object({

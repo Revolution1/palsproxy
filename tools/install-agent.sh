@@ -20,7 +20,16 @@ unit="$name.service"
 root="/var/lib/$name"
 user="pp-${machine:0:24}"
 service="/etc/systemd/system/$unit"
-if [[ -e $service || -e $root/enrolled ]]; then
+if [[ $token == enable-updates ]]; then
+  [[ -f $service && ! -L $service && -d $root && ! -L $root &&
+     $(stat -c %u "$service") == 0 && $(stat -c %u "$root") == 0 &&
+     -f $root/enrolled && -f $root/palsproxy-agent && ! -L $root/palsproxy-agent &&
+     $(id -u "$user") != 0 && $(getent passwd "$user" | cut -d: -f6) == "$root" ]] &&
+    grep -Fxq "User=$user" "$service" &&
+    grep -Fxq "Environment=PALSPROXY_PANEL_ORIGIN=$origin" "$service" &&
+    grep -Fxq "ExecStart=$root/palsproxy-agent managed --config $root/managed.json" "$service" ||
+    { echo "Not an eligible manual-update service. No changes made." >&2; exit 1; }
+elif [[ -e $service || -e $root/enrolled ]]; then
   echo "Already installed. Check systemctl status $unit" >&2
   exit 1
 fi
@@ -32,13 +41,34 @@ file="palsproxy-agent-linux-$arch.tar.gz"
 curl --proto '=https' -fsS "$origin/downloads/agent/$file" -o "$tmp/$file"
 (cd "$tmp" && printf '%s  %s\n' "$digest" "$file" | sha256sum -c -)
 tar -xzf "$tmp/$file" -C "$tmp"
+if [[ $token == enable-updates ]]; then
+  # Bootstrap the supervisor once. Future releases only run as the service user.
+  install -d -o "$user" -m 0700 updates
+  install -m 0755 "$tmp/palsproxy-agent" "$root/.next-agent"
+  PALSPROXY_PANEL_ORIGIN="$origin" runuser -u "$user" -- "$root/.next-agent" supervise --check --config "$root/managed.json"
+  cp "$service" "$tmp/original.service"
+  sed -e "s|^ExecStart=$root/palsproxy-agent managed |ExecStart=$root/palsproxy-agent supervise |" \
+      -e '/^Restart=on-failure$/a KillMode=mixed' "$service" > "$tmp/$unit"
+  [[ -f palsproxy-previous ]] || ln palsproxy-agent palsproxy-previous
+  mv "$root/.next-agent" palsproxy-agent
+  install -m 0644 "$tmp/$unit" "$service"
+  if ! systemctl daemon-reload || ! systemctl restart "$unit" || ! systemctl is-active --quiet "$unit"; then
+    install -m 0644 "$tmp/original.service" "$service"
+    mv palsproxy-previous palsproxy-agent
+    systemctl daemon-reload
+    systemctl restart "$unit"
+    exit 1
+  fi
+  echo "Update supervisor started. Check the Agent version and logs in the panel."
+  return
+fi
 if ! id "$user" >/dev/null 2>&1; then
   useradd --system --user-group --home-dir "$root" --no-create-home --shell /usr/sbin/nologin "$user"
 fi
 [[ $(id -u "$user") != 0 && $(getent passwd "$user" | cut -d: -f6) == "$root" ]] || exit 1
 install -m 0755 "$tmp/palsproxy-agent" ./palsproxy-agent
 cp -R "$tmp/third-party" "$tmp/LOCAL-PATCHES.md" "$tmp/REVISION" .
-install -d -o "$user" -m 0700 identity usage certificates
+install -d -o "$user" -m 0700 identity usage certificates updates
 cat > "$tmp/managed.json" <<JSON
 {"machine_id":"$machine","identity_dir":"$root/identity","usage_dir":"$root/usage","issued_certificate_ca":"system","certificate_dir":"$root/certificates","certificates":{"main":{"certificate":"fullchain.pem","private_key":"privkey.pem"}}}
 JSON
@@ -53,7 +83,8 @@ After=network-online.target
 User=$user
 WorkingDirectory=$root
 Environment=PALSPROXY_PANEL_ORIGIN=$origin
-ExecStart=$root/palsproxy-agent managed --config $root/managed.json
+ExecStart=$root/palsproxy-agent supervise --config $root/managed.json
+KillMode=mixed
 Restart=on-failure
 RestartSec=5s
 UMask=0077
@@ -86,7 +117,8 @@ uninstall_agent() {
      $(stat -c %u "$service") == 0 && $(stat -c %u "$root") == 0 &&
      $(id -u "$user") != 0 && $(getent passwd "$user" | cut -d: -f6) == "$root" ]] &&
     grep -Fxq "User=$user" "$service" &&
-    grep -Fxq "ExecStart=$root/palsproxy-agent managed --config $root/managed.json" "$service" ||
+    grep -Fxq -e "ExecStart=$root/palsproxy-agent managed --config $root/managed.json" \
+      -e "ExecStart=$root/palsproxy-agent supervise --config $root/managed.json" "$service" ||
     { echo "Cannot verify installed service $unit. No changes made." >&2; exit 1; }
   command -v userdel >/dev/null
   backup=$(mktemp -d "/var/lib/$name.backup.XXXXXXXX")
@@ -110,7 +142,7 @@ start_install() {
     fi
     return
   fi
-  [[ $# == 3 && $1 =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ && $2 =~ ^[a-f0-9-]{36}$ && $3 =~ ^pe_[a-f0-9]{64}$ ]] || exit 2
+  [[ $# == 3 && $1 =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ && $2 =~ ^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$ && ( $3 == enable-updates || $3 =~ ^pe_[a-f0-9]{64}$ ) ]] || exit 2
   [[ -d /run/systemd/system ]] || { echo 'Requires Linux running systemd' >&2; exit 1; }
   if (( EUID == 0 )); then
     install_agent "$@"

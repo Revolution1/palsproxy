@@ -16,6 +16,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 import { ResourcePage } from "../../components/resource-page";
 import { MachineMonitoring } from "./monitoring";
+import { AgentLogs } from "./agent-logs";
 import { MachineNodeSummary } from "./node-summary";
 import { MachineResources } from "./resources";
 import { MachineCertificates } from "./certificates";
@@ -180,6 +181,9 @@ export function MachineDetail({
                   <MachinePresence machineId={machine.id} />
                   <MachineUsage machineId={machine.id} />
                 </section>
+              </TabsContent>
+              <TabsContent value="logs">
+                <AgentLogs machine={machine} now={now} statusText={statusText} />
               </TabsContent>
               <TabsContent value="events">
                 <Activity resourceId={machine.id} embedded />

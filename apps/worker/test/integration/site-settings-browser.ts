@@ -19,6 +19,12 @@ for (const lang of ["zh-CN", "en"])
     const context = await spaContext(browser, f, origin, lang, "owner");
     const page = await context.newPage();
     await page.goto(origin + "/#/admin/site");
+    const build = await page.evaluate(async () => (await fetch("/release.json")).json());
+    const info = page.getByRole("region", {name:lang === "en" ? "Version information" : "版本信息"});
+    await info.getByText(build.commit.slice(0,12),{exact:false}).waitFor();
+    await info.getByText(lang==="en"?"Release notes":"更新记录", {exact:true}).waitFor();
+    assert.ok((await info.innerText()).includes("v"+build.version));
+    if (lang==="zh-CN") assert.ok((await page.locator(".sidebar-bottom").innerText()).includes("v"+build.version));
     await page.locator("#site-description").fill("Friends only");
     const preview = page.getByRole("button", {
       name: lang === "en" ? "Preview before saving" : "保存前预览",

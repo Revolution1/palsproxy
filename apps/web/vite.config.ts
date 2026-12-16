@@ -1,7 +1,14 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
+import { buildInfo } from "../../tools/release.mts";
+
+const release = {
+  ...buildInfo(process.env.VITE_BUNDLED_AGENT === "1"),
+  built_at: new Date().toISOString(),
+};
 export default defineConfig({
+  define: { __PP_BUILD__: JSON.stringify(release) },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   build: {
     rolldownOptions: {
@@ -13,6 +20,18 @@ export default defineConfig({
       },
     },
   },
-  plugins: [tailwindcss()],
+  plugins: [
+    tailwindcss(),
+    {
+      name: "palsproxy-release",
+      generateBundle() {
+        this.emitFile({
+          type: "asset",
+          fileName: "release.json",
+          source: JSON.stringify(release) + "\n",
+        });
+      },
+    },
+  ],
   server: { host: "127.0.0.1", proxy: { "/api": "http://localhost:8787" } },
 });

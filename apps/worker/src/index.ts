@@ -62,6 +62,7 @@ app.get("/api/v1/capabilities", (c) =>
     api_version: "v1",
     schema_version: 1,
     release: apiRelease,
+    uploaded_at: c.env.PP_VERSION?.timestamp,
     operations: backendOperations(c.env),
     source_inputs: {
       kinds: ["manual", "subscription_url"],
