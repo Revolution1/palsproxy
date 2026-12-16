@@ -1,5 +1,7 @@
 # 项目状态
 
+[订阅导出节点名](records/2026-12-16-node-names.md)默认保留原名和方括号，去除自动添加的前缀与长编码。在「来源与节点」中可为本订阅开启 8 位防重名 ID。已验证本地预览、下载和 Surge 离线配置，未部署。
+
 [Surge 原生 VLESS 输出](records/2026-12-16-surge-vless.md)支持 Surge 和 Surge (macOS) 预览与下载，包含 TCP REALITY、Vision、WS、HTTPUpgrade、TLS gRPC 和 XHTTP。已通过 Surge Mac 6.13.0 本地离线校验，尚未部署。
 
 [订阅规则与诊断](records/2026-12-16-rule-yaml.md)已发布，生产已验证 YAML 实时高亮、错误行提示、草稿试运行、撤销和历史分类。结构化方案的分流规则可在当前订阅按 YAML 批量编辑。可选注释随规则保存，编译前移除。开发者选项并排展示来源别名与试运行，更新记录、配置检查、保存失败和来源同步按需加载。沿用订阅写入和恢复接口，无数据库迁移。

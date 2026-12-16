@@ -15,6 +15,8 @@
 
 ## 选择最小有效验证
 
+检查订阅导出名称时，运行 `apps/worker/test/integration/subscription-aliases-browser.ts`，用同一条链接对照开关两端的下载和跨格式预览。用 `surge-cli --check` 分别检查方括号、同名、保留策略和组名冲突。见[导出命名验收](../records/2026-12-16-node-names.md)。
+
 | 改动 | 开发中 | 批次结束 |
 | --- | --- | --- |
 | 文档、说明与导航 | 链接、命令与差异核对 | 文档检查；涉及下载内容则用 `node tools/export-skill.mjs` 重打包，再运行 `node --test apps/worker/test/skill-artifact.test.ts` 核对包内链接及示例 |

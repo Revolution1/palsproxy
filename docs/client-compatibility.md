@@ -690,7 +690,7 @@ ECH三协议本地批次已集中验收：TLS Trojan/VMess/VLESS的正式Worker 
 
 ## Surge 订阅输出
 
-2026-11-08 按用户要求参照 `references/xboard/app/Protocols/Surge.php` 增加 `target:"surge"`，独立实现序列化，不复制上游默认配置或另建模板系统。原资源引用/模板脚本 IR、来源授权、分发预算、自动生成与链接流程共用；`[Proxy]`、`[Proxy Group]`、`[Rule]` 由已校验的引用产生，节点与分组保留稳定唯一前缀，MATCH 转 FINAL。默认不打开远程控制。链接下载附带官方 MANAGED-CONFIG 更新头，回指同一链接，12 小时间隔；预览/完整配置 API 不嵌入链接凭证。
+2026-11-08 按用户要求参照 `references/xboard/app/Protocols/Surge.php` 增加 `target:"surge"`，独立实现序列化，不复制上游默认配置或另建模板系统。原资源引用/模板脚本 IR、来源授权、分发预算、自动生成与链接流程共用；`[Proxy]`、`[Proxy Group]`、`[Rule]` 由已校验的引用产生，分组保留唯一前缀，节点按[订阅设置](subscriptions.md#导出节点名)选择是否追加短 ID，MATCH 转 FINAL。默认不打开远程控制。链接下载附带官方 MANAGED-CONFIG 更新头，回指同一链接，12 小时间隔；预览/完整配置 API 不嵌入链接凭证。
 
 | 协议 | 当前 Surge 输出 |
 | --- | --- |
