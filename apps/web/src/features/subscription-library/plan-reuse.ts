@@ -138,7 +138,7 @@ export function portablePlan(plan: Plan, nodeName: string) {
     members: g.members.map(convert),
   }));
   const policies = new Map<string, Policy>();
-  const rules = plan.rules.map((r) => {
+  const rules = plan.rules.map(({ comment, ...r }) => {
     if (r.policy.kind !== "node") return r;
     const { ref } = r.policy;
     if (!policies.has(ref)) {

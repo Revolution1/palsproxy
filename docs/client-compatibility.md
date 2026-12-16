@@ -22,14 +22,14 @@
 | SS三种AEAD、SS2022 | 支持 | 支持 | AEAD、2022 AES；不含2022 ChaCha或超过两段密钥链 | 来源及自建已有TCP/UDP、用量/撤权证据；ChaCha自建使用独立成员端口 |
 | SS simple-obfs、v2ray-plugin WS/WSS | 支持 | 支持 | 仅simple-obfs | 六cipher×六模式×两客户端的72组合分段通过，首轮夹具失败保留 |
 | SS ShadowTLS 2/3、Restls TLS1.3 | 支持 | 本产品SS插件投影拒绝 | 拒绝 | 18/18 Mihomo实际组合；独立插件密码不会随安全设置读取返回 |
-| Trojan、VMess、VLESS TCP/WS | 支持，受安全模式约束 | 支持，受安全模式约束 | VMess TCP/WS、Trojan TCP；拒绝VLESS | 双成员、逐人用量、撤权及来源/自建页面按各章节验收；Vision不支持WS。[Trojan 普通 TLS](records/2026-12-15-trojan-import.md) 保留显式证书校验设置，Surge 使用默认客户端指纹 |
-| gRPC、HTTPUpgrade | 三协议支持，按已测路径 | 三协议支持；gRPC自定义路径有限制 | 拒绝 | 嵌套gRPC路径不能在sing-box表达时明确拒绝，不改写路径 |
+| Trojan、VMess、VLESS TCP/WS | 支持，受安全模式约束 | 支持，受安全模式约束 | VMess TCP/WS、Trojan TCP；支持 [VLESS](https://manual.nssurge.com/policies/vless.html)（客户端要求 Mac 6.12.0+ 或 iOS 6.0.0+） | 双成员、逐人用量、撤权及来源/自建页面按各章节验收；Vision不支持WS。[Trojan 普通 TLS](records/2026-12-15-trojan-import.md) 保留显式证书校验设置，Surge 使用默认客户端指纹 |
+| gRPC、HTTPUpgrade | 三协议支持，按已测路径 | 三协议支持；gRPC自定义路径有限制 | VLESS 支持 HTTPUpgrade 和 TLS gRPC | 嵌套gRPC路径不能在sing-box表达时明确拒绝，不改写路径 |
 | H2/H2C | VMess支持；Trojan拒绝；VLESS仅TCP且无复用 | 三协议TLS H2；VMess/VLESS明文H2拒绝 | 拒绝 | VLESS/Mihomo的UDP或复用已知失败继续未签收；不静默关UDP |
-| XHTTP与extra | 仅VLESS | 拒绝 | 拒绝 | 自建三协议运行与客户端输出范围不同；高级参数已测范围见对应章节 |
-| Reality、ECH、VLESS额外加密、复用 | 按对应协议/传输投影 | 额外加密拒绝；其余按对应协议/传输投影 | 拒绝 | 不能做任意交叉积推断；Linux tcp-brutal真实内核运行待验 |
+| XHTTP与extra | 仅VLESS | 拒绝 | 仅 VLESS，排除分离下载 | 自建三协议运行与客户端输出范围不同；高级参数已测范围见对应章节 |
+| Reality、ECH、VLESS额外加密、复用 | 按对应协议/传输投影 | 额外加密拒绝；其余按对应协议/传输投影 | 支持 VLESS TCP REALITY 和 VLESS Encryption，排除 ECH 与普通复用 | 不能做任意交叉积推断；Linux tcp-brutal真实内核运行待验 |
 | Hysteria 1/2 | 支持含已测混淆/跳端口 | 支持含对应参数投影 | 仅标准单端口Hysteria2 | v1/v2实际客户端、端口范围与恢复证据见下文；不把Surge输出当作连接验证 |
 | TUIC v5 | 支持 | 支持 | 拒绝 | 两UDP模式、ALPN、拥塞控制已有两客户端本地证据；不扩展TUIC旧版本 |
-| AnyTLS | 支持 | 要求 UDP 启用 | 要求 UDP 启用，使用默认指纹，拒绝空闲会话参数 | 默认校验证书，保留上游显式设置。Mihomo 与 sing-box 支持指纹、空闲会话参数和 TFO，Surge 可保留 TFO。[离线校验](records/2026-12-15-anytls-import.md) |
+| AnyTLS | 支持 | 要求 UDP 启用 | 要求 UDP 启用，使用默认指纹与默认空闲会话设置 | 默认校验证书，保留上游显式设置。Mihomo 与 sing-box 支持指纹、空闲会话参数和 TFO，Surge 可保留 TFO。[离线校验](records/2026-12-15-anytls-import.md) |
 | SOCKS5、HTTP | 明文/TLS | SOCKS仅明文；HTTP含TLS | 明文/TLS | 凭证、信任及逐人用量按来源/自建证据；HTTP不是UDP代理 |
 | Naive、Mieru | 仅Mieru | 仅Naive | 拒绝 | Naive HTTP2/3与UoT、Mieru多端口/流量模式已有本地证据；公网转发待验 |
 
@@ -690,7 +690,7 @@ ECH三协议本地批次已集中验收：TLS Trojan/VMess/VLESS的正式Worker 
 
 ## Surge 订阅输出
 
-2026-11-08 按用户要求参照 `references/xboard/app/Protocols/Surge.php` 增加 `target:"surge"`，独立实现序列化，不复制上游默认配置或另建模板系统。原资源引用/模板脚本 IR、来源授权、分发预算、自动生成与链接流程共用；`[Proxy]`、`[Proxy Group]`、`[Rule]` 由已校验的引用产生，节点与分组保留稳定唯一前缀，MATCH 转 FINAL。默认不打开远程控制。链接下载附带官方 MANAGED-CONFIG 更新头，回指同一链接，12 小时间隔；预览/完整配置 API 不嵌入链接凭证。
+2026-11-08 按用户要求参照 `references/xboard/app/Protocols/Surge.php` 增加 `target:"surge"`，独立实现序列化，不复制上游默认配置或另建模板系统。原资源引用/模板脚本 IR、来源授权、分发预算、自动生成与链接流程共用；`[Proxy]`、`[Proxy Group]`、`[Rule]` 由已校验的引用产生，分组保留唯一前缀，节点按[订阅设置](subscriptions.md#导出节点名)选择是否追加短 ID，MATCH 转 FINAL。默认不打开远程控制。链接下载附带官方 MANAGED-CONFIG 更新头，回指同一链接，12 小时间隔；预览/完整配置 API 不嵌入链接凭证。
 
 | 协议 | 当前 Surge 输出 |
 | --- | --- |
@@ -700,7 +700,8 @@ ECH三协议本地批次已集中验收：TLS Trojan/VMess/VLESS的正式Worker 
 | Hysteria 2 | 标准单端口，保留 SNI/ALPN；混淆/跳端口明确拒绝 |
 | AnyTLS | 标准 TLS |
 | SOCKS / HTTP | SOCKS5、SOCKS5-TLS、HTTP/HTTPS，保留独立用户名和密码 |
-| 其他组合 | VLESS、TUIC、Hysteria 1、Mieru、Naive、Reality、ECH、gRPC/H2/HTTPUpgrade/XHTTP 和 Trojan WS 明确拒绝 |
+| VLESS | TCP、WS、HTTPUpgrade、TLS gRPC、XHTTP，支持 TCP REALITY、Vision 及 VLESS Encryption。详见[输出验证](records/2026-12-16-surge-vless.md) |
+| 其他组合 | TUIC、Hysteria 1、Mieru、Naive、Trojan REALITY、ECH、H2 和 Trojan WS 不支持 |
 
 对照官方 [代理语法](https://manual.nssurge.com/policies/overview.html)、[VMess](https://manual.nssurge.com/policies/vmess.html)、[TLS](https://manual.nssurge.com/policies/tls.html)、[UDP](https://manual.nssurge.com/policies/udp.html) 和 [General](https://manual.nssurge.com/profile/general.html)。ALPN 参数需要支持该选项的 Surge 版本（文档标注 iOS 5.20 / Mac 6.7 起）；AnyTLS 也需要对应版本支持。不表达的参数整次失败，不静默移除节点。自动 UDP 协议不输出 udp:false。含逗号的值使用引号，未验证的引号/反斜杠转义与控制字符拒绝；不修改真实密码。TLS 验证始终开启。base 参数映射及限制见 agent-usage.md。
 

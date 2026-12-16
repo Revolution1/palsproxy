@@ -1,4 +1,4 @@
-import {siteDateTimeFormat} from "../../i18n";
+import { siteDateTimeFormat } from "../../i18n";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { subscriptionSourceUpdatesSchema } from "@palsproxy/contracts";
@@ -29,21 +29,14 @@ export function SubscriptionSourceUpdates({ id }: { id: string }) {
     timeStyle: "short",
   });
   const number = new Intl.NumberFormat(i18n.language);
-  if (!cursor && !query.isError && query.data?.items.length===0) return null;
   return (
     <section
-      className="panel space-y-5"
+      className="grid min-w-0 gap-3"
       aria-label={t("subscriptionSourceUpdates.title")}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <h2>{t("subscriptionSourceUpdates.title")}</h2>
-          <p className="hint max-w-2xl">
-            {t("subscriptionSourceUpdates.hint")}
-          </p>
-        </div>
-
-      </div>
+      <p className="text-xs leading-5 text-muted-foreground">
+        {t("subscriptionSourceUpdates.hint")}
+      </p>
       <QueryView query={query}>
         {query.data && !query.isError && (
           <>
@@ -56,11 +49,11 @@ export function SubscriptionSourceUpdates({ id }: { id: string }) {
                 )}
               </p>
             )}
-            <ul className="divide-y divide-border">
+            <ul className="divide-y border-y">
               {query.data.items.map((entry) => (
                 <li
                   key={entry.id}
-                  className="space-y-2 py-4 first:pt-0 last:pb-0"
+                  className="grid min-w-0 items-center gap-x-4 gap-y-1 py-3 text-sm lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
@@ -103,7 +96,9 @@ export function SubscriptionSourceUpdates({ id }: { id: string }) {
                     </p>
                   ) : null}
                   {entry.error_code && (
-                    <p className="text-sm">{formatErrorCode(entry.error_code)}</p>
+                    <p className="text-sm">
+                      {formatErrorCode(entry.error_code)}
+                    </p>
                   )}
                 </li>
               ))}

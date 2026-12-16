@@ -76,9 +76,23 @@ export const smartRoutingSchema = z.object({
 }).strict();
 export type SmartRouting = z.infer<typeof smartRoutingSchema>;
 // Groups are local to this subscription. Omitted rules inherit the pinned template.
-export const customRoutingSchema = recipeTemplateSchema.pick({ groups: true, rules: true }).partial({ rules: true });
+// Notes belong to the subscription only. Templates and the executable plan stay strict.
+const ruleNote = z.string().max(512).regex(/^[^\u0000-\u0009\u000b-\u001f\u007f]*$/).optional();
+const [firstRule, ...otherRules] = recipeTemplateSchema.shape.rules.element.options;
+export const customRuleSchema = z.discriminatedUnion("type", [
+  firstRule.extend({ comment: ruleNote }),
+  ...otherRules.map(variant => variant.extend({ comment: ruleNote })),
+]);
+export const customRoutingSchema = recipeTemplateSchema.pick({ groups: true }).extend({
+  rules: z.array(customRuleSchema).min(1).max(2000).optional(),
+});
 export type CustomRouting = z.infer<typeof customRoutingSchema>;
-export const subscriptionRoutingSchema = smartRoutingSchema.extend({ custom: customRoutingSchema.optional() });
+export const subscriptionRoutingSchema = smartRoutingSchema.extend({
+  custom: customRoutingSchema.optional(),
+  append_node_id: z.boolean().optional().meta({
+    description: "Append a stable eight-character ID to each exported node name. Defaults to false. Colliding names are always disambiguated.",
+  }),
+});
 const subscriptionFields = z
   .object({
     name: z.string().trim().min(1).max(80),
@@ -150,7 +164,7 @@ export const subscriptionConfigurationRequestSchema = z.object({
   target: subscriptionTargetSchema.optional(),
 }).strict();
 
-export const incompatibleOptionSchema = z.enum(["XHTTP", "ECH", "transport", "plugin", "cipher", "multiplex", "TLS", "port-hopping", "obfs", "value", "route-restrictions", "idle-session-check-interval", "idle-session-timeout", "min-idle-session"]);
+export const incompatibleOptionSchema = z.enum(["XHTTP", "ECH", "transport", "plugin", "cipher", "multiplex", "TLS", "port-hopping", "obfs", "value", "route-restrictions"]);
 export const incompatibleNodesSchema = z.array(z.object({
   node_id: z.uuid(), source_id: z.uuid(), name: z.string(), protocol: z.string(),
   unsupported_option: incompatibleOptionSchema.optional(),

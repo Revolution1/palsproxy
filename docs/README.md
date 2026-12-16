@@ -6,11 +6,13 @@
 | 分享节点或管理成员 | [来源库](source-library.md#从用户角度操作) · [粘贴更新](source-library.md#重新粘贴更新节点) · [批量改名](source-library.md#批量重命名节点) · [朋友圈与权限](circle-access.md) |
 | 接入服务器、检查用量 | [安装节点 Agent](self-hosting.md#linux-agent-安装包) · [监控与用量](agent-usage.md) |
 | 搭建或升级站点 | [准备 Supabase](supabase-self-hosting.md) · [选择发布方式](self-hosting.md) · [部署 Skill](../skills/palsproxy-deploy/SKILL.md) |
-| 编写分流方案、交给 Agent 修改 | [方案 ID、说明与参数](subscriptions.md#给方案和参数写说明) · [脚本示例和工作流](../skills/palsproxy/references/recipes.md) |
+| 编写分流方案、交给 Agent 修改 | [批量编辑规则 YAML](subscriptions.md#批量编辑分流规则) · [方案 ID、说明与参数](subscriptions.md#给方案和参数写说明) · [脚本示例和工作流](../skills/palsproxy/references/recipes.md) |
 | 通过 API 管理订阅 | [配置凭据与发现接口](agent-api-design.md#当前实现与调用入口) · [业务 Skill](../skills/palsproxy/SKILL.md) |
 | 开发或排障 | [本地开发](development.md) · [模块地图](module-map.md) · [操作手册](playbooks/README.md) · [当前状态](status.md) |
 
 ## 设计与历史记录
+
+[导出节点名和可选短 ID](subscriptions.md#导出节点名) · [双语截图与 Surge 离线校验](records/2026-12-16-node-names.md)
 
 [订阅内编排与分流方案复用（设计与首版范围）](subscription-routing-design.md) · 内置预设、同页编辑、按组或规则复用、另存个人方案及验收场景
 

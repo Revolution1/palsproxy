@@ -11,7 +11,11 @@
 
 验收来源粘贴更新时，先保存一条带筛选或部分勾选的改名规则。重载详情后用同一批合成节点的 YAML、Base64 连续更新，检查前后缀只出现一次、未选名称和固定引用不变。核对请求无原文、关闭预览零写入，截图避开输入框。见[重新粘贴更新](../records/2026-12-15-paste-update.md)。
 
+订阅规则改动用 `subscription-local-routing-browser.ts` 对照表格和 YAML。用多页规则测试末行报错、放弃与撤销、预览、保存后回读。历史类浏览器用例先切换对应的页签，刷新按钮位于共用工具栏。见[订阅规则与诊断验收](../records/2026-12-16-rule-yaml.md)。
+
 ## 选择最小有效验证
+
+检查订阅导出名称时，运行 `apps/worker/test/integration/subscription-aliases-browser.ts`，用同一条链接对照开关两端的下载和跨格式预览。用 `surge-cli --check` 分别检查方括号、同名、保留策略和组名冲突。见[导出命名验收](../records/2026-12-16-node-names.md)。
 
 | 改动 | 开发中 | 批次结束 |
 | --- | --- | --- |
@@ -54,7 +58,7 @@ node --test --test-timeout=240000 apps/worker/test/integration/managed-agent.ts
 
 ## 可复现的浏览器验收
 
-[Surge 默认指纹](../records/2026-12-15-trojan-import.md#surge-默认指纹)可固定节点 ID，对比指定指纹与未指定指纹的预览和下载，检查输出一致、兼容性清单无额外条目，另查 Mihomo 与 sing-box 是否保留原值。客户端离线检查使用合成配置。
+[Surge 默认指纹](../records/2026-12-15-trojan-import.md#surge-默认指纹)可固定节点 ID，对比指定指纹与未指定指纹的预览和下载，检查输出一致、兼容性清单无额外条目，另查 Mihomo 与 sing-box 是否保留原值。[AnyTLS 空闲会话设置](../records/2026-12-15-anytls-import.md#surge-默认会话设置)也用此方法覆盖 Surge 与 Surge (macOS)，另选仅含这类节点的必选来源验证复制链接。客户端离线检查使用合成配置。验证 [Surge VLESS](../records/2026-12-16-surge-vless.md) 时先核对 Mac 客户端版本至少为 6.12.0，再用 `surge-cli -c` 分别检查完整配置与脱敏预览。
 
 [Base64 与节点别名](../records/2026-12-15-trojan-import.md)需分别核对解码条数、唯一连接数、实际保存和下载的条数。说明行放在合成节点列表开头，分别检查原文、Base64、强制格式和粘贴路径，确认说明不占节点序号且不随网页创建请求发送。用同参数不同名称的合成节点检查别名保留，核对未指定、显式关闭和显式启用证书校验的差异。上游参考代码不接触真实正文。
 

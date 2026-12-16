@@ -1,4 +1,4 @@
-import {siteDateTimeFormat} from "../../i18n";
+import { siteDateTimeFormat } from "../../i18n";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { subscriptionGenerationRequestSchema } from "@palsproxy/contracts";
@@ -24,8 +24,14 @@ export function SubscriptionGenerations({
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useSearchParams(),
     selected = search.get("generation") ?? "",
-    selectedSequence = /^[1-9][0-9]*$/.test(selected) && Number.isSafeInteger(Number(selected) + 1) ? Number(selected) : null,
-    cursor = search.get("generationCursor") ?? (selectedSequence ? String(selectedSequence + 1) : "");
+    selectedSequence =
+      /^[1-9][0-9]*$/.test(selected) &&
+      Number.isSafeInteger(Number(selected) + 1)
+        ? Number(selected)
+        : null,
+    cursor =
+      search.get("generationCursor") ??
+      (selectedSequence ? String(selectedSequence + 1) : "");
   const [pollUntil, setPollUntil] = useState(() => Date.now() + 30_000);
   const query = useCircleQuery(
     `/subscriptions/${id}/generations`,
@@ -40,7 +46,9 @@ export function SubscriptionGenerations({
   useEffect(() => {
     if (compact || !selected || query.isPending) return;
     const frame = requestAnimationFrame(() => {
-      const target = checks.current?.querySelector('[aria-current="true"], [data-unavailable]');
+      const target = checks.current?.querySelector(
+        '[aria-current="true"], [data-unavailable]',
+      );
       (target ?? checks.current)?.scrollIntoView({ block: "center" });
     });
     return () => cancelAnimationFrame(frame);
@@ -76,13 +84,13 @@ export function SubscriptionGenerations({
   return (
     <section
       ref={checks}
-      className="panel flex flex-col gap-4"
+      className={compact ? "panel flex flex-col gap-4" : "grid min-w-0 gap-3"}
       aria-label={t("subscriptionGeneration.title")}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex flex-col gap-2">
-          <h2>{t("subscriptionGeneration.title")}</h2>
-          <p className="hint max-w-2xl">
+          {compact && <h2>{t("subscriptionGeneration.title")}</h2>}
+          <p className="text-xs leading-5 text-muted-foreground">
             {t(
               compact
                 ? "subscriptionGeneration.compactHint"
@@ -90,7 +98,6 @@ export function SubscriptionGenerations({
             )}
           </p>
         </div>
-
       </div>
       <Feedback error={command.error} pending={command.isPending} />
       {command.isSuccess && (
@@ -105,82 +112,102 @@ export function SubscriptionGenerations({
       )}
       <QueryView query={query}>
         {query.data && !query.isError && (
-          <div className="flex flex-col gap-5">
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap gap-2">
-                <Badge
-                  variant={
-                    query.data.status === "failed" ? "destructive" : "secondary"
-                  }
-                >
-                  {t(
-                    "subscriptionGeneration." +
-                      ((query.data.queued || query.data.in_progress) &&
-                      ["succeeded", "failed"].includes(query.data.status)
-                        ? "previous_" + query.data.status
-                        : query.data.status),
+          <div className="grid min-w-0 gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Badge
+                    variant={
+                      query.data.status === "failed"
+                        ? "destructive"
+                        : "secondary"
+                    }
+                  >
+                    {t(
+                      "subscriptionGeneration." +
+                        ((query.data.queued || query.data.in_progress) &&
+                        ["succeeded", "failed"].includes(query.data.status)
+                          ? "previous_" + query.data.status
+                          : query.data.status),
+                    )}
+                  </Badge>
+                  {query.data.queued && !query.data.in_progress && (
+                    <Badge variant="outline">
+                      {t("subscriptionGeneration.queued")}
+                    </Badge>
                   )}
-                </Badge>
-                {query.data.queued && !query.data.in_progress && (
-                  <Badge variant="outline">
-                    {t("subscriptionGeneration.queued")}
-                  </Badge>
-                )}
-                {query.data.in_progress && (
-                  <Badge variant="outline">
-                    {t("subscriptionGeneration.running")}
-                  </Badge>
+                  {query.data.in_progress && (
+                    <Badge variant="outline">
+                      {t("subscriptionGeneration.running")}
+                    </Badge>
+                  )}
+                </div>
+                {query.data.checked_at && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("subscriptionGeneration.checked", {
+                      time: date.format(new Date(query.data.checked_at)),
+                    })}
+                  </p>
                 )}
               </div>
-              {query.data.checked_at && (
-                <p className="text-sm text-muted-foreground">
-                  {t("subscriptionGeneration.checked", {
-                    time: date.format(new Date(query.data.checked_at)),
-                  })}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  disabled={
+                    command.isPending ||
+                    (!uncertain &&
+                      (query.data.status === "paused" ||
+                        query.data.in_progress ||
+                        query.data.queued))
+                  }
+                  onClick={request}
+                >
+                  {t(
+                    uncertain
+                      ? "subscriptionGeneration.retryRequest"
+                      : "subscriptionGeneration.request",
+                  )}
+                </Button>
+                {compact && (
+                  <Button asChild variant="ghost">
+                    <Link
+                      to={`/subscriptions/${id}?tab=history&historyView=generations`}
+                    >
+                      {t("subscriptionGeneration.viewHistory")}
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </div>
+            {!compact &&
+              selectedSequence &&
+              !query.data.items.some(
+                (entry) => entry.sequence === selectedSequence,
+              ) && (
+                <p data-unavailable role="status" className="hint">
+                  {t("subscriptionGeneration.unavailable")}
                 </p>
               )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                disabled={
-                  command.isPending ||
-                  (!uncertain &&
-                    (query.data.status === "paused" ||
-                      query.data.in_progress ||
-                      query.data.queued))
-                }
-                onClick={request}
-              >
-                {t(
-                  uncertain
-                    ? "subscriptionGeneration.retryRequest"
-                    : "subscriptionGeneration.request",
-                )}
-              </Button>
-              {compact && (
-                <Button asChild variant="ghost">
-                  <Link to={`/subscriptions/${id}?tab=history`}>
-                    {t("subscriptionGeneration.viewHistory")}
-                  </Link>
-                </Button>
-              )}
-            </div>
-            {!compact && selectedSequence && !query.data.items.some(entry => entry.sequence === selectedSequence) && <p data-unavailable role="status" className="hint">{t("subscriptionGeneration.unavailable")}</p>}
             {!compact && !query.data.items.length && (
               <p className="text-sm text-muted-foreground">
                 {t("subscriptionGeneration.empty")}
               </p>
             )}
             {!compact && (
-              <ul className="divide-y divide-border">
+              <ul className="divide-y border-y">
                 {query.data.items.map((entry) => (
                   <li
                     key={entry.sequence}
-                    className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0 aria-[current=true]:bg-muted/60 aria-[current=true]:rounded-md aria-[current=true]:p-3!"
-                    aria-current={entry.sequence === selectedSequence ? "true" : undefined}
+                    className="flex flex-wrap items-center gap-x-5 gap-y-1 py-3 text-sm aria-[current=true]:bg-muted/60 aria-[current=true]:rounded-md aria-[current=true]:px-3"
+                    aria-current={
+                      entry.sequence === selectedSequence ? "true" : undefined
+                    }
                   >
-                    {entry.sequence === selectedSequence && <Badge variant="outline" className="w-fit">{t("subscriptionGeneration.selected")}</Badge>}
+                    {entry.sequence === selectedSequence && (
+                      <Badge variant="outline" className="w-fit">
+                        {t("subscriptionGeneration.selected")}
+                      </Badge>
+                    )}
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">
                         {t("subscriptionGeneration." + entry.status)}

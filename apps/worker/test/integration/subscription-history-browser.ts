@@ -76,6 +76,8 @@ test("history tab shows real saved records, survives refresh and explains migrat
         exact: true,
       })
       .click();
+    const tab = (name: string) => page.getByRole("tab", { name, exact: true }).click();
+    await tab(en ? "Cost & traffic" : "成本与流量");
     const costSection = page.getByRole("region", {
       name: en ? "Historical cost and traffic record" : "历史成本与流量记录",
       exact: true,
@@ -84,6 +86,7 @@ test("history tab shows real saved records, survives refresh and explains migrat
     assert.equal(await costSection.getByText("0 USD", { exact: true }).count(), 1);
     assert.equal(await costSection.getByRole("textbox").count(), 0);
     assert.equal(await costSection.getByRole("button", { name: en ? "Edit record" : "编辑记录", exact: true }).count(), 0);
+    await tab(en ? "Update history" : "更新记录");
     const region = page.getByRole("region", {
       name: en ? "Update history" : "更新记录",
       exact: true,
@@ -117,6 +120,7 @@ test("history tab shows real saved records, survives refresh and explains migrat
         fullPage: false,
         animations: "disabled",
       });
+    await tab(en ? "Failed changes" : "保存失败");
     const failures = page.getByRole("region", {
       name: en ? "Unapplied changes" : "未应用的修改",
       exact: true,
@@ -152,6 +156,8 @@ test("history tab shows real saved records, survives refresh and explains migrat
         animations: "disabled",
       });
     await page.reload();
+    await failures.getByText(en ? "Configuration save failed" : "保存配置失败", {exact:true}).waitFor();
+    await tab(en ? "Update history" : "更新记录");
     await region
       .getByText(en ? "Current configuration" : "当前配置", { exact: true })
       .waitFor();
@@ -212,6 +218,7 @@ test("history tab shows real saved records, survives refresh and explains migrat
       })
       .click();
     await region.getByRole("alert").waitFor({ state: "detached" });
+    await tab(en ? "Failed changes" : "保存失败");
     for (const status of [503, 403]) {
       await page.route("**/failures", (route: any) =>
         route.fulfill({
@@ -318,7 +325,7 @@ test("history tab shows real saved records, survives refresh and explains migrat
   await region
     .getByText("Pre-upgrade configuration", { exact: true })
     .waitFor();
-  await region
+  await page
     .getByRole("button", { name: "Refresh latest", exact: true })
     .click();
   await region.getByText("Current configuration", { exact: true }).waitFor();
@@ -332,7 +339,7 @@ test("history tab shows real saved records, survives refresh and explains migrat
       }),
     }),
   );
-  await region
+  await page
     .getByRole("button", { name: "Refresh latest", exact: true })
     .click();
   await region.getByRole("alert").waitFor();
@@ -352,7 +359,7 @@ test("history tab shows real saved records, survives refresh and explains migrat
     .prepare("DELETE FROM subscription_history WHERE subscription_id=?")
     .bind(sub.id)
     .run();
-  await region
+  await page
     .getByRole("button", { name: "Refresh latest", exact: true })
     .click();
   await region

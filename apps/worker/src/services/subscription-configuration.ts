@@ -103,14 +103,17 @@ export class SubscriptionConfigurationService {
         nodes,
         recipe,
         compiled?.settings,
-        (plan) => {
-          routing = {
-            nodes: plan.nodes.length,
-            groups: plan.groups.length,
-            specific_rules: plan.rules.length - 1, // Validated plans end with exactly one MATCH.
-          };
+        {
+          appendNodeId: saved.routing?.append_node_id,
+          onPlan(plan) {
+            routing = {
+              nodes: plan.nodes.length,
+              groups: plan.groups.length,
+              specific_rules: plan.rules.length - 1, // Validated plans end with exactly one MATCH.
+            };
+          },
+          onList(count) { routing = { nodes: count, groups: 0, specific_rules: 0 }; },
         },
-        (count) => { routing = { nodes:count, groups:0, specific_rules:0 }; },
       );
     } catch (error) {
       const compatibility = clientCompatibilityError(error);

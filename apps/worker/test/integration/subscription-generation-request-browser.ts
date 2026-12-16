@@ -40,6 +40,10 @@ test("subscription history requests a real generation check and recovers a lost 
     const context = await spaContext(browser, f, origin, lang),
       page = await context.newPage();
     await page.goto(origin + `/#/subscriptions/${sub.id}?tab=history`);
+    await page.getByRole("tab", {
+      name: en ? "Configuration checks" : "配置检查",
+      exact: true,
+    }).click();
     const region = page.getByRole("region", {
       name: en ? "Configuration checks" : "配置检查",
       exact: true,

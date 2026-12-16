@@ -1,7 +1,6 @@
 import {
   recipeTemplateSchema,
   type CustomRouting,
-  type RecipePlan,
   type SubscriptionInput,
   type SubscriptionTarget,
   type Source,
@@ -16,7 +15,7 @@ import { previewSourceNodes } from "./node-preview.ts";
 
 export type Group = CustomRouting["groups"][number];
 export type Member = Group["members"][number];
-export type Rule = RecipePlan["rules"][number];
+export type Rule = Plan["rules"][number];
 export type Policy = Rule["policy"];
 export type Plan = Required<CustomRouting>;
 

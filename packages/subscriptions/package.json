@@ -8,6 +8,7 @@
     "./import": "./src/import.ts",
     "./render": "./src/render.ts",
     "./managed": "./src/managed.ts",
+    "./rule-yaml": "./src/rule-yaml.ts",
     "./recipe": "./src/recipe.ts",
     "./template-source": "./src/template-source.ts",
     "./template": "./src/template.ts",

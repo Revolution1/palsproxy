@@ -1,10 +1,11 @@
+import { exportNodeNames, type RenderOptions } from "./export-names.ts";
 import {mihomoPlugin,redactPlugin} from "./shadowsocks-plugin.ts";
 import { mihomoECH, redactedECH } from "./ech.ts";
 import {parseVlessDotConfig,renderVlessDotConfig} from "@palsproxy/contracts";
 import {mihomoClientTLS,redactedReality} from "./reality.ts";
 import {mihomoTransport} from "./transport.ts";
 import {blockedHostnamesSchema,sourcePurposesSchema,nodeTagsSchema,sourceAliasSchema,shadowsocksKeySize,upstreamGroupsSchema,upstreamRoutesSchema} from "@palsproxy/contracts";
-import { recipeSettingsSchema, type RecipePlan } from "@palsproxy/contracts";
+import { recipeSettingsSchema } from "@palsproxy/contracts";
 import { prepareRoutedRecipe } from "./recipe-restrictions.ts";
 import { builtinRecipe, recipeNodeRef } from "./recipe.ts";
 import { z, manualNodeSchema } from "@palsproxy/contracts";
@@ -32,19 +33,12 @@ export const renderInputSchema = z
 export type RenderNode = z.infer<typeof renderInputSchema>[number];
 export {RenderError} from "./render-error.ts";
 import {RenderError} from "./render-error.ts";
-/** Lossless, format-safe suffix independent of candidate order or pruning. */
-export function renderNodeId({ source_id, node_id }: RenderNode) {
-  const hex = (source_id + node_id).replaceAll("-", "");
-  return btoa(String.fromCharCode(...hex.match(/../g)!.map((pair) => parseInt(pair, 16))))
-    .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
-
 /** Trusted output only. Caller must authorize and reserve every source before returning these bytes. */
 export function renderMihomo(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings: unknown = {},
-  onPlan?: (plan: RecipePlan) => void,
+  output: RenderOptions = {},
 ) {
   const parsed = renderInputSchema.safeParse(input);
   if (!parsed.success)
@@ -56,19 +50,23 @@ export function renderMihomo(
     parsed.data.some((node) => node.blocked_hostnames?.length)
     ? prepareRoutedRecipe(parsed.data, recipe ?? builtin)
     : undefined;
-  if (onPlan) onPlan(prepared?.plan ?? builtin!);
+  const plan = prepared?.plan ?? builtin!;
+  output.onPlan?.(plan);
   const selected = prepared?.nodes ?? parsed.data;
-  const seen = new Set<string>();
-  const nodes = selected.map((item) => {
-    const { node } = item;
-    const ref = recipeNodeRef(item);
-    if (seen.has(ref)) throw new RenderError("duplicate_node_reference");
-    seen.add(ref);
-    // Keep the readable name first and retain a lossless ID suffix for stable uniqueness.
-    const label = node.name.replace(/[,\u0000-\u001f\u007f]/g, " ").trim();
-    const name = `N- ${label} [${renderNodeId(item)}]`;
-    return mihomoProxy(node, name);
-  });
+  const groupNames = new Map(
+    plan.groups.map((group) => [
+      group.id,
+      group.id === "default" && group.name === "PalsProxy" ? group.name : "G-" + group.id + " " + group.name,
+    ]),
+  );
+  const nodeNames = exportNodeNames(
+    selected, output.appendNodeId,
+    (name) => name.replace(/[,\u0000-\u001f\u007f]/g, " ").trim(),
+    groupNames.values(),
+  );
+  const nodes = selected.map((item) =>
+    mihomoProxy(item.node, nodeNames.get(recipeNodeRef(item))!),
+  );
   const options = recipeSettingsSchema.safeParse(settings);
   if (!options.success) throw new RenderError("invalid_recipe_settings");
   const defaultGroup = builtin?.groups[0];
@@ -89,15 +87,6 @@ export function renderMihomo(
     rules: ["MATCH," + (defaultGroup?.name ?? "PalsProxy")],
   };
   if (prepared) {
-    const nodeNames = new Map(
-      selected.map((node, index) => [recipeNodeRef(node), nodes[index].name]),
-    );
-    const groupNames = new Map(
-      prepared.plan.groups.map((group) => [
-        group.id,
-        group.id === "default" && group.name === "PalsProxy" ? group.name : "G-" + group.id + " " + group.name,
-      ]),
-    );
     const policyName = (
       policy: (typeof prepared.plan.rules)[number]["policy"],
     ) =>
@@ -150,9 +139,9 @@ export function renderRedactedMihomo(
   input: readonly RenderNode[],
   recipe?: unknown,
   settings: unknown = {},
-  onPlan?: (plan: RecipePlan) => void,
+  output: RenderOptions = {},
 ) {
-  return renderMihomo(redactRenderNodes(input), recipe, settings, onPlan);
+  return renderMihomo(redactRenderNodes(input), recipe, settings, output);
 }
 
 function redactedVlessEncryption(value:string):string {const c=parseVlessDotConfig(value);if(!c)throw new RenderError("invalid_nodes");return renderVlessDotConfig({...c,keys:c.keys.map(key=>new Uint8Array(key.length))});}

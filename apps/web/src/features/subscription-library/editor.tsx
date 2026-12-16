@@ -13,7 +13,8 @@ import { RoutingPreferences } from "./smart-routing";
 import { useRoutingPreview } from "./routing-preview";
 import { ProcessingPreview, ProcessingTrial } from "./processing-preview";
 
-import { ChevronDown, Plus, Save } from "lucide-react";
+import { DetailPanel } from "./detail-panel";
+import { ChevronDown, Plus, Save, SlidersHorizontal } from "lucide-react";
 import { isUnconfirmedMutation } from "../../lib/api";
 import { SourcePicker } from "./source-picker";
 import { SourceAliasFields } from "../../components/source-alias-fields";
@@ -38,6 +39,7 @@ import {
 import { useSaveSubscription } from "./commands";
 import { Feedback } from "../circle/common";
 import { Button } from "../../components/ui/button";
+import { Checkbox } from "../../components/ui/checkbox";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { useVersionedForm } from "../../lib/use-versioned-form";
@@ -123,6 +125,12 @@ export function SubscriptionEditor({
   const preview = useRoutingPreview(id, draft);
   const model = usePlanDraft(draft);
   const [undo, setUndo] = useState<Pick<SubscriptionInput, "routing">>();
+  const withNodeId = (routing: SubscriptionInput["routing"], enabled: boolean) => {
+    const next = { ...routing };
+    if (enabled) next.append_node_id = true;
+    else delete next.append_node_id;
+    return saved?.routing || Object.keys(next).length ? next : undefined;
+  };
   const withoutCustom = () => {
     const routing = { ...draft.routing };
     delete routing.custom;
@@ -294,6 +302,26 @@ export function SubscriptionEditor({
           </CollapsibleContent>
         </Collapsible>
       )}
+      <div className="flex items-start gap-2">
+        <Checkbox
+          id="append-node-id"
+          className="mt-0.5"
+          checked={draft.routing?.append_node_id ?? false}
+          disabled={fieldsDisabled}
+          aria-describedby="append-node-id-hint"
+          onCheckedChange={(checked) =>
+            form.setValue("routing", withNodeId(draft.routing, checked === true), {
+              shouldDirty: true,
+            })
+          }
+        />
+        <div className="grid gap-1">
+          <Label htmlFor="append-node-id">{t("subscriptionCreate.appendNodeId")}</Label>
+          <p className="text-xs text-muted-foreground" id="append-node-id-hint">
+            {t("subscriptionCreate.nodeIdHint")}
+          </p>
+        </div>
+      </div>
       {id && !model.plan && (
         <SubscriptionNodes
           inputs={inputs}
@@ -354,8 +382,23 @@ export function SubscriptionEditor({
           (errors) => {
             if (errors.template || errors.script) setAdvancedOpen(true);
             if (errors.inputs) {
-              setSourcesOpen(true);
-              setNodesOpen(true);
+              if (
+                inputs.some((_, i) => errors.inputs?.[i]?.source_alias) ||
+                errors.inputs.message === "duplicate_source_alias" ||
+                errors.inputs.root?.message === "duplicate_source_alias"
+              ) {
+                setAdvancedOpen(true);
+                requestAnimationFrame(() =>
+                  document
+                    .querySelector<HTMLInputElement>(
+                      '#subscription-advanced input[aria-invalid="true"]',
+                    )
+                    ?.focus(),
+                );
+              } else {
+                setSourcesOpen(true);
+                setNodesOpen(true);
+              }
             }
           },
         )}
@@ -544,7 +587,9 @@ export function SubscriptionEditor({
             onUndo={
               state.dirty && undo
                 ? () => {
-                    form.setValue("routing", undo.routing, { shouldDirty: true });
+                    form.setValue("routing", withNodeId(undo.routing, !!draft.routing?.append_node_id), {
+                      shouldDirty: true,
+                    });
                     setUndo(undefined);
                   }
                 : undefined
@@ -558,40 +603,42 @@ export function SubscriptionEditor({
           </RoutingWorkspace>
         )}
         <FieldError invalid={form.formState.errors.routing} />
-        <Collapsible
+        <DetailPanel
           id="subscription-advanced"
-          className={id ? "panel min-w-0 scroll-mt-20" : "min-w-0"}
+          title={t("plans.developer")}
+          summary={
+            saved ? t("detailTools.developerSummary") : t("sourceAliases.title")
+          }
+          nested={!id}
+          icon={SlidersHorizontal}
           open={advancedOpen}
           onOpenChange={setAdvancedOpen}
         >
-          <CollapsibleTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              className={id ? "w-full justify-between" : ""}
+          <div className="@container">
+            <div
+              className={
+                saved
+                  ? "grid min-w-0 gap-4 @min-[48rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] @min-[48rem]:gap-6"
+                  : "max-w-xl"
+              }
             >
-              {t("plans.developer")}
-              <ChevronDown
-                aria-hidden="true"
-                className={advancedOpen ? "rotate-180" : ""}
+              <SourceAliasFields
+                compact
+                inputs={inputs}
+                onChange={setInputs}
+                disabled={fieldsDisabled}
               />
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="space-y-4 pt-3">
-            <SourceAliasFields
-              inputs={inputs}
-              onChange={setInputs}
-              disabled={fieldsDisabled}
-            />
-            {saved && (
-              <ProcessingPreview
-                saved={saved}
-                draft={form.watch()}
-                disabled={fieldsDisabled || state.stale}
-              />
-            )}
-          </CollapsibleContent>
-        </Collapsible>
+              {saved && (
+                <ProcessingPreview
+                  saved={saved}
+                  draft={draft}
+                  dirty={state.dirty}
+                  disabled={fieldsDisabled || state.stale}
+                />
+              )}
+            </div>
+          </div>
+        </DetailPanel>
         {saved && state.dirty && (
           <SubscriptionChangeSummary saved={saved} draft={form.watch()} />
         )}

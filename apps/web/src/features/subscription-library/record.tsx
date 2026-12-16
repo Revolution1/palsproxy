@@ -6,7 +6,7 @@ export function SubscriptionRecord({ record }: { record: Source["record"] }) {
   const { t } = useTranslation();
   const title = t("subscriptions.historicalRecord");
   return (
-    <section aria-label={title} className="panel space-y-3">
+    <section aria-label={title} className="grid min-w-0 gap-3">
       <h2>{title}</h2>
       <ResourceRecordSummary record={record} />
       {record.notes && <p className="whitespace-pre-wrap break-words text-sm">{record.notes}</p>}
