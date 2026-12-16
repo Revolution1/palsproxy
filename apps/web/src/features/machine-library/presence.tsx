@@ -1,4 +1,4 @@
-import {siteDateTimeFormat} from "../../i18n";
+import { siteDateTimeFormat } from "../../i18n";
 import { useState } from "react";
 import { useObservationClock } from "./observation-clock";
 import { useTranslation } from "react-i18next";
@@ -6,7 +6,7 @@ import { machinePresenceSchema } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, Pager } from "../circle/common";
 import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { StatusBadge } from "../../components/status-badge";
 import {
   Table,
   TableHeader,
@@ -49,7 +49,7 @@ export function MachinePresence({
     }),
     number = new Intl.NumberFormat(i18n.language);
   return (
-    <section className="min-w-0 max-w-full space-y-3 mt-6 border-t pt-4">
+    <section className="min-w-0 max-w-full space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h3>
           {t("machinePresence.title")}
@@ -68,12 +68,20 @@ export function MachinePresence({
           {t("machines.refresh")}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {t("machinePresence.hint")}
-      </p>
+
       <QueryView query={query}>
         {state && (
-          <Badge variant="outline">{t("machinePresence." + state)}</Badge>
+          <StatusBadge
+            tone={
+              state === "current"
+                ? "success"
+                : state === "stale"
+                  ? "warning"
+                  : "secondary"
+            }
+          >
+            {t("machinePresence." + state)}
+          </StatusBadge>
         )}
         {data?.sampled_at && (
           <p className="text-sm text-muted-foreground">

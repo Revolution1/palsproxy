@@ -1,3 +1,4 @@
+import type { Notice } from "./setup-state-badge";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChevronRight, RefreshCw } from "lucide-react";
@@ -28,12 +29,12 @@ export function attentionTone(reason?: string) {
 }
 
 export function MachineAttention({
-  statusText,
+  notice,
   machine,
   now,
   refreshMachine,
 }: {
-  statusText?: string;
+  notice?: Notice;
   machine: Machine;
   now: number;
   refreshMachine: () => Promise<unknown>;
@@ -77,8 +78,10 @@ export function MachineAttention({
       </p>
       <QueryView query={nodes}>
         <QueryView query={certificates}>
-          {statusText ? (
-            <p className="hint">{statusText}</p>
+          {notice ? (
+            <p className="text-sm text-muted-foreground">
+              {t("heartbeat.hint")}
+            </p>
           ) : (
             ready &&
             (items.length ? (

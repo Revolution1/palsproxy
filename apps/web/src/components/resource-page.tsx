@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "./ui/button";
 export function ResourcePage({
   title,
+  titleContent,
   titleMeta,
   parentTitle,
   description,
@@ -17,6 +18,7 @@ export function ResourcePage({
   className = "",
 }: {
   title: string;
+  titleContent?: ReactNode;
   titleMeta?: ReactNode;
   parentTitle?: string;
   description: string;
@@ -53,7 +55,9 @@ export function ResourcePage({
           )}
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h1>{title}</h1>
+              <h1 className={titleContent ? "min-w-0 max-w-full" : undefined}>
+                {titleContent ?? title}
+              </h1>
               {titleMeta}
             </div>
             {description && <p>{description}</p>}

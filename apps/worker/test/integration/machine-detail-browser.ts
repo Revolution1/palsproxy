@@ -117,10 +117,11 @@ test("server tasks have stable deep links, scoped events, records in settings an
       context = await spaContext(browser, f, origin, lang),
       page = await context.newPage();
     const labels = en
-      ? ["Overview", "Proxy endpoints", "Usage", "Agent logs", "Activity", "Server settings"]
-      : ["运行概览", "代理入口", "使用情况", "Agent 日志", "操作记录", "服务器设置"];
+      ? ["Overview", "Monitoring", "Proxy endpoints", "Member usage", "Agent logs", "Activity", "Server settings"]
+      : ["运行概览", "运行监控", "代理入口", "成员用量", "Agent 日志", "操作记录", "服务器设置"];
     for (const [index, tab] of [
       "overview",
+      "monitoring",
       "nodes",
       "usage",
       "logs",
@@ -285,10 +286,17 @@ test("server tasks have stable deep links, scoped events, records in settings an
           exact: true,
         });
         await region.getByText("Travel node", { exact: true }).waitFor();
+        assert.equal(await page.locator(".machine-monitoring").count(),0);
+      }
+      if (tab==="monitoring") {
         for (const label of en
           ? ["Online members", "System resources", "Traffic"]
           : ["在线成员", "主机资源", "流量"]) {
           await page.getByRole("tab", { name: label, exact: true }).click();
+          if(label==="Traffic" || label==="流量") {
+            await page.getByText(en?"First sample received. The next valid sample will provide an average rate.":"已收到首次采样，下一次有效采样后可计算平均速率。",{exact:true}).waitFor();
+            assert.equal(await page.locator(".recharts-surface").count(),0);
+          }
           if (label === "System resources" || label === "主机资源") {
             await page
               .getByRole("button", {
@@ -344,9 +352,9 @@ test("server tasks have stable deep links, scoped events, records in settings an
         });
     }
     for (const [legacy, target] of [
-      ["connection", 1],
-      ["domains", 1],
-      ["monitoring", 0],
+      ["connection", 2],
+      ["domains", 2],
+      ["monitoring", 1],
     ] as const) {
       await page.goto(origin + `/#/machines/${m.id}?tab=${legacy}`);
       await page.reload();
@@ -357,6 +365,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
       await active.waitFor();
       assert.equal(await active.getAttribute("data-state"), "active");
     }
+    await page.getByRole("tab", {name:labels[0],exact:true}).click();
     // Time passing without a new report must invalidate the visible state.
     await page.clock.setFixedTime(new Date(Date.now() + 120000));
     await page
