@@ -7,6 +7,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "../../components/ui/dialog";
+import { AddedSourceGroups, removeAddedSources } from "./added-source-groups";
 import { SourceSummary } from "./source-summary";
 import { OfficialScript } from "./official-script";
 import { RoutingPreferences } from "./smart-routing";
@@ -28,7 +29,7 @@ import {
   CollapsibleTrigger,
 } from "../../components/ui/collapsible";
 import { TemplatePicker } from "./template-picker";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   subscriptionSourceLimit,
@@ -91,6 +92,7 @@ export function SubscriptionEditor({
       { replace: true },
     );
   };
+  const groupChoices = useRef<HTMLDivElement>(null);
   const [sourcesOpen, setSourcesOpen] = useState(!!editing);
 
   useEffect(() => {
@@ -125,7 +127,10 @@ export function SubscriptionEditor({
   const preview = useRoutingPreview(id, draft);
   const model = usePlanDraft(draft);
   const [undo, setUndo] = useState<Pick<SubscriptionInput, "routing">>();
-  const withNodeId = (routing: SubscriptionInput["routing"], enabled: boolean) => {
+  const withNodeId = (
+    routing: SubscriptionInput["routing"],
+    enabled: boolean,
+  ) => {
     const next = { ...routing };
     if (enabled) next.append_node_id = true;
     else delete next.append_node_id;
@@ -174,12 +179,22 @@ export function SubscriptionEditor({
   const script = form.watch("script");
   const setInputs = (
     update: OutputInputs | ((previous: OutputInputs) => OutputInputs),
-  ) =>
-    form.setValue(
-      "inputs",
-      typeof update === "function" ? update(form.getValues("inputs")) : update,
-      { shouldDirty: true, shouldValidate: form.formState.isSubmitted },
+  ) => {
+    const next =
+      typeof update === "function" ? update(form.getValues("inputs")) : update;
+    const removed = [...addedIds].filter(
+      (id) => !next.some((i) => i.source_id === id),
     );
+    if (model.plan && removed.length) {
+      const plan = removeAddedSources(model.plan, removed, model.base);
+      if (plan !== model.plan) updatePlan(plan);
+      setUndo(undefined);
+    }
+    form.setValue("inputs", next, {
+      shouldDirty: true,
+      shouldValidate: form.formState.isSubmitted,
+    });
+  };
   const command = useSaveSubscription(id, state.revision);
   const pending = command.isPending;
   const fieldsDisabled = pending || uncertain !== null;
@@ -215,6 +230,22 @@ export function SubscriptionEditor({
         >
           {t("libraryUX.review", { count: addedIds.size })}
         </p>
+      )}
+      {model.plan && addedIds.size > 0 && (
+        <div
+          ref={groupChoices}
+          tabIndex={-1}
+          className="grid gap-2 scroll-my-24"
+        >
+          <AddedSourceGroups
+            plan={model.plan}
+            inputs={inputs}
+            sources={model.sources}
+            addedIds={addedIds}
+            onChange={updatePlan}
+            disabled={fieldsDisabled || model.loading || model.incomplete}
+          />
+        </div>
       )}
       {id && sourcesOpen && (
         <ul
@@ -310,13 +341,19 @@ export function SubscriptionEditor({
           disabled={fieldsDisabled}
           aria-describedby="append-node-id-hint"
           onCheckedChange={(checked) =>
-            form.setValue("routing", withNodeId(draft.routing, checked === true), {
-              shouldDirty: true,
-            })
+            form.setValue(
+              "routing",
+              withNodeId(draft.routing, checked === true),
+              {
+                shouldDirty: true,
+              },
+            )
           }
         />
         <div className="grid gap-1">
-          <Label htmlFor="append-node-id">{t("subscriptionCreate.appendNodeId")}</Label>
+          <Label htmlFor="append-node-id">
+            {t("subscriptionCreate.appendNodeId")}
+          </Label>
           <p className="text-xs text-muted-foreground" id="append-node-id-hint">
             {t("subscriptionCreate.nodeIdHint")}
           </p>
@@ -436,6 +473,23 @@ export function SubscriptionEditor({
           onKeep={state.keepDraft}
           disabled={fieldsDisabled || !readReady}
         />
+        {model.incomplete && (
+          <div className="space-y-2 rounded-lg border p-3 text-sm">
+            <p role="status">
+              {t(model.loading ? "common.loading" : "composer.loadFailed")}
+            </p>
+            <Feedback error={model.loadError} />
+            <Button
+              type="button"
+              variant="recovery"
+              size="sm"
+              disabled={model.loading}
+              onClick={model.retry}
+            >
+              {t("composer.retryFailed")}
+            </Button>
+          </div>
+        )}
         {!model.plan && sources}
         <section className="panel min-w-0 space-y-4">
           <TemplatePicker
@@ -587,9 +641,13 @@ export function SubscriptionEditor({
             onUndo={
               state.dirty && undo
                 ? () => {
-                    form.setValue("routing", withNodeId(undo.routing, !!draft.routing?.append_node_id), {
-                      shouldDirty: true,
-                    });
+                    form.setValue(
+                      "routing",
+                      withNodeId(undo.routing, !!draft.routing?.append_node_id),
+                      {
+                        shouldDirty: true,
+                      },
+                    );
                     setUndo(undefined);
                   }
                 : undefined
@@ -681,7 +739,21 @@ export function SubscriptionEditor({
                 : "")
             }
           >
-            {addedIds.size > 0 && (
+            {addedIds.size > 0 && model.plan && (
+              <Button
+                type="button"
+                variant="outline"
+                className="mr-auto"
+                disabled={model.loading || model.incomplete}
+                onClick={() => {
+                  groupChoices.current?.focus({ preventScroll: true });
+                  groupChoices.current?.scrollIntoView({ block: "center" });
+                }}
+              >
+                {t("composer.assignNew", { count: addedIds.size })}
+              </Button>
+            )}
+            {addedIds.size > 0 && !model.plan && (
               <span className="mr-auto self-center text-sm">
                 {t("libraryUX.review", { count: addedIds.size })}
               </span>

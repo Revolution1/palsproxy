@@ -92,6 +92,13 @@ export const zhCN = {
     "sync": "来源同步"
   },
   composer: {
+    assignNew: "为新增来源分组（{{count}}）",
+    addToGroups: "将「{{name}}」加入策略组",
+    followSelection: "可多选。组内会跟随该来源在本订阅中选中的节点。",
+    includedByRule: "已由规则包含",
+    unknownCount: "节点数量待确认",
+    loadFailed: "部分来源或分流方案加载失败，暂时无法核对节点。重试会保留当前修改。",
+    retryFailed: "重试加载失败的项目",
     "nodes": "来源与节点",
     "groups": "策略组",
     "rules": "分流规则",

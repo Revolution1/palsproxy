@@ -29,6 +29,13 @@ export function circleQueryOptions<T>(
         { signal },
         cursor ? undefined : initialDetail(actor, path),
       ),
+    // Source details are shared by the picker, overview and routing editor.
+    // Retry a transient read once, never a permission or schema failure.
+    ...(/^\/sources\/[^/?]+$/.test(path) && {
+      retry: (attempt: number, error: Error) =>
+        attempt === 0 && error instanceof ApiError &&
+        (error.code === "network_error" || [502, 503, 504].includes(error.status ?? 0)),
+    }),
     staleTime: 0,
   });
 }
