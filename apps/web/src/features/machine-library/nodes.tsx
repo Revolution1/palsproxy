@@ -4,6 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  machineConnectionState,
   nodesResponseSchema,
   nodeSummarySchema,
   z,
@@ -211,6 +212,7 @@ export function MachineNodes({ machine }: { machine: Machine }) {
       </QueryView>
       {editor && (
         <NodeEditor machineName={machine.name}
+          observedIP={machineConnectionState(machine, Date.now()) === "connected" ? machine.heartbeat?.observed_ip : undefined}
           machineId={machine.id}
           {...editor}
           close={() => setEditor(null)}
