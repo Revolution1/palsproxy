@@ -23,10 +23,12 @@ import { Layers, Network, RefreshCw, Route } from "lucide-react";
 export function SourcePicker({
   onCreated,
   selected,
+  affected,
   toggle,
   disabled,
 }: {
   selected: string[];
+  affected?: Map<string, Set<string>>;
   onCreated: (sourceId: string) => void;
   toggle: (id: string) => void;
   disabled: boolean;
@@ -160,6 +162,13 @@ export function SourcePicker({
                         })}
                         {s.owner_name ? " · " + s.owner_name : ""}
                       </span>
+                      {affected?.has(s.id) && (
+                        <span className="mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                          {t("draftEditor.impact", {
+                            names: [...affected.get(s.id)!].join(" / "),
+                          })}
+                        </span>
+                      )}
                       {!!s.purposes?.length && (
                         <span className="mt-1 flex items-start gap-1 text-xs text-purpose">
                           <Route

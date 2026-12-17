@@ -75,60 +75,76 @@ export function parseRuleYaml(
     )
       return { error: "structure", line: at(root.range?.[0]) };
     const list = pair ? pair.value : root;
-    if (!isSeq(list)) return { error: "structure", line: 1 };
-    if (!list.items.length || list.items.length > 2000)
-      return { error: "limit", line: at(list.range?.[0]) };
-    const outlets = ruleOutlets(groups);
-    const rules: Rules = [];
-    for (const [i, item] of list.items.entries()) {
-      const line = at(isScalar(item) ? item.range?.[0] : list.range?.[0]);
-      if (!isScalar(item) || typeof item.value !== "string")
-        return { error: "rule", line };
-      const parts = item.value.split(",").map((s) => s.trim());
-      const type = parts[0];
-      const last = i === list.items.length - 1;
-      if ((type === "MATCH") !== last) return { error: "match", line };
-      if (parts.length !== (last ? 2 : 3)) return { error: "rule", line };
-      const outlet = parts.at(-1)!;
-      const policy =
-        outlet.startsWith("node:") && nodeRefs.has(outlet.slice(5))
-          ? { kind: "node", ref: outlet.slice(5) }
-          : outlets.get(outlet);
-      if (!policy) return { error: "outlet", line };
-      const notes = [
-        ...(!i
-          ? [
-              doc.commentBefore,
-              isMap(root) && root.commentBefore,
-              isScalar(key) && key.commentBefore,
-              list.commentBefore,
-            ]
-          : []),
-        item.commentBefore,
-        item.comment,
-        ...(last
-          ? [list.comment, isMap(root) && root.comment, doc.comment]
-          : []),
-      ];
-      const comment = notes
-        .filter(Boolean)
-        .join("\n")
-        .split("\n")
-        .map((s) => s.trim())
-        .join("\n")
-        .trim();
-      if (comment.length > 512) return { error: "comment", line };
-      const result = customRuleSchema.safeParse({
-        type,
-        ...(!last ? { value: parts[1] } : {}),
-        policy,
-        ...(comment ? { comment } : {}),
-      });
-      if (!result.success) return { error: "rule", line };
-      rules.push(result.data);
-    }
-    return { rules };
+    return parseRuleList(
+      list,
+      groups,
+      nodeRefs,
+      at,
+      [
+        doc.commentBefore,
+        isMap(root) && root.commentBefore,
+        isScalar(key) && key.commentBefore,
+      ],
+      [isMap(root) && root.comment, doc.comment],
+    );
   } catch {
     return { error: "yaml", line: 1 };
   }
+}
+
+// A full draft resolves fixed nodes against its proposed sources after parsing.
+export function parseRuleList(
+  list: unknown,
+  groups: Groups,
+  nodeRefs: Set<string> | undefined,
+  at: (offset?: number) => number,
+  before: unknown[] = [],
+  after: unknown[] = [],
+): Result {
+  if (!isSeq(list)) return { error: "structure", line: 1 };
+  if (!list.items.length || list.items.length > 2000)
+    return { error: "limit", line: at(list.range?.[0]) };
+  const outlets = ruleOutlets(groups);
+  for (const g of groups)
+    outlets.set("group:" + g.id, { kind: "group", id: g.id });
+  const rules: Rules = [];
+  for (const [i, item] of list.items.entries()) {
+    const line = at(isScalar(item) ? item.range?.[0] : list.range?.[0]);
+    if (!isScalar(item) || typeof item.value !== "string")
+      return { error: "rule", line };
+    const parts = item.value.split(",").map((s) => s.trim());
+    const type = parts[0];
+    const last = i === list.items.length - 1;
+    if ((type === "MATCH") !== last) return { error: "match", line };
+    if (parts.length !== (last ? 2 : 3)) return { error: "rule", line };
+    const outlet = parts.at(-1)!;
+    const policy =
+      outlet.startsWith("node:") && (!nodeRefs || nodeRefs.has(outlet.slice(5)))
+        ? { kind: "node", ref: outlet.slice(5) }
+        : outlets.get(outlet);
+    if (!policy) return { error: "outlet", line };
+    const notes = [
+      ...(!i ? [...before, list.commentBefore] : []),
+      item.commentBefore,
+      item.comment,
+      ...(last ? [list.comment, ...after] : []),
+    ];
+    const comment = notes
+      .filter(Boolean)
+      .join("\n")
+      .split("\n")
+      .map((s) => s.trim())
+      .join("\n")
+      .trim();
+    if (comment.length > 512) return { error: "comment", line };
+    const result = customRuleSchema.safeParse({
+      type,
+      ...(!last ? { value: parts[1] } : {}),
+      policy,
+      ...(comment ? { comment } : {}),
+    });
+    if (!result.success) return { error: "rule", line };
+    rules.push(result.data);
+  }
+  return { rules };
 }

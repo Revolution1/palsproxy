@@ -3372,7 +3372,6 @@ td strong {
 }
 
 /* Plan library: keep an active filter reachable even when it has no matches. */
-.recipe-catalog:has([data-empty-catalog]) .recipe-kind { display: none; }
 .live-workspace .recipe-catalog [data-slot="tabs-list"][data-variant="line"] { border-bottom: 0; }
 
 /* Link import and node selection adapt to the available pane, including the plan editor. */
@@ -3402,10 +3401,13 @@ td strong {
   .subscription-sources-title:lang(en) { align-items: flex-start; flex-direction: column; gap: 2px; }
   .subscription-sources-title:lang(en) > span { padding-left: 0; border: 0; }
 }
-.node-inventory { container: inventory / inline-size; }
-.inventory-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.inventory-count { margin-right: auto; }
-.inventory-search { width: 16rem; }
+/* The split editor always uses the compact list. Size containment on this
+   grid item can collapse its rows when the adjacent groups change. */
+.node-inventory:not([data-slot="composition"] *) { container: inventory / inline-size; }
+.inventory-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.inventory-count { min-width: 0; margin-right: auto; }
+.inventory-search { grid-column: 1; grid-row: 2; }
+.inventory-filter { grid-column: 2; grid-row: 2; }
 .node-mobile-summary { display: none; }
 .subscription-node-table { table-layout: fixed; }
 .live-workspace .subscription-node-table :is(td,th) {
@@ -3415,38 +3417,28 @@ td strong {
   font-size: 13px;
 }
 .subscription-node-table th:first-child { width: 40%; }
-.subscription-node-table:has(.node-plan-usage) th:first-child { width: 30%; }
+[data-slot="composition"] .subscription-node-table :is(th,td):nth-child(n+2):nth-child(-n+4) { display: none; }
+[data-slot="composition"] .subscription-node-table th:first-child { width: 51%; }
+[data-slot="composition"] .node-mobile-summary { display: block; }
 .live-workspace .subscription-node-table :is(td,th):last-child { width: 52px; text-align: right; padding-left: 0; }
+@container inventory (width > 740px) {
+  .inventory-tools { display: flex; flex-wrap: wrap; }
+  .inventory-search { width: 16rem; }
+}
 @container inventory (max-width: 740px) {
-  .inventory-tools {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-  .inventory-count { min-width: 0; }
-  .inventory-search { grid-column: 1; grid-row: 2; width: auto; }
-  .inventory-filter { grid-column: 2; grid-row: 2; }
   .inventory-tools .node-naming-trigger { grid-column: 2; grid-row: 1; color: var(--muted-foreground); background: transparent; border-color: transparent; padding-inline: 4px; box-shadow: none; }
-  .subscription-node-table:has(.node-plan-usage) :is(th,td):nth-child(n+2):nth-child(-n+4) { display: none; }
-  .subscription-node-table:has(.node-plan-usage) th:first-child { width: 51%; }
-  .subscription-node-table:has(.node-plan-usage) .node-mobile-summary { display: block; }
 }
 @container inventory (max-width: 580px) {
   .subscription-node-table :is(th,td):nth-child(n+2):nth-child(-n+4) { display: none; }
-  .subscription-node-table:not(:has(.node-plan-usage)) thead { display: none; }
+  .subscription-node-table thead { display: none; }
   .node-mobile-summary { display: block; }
+}
+@media (max-width: 760px) {
   .subscription-node-table [data-slot="checkbox"] { position: relative; }
   .subscription-node-table [data-slot="checkbox"]::after { content: ""; position: absolute; inset: -12px; }
 }
 
 /* Keep service names, region choices and candidate counts on the same reading line. */
-.routing-section { container: routing / inline-size; }
-@container routing (max-width: 460px) {
-  .routing-section-heading { flex-wrap: nowrap; }
-  .routing-section-heading:lang(en) > div:first-child { flex-direction: column; align-items: flex-start; }
-  .routing-section-heading:lang(en) [aria-haspopup="menu"] { padding-inline: 0; }
-  .routing-section-heading > div:last-child { flex: none; }
-}
 .service-routing { container: services / inline-size; }
 .service-table { table-layout: fixed; }
 .live-workspace .service-table :is(th,td) {

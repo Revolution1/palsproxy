@@ -1,3 +1,6 @@
+import {singDns,usesRemoteDns} from "./dns-profile.ts";
+import { groupTestUrl, defaultGroupInterval } from "@palsproxy/contracts";
+import { clientDns, gfw, profileRules } from "./profile-settings.ts";
 import { exportNodeNames, type RenderOptions } from "./export-names.ts";
 import { singBoxECH } from "./ech.ts";
 import {singBoxPlugin} from "./shadowsocks-plugin.ts";
@@ -196,6 +199,8 @@ export function renderSingBox(
     );
   const { plan, nodes } = prepareRoutedRecipe(parsed.data,
     recipe === undefined ? builtinRecipe(parsed.data, parsed.data, undefined, undefined, "sing-box") : recipe);
+  if (plan.groups.some(g => g.type === "load-balance"))
+    throw new RenderError("sing_box_unsupported_load_balance");
   if (plan.rules.some(rule => rule.type === "GEOIP"))
     throw new RenderError("sing_box_unsupported_geoip");
   output.onPlan?.(plan);
@@ -215,12 +220,21 @@ export function renderSingBox(
   );
   const groups = plan.groups.map((group) => ({
     type: group.type === "url-test" ? "urltest" : "selector",
-    ...(group.type === "url-test" ? { url: "https://www.gstatic.com/generate_204", interval: "10m" } : {}),
+    ...(group.type === "url-test" && {
+      url: group.url ?? groupTestUrl.options[0],
+      interval: group.interval ? group.interval + "s" : defaultGroupInterval / 60 + "m",
+      ...((group.interval ?? 0) > 1800 && { idle_timeout: group.interval + "s" }),
+      ...(group.tolerance !== undefined && { tolerance: group.tolerance }),
+    }),
     tag: groupTags.get(group.id)!,
     outbounds: group.members.map(policyTag),
   }));
-  const rules = plan.rules.slice(0, -1).map((rule) => {
+  const profile = profileRules(plan, nodes);
+  const dns = clientDns(output.dns, "sing-box");
+  const profileDns=typeof dns==="object"?singDns(dns,groupTags):undefined;
+  const rules = profile.rules.slice(0, -1).map((rule) => {
     const match =
+      rule.type === "RULE-SET" ? { rule_set: [rule.value] } :
       rule.type === "DOMAIN"
         ? { domain: [rule.value] }
         : rule.type === "DOMAIN-SUFFIX"
@@ -257,7 +271,17 @@ export function renderSingBox(
       { type: "direct", tag: "DIRECT" },
       ...(needsBlock ? [{ type: "block", tag: "REJECT" }] : []),
     ],
-    route: { rules, final },
+    ...(profileDns ? {dns:profileDns.dns} : dns && { dns: { servers: [{
+      tag: "resolver",
+      ...(dns === "system" ? { type: "local" } :
+          dns === "cloudflare-doh" ? { type: "https", server: "1.1.1.1", path: "/dns-query", tls: { enabled: true, server_name: "cloudflare-dns.com" } } :
+          { type: "udp", server: dns }),
+    }], final: "resolver" } }),
+    route: {
+      ...(dns && { default_domain_resolver: profileDns?.resolver??"resolver" }),
+      ...((profile.remote || usesRemoteDns(dns)) && { rule_set: [{ tag: "gfwlist", type: "remote", format: "binary", url: gfw.singBox, update_interval: "24h" }] }),
+      rules, final,
+    },
   };
   const text = JSON.stringify(config, null, 2) + "\n";
   if (new TextEncoder().encode(text).byteLength > 1024 * 1024)

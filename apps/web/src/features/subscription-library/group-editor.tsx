@@ -1,7 +1,9 @@
+import { sourceProtocolLabels } from "../../lib/protocols";
 import { nodeSlot, sourceSlot } from "./plan-reuse";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  Pencil,
   ArrowUp,
   ArrowDown,
   Plus,
@@ -10,15 +12,11 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { recipeTemplateSchema } from "@palsproxy/contracts";
+import { changeGroupType, GroupSettings } from "./group-settings";
+import { groupOptions, recipeTemplateSchema } from "@palsproxy/contracts";
 import { SelectField } from "../../components/fields";
 import { Button } from "../../components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuItem,
-  DropdownMenuContent,
-} from "../../components/ui/dropdown-menu";
+import { MemberPicker } from "./member-picker";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import {
@@ -57,11 +55,16 @@ export function useMemberLabel(groups: Group[], nodes: Candidate[]) {
           ? t("composer.fixed") + " " + slot[1]
           : source
             ? t("subscriptionNodes.source") + " " + source[1]
-            : member.source_alias,
+            : member.source_alias &&
+              (nodes.find((n) => n.source_alias === member.source_alias)
+                ?.source ??
+                member.source_alias),
         member.source_id &&
           (nodes.find((n) => n.source_id === member.source_id)?.source ??
             t("composer.lost")),
         member.upstream_group,
+        member.protocol && sourceProtocolLabels[member.protocol],
+        member.name_contains,
         member.region,
         member.tag && "#" + member.tag,
       ]
@@ -78,6 +81,7 @@ export function GroupEditor({
   tools,
   plan,
   nodes,
+  loading,
   onDone,
   onCancel,
 }: {
@@ -85,6 +89,7 @@ export function GroupEditor({
   onChange: (group: Group) => void;
   plan: Plan;
   nodes: Candidate[];
+  loading?: boolean;
 } & (
   | { inline: true; tools: ReactNode; onDone?: never; onCancel?: never }
   | {
@@ -102,49 +107,7 @@ export function GroupEditor({
     modeId = "mode-" + group.id;
   const members = group.members;
   const update = (members: Member[]) => set({ ...group, members });
-  const [picking, setPicking] = useState(false);
-  const choices = new Map<string, string>();
-  const offer = (member: Member, label: string) => {
-    const key = JSON.stringify(member);
-    if (!members.some((m) => JSON.stringify(m) === key))
-      choices.set(key, label);
-  };
-  if (picking) {
-    if (!group.on_empty) {
-      offer({ kind: "nodes" }, t("composer.all"));
-      for (const g of plan.groups)
-        if (canNest(plan.groups, group.id, g.id))
-          offer(
-            { kind: "group", id: g.id },
-            t("composer.groups") + " · " + g.name,
-          );
-    }
-    for (const node of nodes) {
-      if (!node.compatible) continue;
-      offer(
-        { kind: "nodes", source_id: node.source_id },
-        t("subscriptionNodes.source") + " · " + node.source,
-      );
-      for (const upstream_group of node.upstream_groups ?? [])
-        offer(
-          { kind: "nodes", source_id: node.source_id, upstream_group },
-          node.source + " / " + upstream_group,
-        );
-      if (node.region)
-        offer(
-          { kind: "nodes", region: node.region },
-          t("composer.region") + " · " + node.region,
-        );
-      for (const tag of node.tags ?? [])
-        offer({ kind: "nodes", tag }, "#" + tag);
-    }
-    for (const node of nodes)
-      if (node.compatible)
-        offer(
-          { kind: "node", ref: node.ref },
-          t("composer.fixed") + " · " + node.source + " / " + node.name,
-        );
-  }
+  const [picking, setPicking] = useState<number | "add">();
   const valid = recipeTemplateSchema.shape.groups.element.safeParse(group);
   const duplicate = plan.groups.some(
     (g) => g.id !== group.id && g.name === group.name.trim(),
@@ -209,10 +172,10 @@ export function GroupEditor({
               inline ? "h-8! w-auto gap-1 bg-muted/50 px-2 text-xs" : ""
             }
             onChange={(e) =>
-              set({ ...group, type: e.target.value as Group["type"] })
+              set(changeGroupType(group, groupOptions.type.parse(e.target.value)))
             }
           >
-            {(["select", "url-test", "fallback"] as const).map((type) => (
+            {groupOptions.type.options.map((type) => (
               <option key={type} value={type}>
                 {t("composer." + type)}
               </option>
@@ -228,6 +191,7 @@ export function GroupEditor({
         </p>
       ) : null}
       {inline && <p className="text-xs text-muted-foreground">{description}</p>}
+      {group.type !== "select" && <GroupSettings group={group} onChange={set} />}
       {inline && !members.length && (
         <p className="text-xs text-destructive">{t("reuse.empty")}</p>
       )}
@@ -267,10 +231,24 @@ export function GroupEditor({
               />
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {group.type === "fallback" && <strong>{i + 1} · </strong>}
+                {m.kind === "nodes" && m.preserve_group && (
+                  <span className="mr-1 rounded bg-muted px-1.5 py-0.5 text-xs">
+                    {t("picker.upstream")}
+                  </span>
+                )}
                 {labels(m)}
                 {m.kind === "nodes" && (
                   <p className="text-xs text-muted-foreground">
-                    {t("composer.dynamic", { count: hits.length })} ·{" "}
+                    {loading ? (
+                      t("common.loading")
+                    ) : m.upstream_group && !hits.length ? (
+                      <span className="text-destructive">
+                        {t("picker.missing")}
+                      </span>
+                    ) : (
+                      t("composer.dynamic", { count: hits.length })
+                    )}
+                    {hits.length ? " · " : ""}
                     {hits
                       .slice(0, 3)
                       .map((n) => n.name)
@@ -284,6 +262,18 @@ export function GroupEditor({
                   </p>
                 )}
               </div>
+              {m.kind === "nodes" && (
+                <Button
+                  type="button"
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={t("picker.edit", { name: labels(m) })}
+                  disabled={loading}
+                  onClick={() => setPicking(i)}
+                >
+                  <Pencil />
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="ghost"
@@ -317,37 +307,30 @@ export function GroupEditor({
           );
         })}
       </ol>
-      <DropdownMenu open={picking} onOpenChange={setPicking}>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={members.length >= 1000}
-            className="justify-self-start px-1! text-xs"
-          >
-            <Plus />
-            {t("composer.addMember")}
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="max-h-72 max-w-[85vw] overflow-auto"
-        >
-          {[...choices].map(([key, name]) => (
-            <DropdownMenuItem
-              key={key}
-              className="[overflow-wrap:anywhere]"
-              onSelect={() => update([...members, JSON.parse(key)])}
-            >
-              {name}
-            </DropdownMenuItem>
-          ))}
-          {!choices.size && (
-            <DropdownMenuItem disabled>{t("reuse.none")}</DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={loading || members.length >= 1000}
+        className="justify-self-start"
+        onClick={() => setPicking("add")}
+      >
+        <Plus />
+        {t("composer.addMember")}
+      </Button>
+      {picking !== undefined && (
+        <MemberPicker
+          group={group}
+          plan={plan}
+          nodes={nodes}
+          edit={picking === "add" ? undefined : picking}
+          onDismiss={() => setPicking(undefined)}
+          onApply={(next) => {
+            update(next);
+            setPicking(undefined);
+          }}
+        />
+      )}
       {!inline && (
         <DialogFooter className="flex-row justify-end">
           <Button type="button" variant="outline" onClick={onCancel}>
@@ -434,11 +417,16 @@ export function canAdd(
 }
 
 export function GroupList({
+  saveGroup,
   plan,
   base,
   nodes,
   onChange,
   onCreate,
+  loading,
+  selected,
+  onSource,
+  onRule,
   dragging,
   onDrag,
 }: {
@@ -447,163 +435,236 @@ export function GroupList({
   nodes: Candidate[];
   onChange: (plan: Plan) => void;
   onCreate: () => void;
+  loading?: boolean;
+  selected?: string;
+  saveGroup?:ReactNode;
+  onSource: (g: Group) => void;
+  onRule: (g: Group) => void;
   dragging?: Member;
   onDrag: (member?: Member) => void;
 }) {
   const { t } = useTranslation();
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0! text-base!">
-          {t("composer.groups")} · {plan.groups.length}
-        </h3>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={plan.groups.length >= 100}
-          onClick={onCreate}
-        >
-          <Plus />
-          {t("composer.createGroup")}
-        </Button>
-      </div>
+      {!selected && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="m-0! text-base!">
+            {t("composer.groups")} · {plan.groups.length}
+          </h3>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={plan.groups.length >= 100}
+            onClick={onCreate}
+          >
+            <Plus />
+            {t("composer.createGroup")}
+          </Button>
+        </div>
+      )}
       <div className="grid min-w-0 gap-2">
-        {plan.groups.map((g) => {
-          const refs = references(plan, g.id);
-          const original = base?.groups.find((x) => x.id === g.id);
-          const update = (group: Group) =>
-            onChange({
-              ...plan,
-              groups: plan.groups.map((x) => (x.id === g.id ? group : x)),
-            });
-          const alternatives = plan.groups.filter((x) =>
-            canNest(plan.groups, g.id, x.id),
-          );
-          const accepts = dragging && canAdd(plan, g, dragging, nodes);
-          return (
-            <section
-              key={g.id}
-              aria-label={g.name}
-              className={
-                "grid min-w-0 gap-1 rounded-lg border p-3 text-sm focus-within:border-ring " +
-                (accepts ? "border-dashed border-primary bg-muted/50" : "")
-              }
-              onDragOver={(e) => {
-                if (accepts) e.preventDefault();
-              }}
-              onDrop={(e) => {
-                if (accepts) {
-                  e.preventDefault();
-                  update({ ...g, members: [...g.members, dragging] });
-                  onDrag();
+        {plan.groups
+          .filter((g) => !selected || g.id === selected)
+          .map((g) => {
+            const refs = references(plan, g.id);
+            const original = base?.groups.find((x) => x.id === g.id);
+            const update = (group: Group) =>
+              onChange({
+                ...plan,
+                groups: plan.groups.map((x) => (x.id === g.id ? group : x)),
+              });
+            const alternatives = plan.groups.filter((x) =>
+              canNest(plan.groups, g.id, x.id),
+            );
+            const accepts = dragging && canAdd(plan, g, dragging, nodes);
+            return (
+              <section
+                key={g.id}
+                aria-label={g.name}
+                className={
+                  "grid min-w-0 gap-1 rounded-lg border p-3 text-sm focus-within:border-ring " +
+                  (accepts ? "border-dashed border-primary bg-muted/50" : "")
                 }
-              }}
-            >
-              <GroupEditor
-                inline
-                plan={plan}
-                nodes={nodes}
-                group={g}
-                onChange={update}
-                tools={
-                  <span
-                    draggable
-                    title={t("reuse.dragGroup")}
-                    className="cursor-grab text-muted-foreground"
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData(
-                        "application/x-palsproxy-member",
-                        "group",
-                      );
-                      onDrag({ kind: "group", id: g.id });
-                    }}
-                    onDragEnd={() => onDrag()}
-                  >
-                    <GripVertical className="size-4" />
-                  </span>
-                }
-              />
-              <div className="flex min-w-0 flex-wrap items-center gap-1">
-                {!g.on_empty && alternatives.length > 0 && (
-                  <SelectField
-                    aria-label={t("composer.bind", { name: g.name })}
-                    className="h-7! w-auto max-w-full gap-1 border-none bg-muted/60 px-2 text-xs shadow-none"
-                    value="keep"
-                    onChange={(e) => {
-                      if (e.target.value !== "keep")
-                        update({
-                          ...g,
-                          members: [
-                            { kind: "group", id: e.target.value.slice(1) },
-                          ],
-                        });
-                    }}
-                  >
-                    <option value="keep" disabled>
-                      {t("composer.useGroup")}
-                    </option>
-                    {alternatives.map((x) => (
-                      <option key={x.id} value={"#" + x.id}>
-                        {x.name}
+                onDragOver={(e) => {
+                  if (accepts) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  if (accepts) {
+                    e.preventDefault();
+                    update({ ...g, members: [...g.members, dragging] });
+                    onDrag();
+                  }
+                }}
+              >
+                <GroupEditor
+                  inline
+                  loading={loading}
+                  plan={plan}
+                  nodes={nodes}
+                  group={g}
+                  onChange={update}
+                  tools={
+                    <span
+                      draggable
+                      title={t("reuse.dragGroup")}
+                      className="cursor-grab text-muted-foreground"
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData(
+                          "application/x-palsproxy-member",
+                          "group",
+                        );
+                        onDrag({ kind: "group", id: g.id });
+                      }}
+                      onDragEnd={() => onDrag()}
+                    >
+                      <GripVertical className="size-4" />
+                    </span>
+                  }
+                />
+                <div className="flex min-w-0 flex-wrap items-center gap-1">
+                  {!g.on_empty && alternatives.length > 0 && (
+                    <SelectField
+                      aria-label={t("composer.bind", { name: g.name })}
+                      className="h-7! w-auto max-w-full gap-1 border-none bg-muted/60 px-2 text-xs shadow-none"
+                      value="keep"
+                      onChange={(e) => {
+                        if (e.target.value !== "keep")
+                          update({
+                            ...g,
+                            members: [
+                              { kind: "group", id: e.target.value.slice(1) },
+                            ],
+                          });
+                      }}
+                    >
+                      <option value="keep" disabled>
+                        {t("composer.useGroup")}
                       </option>
-                    ))}
-                  </SelectField>
-                )}
-                <div className="ml-auto flex">
-                  {original &&
-                    original.members.every(
-                      (m) =>
-                        m.kind !== "group" ||
-                        alternatives.some((x) => x.id === m.id),
-                    ) &&
-                    JSON.stringify(original) !== JSON.stringify(g) && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        title={t("composer.restore")}
-                        aria-label={t("composer.restore") + " · " + g.name}
-                        onClick={() => update(original)}
-                      >
-                        <RotateCcw />
-                      </Button>
-                    )}
+                      {alternatives.map((x) => (
+                        <option key={x.id} value={"#" + x.id}>
+                          {x.name}
+                        </option>
+                      ))}
+                    </SelectField>
+                  )}
+                  <div className="ml-auto flex items-center">
+                    {saveGroup}
+                    {original &&
+                      original.members.every(
+                        (m) =>
+                          m.kind !== "group" ||
+                          alternatives.some((x) => x.id === m.id),
+                      ) &&
+                      JSON.stringify(original) !== JSON.stringify(g) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          title={t("composer.restore")}
+                          aria-label={t("composer.restore") + " · " + g.name}
+                          onClick={() => update(original)}
+                        >
+                          <RotateCcw />
+                        </Button>
+                      )}
+                    <Button
+                      type="button"
+                      size="icon-sm"
+                      variant="ghost"
+                      title={t("composer.delete")}
+                      aria-label={t("composer.delete") + " · " + g.name}
+                      disabled={
+                        !!(refs.parents.length || refs.rules) ||
+                        plan.groups.length === 1
+                      }
+                      onClick={() =>
+                        onChange({
+                          ...plan,
+                          groups: plan.groups.filter((x) => x.id !== g.id),
+                        })
+                      }
+                    >
+                      <Trash2 />
+                    </Button>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-1.5 border-t pt-2">
                   <Button
                     type="button"
-                    size="icon-sm"
-                    variant="ghost"
-                    title={t("composer.delete")}
-                    aria-label={t("composer.delete") + " · " + g.name}
-                    disabled={
-                      !!(refs.parents.length || refs.rules) ||
-                      plan.groups.length === 1
-                    }
-                    onClick={() =>
-                      onChange({
-                        ...plan,
-                        groups: plan.groups.filter((x) => x.id !== g.id),
-                      })
-                    }
+                    variant={selected ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => onSource(g)}
                   >
-                    <Trash2 />
+                    <Plus />
+                    {t("draftEditor.add")}
                   </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={plan.rules.length >= 2000}
+                    onClick={() => onRule(g)}
+                  >
+                    {t("draftEditor.rule")}
+                  </Button>
+                  {!refs.rules && alternatives.length > 0 && (
+                    <SelectField
+                      aria-label={t("draftEditor.nest")}
+                      className="w-auto"
+                      value="none"
+                      onChange={(e) => {
+                        const id = e.target.value;
+                        onChange({
+                          ...plan,
+                          groups: plan.groups.map((parent) =>
+                            parent.id === id
+                              ? {
+                                  ...parent,
+                                  members: [
+                                    ...parent.members,
+                                    { kind: "group", id: g.id },
+                                  ],
+                                }
+                              : parent,
+                          ),
+                        });
+                      }}
+                    >
+                      <option value="none" disabled>
+                        {t("draftEditor.nest")}
+                      </option>
+                      {plan.groups
+                        .filter((parent) =>
+                          canAdd(
+                            plan,
+                            parent,
+                            { kind: "group", id: g.id },
+                            nodes,
+                          ),
+                        )
+                        .map((parent) => (
+                          <option key={parent.id} value={parent.id}>
+                            {parent.name}
+                          </option>
+                        ))}
+                    </SelectField>
+                  )}
                 </div>
-              </div>
-              {!refs.parents.length && !refs.rules && (
-                <p className="rounded-md bg-muted p-2 text-xs">
-                  {t("composer.unbound", { name: g.name })}
-                </p>
-              )}
-              {!!refs.parents.length && (
-                <p className="text-xs text-muted-foreground">
-                  {t("composer.used")} ·{" "}
-                  {refs.parents.map((x) => x.name).join(", ")}
-                </p>
-              )}
-            </section>
-          );
-        })}
+                {!refs.rules && (
+                  <p className="rounded-md bg-muted p-2 text-xs">
+                    {t("composer.unbound", { name: g.name })}
+                  </p>
+                )}
+                {!!refs.parents.length && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("composer.used")} ·{" "}
+                    {refs.parents.map((x) => x.name).join(", ")}
+                  </p>
+                )}
+              </section>
+            );
+          })}
       </div>
     </>
   );

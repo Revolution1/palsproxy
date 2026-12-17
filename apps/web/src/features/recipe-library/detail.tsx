@@ -1,3 +1,7 @@
+import { groupCompatibility } from "@palsproxy/contracts";
+import { ClashImportButton } from "./clash-import";
+import { nodeSlot, sourceSlot } from "../subscription-library/plan-reuse";
+import { readPlan } from "../subscription-library/local-routing";
 import { FitPlan } from "./fit-plan";
 import { templateAliases } from "./template-aliases";
 import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
@@ -31,7 +35,6 @@ import { RecipePreview } from "./preview";
 import { RecipeParameterSummary } from "./parameter-summary";
 import { recipeListHref, recipeVersionHref } from "./links";
 
-
 const recipeTabs = [
   { value: "overview", Icon: BookOpen },
   { value: "code", Icon: Code2 },
@@ -55,28 +58,57 @@ export function RecipeDetail() {
     recipeVersionContentSchema,
   );
   const data = queryAccessDenied(query) ? undefined : query.data;
-  const template = data?.bundle.payload.kind === "template"
-    ? parseTemplateSource(data.bundle.payload)
-    : undefined;
-  const draftOnly = template !== undefined && recipeDraftTemplateSchema.safeParse(template).success;
+  const template =
+    data?.bundle.payload.kind === "template"
+      ? parseTemplateSource(data.bundle.payload)
+      : undefined;
+  const draftOnly =
+    template !== undefined &&
+    recipeDraftTemplateSchema.safeParse(template).success;
   const latestVersion = data?.latest_version ?? data?.version;
-  const requiredAliases = templateAliases(template);
+  const aliases = templateAliases(template);
+  const requiredAliases = aliases.filter(
+    (a) => !nodeSlot.test(a) && !sourceSlot.test(a),
+  );
+  const slots = aliases.length - requiredAliases.length;
+  const plan = readPlan(data?.bundle.payload);
   return (
     <ResourcePage
       backTo={recipeListHref(search)}
       title={data?.name ?? t("shell.recipeDetail")}
       description={t("recipes.readOnly")}
       action={
-        data && (draftOnly ? <span>{t("plans.draftOnly")}</span> : data.version === latestVersion ? (
+        data &&
+        (draftOnly ? (
+          <span>{t("plans.draftOnly")}</span>
+        ) : data.version === latestVersion ? (
           <div className="flex flex-wrap gap-2">
-            {template!==undefined && <FitPlan fit={id+":"+data.version} name={data.name}/>}
-            <Button asChild variant={tab === "test" ? "outline" : "default"}>
-              <Link to={recipeVersionHref(id, data.version).concat("/apply")}>
-                <Layers aria-hidden="true" />
-                {t("assetApply.open")}
-              </Link>
-            </Button>
-            <ApplyRecipeToSubscriptions key={data.version} id={id} version={data.version} />
+            {template !== undefined && (
+              <FitPlan fit={id + ":" + data.version} name={data.name} />
+            )}
+            {!slots && (
+              <Button asChild variant={tab === "test" ? "outline" : "default"}>
+                <Link to={recipeVersionHref(id, data.version).concat("/apply")}>
+                  <Layers aria-hidden="true" />
+                  {t("assetApply.open")}
+                </Link>
+              </Button>
+            )}
+            {template !== undefined && data.revision && (
+              <ClashImportButton
+                key={data.id + ":" + data.version}
+                versionOf={{
+                  id: data.id,
+                  revision: data.revision,
+                  name: data.name,
+                }}
+              />
+            )}
+            <ApplyRecipeToSubscriptions
+              key={data.version}
+              id={id}
+              version={data.version}
+            />
           </div>
         ) : (
           <Button asChild>
@@ -98,7 +130,12 @@ export function RecipeDetail() {
                   ? t("assetLibrary.draft")
                   : t("assetLibrary.previousVersion")}
               </span>
-              <RecipeReference key={data.id + data.version} id={data.id} version={data.version} kind={data.kind} />
+              <RecipeReference
+                key={data.id + data.version}
+                id={data.id}
+                version={data.version}
+                kind={data.kind}
+              />
             </div>
             <RecipeDescription text={data.bundle.payload.description} />
             <Tabs
@@ -113,16 +150,53 @@ export function RecipeDetail() {
               }}
               className="min-w-0"
             >
-              <TabsList variant="line" className="h-auto flex-wrap justify-start max-sm:w-full max-sm:flex-nowrap max-sm:items-stretch">
-                {recipeTabs.filter(({ value }) => value !== "versions" || tab === "versions").map(({ value, Icon }) => (
-                  <TabsTrigger key={value} value={value} className="max-sm:min-w-0 max-sm:h-auto! max-sm:min-h-11 max-sm:px-1! max-sm:whitespace-normal max-sm:leading-5!">
-                    <Icon aria-hidden="true" className="max-sm:hidden" />
-                    {t("assetLibrary.tabs." + value)}
-                  </TabsTrigger>
-                ))}
+              <TabsList
+                variant="line"
+                className="h-auto flex-wrap justify-start max-sm:w-full max-sm:flex-nowrap max-sm:items-stretch"
+              >
+                {recipeTabs
+                  .filter(
+                    ({ value }) => value !== "versions" || tab === "versions",
+                  )
+                  .map(({ value, Icon }) => (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      className="max-sm:min-w-0 max-sm:h-auto! max-sm:min-h-11 max-sm:px-1! max-sm:whitespace-normal max-sm:leading-5!"
+                    >
+                      <Icon aria-hidden="true" className="max-sm:hidden" />
+                      {t("assetLibrary.tabs." + value)}
+                    </TabsTrigger>
+                  ))}
               </TabsList>
               <TabsContent value="overview" className="panel space-y-5">
                 <h2>{t("assetLibrary.tabs.overview")}</h2>
+                {plan && (
+                  <div className="grid gap-1 text-sm">
+                    <strong>
+                      {t("clashFile.summary", {
+                        groups: plan.groups.length,
+                        rules: plan.rules.length,
+                        slots,
+                      })}
+                    </strong>
+                    <p className="break-words">
+                      {plan.groups.map((g) => g.name).join(" · ")}
+                    </p>
+                    {!!slots && (
+                      <p className="text-muted-foreground">
+                        {t("clashFile.bind")}
+                      </p>
+                    )}
+                    {["sing-box", "surge"].map(target => {
+                      const issue = groupCompatibility(target, plan.groups);
+                      return issue ? <p key={target}>{t("errors." + issue)}</p> : null;
+                    })}
+                    {plan.rules.some((r) => r.type === "GEOIP") && (
+                      <p>{t("errors.sing_box_unsupported_geoip")}</p>
+                    )}
+                  </div>
+                )}
                 <p className="text-sm text-muted-foreground">
                   {t("assetLibrary.draftHint")}
                 </p>
@@ -147,7 +221,9 @@ export function RecipeDetail() {
                 <RecipeSharing id={id} version={data.version} />
                 <div className="flex flex-wrap gap-2 border-t pt-3">
                   <Button asChild variant="ghost">
-                    <Link to={recipeVersionHref(id, data.version, revisionSearch)}>
+                    <Link
+                      to={recipeVersionHref(id, data.version, revisionSearch)}
+                    >
                       <History aria-hidden="true" />
                       {t("assetLibrary.revisionDetails")}
                     </Link>

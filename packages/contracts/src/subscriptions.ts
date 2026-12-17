@@ -34,7 +34,7 @@ export function subscriptionMime(format: ReturnType<typeof subscriptionFormat>) 
 export type SubscriptionTarget = z.infer<typeof subscriptionTargetSchema>;
 export const outputAliasesSchema = z
   .record(z.uuid(), z.string().trim().min(1).max(80))
-  .refine((aliases) => Object.keys(aliases).length <= 100);
+  .refine((aliases) => Object.keys(aliases).length <= 500);
 import { nodeSelectorSchema } from "./node-selection.ts";
 import { sourceAliasSchema, recipeTemplateSchema } from "./recipe-template.ts";
 export const subscriptionSourceLimit = 50;
@@ -87,7 +87,10 @@ export const customRoutingSchema = recipeTemplateSchema.pick({ groups: true }).e
   rules: z.array(customRuleSchema).min(1).max(2000).optional(),
 });
 export type CustomRouting = z.infer<typeof customRoutingSchema>;
+import {clientDnsSchema} from "./client-dns.ts";
+export * from "./client-dns.ts";
 export const subscriptionRoutingSchema = smartRoutingSchema.extend({
+  dns: clientDnsSchema.optional(),
   custom: customRoutingSchema.optional(),
   append_node_id: z.boolean().optional().meta({
     description: "Append a stable eight-character ID to each exported node name. Defaults to false. Colliding names are always disambiguated.",
@@ -110,7 +113,7 @@ export const subscriptionInputSchema = subscriptionFields.refine(
   input => !input.routing?.custom || (!input.script && !!(input.template || input.routing.custom.rules)),
   { path: ["routing", "custom"], message: "invalid_input" },
 ).meta({
-  description: "One plan. routing.custom overrides groups and optionally rules of a pinned structured template. Without a template supply both. Scripts cannot use overrides. Clear overrides with routing: {}.",
+  description: "On creation, omitting routing selects dns recommended. Explicit routing without dns leaves DNS to the client. On update, omitting routing keeps current settings. One plan. routing.custom overrides groups and optionally rules of a pinned structured template. Without a template supply both. Scripts cannot use overrides. Clear overrides with routing: {}.",
   not: {
     required: ["template", "script"],
     properties: { template: { type: "object" }, script: { type: "object" } },

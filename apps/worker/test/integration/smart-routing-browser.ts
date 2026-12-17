@@ -50,7 +50,7 @@ test("smart routing preferences survive a reload and update the same subscriptio
       .getByRole("link", { name: en ? /Open your new script/ : /打开个人脚本/ })
       .waitFor();
     assert.ok(page.url().endsWith("/subscriptions/new"));
-    const change=action(en?"Change plan":"更换方案");
+    const change=action(en?"Change template":"更换模板");
     await change.click();
     const picker=page.getByRole("dialog");
     await picker.getByRole("button",{name:/All nodes/}).click();

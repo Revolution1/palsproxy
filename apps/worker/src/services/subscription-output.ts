@@ -1,3 +1,5 @@
+import { importedNodeLimit } from "@palsproxy/contracts";
+import { UpstreamIndex } from "@palsproxy/subscriptions/upstream";
 import type { SubscriptionInput } from "@palsproxy/contracts";
 import { managedSourceStore } from "../repositories/managed-source-store.ts";
 import type { DeliveryAuthorization } from "../repositories/delivery-authorization.ts";
@@ -205,7 +207,7 @@ export class SubscriptionOutput {
         );
         // Strip only the stored ID before strict connection validation.
         const { nodes: data } = snapshotContent(plaintext);
-        if (!Array.isArray(data) || data.length < 1 || data.length > 100)
+        if (!Array.isArray(data) || data.length < 1 || data.length > importedNodeLimit)
           throw new Error("shape");
         stored = data.map(({ id, ...connection }) => ({
           id: z.uuid().parse(id),
@@ -220,6 +222,7 @@ export class SubscriptionOutput {
           "来源快照无法读取。",
         );
       }
+      const upstream = source.upstream_policies?.length ? new UpstreamIndex(source) : undefined;
       const selected = stored.filter((n) =>
         matchesNodeSelector(input.selector, {
           id: n.id,
@@ -246,6 +249,7 @@ export class SubscriptionOutput {
             source_id: source.id,
             ...(input.source_alias ? { source_alias: input.source_alias } : {}),
             ...(source.purposes?.length ? { source_purposes: source.purposes } : {}),
+            ...(upstream ? { upstream } : {}),
             upstream_groups: info?.upstream_groups,
             upstream_routes: info?.upstream_routes,
             region: info?.metadata?.region ?? undefined,
@@ -351,7 +355,7 @@ export class SubscriptionOutput {
         }));
     }
     // Reject target-incompatible selected connections before allocating distribution slots.
-    const output = { appendNodeId: routing?.append_node_id };
+    const output = { dns: routing?.dns, appendNodeId: routing?.append_node_id };
     renderSubscription(target, nodes, undefined, undefined, output);
     const managedIds = new Set(managed.map((g) => g.source_id));
     const external = candidates.filter((c) => !managedIds.has(c.id));

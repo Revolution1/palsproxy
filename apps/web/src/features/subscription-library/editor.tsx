@@ -1,5 +1,16 @@
+import {
+  dnsCompatibility,
+  resolveClientDns,
+  type ClientDns,
+  type DnsProfile,
+} from "@palsproxy/contracts";
+import { resolverKey } from "./profile-presets";
+import { Globe } from "lucide-react";
 import { RoutingWorkspace, usePlanDraft } from "./routing-workspace";
-import { localChanges, type Plan } from "./local-routing";
+import { CopyGroups } from "./copy-groups";
+import { GroupSources } from "./source-bindings";
+import { Picker as RulePicker } from "./rule-presets";
+import { simplePlan, localChanges, type Plan } from "./local-routing";
 import {
   Dialog,
   DialogContent,
@@ -40,7 +51,7 @@ import {
   CollapsibleTrigger,
 } from "../../components/ui/collapsible";
 import { TemplatePicker } from "./template-picker";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   subscriptionSourceLimit,
@@ -57,6 +68,12 @@ import { Label } from "../../components/ui/label";
 import { useVersionedForm } from "../../lib/use-versioned-form";
 import { FieldError, RevisionConflict } from "../../components/form-feedback";
 
+const SubscriptionYamlEditor = lazy(() => import("./subscription-yaml-editor"));
+const UpgradeDialog = lazy(() =>
+  import("./upgrade-dialog").then((m) => ({ default: m.UpgradeDialog })),
+);
+
+const DnsEditor = lazy(() => import("./client-dns"));
 export function SubscriptionEditor({
   initial,
   id,
@@ -88,6 +105,21 @@ export function SubscriptionEditor({
   const navigate = useNavigate();
   const [uncertain, setUncertain] = useState<SubscriptionInput | null>(null);
   const [search, setSearch] = useSearchParams();
+  const take = search.get("take");
+  const [dnsOpen, showDns] = useState(take === "dns");
+  const initialItem = search.get("item") ?? undefined;
+  const [copiedId, setCopiedId] = useState<string>();
+  const [copy, setCopy] = useState(() =>
+    id && (take === "groups" || take === "rules") ? take : "",
+  );
+  const dismissCopy = () => {
+    setCopy("");
+    if (!take) return;
+    const next = new URLSearchParams(search);
+    next.delete("take");
+    next.delete("item");
+    setSearch(next, { replace: true });
+  };
   const [openCreate, setOpenCreate] = useState(false);
   const advancedOpen = id
     ? search.has("advancedOpen")
@@ -126,7 +158,7 @@ export function SubscriptionEditor({
     readReady,
     values: {
       name: initial?.name || t("subscriptionCreate.defaultName"),
-      routing: initial?.routing,
+      routing: initial?.routing ?? (id ? undefined : { dns: "recommended" }),
       target: initial?.target,
       template: initial?.template ?? null,
       script: initial?.script ?? null,
@@ -140,7 +172,58 @@ export function SubscriptionEditor({
   const draft = form.watch();
   const preview = useRoutingPreview(id, draft);
   const model = usePlanDraft(draft, !!id);
-  const [undo, setUndo] = useState<Pick<SubscriptionInput, "routing">>();
+  const [yamlOpen, setYamlOpen] = useState(false);
+  type Snapshot = {
+    inputs: OutputInputs;
+    template: SubscriptionInput["template"];
+    script: SubscriptionInput["script"];
+    routing: SubscriptionInput["routing"];
+  };
+  const [history, setHistory] = useState<Snapshot[]>([]);
+  useEffect(() => {
+    setHistory([]);
+  }, [state.revision]);
+  const typing = useRef<string | undefined>(undefined);
+  function remember() {
+    const field = document.activeElement;
+    const name =
+      field instanceof HTMLInputElement && field.id.startsWith("name-")
+        ? field.id
+        : undefined;
+    if (name && typing.current === name) return;
+    typing.current = name;
+    const snapshot = structuredClone({
+      inputs: draft.inputs,
+      template: draft.template,
+      script: draft.script,
+      routing: draft.routing,
+    });
+    setHistory((h) => [...h.slice(-19), snapshot]);
+  }
+  const undo = history.at(-1);
+  const restore = undo
+    ? () => {
+        typing.current = undefined;
+        form.setValue("inputs", undo.inputs, {
+          shouldDirty: true,
+          shouldValidate: form.formState.isSubmitted,
+        });
+        form.setValue("template", undo.template, { shouldDirty: true });
+        form.setValue("script", undo.script, { shouldDirty: true });
+        form.setValue(
+          "routing",
+          withNodeId(undo.routing, !!draft.routing?.append_node_id),
+          { shouldDirty: true },
+        );
+        setHistory((h) => h.slice(0, -1));
+      }
+    : undefined;
+  function withDns(routing: SubscriptionInput["routing"], dns?: ClientDns) {
+    const next = { ...routing };
+    if (dns) next.dns = dns;
+    else delete next.dns;
+    return saved?.routing || Object.keys(next).length ? next : undefined;
+  }
   const withNodeId = (
     routing: SubscriptionInput["routing"],
     enabled: boolean,
@@ -156,24 +239,38 @@ export function SubscriptionEditor({
     // Omission retains saved routing on update. Clearing a saved override needs {}.
     return saved?.routing || Object.keys(routing).length ? routing : undefined;
   };
-  const updatePlan = (plan: Plan) => {
-    setUndo({ routing: draft.routing });
+  const updatePlan = (
+    plan: Plan,
+    nextInputs?: OutputInputs,
+    linked?: DnsProfile,
+  ) => {
+    remember();
+    if (nextInputs)
+      form.setValue("inputs", nextInputs, {
+        shouldDirty: true,
+        shouldValidate: form.formState.isSubmitted,
+      });
     const custom = localChanges(plan, model.base);
     form.setValue(
       "routing",
-      custom ? { ...draft.routing, custom } : withoutCustom(),
+      withDns(
+        custom ? { ...draft.routing, custom } : withoutCustom(),
+        linked ?? draft.routing?.dns,
+      ),
       { shouldDirty: true },
     );
   };
+  const [upgrade, setUpgrade] =
+    useState<NonNullable<SubscriptionInput["template"]>>();
   const [replacement, setReplacement] =
     useState<Pick<SubscriptionInput, "template" | "script" | "routing">>();
   const applyPlan = (
     next: Pick<SubscriptionInput, "template" | "script" | "routing">,
   ) => {
+    remember();
     form.setValue("template", next.template, { shouldDirty: true });
     form.setValue("script", next.script, { shouldDirty: true });
     form.setValue("routing", next.routing, { shouldDirty: true });
-    setUndo(undefined);
     setReplacement(undefined);
   };
   const replacePlan = (
@@ -201,9 +298,9 @@ export function SubscriptionEditor({
     );
     if (model.plan && removed.length) {
       const plan = removeAddedSources(model.plan, removed, model.base);
-      if (plan !== model.plan) updatePlan(plan);
-      setUndo(undefined);
+      if (plan !== model.plan) return updatePlan(plan, next);
     }
+    remember();
     form.setValue("inputs", next, {
       shouldDirty: true,
       shouldValidate: form.formState.isSubmitted,
@@ -259,6 +356,18 @@ export function SubscriptionEditor({
   );
   const picker = (
     <>
+      {model.plan &&
+        !model.loading &&
+        !model.incomplete &&
+        !fieldsDisabled &&
+        inputs.length > 1 && (
+          <GroupSources
+            plan={model.plan}
+            inputs={inputs}
+            sources={model.sources}
+            onChange={updatePlan}
+          />
+        )}
       {id && (
         <ul
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
@@ -276,6 +385,7 @@ export function SubscriptionEditor({
         </ul>
       )}
       <SourcePicker
+        affected={model.loading ? undefined : model.result?.sourceUsage}
         selected={inputs.map((i) => i.source_id)}
         disabled={fieldsDisabled}
         onCreated={(sourceId) =>
@@ -347,6 +457,24 @@ export function SubscriptionEditor({
       )}
     </>
   );
+  const sourceTools = !model.plan && (
+    <div className="flex flex-wrap gap-2">
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={fieldsDisabled || model.loading || !!model.templateError}
+        onClick={() => setYamlOpen(true)}
+      >
+        {t("draftEditor.sourceYaml")}
+      </Button>
+      {restore && (
+        <Button type="button" size="sm" variant="ghost" onClick={restore}>
+          {t("draftEditor.undo")}
+        </Button>
+      )}
+    </div>
+  );
   const sources = (
     <section
       id="subscription-inputs"
@@ -367,6 +495,7 @@ export function SubscriptionEditor({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {sourceTools}
             {model.plan && namingTrigger}
             <Button
               type="button"
@@ -438,6 +567,7 @@ export function SubscriptionEditor({
       ) : (
         <>
           {picker}
+          {sourceTools}
           {nodeIdOption}
         </>
       )}
@@ -456,6 +586,22 @@ export function SubscriptionEditor({
     </section>
   );
   const official = !template && !script && !draft.routing?.custom;
+  const recipient =
+    model.plan ??
+    (official
+      ? simplePlan(t("composer.daily"), draft.target ?? "clash-meta")
+      : undefined);
+  const copyReady =
+    !fieldsDisabled &&
+    !model.loading &&
+    !model.incomplete &&
+    !!model.nodes.length;
+  const applyCopy = (p: Plan, linked?: DnsProfile) => {
+    if (copy === "groups")
+      setCopiedId(p.groups[recipient?.groups.length ?? 0]?.id);
+    updatePlan(p, undefined, linked);
+    dismissCopy();
+  };
   const trial = !model.plan &&
     (!advancedOpen || !saved) &&
     inputs.length > 0 && (
@@ -465,6 +611,64 @@ export function SubscriptionEditor({
         input={form.watch()}
         disabled={fieldsDisabled || state.stale}
       />
+    );
+  const dns = draft.routing?.dns;
+  const dnsProblem =
+    typeof dns === "object" &&
+    !model.loading &&
+    dnsCompatibility(
+      dns,
+      draft.target ?? "clash-meta",
+      model.plan?.groups ?? [],
+    );
+  function closeDns() {
+    showDns(false);
+    if (take === "dns") dismissCopy();
+    requestAnimationFrame(() =>
+      document
+        .getElementById("subscription-dns")
+        ?.scrollIntoView({ block: "center" }),
+    );
+  }
+  const dnsButton = (
+    <Button
+      id="subscription-dns"
+      type="button"
+      variant={model.plan ? "ghost" : "outline"}
+      size="sm"
+      disabled={fieldsDisabled}
+      onClick={() => showDns(true)}
+    >
+      <Globe />
+      {typeof dns === "object"
+        ? t("dnsUI.title")
+        : "DNS · " +
+          (resolverKey(dns) === "custom"
+            ? dns
+            : t("clientDns." + resolverKey(dns)))}
+    </Button>
+  );
+  if (dnsOpen)
+    return (
+      <Suspense fallback={<p>{t("common.loading")}</p>}>
+        <DnsEditor
+          value={dns}
+          initial={take === "dns" ? initialItem : undefined}
+          exclude={id}
+          plan={model.plan}
+          nodes={model.nodes}
+          target={draft.target ?? "clash-meta"}
+          disabled={fieldsDisabled || state.stale || model.loading}
+          close={closeDns}
+          apply={(v) => {
+            remember();
+            form.setValue("routing", withDns(draft.routing, v), {
+              shouldDirty: true,
+            });
+            closeDns();
+          }}
+        />
+      </Suspense>
     );
   return (
     <div className="grid min-w-0 gap-6">
@@ -485,7 +689,32 @@ export function SubscriptionEditor({
           {t("detail.saved")}
         </p>
       )}
+      {yamlOpen && (
+        <Suspense fallback={<p>{t("common.loading")}</p>}>
+          <SubscriptionYamlEditor
+            input={draft}
+            plan={model.plan}
+            currentSources={model.sources}
+            baseline={model.result?.groups}
+            disabled={fieldsDisabled || state.stale || model.loading}
+            onClose={() => setYamlOpen(false)}
+            onApply={({ inputs, plan, dns }) => {
+              if (plan) updatePlan(plan, inputs);
+              else setInputs(inputs);
+              form.setValue(
+                "routing",
+                withDns(form.getValues("routing"), dns),
+                { shouldDirty: true },
+              );
+              setYamlOpen(false);
+            }}
+          />
+        </Suspense>
+      )}
       <form
+        onBlur={(e) => {
+          if (e.target.id.startsWith("name-")) typing.current = undefined;
+        }}
         className={
           id
             ? "subscription-form grid min-w-0 gap-5"
@@ -494,8 +723,12 @@ export function SubscriptionEditor({
         noValidate
         onSubmit={form.handleSubmit(
           async (draft) => {
-            const input = uncertain ?? draft;
+            // Preserve a deliberate switch to client defaults on a new subscription.
+            const input =
+              uncertain ??
+              (!id && !draft.routing ? { ...draft, routing: {} } : draft);
             if (
+              dnsProblem ||
               model.invalid ||
               state.stale ||
               !readReady ||
@@ -506,7 +739,7 @@ export function SubscriptionEditor({
               .save(input)
               .then((savedId) =>
                 state.accept(input, () => {
-                  setUndo(undefined);
+                  setHistory([]);
                   setSourcesOpen(false);
                   setNodesOpen(
                     input.inputs.some(
@@ -599,12 +832,19 @@ export function SubscriptionEditor({
                 <Feedback error={model.templateError} />
               </div>
             )}
-            {model.queries.map((query, index) => query.isError && (
-              <div key={inputs[index].source_id}>
-                <p>{t("subscriptionNodes.unavailableSource", { index: index + 1 })}</p>
-                <Feedback error={query.error} />
-              </div>
-            ))}
+            {model.queries.map(
+              (query, index) =>
+                query.isError && (
+                  <div key={inputs[index].source_id}>
+                    <p>
+                      {t("subscriptionNodes.unavailableSource", {
+                        index: index + 1,
+                      })}
+                    </p>
+                    <Feedback error={query.error} />
+                  </div>
+                ),
+            )}
             <Button
               type="button"
               variant="recovery"
@@ -620,12 +860,87 @@ export function SubscriptionEditor({
         <section
           className={
             id && official
-              ? "routing-section min-w-0 space-y-3"
-              : "panel min-w-0 space-y-4"
+              ? "min-w-0 space-y-3"
+              : "panel min-w-0 space-y-3 px-4! py-3!"
           }
         >
+          {(take === "rules" || take === "groups") &&
+            (!copy || !recipient || !copyReady) && (
+              <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+                <span className="mr-auto">
+                  {t(
+                    model.loading
+                      ? "common.loading"
+                      : !recipient
+                        ? "copyFlow.noTarget"
+                        : !copyReady
+                          ? "copyFlow.selectFirst"
+                          : "copyFlow.ready",
+                  )}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={dismissCopy}
+                >
+                  {t("interaction.cancel")}
+                </Button>
+                {recipient && copyReady && (
+                  <Button type="button" size="sm" onClick={() => setCopy(take)}>
+                    {t(take === "groups" ? "copyFlow.add" : "rulePacks.title")}
+                  </Button>
+                )}
+              </div>
+            )}
+          {copy && recipient && copyReady && (
+            <Dialog
+              open
+              onOpenChange={(v) => {
+                if (!v) dismissCopy();
+              }}
+            >
+              {copy === "groups" ? (
+                <CopyGroups
+                  initial={initialItem}
+                  exclude={id}
+                  target={draft.target}
+                  plan={recipient}
+                  nodes={model.nodes}
+                  onUse={applyCopy}
+                  smart={official}
+                />
+              ) : (
+                <RulePicker
+                  smart={official}
+                  initial={initialItem}
+                  exclude={id}
+                  plan={recipient}
+                  singBox={draft.target === "sing-box"}
+                  dns={resolveClientDns(
+                    draft.routing?.dns,
+                    draft.target ?? "clash-meta",
+                  )}
+                  apply={(rules, _i, dns) =>
+                    applyCopy({ ...recipient, rules }, dns)
+                  }
+                  close={dismissCopy}
+                />
+              )}
+            </Dialog>
+          )}
           <TemplatePicker
-            summary={id && official ? <OfficialScript /> : undefined}
+            summary={
+              draft.routing?.custom ? (
+                <span className="text-sm text-muted-foreground">
+                  {t("composer.local")}
+                </span>
+              ) : id && official ? (
+                <OfficialScript />
+              ) : undefined
+            }
+            tools={!model.plan && dnsButton}
+            routing={draft.routing}
             value={template ?? script ?? null}
             selectedKind={template ? "template" : script ? "script" : undefined}
             disabled={fieldsDisabled}
@@ -651,6 +966,17 @@ export function SubscriptionEditor({
               })
             }
             onChange={(binding, kind) => {
+              if (
+                binding &&
+                kind === "template" &&
+                template?.recipe_id === binding.recipe_id &&
+                template.version !== binding.version &&
+                model.base &&
+                model.plan
+              ) {
+                setUpgrade({ ...template, version: binding.version });
+                return;
+              }
               const current = template ?? script;
               const next = {
                 template: kind === "template" ? binding : null,
@@ -671,25 +997,37 @@ export function SubscriptionEditor({
           />
           <FieldError invalid={form.formState.errors.template} />
           <FieldError invalid={form.formState.errors.script} />
-          {draft.routing?.custom && (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <strong>{t("composer.local")}</strong>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={fieldsDisabled}
-                onClick={() =>
-                  replacePlan({
-                    template,
-                    script,
-                    routing: withoutCustom(),
-                  })
-                }
-              >
-                {t(template ? "composer.reset" : "plans.restore")}
-              </Button>
-            </div>
-          )}
+          {upgrade &&
+            model.base &&
+            model.plan &&
+            template &&
+            model.payload?.kind === "template" && (
+              <Suspense fallback={<p role="status">{t("common.loading")}</p>}>
+                <UpgradeDialog
+                  id={upgrade.recipe_id}
+                  current={template.version}
+                  version={upgrade.version}
+                  base={model.base}
+                  local={model.plan}
+                  nodes={model.nodes}
+                  previous={model.payload}
+                  close={() => setUpgrade(undefined)}
+                  onUse={(merged, next, resetParams) => {
+                    const custom = localChanges(merged, next);
+                    applyPlan({
+                      template: resetParams
+                        ? { ...upgrade, params: {} }
+                        : upgrade,
+                      script: null,
+                      routing: custom
+                        ? { ...draft.routing, custom }
+                        : withoutCustom(),
+                    });
+                    setUpgrade(undefined);
+                  }}
+                />
+              </Suspense>
+            )}
           {replacement && (
             <Dialog
               open
@@ -756,8 +1094,25 @@ export function SubscriptionEditor({
           )}
           {(!id || !official) && trial}
         </section>
+        {dnsProblem && (
+          <p role="alert" className="text-sm text-destructive">
+            {t("errors." + dnsProblem)}{" "}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => showDns(true)}
+            >
+              {t("dnsUI.title")}
+            </Button>
+          </p>
+        )}
         {model.plan && (
           <RoutingWorkspace
+            dnsButton={dnsButton}
+            copiedId={copiedId}
+            onTake={() => setCopy("groups")}
+            owner={id}
             key={(template?.recipe_id ?? "custom") + "-" + template?.version}
             input={draft}
             model={model}
@@ -766,20 +1121,8 @@ export function SubscriptionEditor({
             dirty={state.dirty}
             disabled={fieldsDisabled}
             onChange={updatePlan}
-            onUndo={
-              state.dirty && undo
-                ? () => {
-                    form.setValue(
-                      "routing",
-                      withNodeId(undo.routing, !!draft.routing?.append_node_id),
-                      {
-                        shouldDirty: true,
-                      },
-                    );
-                    setUndo(undefined);
-                  }
-                : undefined
-            }
+            onUndo={restore}
+            onYaml={() => setYamlOpen(true)}
             onTarget={(value) =>
               form.setValue("target", value, { shouldDirty: true })
             }
@@ -809,6 +1152,7 @@ export function SubscriptionEditor({
               }
             >
               <SourceAliasFields
+                groups={model.plan?.groups}
                 sources={model.sources}
                 compact
                 inputs={inputs}
@@ -827,7 +1171,11 @@ export function SubscriptionEditor({
           </div>
         </DetailPanel>
         {saved && state.dirty && (
-          <SubscriptionChangeSummary saved={saved} draft={form.watch()} draftQueries={model.queries} />
+          <SubscriptionChangeSummary
+            saved={saved}
+            draft={form.watch()}
+            draftQueries={model.queries}
+          />
         )}
         <Feedback error={uncertain ? null : command.error} />
 
@@ -909,7 +1257,13 @@ export function SubscriptionEditor({
             )}
             <Button
               aria-describedby={"subscription-usage-privacy"}
-              disabled={pending || state.stale || !readReady || model.invalid}
+              disabled={
+                pending ||
+                state.stale ||
+                !readReady ||
+                !!dnsProblem ||
+                model.invalid
+              }
             >
               {id ? <Save aria-hidden="true" /> : <Plus aria-hidden="true" />}
               {t(

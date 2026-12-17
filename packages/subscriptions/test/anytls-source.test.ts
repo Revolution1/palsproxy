@@ -110,5 +110,5 @@ test("only explicit paste review isolates rejected entries, never YAML or size e
   assert.equal(result.nodes.length, 1);
   assert.deepEqual(result.issues, [{ index: 1 }, { index: 3, protocol: "vmess" }]);
   assert.throws(() => inspectPastedSubscription("proxies: &a [*a]"), { code: "source_invalid_content" });
-  assert.throws(() => inspectPastedSubscription(Array(101).fill(uri).join("\n")), { code: "source_node_limit" });
+  assert.throws(() => inspectPastedSubscription(Array(501).fill(uri).join("\n")), { code: "source_node_limit" });
 });

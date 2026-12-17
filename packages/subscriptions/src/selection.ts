@@ -87,6 +87,11 @@ export function matchesTemplateMember(
   >,
   node: {
     source_id: string;
+    node_id?: string;
+    upstream?: import("./upstream.ts").UpstreamIndex;
+    name?: string;
+    protocol?: string;
+    node?: { name:string; protocol:string };
     source_alias?: string;
     tags?: readonly string[];
     upstream_groups?: readonly string[];
@@ -97,7 +102,10 @@ export function matchesTemplateMember(
     (!member.source_id || node.source_id === member.source_id) &&
     (!member.source_alias || node.source_alias === member.source_alias) &&
     (!member.upstream_group ||
-      node.upstream_groups?.includes(member.upstream_group)) &&
+      (node.upstream ? node.upstream.groups.get(member.upstream_group)?.ids.has(node.node_id ?? "") :
+        !member.preserve_group && node.upstream_groups?.includes(member.upstream_group))) &&
+    (!member.protocol || member.protocol === (node.protocol ?? node.node?.protocol)) &&
+    (!member.name_contains || (node.name ?? node.node?.name ?? "").toLowerCase().includes(member.name_contains.toLowerCase())) &&
     (!member.tag || node.tags?.includes(member.tag)) &&
     (!member.region || node.region === member.region)
   );

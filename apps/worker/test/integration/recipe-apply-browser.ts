@@ -210,6 +210,10 @@ test("applying a template replaces the script, cancels safely, invalidates chang
     await activateWithKeyboard(
       dialog.getByRole("button", { name: en ? "Cancel" : "取消", exact: true }),
     );
+    // The closing alert and its trigger have identical button labels.
+    await dialog.waitFor({ state: "detached" });
+    await page.waitForFunction((label:string)=>document.activeElement?.textContent===label,
+      en ? "Confirm application" : "确认应用到订阅");
     assert.equal(
       (await (await f.request("/subscriptions/" + created.id, "alice")).json())
         .revision,

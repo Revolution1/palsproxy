@@ -1,4 +1,4 @@
-import type { SubscriptionTarget } from "@palsproxy/contracts";
+import type { OutputInputs, SubscriptionTarget } from "@palsproxy/contracts";
 import {
   simplePlan,
   type Plan,
@@ -41,30 +41,33 @@ export function regionPlan(
   return plan;
 }
 
-export function appendGroups(plan: Plan, from: Plan, chosen: string[]) {
+export function withDependencies(from: Plan, chosen: string[]) {
   const ids = new Set(chosen);
   const byId = new Map(from.groups.map((g) => [g.id, g]));
   for (const id of ids)
     for (const member of byId.get(id)?.members ?? [])
       if (member.kind === "group") ids.add(member.id);
+  return from.groups.filter((g) => ids.has(g.id));
+}
+
+export function appendGroups(plan: Plan, from: Plan, chosen: string[]) {
+  const groups = withDependencies(from, chosen);
   const names = new Set(plan.groups.map((g) => g.name));
-  const remap = new Map([...ids].map((id) => [id, crypto.randomUUID()]));
-  const added = from.groups
-    .filter((g) => ids.has(g.id))
-    .map((g) => {
-      let name = g.name;
-      for (let i = 2; names.has(name); i++)
-        name = g.name.slice(0, 74) + " (" + i + ")";
-      names.add(name);
-      return {
-        ...g,
-        name,
-        id: remap.get(g.id)!,
-        members: g.members.map((m) =>
-          m.kind === "group" ? { ...m, id: remap.get(m.id)! } : m,
-        ),
-      };
-    });
+  const remap = new Map(groups.map(({ id }) => [id, crypto.randomUUID()]));
+  const added = groups.map((g) => {
+    let name = g.name;
+    for (let i = 2; names.has(name); i++)
+      name = g.name.slice(0, 74) + " (" + i + ")";
+    names.add(name);
+    return {
+      ...g,
+      name,
+      id: remap.get(g.id)!,
+      members: g.members.map((m) =>
+        m.kind === "group" ? { ...m, id: remap.get(m.id)! } : m,
+      ),
+    };
+  });
   return { ...plan, groups: [...plan.groups, ...added] };
 }
 
@@ -157,3 +160,140 @@ export function portablePlan(plan: Plan, nodeName: string) {
   });
   return { schema_version: 1, groups, rules };
 }
+
+// Resolve private aliases in the donor's namespace, never by coincidence in the recipient.
+export function resolveSourceIds(plan: Plan, inputs: OutputInputs): Plan {
+  const aliases = new Map(
+    inputs
+      .filter((i) => i.source_alias)
+      .map((i) => [i.source_alias, i.source_id]),
+  );
+  return {
+    ...plan,
+    groups: plan.groups.map((g) => ({
+      ...g,
+      members: g.members.map((m) => {
+        if (m.kind !== "nodes" || !m.source_alias || m.source_id) return m;
+        const source_id = aliases.get(m.source_alias);
+        if (!source_id) return m;
+        const { source_alias, ...rest } = m;
+        return { ...rest, source_id };
+      }),
+    })),
+  };
+}
+
+export function groupPlan(plan: Plan, id: string): Plan {
+  return {
+    groups: withDependencies(plan, [id]),
+    rules: [{ type: "MATCH", policy: { kind: "group", id } }],
+  };
+}
+
+// Removing the only restriction or an upstream dependency could silently broaden access.
+export function allSources(plan: Plan): Plan | undefined {
+  const groups: Group[] = [];
+  for (const g of plan.groups) {
+    const members: Member[] = [];
+    for (const m of g.members) {
+      if (
+        m.kind === "node" ||
+        (m.kind === "nodes" &&
+          (m.upstream_group || nodeSlot.test(m.source_alias ?? "")))
+      )
+        return;
+      if (m.kind !== "nodes" || !(m.source_id || m.source_alias)) {
+        members.push(m);
+        continue;
+      }
+      const { source_id, source_alias, ...rest } = m;
+      if (!rest.region && !rest.name_contains && !rest.tag && !rest.protocol)
+        return;
+      if (!members.some((x) => JSON.stringify(x) === JSON.stringify(rest)))
+        members.push(rest);
+    }
+    groups.push({ ...g, members });
+  }
+  return { ...plan, groups };
+}
+
+type Filter = Extract<Member, { kind: "nodes" }>;
+export type LinkNeed = {
+  type: "source" | "node";
+  choice: string;
+  alias?: string;
+  groups: Set<string>;
+  upstream: Set<string>;
+};
+
+// Only map references present in the chosen part. Preserve filters and never add inputs.
+export function mapCopy(
+  plan: Plan,
+  nodes: Candidate[],
+  picks: ReadonlyMap<string, string>,
+) {
+  const needs = new Map<string, LinkNeed>();
+  const available = new Set(
+    nodes.filter((n) => n.compatible).map((n) => n.source_id),
+  );
+  const refs = new Set(nodes.filter((n) => n.compatible).map((n) => n.ref));
+  const upstream = new Map<
+    string,
+    { source: string; name: string; choice: string }
+  >();
+  function mapMember(m: Member, group: string): Member {
+    if (m.kind !== "node" && m.kind !== "nodes") return m;
+    const alias = m.kind === "nodes" ? m.source_alias : undefined;
+    const fixed = m.kind === "node" || nodeSlot.test(alias ?? "");
+    if (m.kind === "node" && refs.has(m.ref)) return m;
+    const identity = m.kind === "node" ? m.ref : m.source_id || alias;
+    if (!identity) return m;
+    const key = (fixed ? "node:" : "source:") + identity;
+    const fallback =
+      m.kind === "nodes"
+        ? (m.source_id ??
+          nodes.find((n) => n.source_alias === alias)?.source_id)
+        : undefined;
+    const value = picks.get(key) ?? fallback ?? "";
+    const choice = (fixed ? refs : available).has(value) ? value : "";
+    const need = needs.get(key) ?? {
+      type: fixed ? "node" : "source",
+      choice,
+      alias,
+      groups: new Set<string>(),
+      upstream: new Set<string>(),
+    };
+    needs.set(key, need);
+    need.groups.add(group);
+    if (m.kind === "nodes" && m.upstream_group)
+      need.upstream.add(m.upstream_group);
+    if (!choice) return m;
+    if (fixed) return { kind: "node", ref: choice };
+    const { source_alias, ...rest } = m as Filter;
+    if (rest.upstream_group) {
+      const name = rest.upstream_group;
+      const upstreamKey = JSON.stringify([key, choice, name]);
+      const pick = picks.get(upstreamKey) ?? name;
+      upstream.set(upstreamKey, { source: choice, name, choice: pick });
+      rest.upstream_group = pick;
+    }
+    return { ...rest, source_id: choice };
+  }
+  const groups = plan.groups.map((g) => ({
+    ...g,
+    members: g.members.map((m) => mapMember(m, g.name)),
+  }));
+  const rules = plan.rules.map((r, i) =>
+    r.policy.kind !== "node"
+      ? r
+      : { ...r, policy: mapMember(r.policy, "#" + (i + 1)) as Policy },
+  );
+  return { mapped: { groups, rules }, needs, upstream };
+}
+
+export const groupTypes = [
+  "select",
+  "url-test",
+  "fallback",
+  "load-balance",
+] as const;
