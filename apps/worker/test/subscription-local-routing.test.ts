@@ -207,6 +207,16 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
   assert.equal((await (await f.request(path, "alice")).json()).revision, 2);
   const routing = {
     append_node_id: true,
+    dns: {
+      mode: "redir-host",
+      default: "remote",
+      "proxy-server": "local",
+      servers: {
+        local: { nameservers: ["system"] },
+        remote: { nameservers: ["https://1.1.1.1/dns-query"], via: "daily" },
+      },
+      rules: [],
+    },
     custom: {
       groups: [{ ...groups[0], members: [{ kind: "nodes", region: "US" }] }],
       rules: rules.slice(-2).map((rule) => ({ ...rule, comment: "private rule note" })),
@@ -239,10 +249,15 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
       ).json()
     ).url,
   );
-  const configText = await (
-    await f.request(simpleURL.pathname.replace("/api/v1", ""), "none")
-  ).text();
-  assert.equal(parse(configText).proxies.length, 2);
+  const download = await f.request(simpleURL.pathname.replace("/api/v1", ""), "none");
+  assert.equal(download.status, 200);
+  const configText = await download.text();
+  const actual = parse(configText);
+  assert.deepEqual(actual.dns, parse(trialData.redacted_config).dns);
+  assert.deepEqual(actual.dns.nameserver, [
+    "https://1.1.1.1/dns-query#" + actual["proxy-groups"][0].name,
+  ]);
+  assert.equal(actual.proxies.length, 2);
   assert.doesNotMatch(configText, /private rule note/);
   assert.equal(
     (
