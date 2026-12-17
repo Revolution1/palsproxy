@@ -20,6 +20,7 @@ import (
 	"palsproxy/agent/internal/certrequest"
 	"palsproxy/agent/internal/control"
 	"palsproxy/agent/internal/core"
+	"palsproxy/agent/internal/diagnostics"
 	"palsproxy/agent/internal/managed"
 	"palsproxy/agent/internal/nodeconfig"
 	"palsproxy/agent/internal/update"
@@ -82,6 +83,8 @@ func managedCommand(ctx context.Context, args []string, output io.Writer) error 
 	flags := flag.NewFlagSet("managed", flag.ContinueOnError)
 	flags.SetOutput(output)
 	path := flags.String("config", "", "Private local JSON configuration (required)")
+	auto := flags.Bool("auto-update", false, "Enable single-process updates under systemd")
+	check := flags.Bool("check", false, "Validate configuration and panel access without opening listeners")
 	local := flags.Bool("allow-local-http", false, "Allow literal loopback HTTP for local testing")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -95,6 +98,35 @@ func managedCommand(ctx context.Context, args []string, output io.Writer) error 
 	}
 	if os.Getenv("PALSPROXY_MACHINE_TOKEN") != "" {
 		return errors.New("managed uses enrolled identity, not an environment machine token")
+	}
+	if *auto && (*local || *check) {
+		return errors.New("automatic updates require a managed HTTPS service")
+	}
+	identity, err := control.LoadIdentity(config.IdentityDir, os.Getenv("PALSPROXY_PANEL_ORIGIN"), *local)
+	if err != nil {
+		return err
+	}
+	reporter, err := control.NewReporter(version)
+	if err != nil {
+		return err
+	}
+	serve := func(ctx context.Context) error {
+		return serveManaged(ctx, config, identity, reporter, *local, *check, output)
+	}
+	if *auto {
+		return update.Run(ctx, *path, identity.PanelOrigin, version, reporter, serve)
+	}
+	return serve(ctx)
+}
+
+// All runtime resources are released before the updater replaces this process.
+func serveManaged(ctx context.Context, config managedConfig, identity control.Identity, reporter *control.Reporter, local, check bool, output io.Writer) error {
+	timings := managed.DefaultTimings()
+	if config.Reporting != nil {
+		timings = managed.Timings{Sync: time.Duration(config.Reporting.Sync) * time.Second, Certificates: time.Duration(config.Reporting.Certificates) * time.Second, UsageFlush: time.Duration(config.Reporting.Usage) * time.Second}
+	}
+	if err := timings.Validate(); err != nil {
+		return err
 	}
 	var receiveRoots *x509.CertPool
 	if config.IssuedCertificateCA == "system" {
@@ -113,11 +145,7 @@ func managedCommand(ctx context.Context, args []string, output io.Writer) error 
 			return e
 		}
 	}
-	identity, err := control.LoadIdentity(config.IdentityDir, os.Getenv("PALSPROXY_PANEL_ORIGIN"), *local)
-	if err != nil {
-		return err
-	}
-	panel, err := control.NewPanel(identity.PanelOrigin, identity.MachineToken, *local)
+	panel, err := control.NewPanel(identity.PanelOrigin, identity.MachineToken, local)
 	if err != nil {
 		return err
 	}
@@ -125,6 +153,9 @@ func managedCommand(ctx context.Context, args []string, output io.Writer) error 
 	// Authenticate the configured machine before opening/replaying its queue.
 	if _, err := panel.Configuration(ctx, config.MachineID); err != nil {
 		return err
+	}
+	if check {
+		return nil
 	}
 	entries := make(map[string]control.CertificateFiles, len(config.Certificates))
 	for alias, files := range config.Certificates {
@@ -141,30 +172,20 @@ func managedCommand(ctx context.Context, args []string, output io.Writer) error 
 		return err
 	}
 	defer queue.Close()
-	reporter, err := control.NewReporter(version)
-	if err != nil {
-		return err
-	}
 	requests, err := openManagedCertificateRequests(config, identity.PanelOrigin)
 	if err != nil {
 		return err
 	}
 	defer requests.Close()
 	fleet := core.NewFleetWithIssuedCertificates(config.MachineID, store, requests, receiveRoots)
-	timings := managed.DefaultTimings()
-	if config.Reporting != nil {
-		timings = managed.Timings{Sync: time.Duration(config.Reporting.Sync) * time.Second, Certificates: time.Duration(config.Reporting.Certificates) * time.Second, UsageFlush: time.Duration(config.Reporting.Usage) * time.Second}
-	}
-	if err := timings.Validate(); err != nil {
-		return err
-	}
+	logs := diagnostics.Start(config.UsageDir, hex.EncodeToString(binding[:]))
+	defer logs.Close()
+	reporter.AttachLocal(logs)
+	fleet.Diagnostics = logs
+	stopQueries := panel.ServeDiagnostics(ctx, logs, reporter)
+	defer stopQueries()
 	reporter.Log(control.AgentLog{Code: "managed_started"})
-	if os.Getenv("PALSPROXY_SUPERVISED") == "1" {
-		pipe := os.NewFile(3, "update-ready")
-		defer pipe.Close()
-		reporter.OnApplied = update.AppliedNotifier(pipe)
-		supervisedReporter(reporter)
-	}
+	defer reporter.Log(control.AgentLog{Code: "managed_stopped"})
 	return managed.RunWithTimings(ctx, panel, reporter, fleet, config.MachineID, queue, requests, func(status managed.CertificatePreparation) {
 		switch status.State {
 		case "idle", "prepared", "waiting_for_current_tasks", "awaiting_deployment",

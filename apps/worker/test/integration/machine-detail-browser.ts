@@ -1,13 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
+import { diagnosticPageSchema, logQueryHeader } from "@palsproxy/contracts";
+import { pendingDiagnostics } from "../../src/services/agent-diagnostics.ts";
+import { setTimeout as delay } from "node:timers/promises";
 import { circleFixture } from "../fixtures/circle.ts";
 import { sharedManagedSource } from "../fixtures/managed-record.ts";
 import { digest } from "../../src/services/setup.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 test("server tasks have stable deep links, scoped events, records in settings and responsive layout", async (t) => {
   const origin = "https://127.0.0.1:18888",
-    f = await circleFixture(t, { runtime: true, origin, databaseBudget: "{}" });
+    f = await circleFixture(t, { runtime: true, backgroundRuntime: true, origin, databaseBudget: "{}" });
   const m = { id: await sharedManagedSource(f) };
   await f.request("/machines", "alice", "POST", { name: "Other server" });
   const token = "pm_" + "e".repeat(64),
@@ -36,8 +39,8 @@ test("server tasks have stable deep links, scoped events, records in settings an
         boot_id: boot,
         sequence: i + 1,
         sampled_at: new Date(Date.now() - 60000 + i * 10000).toISOString(),
-        agent_version: "0.1.0-rc.1",
-        last_update: { at: at - 108, code: "update_installed", version: "0.1.0-rc.1" },
+        agent_version: "0.1.0-rc.4",
+        last_update: { at: at - 108, code: "update_installed", version: "0.1.0-rc.3" },
         auto_update: true,
         applied_revision: 1,
         core_state: "running",
@@ -117,10 +120,11 @@ test("server tasks have stable deep links, scoped events, records in settings an
       context = await spaContext(browser, f, origin, lang),
       page = await context.newPage();
     const labels = en
-      ? ["Overview", "Proxy endpoints", "Usage", "Agent logs", "Activity", "Server settings"]
-      : ["运行概览", "代理入口", "使用情况", "Agent 日志", "操作记录", "服务器设置"];
+      ? ["Overview", "Monitoring", "Proxy endpoints", "Member usage", "Agent logs", "Activity", "Server settings"]
+      : ["运行概览", "运行监控", "代理入口", "成员用量", "Agent 日志", "操作记录", "服务器设置"];
     for (const [index, tab] of [
       "overview",
+      "monitoring",
       "nodes",
       "usage",
       "logs",
@@ -162,10 +166,87 @@ test("server tasks have stable deep links, scoped events, records in settings an
         assert.match(await rows.first().innerText(), en ? /No reload needed/ : /无需重新加载/);
         const endpoint = origin + "/api/v1/machines/" + m.id;
         const snapshot = await (await f.request("/machines/" + m.id, "alice")).json();
+        const local = page.getByRole("region", { name: en ? "Local diagnostics" : "本地详细日志" });
+        const query = local.getByRole("button", { name: en ? "Query logs" : "查询日志" });
+        await query.waitFor();
+        assert.equal(await pendingDiagnostics(f.env,m.id,boot),undefined);
+        await local.getByRole("combobox",{name:en?"Event type":"事件类型"}).click();
+        await page.getByRole("option",{name:en?"Problems only":"仅异常"}).click();
+        const receipt=page.waitForResponse(endpoint+"/diagnostics",{timeout:10000});
+        await query.click();
+        await local.getByRole("status").waitFor();
+        for(let i=0;i<40 && !await pendingDiagnostics(f.env,m.id,boot);i++) await delay(50);
+        const auth={Authorization:"Bearer "+ token};
+        const heartbeat={...snapshot.heartbeat,sequence:snapshot.heartbeat.sequence+1,sampled_at:new Date().toISOString()};
+        const exchange=await f.request("/agent/exchange","unknown","POST",{heartbeat},{...auth,[logQueryHeader]:"1"});
+        assert.equal(exchange.status,200);
+        const applied=(await exchange.json()).configuration.revision;
+        const task=JSON.parse(exchange.headers.get(logQueryHeader)??"null");
+        assert.equal(task?.filter,"problems");
+        assert.equal(task.until-task.from,3600);
+        const answer=(id:string,items:unknown[],next:unknown)=>f.request("/agent/diagnostics","unknown","POST",{
+          boot_id:boot,id,page:diagnosticPageSchema.parse({items,next,unavailable:false})
+        },auth);
+        const more=answer(task.id,[
+          {id:4,at:at-10,code:"sync_retry",reason:"interrupted",count:1},
+          {id:3,at:at-11,code:"outbound_failed",reason:"timeout",node_id:node.node_id,protocol:"trojan",count:1},
+          {id:2,at:at-15,code:"handshake_failed",node_id:node.node_id,protocol:"trojan",count:1}
+        ],{id:2,at:at-15});
+        const result=await receipt;
+        const content=await result.json();
+        assert.equal(result.status(),200,content.error?.code);
+        assert.equal(content.items.length,3);
+        await local.getByText(en?"Transfer interrupted":"传输中断").waitFor({timeout:4000});
+        assert.equal(await local.getByRole("listitem").count(),3);
+        assert.ok((await local.getByRole("link").first().getAttribute("href")).includes("/nodes/"+node.node_id));
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"agent-local-"+lang+".png"),animations:"disabled",fullPage:true});
+        await local.getByRole("button",{name:en?"View older logs":"查看更早的日志"}).click();
+        const next=(await (await more).json()).next;
+        assert.deepEqual(next.before,{id:2,at:at-15});
+        const last=answer(next.id,[],null);
+        await local.getByText(en?/No matching events/:/没有符合条件/).waitFor();
+        assert.equal((await last).status,200);
+        // The first exchange reconciles the shared audience. Report the revision
+        // a managed Agent would apply before checking the next language.
+        assert.equal((await f.request("/agent/heartbeat","unknown","POST",{
+          ...heartbeat,sequence:heartbeat.sequence+1,sampled_at:new Date().toISOString(),applied_revision:applied,
+        },auth)).status,200);
+        await local.getByRole("combobox").first().click();
+        await page.getByRole("option",{name:en?"Custom range":"自定义时段"}).click();
+        await local.getByLabel(en?"Start time":"开始时间").fill("2026-12-17T02:00");
+        await local.getByLabel(en?"End time":"结束时间").fill("2026-12-19T03:00");
+        await query.click();
+        await local.getByRole("alert").waitFor();
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        const refresh = page.getByRole("button", { name: en ? "Refresh status" : "刷新状态", exact: true });
+        if (process.env.PALSPROXY_TEST_BUNDLED_AGENT !== "0") {
+          await page.route(endpoint, (route: any) => route.fulfill({
+            json: {
+              ...snapshot,
+              heartbeat: {
+                ...snapshot.heartbeat,
+                agent_version: "0.1.0-rc.2",
+                last_update: { ...snapshot.heartbeat.last_update, version: "0.1.0-rc.2" },
+              },
+            },
+          }));
+          await refresh.click();
+          await panel.getByRole("button", { name: en ? "Copy migration command" : "复制迁移命令" }).waitFor();
+          const migration = await panel.getByText(/^curl -fsS /).innerText();
+          assert.ok(migration.includes(`'${origin}' '${m.id}' enable-updates`));
+          assert.doesNotMatch(migration, /p[em]_[0-9a-f]{64}/);
+          if (process.env.PALSPROXY_SCREENSHOT_DIR)
+            await page.screenshot({
+              fullPage: true,
+              path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `agent-migration-${lang}.png`),
+              animations: "disabled",
+            });
+          await page.unroute(endpoint);
+        }
         await page.route(endpoint, (route: any) => route.fulfill({
           json: { ...snapshot, heartbeat: { ...snapshot.heartbeat, logs: undefined, auto_update: undefined, last_update: undefined } },
         }));
-        const refresh = page.getByRole("button", { name: en ? "Refresh" : "刷新", exact: true });
         await refresh.click();
         await panel.getByText(en ? /no logs/ : /未包含日志/).waitFor();
         assert.equal(await rows.count(), 0);
@@ -261,10 +342,17 @@ test("server tasks have stable deep links, scoped events, records in settings an
           exact: true,
         });
         await region.getByText("Travel node", { exact: true }).waitFor();
+        assert.equal(await page.locator(".machine-monitoring").count(),0);
+      }
+      if (tab==="monitoring") {
         for (const label of en
           ? ["Online members", "System resources", "Traffic"]
           : ["在线成员", "主机资源", "流量"]) {
           await page.getByRole("tab", { name: label, exact: true }).click();
+          if(label==="Traffic" || label==="流量") {
+            await page.getByText(en?"First sample received. The next valid sample will provide an average rate.":"已收到首次采样，下一次有效采样后可计算平均速率。",{exact:true}).waitFor();
+            assert.equal(await page.locator(".recharts-surface").count(),0);
+          }
           if (label === "System resources" || label === "主机资源") {
             await page
               .getByRole("button", {
@@ -320,9 +408,9 @@ test("server tasks have stable deep links, scoped events, records in settings an
         });
     }
     for (const [legacy, target] of [
-      ["connection", 1],
-      ["domains", 1],
-      ["monitoring", 0],
+      ["connection", 2],
+      ["domains", 2],
+      ["monitoring", 1],
     ] as const) {
       await page.goto(origin + `/#/machines/${m.id}?tab=${legacy}`);
       await page.reload();
@@ -333,6 +421,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
       await active.waitFor();
       assert.equal(await active.getAttribute("data-state"), "active");
     }
+    await page.getByRole("tab", {name:labels[0],exact:true}).click();
     // Time passing without a new report must invalidate the visible state.
     await page.clock.setFixedTime(new Date(Date.now() + 120000));
     await page

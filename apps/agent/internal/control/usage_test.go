@@ -2,6 +2,7 @@ package control
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,7 +15,7 @@ import (
 )
 
 func TestUsageAcknowledgementControlsQueueDeletion(t *testing.T) {
-	for _, body := range []string{`{"batch_id":"batch","replayed":false}`, `{"batch_id":"batch","replayed":true}`, `{"batch_id":"wrong","replayed":false}`, `{"batch_id":"batch"}`, `{"batch_id":"batch","replayed":false} {}`, `{"batch_id":"batch","replayed":false,"extra":1}`} {
+	for _, body := range []string{"truncated", `{"batch_id":"batch","replayed":false}`, `{"batch_id":"batch","replayed":true}`, `{"batch_id":"wrong","replayed":false}`, `{"batch_id":"batch"}`, `{"batch_id":"batch","replayed":false} {}`, `{"batch_id":"batch","replayed":false,"extra":1}`} {
 		dir := t.TempDir()
 		os.Chmod(dir, 0700)
 		queue, err := usagequeue.Open(dir, "fixture")
@@ -29,6 +30,9 @@ func TestUsageAcknowledgementControlsQueueDeletion(t *testing.T) {
 			if r.Method != "POST" || r.URL.Path != "/api/v1/agent/usage" || r.Header.Get("Authorization") != "Bearer pm_"+strings.Repeat("a", 64) {
 				t.Error("incorrect usage request")
 			}
+			if body == "truncated" {
+				w.Header().Set("Content-Length", "1024")
+			}
 			w.Write([]byte(body))
 		}))
 		panel, err := NewPanel(server.URL, "pm_"+strings.Repeat("a", 64), true)
@@ -39,6 +43,10 @@ func TestUsageAcknowledgementControlsQueueDeletion(t *testing.T) {
 		sent, err := queue.DeliverOne(context.Background(), panel.SendUsage)
 		if sent != valid || (err == nil) != valid {
 			t.Fatalf("incorrect ack handling: %v", err)
+		}
+		var retry *RequestError
+		if (errors.As(err, &retry) && retry.Retryable && retry.Interrupted) != (body == "truncated") {
+			t.Fatal("unexpected usage retry classification")
 		}
 		pending, err := queue.Peek()
 		if err != nil || (pending == nil) != valid {

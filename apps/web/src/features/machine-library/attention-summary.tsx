@@ -140,7 +140,7 @@ export function MachineAttentionSummary({
           </SheetHeader>
           <div className="p-4">
             <MachineAttention
-              statusText={statusText}
+              notice={notice}
               machine={machine}
               now={now}
               refreshMachine={refreshMachine}

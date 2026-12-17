@@ -8,7 +8,6 @@ import (
 	"io"
 	"net/http"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -75,26 +74,13 @@ func (p *Panel) SendPresence(ctx context.Context, report Presence) error {
 	if err != nil || len(data) > 16*1024*1024 {
 		return errors.New("invalid presence payload")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(p.endpoint, "/heartbeat")+"/presence", bytes.NewReader(data))
+	data, err = p.agentRequest(ctx, http.MethodPost, "/presence", data, 4096)
 	if err != nil {
-		return errors.New("invalid presence request")
-	}
-	request.Header.Set("Authorization", "Bearer "+p.token)
-	request.Header.Set("Content-Type", "application/json")
-	response, err := p.client.Do(request)
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
+		var rejection *RequestError
+		if errors.As(err, &rejection) && rejection.Status == http.StatusConflict {
+			rejection.Retryable = true
 		}
-		return &RequestError{Retryable: true}
-	}
-	defer response.Body.Close()
-	if response.StatusCode != 200 {
-		return &RequestError{Status: response.StatusCode, Retryable: response.StatusCode == 409 || response.StatusCode == 429 || response.StatusCode >= 500}
-	}
-	data, err = io.ReadAll(io.LimitReader(response.Body, 4097))
-	if err != nil || len(data) > 4096 {
-		return errors.New("invalid presence acknowledgement")
+		return err
 	}
 	var ack struct {
 		OK bool `json:"ok"`

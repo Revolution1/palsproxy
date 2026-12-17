@@ -1,19 +1,25 @@
+import type { Notice } from "./setup-state-badge";
 import { CertificateApplication } from "./certificate-application";
 import { machineSetupState } from "./setup-model";
 import { nodeProtocolLabel, nodeEndpoint } from "./node-protocol";
 import { NodeStateBadge } from "./node-state";
-import { Link } from "react-router-dom";
+import { machinePath } from "./navigation";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { nodesResponseSchema, usesManagedTLS, type Machine } from "@palsproxy/contracts";
+import {
+  nodesResponseSchema,
+  usesManagedTLS,
+  type Machine,
+} from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { Button } from "../../components/ui/button";
 export function MachineNodeSummary({
-  statusText,
+  notice,
   machine,
   now,
 }: {
-  statusText?: string;
+  notice?: Notice;
   machine: Machine;
   now: number;
 }) {
@@ -22,12 +28,19 @@ export function MachineNodeSummary({
       "/machines/" + machine.id + "/nodes",
       nodesResponseSchema,
     );
+  const [search] = useSearchParams();
   const state = machineSetupState(machine, now);
-  const showProgress = !statusText && ["waiting", "applying", "reported"].includes(state);
+  const showProgress =
+    !notice && ["waiting", "applying", "reported"].includes(state);
   // Poll one automatic task per overview. Every endpoint links to its own live progress.
-  const progressNode = showProgress && query.data?.items.find(node =>
-    !node.paused && node.site_dns?.certificate_automation && usesManagedTLS(node.settings)
-  );
+  const progressNode =
+    showProgress &&
+    query.data?.items.find(
+      (node) =>
+        !node.paused &&
+        node.site_dns?.certificate_automation &&
+        usesManagedTLS(node.settings),
+    );
   const number = new Intl.NumberFormat(i18n.language);
   return (
     <section
@@ -37,7 +50,7 @@ export function MachineNodeSummary({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2>{t("machineDetail.nodeSummary")}</h2>
         <Button asChild variant="outline">
-          <Link to={"/machines/" + machine.id + "?tab=nodes"}>
+          <Link to={machinePath(machine.id, search, "nodes")}>
             {t("machineDetail.manageNodes")}
           </Link>
         </Button>
@@ -77,7 +90,7 @@ export function MachineNodeSummary({
                         {node.name}
                       </Link>
                       <NodeStateBadge
-                        statusText={statusText}
+                        notice={notice}
                         node={node}
                         machine={{
                           ...machine,
@@ -90,14 +103,25 @@ export function MachineNodeSummary({
                       {nodeEndpoint(node.settings)} ·
                       {nodeProtocolLabel(node.settings)}
                     </span>
-                    {!node.paused && node.site_dns?.certificate_automation && usesManagedTLS(node.settings) && (
-                      <div className="w-full space-y-1 text-sm">
-                        {node === progressNode && <CertificateApplication summary machineId={machine.id} node={node} />}
-                        <Link className="underline" to={`/machines/${machine.id}/nodes/${node.node_id}?tab=connection`}>
-                          {t("machineSetup.progress")}
-                        </Link>
-                      </div>
-                    )}
+                    {!node.paused &&
+                      node.site_dns?.certificate_automation &&
+                      usesManagedTLS(node.settings) && (
+                        <div className="w-full space-y-1 text-sm">
+                          {node === progressNode && (
+                            <CertificateApplication
+                              summary
+                              machineId={machine.id}
+                              node={node}
+                            />
+                          )}
+                          <Link
+                            className="underline"
+                            to={`/machines/${machine.id}/nodes/${node.node_id}?tab=connection`}
+                          >
+                            {t("machineSetup.progress")}
+                          </Link>
+                        </div>
+                      )}
                   </li>
                 ))}
               </ul>

@@ -73,7 +73,7 @@ export const machineResourcesSchema = z
 
 export const agentLogLimit = 12;
 // Logs are data, never arbitrary text from the host or a proxy engine.
-const agentLogSchema = z.strictObject({
+export const agentLogSchema = z.strictObject({
   at: z.int().min(0).max(253402300799).describe("Agent clock, Unix seconds"),
   code: z.enum([
     "managed_started", "listeners_started", "no_listeners", "sync_ok", "sync_retry",

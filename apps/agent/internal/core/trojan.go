@@ -20,6 +20,7 @@ import (
 	_ "github.com/xtls/xray-core/app/proxyman/inbound"
 	_ "github.com/xtls/xray-core/app/proxyman/outbound"
 	_ "github.com/xtls/xray-core/app/stats"
+	"github.com/xtls/xray-core/common/session"
 	xray "github.com/xtls/xray-core/core"
 	"github.com/xtls/xray-core/infra/conf/serial"
 	_ "github.com/xtls/xray-core/proxy/freedom"
@@ -63,6 +64,7 @@ type Trojan = TLSNode
 var memberID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,80}$`)
 
 type Instance struct {
+	observer observerSlot
 	*xray.Instance
 	cancel       context.CancelFunc
 	accountProxy *accountProxyServer
@@ -155,12 +157,14 @@ func startConfiguredCore(config map[string]any, multiplex ...*multiplexconfig.Op
 		return nil, errors.New("unable to validate node configuration")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	result := &Instance{cancel: cancel}
+	ctx = session.ContextWithConnectionObserver(ctx, result.observer.notify)
 	instance, err := xray.NewWithContext(ctx, parsed)
 	if err != nil {
 		cancel()
 		return nil, errors.New("unable to initialize proxy core")
 	}
-	result := &Instance{Instance: instance, cancel: cancel}
+	result.Instance = instance
 	if err := attachXrayProbes(ctx, result, config); err != nil {
 		cancel()
 		instance.Close()

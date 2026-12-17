@@ -3,7 +3,7 @@ import { Activity, Plus, RefreshCw, Search } from "lucide-react";
 import {MachineAttentionSummary} from "./attention-summary";
 import {siteDateTimeFormat} from "../../i18n";
 import {MachineFleetSummary} from "./fleet-summary";
-import { MachineListMonitor, monitorAnchor } from "./list-monitor";
+import { machinePath } from "./navigation";
 import {
   Select,
   SelectTrigger,
@@ -17,12 +17,14 @@ import { Heading } from "../../components/ui/common";
 import {
   Link,
   useSearchParams,
+  Navigate,
   useNavigate,
   useParams,
 } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  z,
   machineSchema,
   machinesResponseSchema,
   machineConnectionState,
@@ -96,11 +98,7 @@ function MachineInventory() {
  const [budgetFull,setBudgetFull]=useState(false);
   const now = useMachineClock();
   const navigate = useNavigate();
-  const selectMonitor = (id: string) => {
-    const next = new URLSearchParams(search);
-    next.set("monitor", id);
-    void navigate({ search: "?" + next.toString(), hash: "#" + monitorAnchor });
-  };
+  const monitor = search.get("monitor");
   const query = useCircleQuery(
     "/machines" + (filters.size ? "?" + filters.toString() : ""),
     machinesResponseSchema,
@@ -128,6 +126,8 @@ function MachineInventory() {
     dateStyle: "medium",
     timeStyle: "short",
   });
+  if (monitor && z.uuid().safeParse(monitor).success)
+    return <Navigate replace to={machinePath(monitor, search, "monitoring")} />;
   return (
     <>
       <Heading
@@ -284,7 +284,7 @@ function MachineInventory() {
                               className="server-name h-auto p-0 whitespace-normal text-left"
                               title={machine.name}
                               onClick={() =>
-                                navigate("/machines/" + machine.id)
+                                navigate(machinePath(machine.id, search))
                               }
                             >
                               {machine.name}
@@ -296,7 +296,7 @@ function MachineInventory() {
                               aria-label={t("machineListMonitor.open", {
                                 name: machine.name,
                               })}
-                              onClick={() => selectMonitor(machine.id)}
+                              onClick={() => navigate(machinePath(machine.id, search, "monitoring"))}
                             >
                               <Activity aria-hidden />
                               {t("machineDetail.monitoring")}
@@ -340,7 +340,7 @@ function MachineInventory() {
                                 className="h-auto min-w-0 shrink whitespace-normal p-0 tabular-nums"
                               >
                                 <Link
-                                  to={"/machines/" + machine.id + "?tab=nodes"}
+                                  to={machinePath(machine.id, search, "nodes")}
                                   aria-label={countLabel}
                                 >
                                   {[
@@ -437,11 +437,6 @@ function MachineInventory() {
           />
         )}
       </section>
-      <MachineListMonitor
-        choose={selectMonitor}
-        machines={query.isError ? undefined : query.data?.items}
-        loading={query.isPending}
-      />
     </>
   );
 }

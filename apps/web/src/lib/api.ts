@@ -46,12 +46,12 @@ export function isUnconfirmedMutation(error: unknown) {
 export async function api<T>(
   path: string,
   schema: ResponseSchema<T>,
-  options: RequestInit = {},
+  options: RequestInit & { timeoutMs?: number } = {},
   initial?: Promise<Response | null>,
 ): Promise<T> {
-  const signal = options.signal
-    ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)])
-    : AbortSignal.timeout(15000);
+  const { timeoutMs = 15000, ...request } = options;
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = request.signal ? AbortSignal.any([request.signal, timeout]) : timeout;
   const started = performance.now();
   function transportError(error: unknown, requestId?: string) {
     const reason = signal.aborted ? signal.reason : error;
@@ -70,7 +70,7 @@ export async function api<T>(
   let response: Response;
   try {
     response = (await initial) ?? await fetch(path, {
-      ...options,
+      ...request,
       signal,
       credentials: "same-origin",
       cache: "no-store",

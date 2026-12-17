@@ -10,25 +10,30 @@ import {
 import { useCircleCommand } from "../circle/hooks";
 import { Feedback } from "../circle/common";
 import { Modal } from "../../components/ui/common";
-import { Badge } from "../../components/ui/badge";
+import {
+  SetupStateBadge,
+  ConnectionBadge,
+  type Notice,
+} from "./setup-state-badge";
 import { Button } from "../../components/ui/button";
-import { SetupStateBadge } from "./setup-state-badge";
 import { machineSetupState } from "./setup-model";
 type Node = z.infer<typeof nodeSummarySchema>;
 export function NodeStateBadge({
-  statusText,
+  notice,
   node,
   machine,
   now,
 }: {
-  statusText?: string;
+  notice?: Notice;
   node: Node;
   machine: Machine;
   now: number;
 }) {
-  if (statusText) return <Badge variant="outline">{statusText}</Badge>;
+  if (notice) return <ConnectionBadge state={notice} />;
   const state = node.paused
-    ? (nodePauseAcknowledged(machine, now) ? "stopped" : "waitingStop")
+    ? nodePauseAcknowledged(machine, now)
+      ? "stopped"
+      : "waitingStop"
     : machineSetupState(machine, now);
   return <SetupStateBadge state={state} />;
 }

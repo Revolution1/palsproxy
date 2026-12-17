@@ -127,7 +127,14 @@ func (w *tcpWorker) callback(conn stat.Connection) {
 	}
 	ctx = session.ContextWithContent(ctx, content)
 
+	observe := session.ConnectionObserverFromContext(ctx)
+	if observe != nil {
+		observe("connection_opened", nil)
+	}
 	if err := w.proxy.Process(ctx, net.Network_TCP, conn, w.dispatcher); err != nil {
+		if observe != nil && ctx.Err() == nil && session.InboundFromContext(ctx).User == nil {
+			observe("handshake_failed", err)
+		}
 		errors.LogInfoInner(ctx, err, "connection ends")
 	}
 	cancel()
@@ -140,6 +147,9 @@ func (w *tcpWorker) Proxy() proxy.Inbound {
 
 func (w *tcpWorker) Start() error {
 	ctx := context.Background()
+	if observe := session.ConnectionObserverFromContext(w.ctx); observe != nil {
+		ctx = session.ContextWithConnectionObserver(ctx, observe)
+	}
 
 	type HysteriaInboundValidator interface{ HysteriaInboundValidator() *account.Validator }
 	if v, ok := w.proxy.(HysteriaInboundValidator); ok {
