@@ -1,7 +1,9 @@
+import { groupSummary } from "./group-settings";
 import { useNodeDescriptions } from "../source-library/use-node-label";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  resolveClientDns,
   recipeVersionContentSchema,
   subscriptionDefaultTargetSchema,
   recipeTemplateSchema,
@@ -11,19 +13,24 @@ import {
 import { Label } from "../../components/ui/label";
 import { SelectField } from "../../components/fields";
 import { Button } from "../../components/ui/button";
-import { GripVertical, Plus, Undo2, ChevronDown } from "lucide-react";
+import {
+  GripVertical,
+  Plus,
+  Undo2,
+  ListTree,
+  Table2,
+  FileCode2,
+  FileDiff,
+} from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
   DropdownMenuItem,
 } from "../../components/ui/dropdown-menu";
-import {
-  Collapsible,
-  CollapsibleTrigger,
-  CollapsibleContent,
-} from "../../components/ui/collapsible";
-import { nodeSlot, sourceSlot, bindSlot } from "./plan-reuse";
+import { SavePlan } from "./save-plan";
+import { groupPlan } from "./plan-reuse";
+import { MissingBindings } from "./source-bindings";
 import { Checkbox } from "../../components/ui/checkbox";
 import { useCircleQuery } from "../circle/hooks";
 import { SubscriptionNodes } from "./node-inventory";
@@ -37,11 +44,16 @@ import {
   GroupList,
   useMemberLabel,
 } from "./group-editor";
-import { RuleList } from "./rule-editor";
+import { SubscriptionDraftDrawer } from "./subscription-drawers";
+import { GroupRail, GroupReasons } from "./group-overview";
+import { GroupSource } from "./group-source";
+import { RuleList, RuleDialog } from "./rule-editor";
 import { outputLabel } from "./output-format";
 import {
   candidates,
+  sourceRows,
   planFor,
+  planIssue,
   readPlan,
   usage,
   memberNodes,
@@ -66,23 +78,22 @@ export function usePlanDraft(input: SubscriptionInput, detail: boolean) {
   const base = useMemo(() => readPlan(payload), [payload]);
   const queries = useSubscriptionSources(input.inputs.map((i) => i.source_id));
   const sources = queries.map((q) => (q.isError ? undefined : q.data));
-  const nodes = candidates(input, sources);
+  const rows = sourceRows(input.inputs, sources);
+  const nodes = candidates(input, sources, rows);
   const plan = planFor(input, base);
   // Keep machine reads alive when the plan replaces the initial inventory.
   const describeNode = useNodeDescriptions(detail || plan ? sources : []);
   const failed = queries.filter((q) => q.isError);
   const templateFailed = !!binding && template.isError;
   const incomplete = failed.length > 0 || templateFailed;
-  const result = plan && !incomplete ? usage(plan, nodes) : undefined;
-  const incompatible =
-    input.target === "sing-box" &&
-    plan?.groups.some((g) => g.type === "fallback");
+
+  const incompatible = plan && planIssue(plan, input.target, nodes);
   const loading =
     queries.some((q) => q.isPending || (q.isError && q.isFetching)) ||
     (!!binding &&
       (template.isPending || (template.isError && template.isFetching)));
-  const geoip =
-    input.target === "sing-box" && plan?.rules.some((r) => r.type === "GEOIP");
+  const result =
+    plan && !incomplete && !loading ? usage(plan, nodes) : undefined;
   const invalidGroups =
     plan &&
     (!recipeTemplateSchema.shape.groups.safeParse(plan.groups).success ||
@@ -92,17 +103,17 @@ export function usePlanDraft(input: SubscriptionInput, detail: boolean) {
     ((loading || incomplete) && !!(binding || plan)) ||
     !!invalidGroups ||
     !!incompatible ||
-    !!geoip ||
     !!result?.missing.size ||
     (!!input.routing?.custom && !plan);
   return {
+    rows,
     nodes,
     plan,
     base,
+    payload,
     sources,
     result,
     incompatible,
-    geoip,
     loading,
     incomplete,
     queries,
@@ -117,138 +128,6 @@ export function usePlanDraft(input: SubscriptionInput, detail: boolean) {
   };
 }
 type Draft = ReturnType<typeof usePlanDraft>;
-
-function Mapping({
-  plan,
-  input,
-  model,
-  onInputs,
-  onChange,
-}: {
-  onChange: (plan: Plan) => void;
-  plan: Plan;
-  input: SubscriptionInput;
-  model: Draft;
-  onInputs: (inputs: OutputInputs) => void;
-}) {
-  const { t } = useTranslation();
-  const slots = new Map<string, Set<string>>();
-  for (const g of plan.groups)
-    for (const m of g.members)
-      if (m.kind === "nodes" && m.source_alias) {
-        const names = slots.get(m.source_alias) ?? new Set<string>();
-        names.add(g.name);
-        slots.set(m.source_alias, names);
-      }
-  if (!slots.size) return null;
-  return (
-    <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {[...slots].map(([alias, names]) => {
-        const slot = nodeSlot.exec(alias);
-        if (slot) {
-          const label = t("reuse.slot", {
-            name: [...names].join(" / "),
-            number: slot[1],
-          });
-          return (
-            <div className="grid min-w-0 gap-1 text-sm" key={alias}>
-              <span className="break-words">{label}</span>
-              <SelectField
-                aria-label={label}
-                value="none"
-                onChange={(e) => {
-                  const ref = e.target.value;
-                  if (ref !== "none") onChange(bindSlot(plan, alias, ref));
-                }}
-              >
-                <option value="none" disabled>
-                  {t("reuse.chooseNode")}
-                </option>
-                {model.nodes
-                  .filter((n) => n.compatible)
-                  .map((n) => (
-                    <option
-                      key={n.ref}
-                      value={n.ref}
-                      disabled={plan.groups.some(
-                        (g) =>
-                          g.members.some(
-                            (m) =>
-                              m.kind === "nodes" && m.source_alias === alias,
-                          ) &&
-                          g.members.some(
-                            (m) => m.kind === "node" && m.ref === n.ref,
-                          ),
-                      )}
-                    >
-                      {n.name + " · " + n.source}
-                    </option>
-                  ))}
-              </SelectField>
-            </div>
-          );
-        }
-        const source = sourceSlot.exec(alias);
-        const value = input.inputs.find(
-          (i) => i.source_alias === alias,
-        )?.source_id;
-        const title =
-          t("composer.map", { name: [...names].join(" / ") }) +
-          (source ? " · " + source[1] : "");
-        return (
-          <div key={alias} className="grid min-w-0 gap-1 text-sm">
-            <span className="break-words">
-              {title}{" "}
-              {!source && (
-                <span className="text-xs text-muted-foreground">
-                  {" "}
-                  · {alias}
-                </span>
-              )}
-            </span>
-            <SelectField
-              aria-label={title}
-              value={source ? "none" : (value ?? "none")}
-              onChange={(e) =>
-                source
-                  ? onChange(bindSlot(plan, alias, e.target.value))
-                  : onInputs(
-                      input.inputs.map((i) => {
-                        if (i.source_id === e.target.value)
-                          return { ...i, source_alias: alias };
-                        if (i.source_alias === alias)
-                          return { ...i, source_alias: undefined };
-                        return i;
-                      }),
-                    )
-              }
-            >
-              <option value="none" disabled={!!source}>
-                {t("composer.chooseSource")}
-              </option>
-              {input.inputs.map((i, index) => (
-                <option
-                  key={i.source_id}
-                  value={i.source_id}
-                  disabled={
-                    !model.sources[index] ||
-                    (!source &&
-                      !!i.source_alias &&
-                      i.source_alias !== alias &&
-                      slots.has(i.source_alias))
-                  }
-                >
-                  {model.sources[index]?.name ?? t("sourceAliases.unavailable")}
-                  {i.source_alias && " · " + i.source_alias}
-                </option>
-              ))}
-            </SelectField>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 function Changes({
   before,
@@ -319,11 +198,23 @@ function Changes({
       </p>
       {changed.map((g) => {
         const old = before?.groups.find((x) => x.id === g.id);
+        const strategy = (group: Group) =>
+          [t("composer." + group.type), groupSummary(group, t)]
+            .filter(Boolean)
+            .join(" · ");
+        const from = old && describe(old, previous, was);
+        const to = describe(g, nodes, label);
         return (
           <p key={g.id} className="break-words">
             <strong>{g.name}</strong> ·{" "}
-            {old && describe(old, previous, was) + " → "}
-            {describe(g, nodes, label)} · {t("composer." + g.type)} ·{" "}
+            {old && strategy(old) !== strategy(g) && strategy(old) + " → "}
+            {strategy(g)} ·{" "}
+            {from !== to && (
+              <>
+                {from && from + " → "}
+                {to} ·{" "}
+              </>
+            )}
             {t("composer.affected", { count: references(plan, g.id).rules })}
           </p>
         );
@@ -338,6 +229,10 @@ function Changes({
 }
 
 export function RoutingWorkspace({
+  dnsButton,
+  onTake,
+  owner,
+  copiedId,
   input,
   saved,
   model,
@@ -348,8 +243,13 @@ export function RoutingWorkspace({
   onChange,
   onTarget,
   onUndo,
+  onYaml,
   children,
 }: {
+  dnsButton: React.ReactNode;
+  onTake: () => void;
+  owner?: string;
+  copiedId?: string;
   input: SubscriptionInput;
   saved?: SubscriptionInput;
   model: Draft;
@@ -357,13 +257,39 @@ export function RoutingWorkspace({
   dirty: boolean;
   disabled: boolean;
   onInputs: (v: OutputInputs) => void;
-  onChange: (plan: Plan) => void;
+  onChange: (
+    plan: Plan,
+    inputs?: OutputInputs,
+    dns?: import("@palsproxy/contracts").DnsProfile,
+  ) => void;
+  onYaml: () => void;
   onTarget: (v: NonNullable<SubscriptionInput["target"]>) => void;
   onUndo?: () => void;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const { nodes, result, base } = model;
+  const [inventory, showInventory] = useState(false);
+  const [drawer, showDrawer] = useState(false);
+  const [active, activate] = useState<string>();
+  useEffect(() => {
+    if (copiedId) activate(copiedId);
+  }, [copiedId]);
+  const [sourceGroup, addSource] = useState<string>();
+  const [ruleGroup, addRule] = useState<string>();
+  const focused = plan.groups.find((g) => g.id === active) ?? plan.groups[0];
+  const sourceTarget = plan.groups.find((g) => g.id === sourceGroup);
+  const ruleTarget = plan.groups.find((g) => g.id === ruleGroup);
+  const unusedGroups = plan.groups.filter((g) => !references(plan, g.id).rules);
+  function selectGroup(g: Group) {
+    activate(g.id);
+    if (!inventory && window.matchMedia("(max-width: 1023px)").matches)
+      showDrawer(true);
+  }
+  function editGroup(g: Group) {
+    selectGroup(g);
+    requestAnimationFrame(() => focusGroup(g));
+  }
   const [checked, setChecked] = useState<string[]>([]);
   const [batch, setBatch] = useState(false);
   const [dragging, setDragging] = useState<Member>();
@@ -390,6 +316,7 @@ export function RoutingWorkspace({
         ? plan.groups.map((x) => (x.id === g.id ? g : x))
         : [...plan.groups, g],
     });
+    selectGroup(g);
     setChecked([]);
     setBatch(false);
     requestAnimationFrame(() => {
@@ -468,12 +395,12 @@ export function RoutingWorkspace({
             </DropdownMenu>
           </>
         )}
-        <div className="flex min-w-0 flex-wrap gap-x-1 whitespace-normal [overflow-wrap:anywhere]">
+        <div className="flex min-w-0 max-h-24 overflow-auto flex-wrap gap-x-1 whitespace-normal [overflow-wrap:anywhere]">
           {names ? (
-            [...names].slice(0, 4).map((name) => {
+            [...names].map((name) => {
               const group = plan.groups.find((g) => g.name === name);
               return group ? (
-                <GroupLink key={name} group={group} onEdit={focusGroup} />
+                <GroupLink key={name} group={group} onEdit={editGroup} />
               ) : (
                 <span key={name}>{name}</span>
               );
@@ -496,11 +423,114 @@ export function RoutingWorkspace({
   const oldSources = saved?.inputs.map((i) =>
     model.sources.find((s) => s?.id === i.source_id),
   );
-  const previous = saved && oldSources ? candidates(saved, oldSources) : [];
+  const previous =
+    preview && saved && oldSources ? candidates(saved, oldSources) : [];
   const canCompare = oldSources?.every(Boolean);
   const unused = nodes.filter((n) => n.compatible && !result?.used.has(n.ref));
+  const groupPanel = (
+    <aside
+      aria-label={t("composer.groups")}
+      className={
+        inventory
+          ? "grid min-w-0 gap-2 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-10rem)] xl:overflow-y-auto xl:pr-1"
+          : "grid min-w-0 gap-2"
+      }
+    >
+      <GroupList
+        saveGroup={
+          !inventory &&
+          focused && (
+            <SavePlan
+              group={focused.name}
+              plan={groupPlan(plan, focused.id)}
+              inputs={input.inputs}
+              disabled={disabled || model.invalid || !focused.name.trim()}
+            />
+          )
+        }
+        loading={model.loading}
+        selected={inventory ? undefined : focused?.id}
+        onSource={(g) => addSource(g.id)}
+        onRule={(g) => addRule(g.id)}
+        plan={plan}
+        nodes={nodes}
+        base={base}
+        onChange={onChange}
+        onCreate={() => join(selected)}
+        dragging={dragging}
+        onDrag={setDragging}
+      />
+      {!inventory && result && !model.loading && focused && (
+        <GroupReasons
+          key={focused.id}
+          group={focused}
+          nodes={nodes}
+          plan={plan}
+          result={result}
+        />
+      )}
+    </aside>
+  );
   return (
     <fieldset disabled={disabled} className="panel grid min-w-0 gap-4">
+      <div className="flex flex-wrap items-center gap-1.5 border-b pb-3">
+        <Button
+          type="button"
+          variant={!inventory && !preview ? "default" : "ghost"}
+          size="sm"
+          aria-pressed={!inventory && !preview}
+          onClick={() => {
+            showInventory(false);
+            setPreview(false);
+            setBatch(false);
+            setChecked([]);
+            setDragging(undefined);
+          }}
+        >
+          <ListTree />
+          {t("draftEditor.groups")}
+        </Button>
+        <Button
+          type="button"
+          variant={inventory && !preview ? "default" : "ghost"}
+          size="sm"
+          aria-pressed={inventory && !preview}
+          onClick={() => {
+            showInventory(true);
+            setPreview(false);
+          }}
+        >
+          <Table2 />
+          {t("draftEditor.inventory")}
+        </Button>
+        {dnsButton}
+        <Button type="button" size="sm" variant="ghost" onClick={onYaml}>
+          <FileCode2 />
+          {t("draftEditor.yaml")}
+        </Button>
+        <Button
+          type="button"
+          variant={preview ? "default" : "ghost"}
+          size="sm"
+          aria-expanded={preview}
+          onClick={() => setPreview(!preview)}
+        >
+          <FileDiff />
+          {t("draftEditor.review")}
+        </Button>
+        {onUndo && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="ml-auto"
+            onClick={onUndo}
+          >
+            <Undo2 />
+            {t("reuse.undo")}
+          </Button>
+        )}
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
         <strong>
           {model.loading
@@ -517,20 +547,20 @@ export function RoutingWorkspace({
         <span className="text-muted-foreground">
           {t(dirty ? "composer.pending" : "composer.scope")}
         </span>
-        {onUndo && (
-          <Button type="button" size="sm" variant="ghost" onClick={onUndo}>
-            <Undo2 />
-            {t("reuse.undo")}
-          </Button>
+        {!!unusedGroups.length && (
+          <span className="text-xs text-warning">
+            {t("draftEditor.orphans", { count: unusedGroups.length })}
+          </span>
         )}
       </div>
+      {children}
       {!model.loading && !model.incomplete && (
-        <Mapping
-          onChange={onChange}
+        <MissingBindings
           plan={plan}
-          input={input}
-          model={model}
-          onInputs={onInputs}
+          inputs={input.inputs}
+          sources={model.sources}
+          nodes={nodes}
+          onChange={onChange}
         />
       )}
       {!model.loading && !!result?.missing.size && (
@@ -545,12 +575,7 @@ export function RoutingWorkspace({
       )}
       {model.incompatible && (
         <p role="alert" className="text-sm text-destructive">
-          {t("composer.incompatible")}
-        </p>
-      )}
-      {model.geoip && (
-        <p role="alert" className="text-sm text-destructive">
-          {t("errors.sing_box_unsupported_geoip")}
+          {t(model.incompatible)}
         </p>
       )}
       {model.invalidGroups && (
@@ -559,120 +584,11 @@ export function RoutingWorkspace({
         </p>
       )}
       <div className="grid min-w-0 gap-4">
-        <div
-          data-slot="composition"
-          className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,39%)]"
-        >
-          <div className="grid min-w-0 gap-2 [&_[data-slot=table-cell]]:py-2!">
-            {children}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                {batch
-                  ? t("composer.selection", { count: selected.length })
-                  : !model.loading && !model.incomplete && unused.length
-                    ? t("composer.unusedList", {
-                        names: unused
-                          .slice(0, 3)
-                          .map((n) => n.name)
-                          .join(", "),
-                        count: unused.length,
-                      })
-                    : t("reuse.dragHint")}
-              </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                aria-pressed={batch}
-                onClick={() => {
-                  setChecked([]);
-                  setBatch(!batch);
-                }}
-              >
-                {t(batch ? "interaction.cancel" : "reuse.batch")}
-              </Button>
-            </div>
-            {batch && (
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <SelectField
-                  value="add"
-                  disabled={!selected.length || disabled}
-                  className="w-auto max-w-full"
-                  aria-label={t("composer.join")}
-                  onChange={(e) =>
-                    join(
-                      selected,
-                      plan.groups.find((g) => "#" + g.id === e.target.value),
-                    )
-                  }
-                >
-                  <option value="add" disabled>
-                    {t("composer.join")}
-                  </option>
-                  {plan.groups.map((g) => {
-                    const additional = selected.filter((ref) =>
-                      canAdd(plan, g, { kind: "node", ref }, nodes),
-                    ).length;
-                    return (
-                      <option
-                        key={g.id}
-                        value={"#" + g.id}
-                        disabled={
-                          !additional || additional + g.members.length > 1000
-                        }
-                      >
-                        {g.name}
-                      </option>
-                    );
-                  })}
-                </SelectField>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={!selected.length || plan.groups.length >= 100}
-                  onClick={() => join(selected)}
-                >
-                  {t("reuse.build")}
-                </Button>
-              </div>
-            )}
-            <SubscriptionNodes
-              queries={model.queries}
-              describe={model.describeNode}
-              inputs={input.inputs}
-              draft={dirty}
-              disabled={disabled}
-              onChange={onInputs}
-              usage={renderUsage}
-            />
-          </div>
-          <aside
-            aria-label={t("composer.groups")}
-            className="grid min-w-0 gap-2 xl:sticky xl:top-20 xl:max-h-[calc(100dvh-10rem)] xl:overflow-y-auto xl:pr-1"
+        {preview && (
+          <section
+            data-slot="draft-review"
+            className="grid min-w-0 gap-4 border-y py-3"
           >
-            <GroupList
-              plan={plan}
-              nodes={nodes}
-              base={base}
-              onChange={onChange}
-              onCreate={() => join(selected)}
-              dragging={dragging}
-              onDrag={setDragging}
-            />
-          </aside>
-        </div>
-        <Collapsible
-          open={preview}
-          onOpenChange={setPreview}
-          className="grid min-w-0 gap-2 border-y py-2"
-        >
-          <CollapsibleTrigger asChild>
-            <Button type="button" variant="ghost" className="justify-between">
-              {t("composer.preview")}
-              <ChevronDown className={preview ? "rotate-180" : ""} />
-            </Button>
-          </CollapsibleTrigger>
-          <CollapsibleContent className="grid min-w-0 gap-4">
             <Changes
               before={canCompare ? before : undefined}
               plan={plan}
@@ -701,18 +617,166 @@ export function RoutingWorkspace({
               </SelectField>
             </div>
             <ProcessingTrial
-              key={JSON.stringify(input)}
+              key={
+                JSON.stringify(input) +
+                model.queries.map((q) => q.dataUpdatedAt).join()
+              }
               input={input}
               compact
               disabled={disabled || !nodes.length || model.invalid}
             />
-          </CollapsibleContent>
-        </Collapsible>
+          </section>
+        )}
+        {sourceTarget && (
+          <GroupSource
+            input={input}
+            plan={plan}
+            group={sourceTarget}
+            nodes={nodes}
+            close={() => addSource(undefined)}
+            onChange={onChange}
+          />
+        )}
+        {ruleTarget && (
+          <RuleDialog
+            target={ruleTarget}
+            plan={plan}
+            nodes={nodes}
+            indices={[]}
+            dns={resolveClientDns(
+              input.routing?.dns,
+              input.target ?? "clash-meta",
+            )}
+            onChange={(next, dns) => onChange(next, undefined, dns)}
+            close={() => addRule(undefined)}
+          />
+        )}
+        <div
+          data-slot="composition"
+          className={
+            inventory
+              ? "grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,39%)]"
+              : "grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(15rem,32%)_minmax(0,1fr)]"
+          }
+        >
+          {!inventory ? (
+            <GroupRail
+              plan={plan}
+              selected={focused?.id}
+              result={model.loading ? undefined : result}
+              onCreate={() => join([])}
+              onTake={onTake}
+              onSelect={selectGroup}
+            />
+          ) : (
+            <div className="grid min-w-0 gap-2 [&_[data-slot=table-cell]]:py-2!">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
+                  {batch
+                    ? t("composer.selection", { count: selected.length })
+                    : !model.loading && !model.incomplete && unused.length
+                      ? t("composer.unusedList", {
+                          names: unused
+                            .slice(0, 3)
+                            .map((n) => n.name)
+                            .join(", "),
+                          count: unused.length,
+                        })
+                      : t("reuse.dragHint")}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  aria-pressed={batch}
+                  onClick={() => {
+                    setChecked([]);
+                    setBatch(!batch);
+                  }}
+                >
+                  {t(batch ? "interaction.cancel" : "reuse.batch")}
+                </Button>
+              </div>
+              {batch && (
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <SelectField
+                    value="add"
+                    disabled={!selected.length || disabled}
+                    className="w-auto max-w-full"
+                    aria-label={t("composer.join")}
+                    onChange={(e) =>
+                      join(
+                        selected,
+                        plan.groups.find((g) => "#" + g.id === e.target.value),
+                      )
+                    }
+                  >
+                    <option value="add" disabled>
+                      {t("composer.join")}
+                    </option>
+                    {plan.groups.map((g) => {
+                      const additional = selected.filter((ref) =>
+                        canAdd(plan, g, { kind: "node", ref }, nodes),
+                      ).length;
+                      return (
+                        <option
+                          key={g.id}
+                          value={"#" + g.id}
+                          disabled={
+                            !additional || additional + g.members.length > 1000
+                          }
+                        >
+                          {g.name}
+                        </option>
+                      );
+                    })}
+                  </SelectField>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={!selected.length || plan.groups.length >= 100}
+                    onClick={() => join(selected)}
+                  >
+                    {t("reuse.build")}
+                  </Button>
+                </div>
+              )}
+              <SubscriptionNodes
+                inventory={model.rows}
+                queries={model.queries}
+                describe={model.describeNode}
+                inputs={input.inputs}
+                draft={dirty}
+                disabled={disabled}
+                onChange={onInputs}
+                usage={renderUsage}
+              />
+            </div>
+          )}
+          {drawer && focused ? (
+            <SubscriptionDraftDrawer
+              title={t("composer.groups")}
+              close={() => showDrawer(false)}
+            >
+              {groupPanel}
+            </SubscriptionDraftDrawer>
+          ) : (
+            <div className={inventory ? "contents" : "hidden min-w-0 lg:block"}>
+              {groupPanel}
+            </div>
+          )}
+        </div>
         <RuleList
+          exclude={owner}
+          singBox={input.target === "sing-box"}
           plan={plan}
           nodes={nodes}
-          onChange={onChange}
-          onEditGroup={focusGroup}
+          dns={resolveClientDns(
+            input.routing?.dns,
+            input.target ?? "clash-meta",
+          )}
+          onChange={(next, dns) => onChange(next, undefined, dns)}
+          onEditGroup={editGroup}
         />
       </div>
     </fieldset>

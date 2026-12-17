@@ -1,3 +1,4 @@
+import { upstreamExpansion } from "./upstream.ts";
 import { matchesTemplateMember } from "./selection.ts";
 import {
   recipeTemplateSchema,
@@ -59,6 +60,7 @@ export function compileTemplate(
     throw new RecipeError("duplicate_group_reference");
   const nestedGroupIds = new Set(template.groups.flatMap((group) =>
     group.members.flatMap((member) => member.kind === "group" ? [member.id] : [])));
+  const upstream = upstreamExpansion(input, groupIds, selected);
   const emptyRestricted = new Set<string>();
   const groups = template.groups.flatMap(({ on_empty, ...group }, groupIndex) => {
     const members: RecipePlan["groups"][number]["members"] = [];
@@ -76,8 +78,14 @@ export function compileTemplate(
         const nodes = input.filter(node => matchesTemplateMember(member, member.region ?
           { ...node, region: regionHint(node).region } : node));
         // A missing explicit source binding must not silently turn into a fallback group.
-        if (!on_empty && (member.source_id || member.source_alias || member.upstream_group || member.tag || member.region) && !nodes.length)
+        if (!on_empty && (member.source_id || member.source_alias || member.name_contains || member.protocol || member.upstream_group || member.tag || member.region) && !nodes.length)
           throw new RecipeError("template_input_unavailable", ["groups", groupIndex, "members", memberIndex]);
+        if (member.preserve_group) {
+          const first = nodes[0], path = ["groups", groupIndex, "members", memberIndex];
+          if (!first?.upstream || !member.upstream_group) throw new RecipeError("template_input_unavailable", path);
+          add({kind:"group", id:upstream.expand(first.source_id, first.upstream, member.upstream_group, path)});
+          continue;
+        }
         for (const node of nodes)
           add({ kind: "node", ref: recipeNodeRef(node) });
       } else if (on_empty === "reject" && member.kind === "node" &&
@@ -103,7 +111,7 @@ export function compileTemplate(
     sdk_version: "1",
     target: "clash-meta",
     nodes: [...selected].map((ref) => ({ ref })),
-    groups,
+    groups: [...groups, ...upstream.groups],
     rules,
   };
   return {

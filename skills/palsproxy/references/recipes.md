@@ -4,6 +4,20 @@ Read live GET /api/v1/capabilities and GET /api/v1/openapi.json. The latter publ
 
 The package includes [a complete script](../../../packages/subscriptions/examples/recipe.js), [synthetic context](../../../packages/subscriptions/examples/context.json), and [subscription documentation](../../../docs/subscriptions.md). The example selects SS nodes; change that filter for your candidates. Empty selections cannot produce a valid plan.
 
+## Importing Clash profiles
+
+Read the [template library guide](../../../docs/subscriptions.md#模板库). Work locally and keep the full profile, credentials, provider URLs and comments out of uploads and logs. In a PalsProxy checkout with workspace dependencies, use the same conversion module as the web app.
+
+```js
+import { importClashTemplate, importedTemplate } from "./packages/subscriptions/src/clash-template.ts"
+const result = await importClashTemplate(localYaml, "all")
+const template = importedTemplate(result)
+```
+
+Use `groups` with an explicitly chosen group ID as the second argument to `importedTemplate`, or `rules` for a policy remapping draft. Submit only the normalized template as JSON in the existing recipe bundle. Without the checkout, use the website import or construct a validated RecipeTemplate from permitted fields. The recipe upload endpoint expects PalsProxy structure, never a complete native profile. Preserve stable group IDs and slot aliases across edits. Resolve each pick_node slot to one authorized node reference and each pick_source slot to a selected source in the subscription's local groups. Stop on unsupported rules or ambiguous mappings.
+
+For upgrades read the pinned and proposed versions plus the current subscription. Compare groups by ID and ordered rules as a unit. Preserve independent local edits, ask which conflicting edits to keep and preview the resulting draft. Uploading a version alone does not change a subscription. The batch endpoint rejects local overrides.
+
 ## Input and output
 
 ctx.sdkVersion is "1"; the returned plan uses sdk_version: "1". ctx.target is "clash-meta". Each node includes ref, name and protocol, with optional source_alias, tags, upstream_groups, upstream_routes, source_purposes and blocked_hostnames. The ref is source UUID + ':' + node UUID. Preserve those references; never invent IDs or return credentials. ctx.params contains resolved declared parameters when supplied. Node access already reflects current authorization; no fetch, imports, Node globals or credentials are available in the isolated executor.
@@ -80,7 +94,7 @@ With no template or script, explicit source routes and restrictions take priorit
 
 Custom plans define their own routing. For Clash Meta or Surge, place `{"type":"GEOIP","value":"CN","policy":{"kind":"builtin","name":"DIRECT"}}` before MATCH. Use a two-letter uppercase country code. The client supplies its GeoIP database. Explicit GEOIP rules fail with `sing_box_unsupported_geoip` on sing-box. Use domains or CIDRs for a portable plan.
 
-Smart routing is the default without a template, script or local groups. Use optional subscription and built-in preview field `routing`, e.g. `{"openai":"US","netflix":"JP","disney":"HK"}`. A specified region is strict. Check REJECT rules when there are no candidates. Send an empty object to reset preferences. Node context exposes optional `region` and `region_source` (declared, agent, upstream, inferred). These are hints, not verified exit IPs. Group types include select, url-test and fallback. sing-box uses a selector for ordered fallback. Copy the smart-routing catalog script for a private Mihomo variant only when isolated script execution is available.
+Smart routing is the default without a template, script or local groups. Use optional subscription and built-in preview field `routing`, e.g. `{"openai":"US","netflix":"JP","disney":"HK"}`. A specified region is strict. Check REJECT rules when there are no candidates. Send an empty object to reset preferences. Node context exposes optional `region` and `region_source` (declared, agent, upstream, inferred). These are hints, not verified exit IPs. Smart routing can generate select, url-test and fallback groups. For sing-box it uses a selector in place of ordered fallback. Copy the smart-routing catalog script for a private Mihomo variant only when isolated script execution is available.
 
 For a subscription input using selector mode `all` or `rules`, set `selector.excluded_node_ids` to up to 1000 distinct UUIDs to omit individual nodes while following future matches. Keep other selector fields on updates. For `fixed`, edit `node_ids` directly. Exclusions are local to this subscription and source. A preview reports candidates before distribution limits.
 
@@ -90,4 +104,24 @@ Read the subscription detail and its pinned version first. List summaries omit t
 
 Keep optional subscription rule comments (`comment`, up to 512 characters) when editing rules. They are excluded from client output and portable templates. Never put credentials in notes.
 
-Use the regular template member schema. A fixed member uses the authorized `source_id:node_id` ref. A dynamic member may combine source, upstream_group, tag and region (two-letter country code). A fallback group uses member order and requires Mihomo or Surge. Preview with `custom` on the pinned version preview or `routing.custom` on the subscription preview for a standalone plan. Verify effective groups, final MATCH and omitted nodes. Both previews accept include_redacted_config. The optional redacted_config is omitted if it would exceed the response size limit. Update with If-Match after explicit approval. Send `routing: {}` to clear local edits and preferences. Keep any desired smart preferences explicitly. Recheck the draft before changing versions.
+Use the regular template member schema. A fixed member uses the authorized `source_id:node_id` ref. A dynamic member may combine source_id or source_alias, upstream_group, tag, region (two-letter country code), protocol and name_contains. All specified filters apply together. To retain a strategy and its ordered nested groups, use a member such as `{"kind":"nodes","source_alias":"office","upstream_group":"Fast","preserve_group":true}`. Specify exactly one source binding and no node filters in this mode. Check the current source's upstream_policies, including DIRECT, REJECT and nested fallback. A missing group requires rebinding. Do not broaden the selection automatically. Without preserve_group the selector takes matching nodes only. A fallback group uses member order and requires Mihomo or Surge. Preview with `custom` on the pinned version preview or `routing.custom` on the subscription preview for a standalone plan. Verify effective groups, final MATCH and omitted nodes. Both previews accept include_redacted_config. The optional redacted_config is omitted if it would exceed the response size limit. Update with If-Match after explicit approval. Send `routing: {}` to clear local edits and preferences. Keep any desired smart preferences explicitly. Recheck the draft before changing versions.
+
+### Group settings
+
+For a structured template or subscription draft, use `select`, `url-test`, `fallback` or `load-balance`. Keep group IDs stable. Remove test fields when switching to select. The other types accept integer `interval` in seconds (30–86400, default 600) and optional `url` chosen from `https://www.gstatic.com/generate_204` (default) and `https://cp.cloudflare.com/generate_204`. Only url-test takes integer `tolerance` in milliseconds (0–60000, omit for client default). Mihomo uses `timeout` in milliseconds (1000–30000) and `lazy` (boolean).
+
+Only load-balance takes `strategy`. Use `consistent-hashing` by default. Surge maps it to target hostname persistence and needs one test URL across all groups. Use `round-robin` and `sticky-sessions` only with Mihomo. Avoid fallback and load-balance for sing-box, including preserved nested groups. Preserved upstream groups use the default URL. Preview each requested format before applying changes.
+
+### Rule presets and client DNS
+
+In an ordered rules array, use `{"type":"RULE-SET","value":"gfwlist","policy":{"kind":"group","id":"daily"}}` for a group that exists, or `{"type":"RULE-SET","value":"proxy-servers","policy":{"kind":"builtin","name":"DIRECT"}}` for current exported server addresses. Only these two names are accepted. GFWList is a client-side GitHub download with a 24-hour update interval. Never include provider URLs. Redacted previews expand only placeholder server addresses. Keep MATCH last and preserve existing policies when adding conditions from a template.
+
+Subscription `routing.dns` accepts `recommended`, `system`, `cloudflare-doh`, one UDP IP or a structured DNS profile. On create, omitting the whole routing object selects recommended DNS. Use `{"routing":{}}` to explicitly keep client defaults. Include `"dns":"recommended"` when passing other routing fields or previewing this preset. The requested output format determines the profile. Mihomo uses Fake-IP and split DNS. Surge and sing-box use AliDNS over HTTPS. All three use system DNS for LAN names. On update, omitting routing preserves existing settings. Preserve the rest of routing when editing. Remove dns from the submitted routing object for client defaults. DNS is separate from template settings and applies to full client profiles only. A recipe preview takes `dns` at the request root.
+
+Use the current API schema for profile fields. For example, to resolve LAN names locally and send other queries through an existing group with ID `daily`, use the following value of `routing.dns` for Mihomo.
+
+```json
+{"mode":"fake-ip","servers":{"main":{"nameservers":["https://1.1.1.1/dns-query"],"via":"daily"},"local":{"nameservers":["system"]}},"default":"main","proxy-server":"local","rules":[{"domain-suffix":"lan","server":"local","fake-ip":false}]}
+```
+
+Use DIRECT, RULES or the subscription group ID for via. Routed resolvers require an independent direct proxy-server resolver. Include bootstrap IPs for nameserver hostnames. Keep resolver addresses free of credentials and native options. Each condition uses one of domain, domain-suffix, geosite or rule-set (gfwlist). Traffic rules are separate. Check the target with the redacted preview before applying. Use redir-host and a single IP or DoH resolver per group as a portable starting point. Report unsupported settings without silently dropping them. Do not log DNS profiles, private domains or configuration contents.

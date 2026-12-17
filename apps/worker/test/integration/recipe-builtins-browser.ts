@@ -44,12 +44,12 @@ test("built-in examples can be inspected, copied privately and tested in both la
         });
     };
     await page.goto(origin + "/#/recipes");
-    await page
-      .getByRole("tab", {
-        name: en ? "Presets" : "内置预设",
-        exact: true,
-      })
-      .click();
+    const filter = async (name: string) => {
+      await page.getByRole("combobox", { name: en ? "Template origin" : "模板来源" }).click();
+      await page.getByRole("option", { name, exact: true }).click();
+    };
+    await filter(en ? "Built-in" : "官方");
+    await page.getByText(en ? "Developer examples" : "开发者示例", { exact: true }).click();
     await page
       .getByRole("link", {
         name: en ? "Select from all nodes" : "全部节点手动选择",
@@ -62,8 +62,7 @@ test("built-in examples can be inspected, copied privately and tested in both la
     await page.getByText(en ? "Local port" : "本地端口", {exact:true}).waitFor();
     await shot("template");
     await page.getByRole("link",{name:en ? "Back to list" : "返回列表",exact:true}).click();
-    await page.getByRole("combobox", { name: en ? "Plan type" : "方案类型", exact: true }).click();
-    await page.getByRole("option", { name: en ? "Scripts" : "脚本", exact: true }).click();
+    await page.getByRole("tab", { name: en ? "Scripts" : "脚本", exact: true }).click();
     await page
       .getByRole("link", {
         name: en ? "Filter nodes by name" : "按名称筛选节点",
@@ -80,12 +79,10 @@ test("built-in examples can be inspected, copied privately and tested in both la
         .count(),
       0,
     );
-    await page.getByRole("tab", {name:en ? "My plans" : "我的方案", exact:true}).click();
-    assert(!page.url().includes("kind="));
-    await page.getByRole("tab", {name:en ? "Presets" : "内置预设", exact:true}).click();
-    await page.getByRole("link", {name:en ? "Select from all nodes" : "全部节点手动选择",exact:true}).waitFor();
-    await page.getByRole("combobox", { name: en ? "Plan type" : "方案类型", exact: true }).click();
-    await page.getByRole("option", { name: en ? "Scripts" : "脚本", exact: true }).click();
+    await filter(en ? "My templates" : "我的模板");
+    await page.waitForURL(/catalog=mine/);
+    await filter(en ? "Built-in" : "官方");
+    await page.waitForURL(/catalog=builtin/);
     await page.reload();
     await page
       .getByRole("link", {
@@ -99,7 +96,7 @@ test("built-in examples can be inspected, copied privately and tested in both la
     await page.locator("pre code").filter({hasText:"parameterDefinitions"}).waitFor();
     await shot("detail");
     await page.getByRole("link",{name:en ? "Back to list" : "返回列表",exact:true}).click();
-    assert(page.url().includes("kind=script"));
+    assert(page.url().includes("part=scripts"));
     await page.getByRole("link", {name:en ? "Filter nodes by name" : "按名称筛选节点",exact:true}).click();
     let failRead = true;
     const detailEndpoint = origin + '/api/v1/builtin-recipes/name-filter/versions/2';
@@ -180,7 +177,7 @@ test("built-in examples can be inspected, copied privately and tested in both la
         reference = await demo.newPage();
       await reference.goto(process.env.PALSPROXY_DEMO_URL + "/#/recipes");
       await reference
-        .getByRole("heading", { name: "分流方案库", exact: true })
+        .getByRole("heading", { name: "模板库", exact: true })
         .waitFor();
       await reference.screenshot({
         path: resolve(

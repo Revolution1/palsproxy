@@ -1,3 +1,4 @@
+import { FixedNodeField } from "./policy-picker";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SubscriptionTarget } from "@palsproxy/contracts";
@@ -168,26 +169,13 @@ export function PresetPicker({
                     <span className="text-xs text-muted-foreground">
                       {t("reuse." + key)}
                     </span>
-                    <SelectField
-                      aria-label={t("reuse." + key)}
-                      value={(i ? secondary : primary) || "none"}
-                      onChange={(e) =>
-                        (i ? setSecondary : setPrimary)(e.target.value)
-                      }
-                    >
-                      <option value="none" disabled>
-                        {t("reuse." + key)}
-                      </option>
-                      {available.map((n) => (
-                        <option
-                          key={n.ref}
-                          value={n.ref}
-                          disabled={n.ref === (i ? primary : secondary)}
-                        >
-                          {n.name + " · " + n.source}
-                        </option>
-                      ))}
-                    </SelectField>
+                    <FixedNodeField
+                      label={t("reuse." + key)}
+                      nodes={available}
+                      value={i ? secondary : primary}
+                      blocked={ref=>ref===(i ? primary : secondary)}
+                      onChange={i ? setSecondary : setPrimary}
+                    />
                   </div>
                 ))}
                 <Button

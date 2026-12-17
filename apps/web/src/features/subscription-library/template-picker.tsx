@@ -1,6 +1,8 @@
+import { ClashImportButton } from "../recipe-library/clash-import";
 import { useSearchParams } from "react-router-dom";
 import { presets } from "./plan-reuse";
 import { PresetPicker } from "./preset-picker";
+import { CopyReview } from "./copy-review";
 import { PlanParts } from "./plan-parts";
 import { SavePlan } from "./save-plan";
 import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
@@ -9,6 +11,7 @@ import { useContext, useState, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   recipeDraftTemplateSchema,
+  recipeTemplateSchema,
   recipeVersionContentSchema,
   recipesResponseSchema,
   z,
@@ -29,6 +32,7 @@ import {
 } from "../../components/ui/dialog";
 import {
   simplePlan,
+  planIssue,
   readPlan,
   usage,
   type Candidate,
@@ -37,16 +41,33 @@ import {
 import { ProcessingTrial } from "./processing-preview";
 import { RecipeBinding } from "./recipe-binding";
 
+// Local routing cannot represent template parameters or client base settings.
+function requiresBinding(
+  payload: z.infer<typeof recipeVersionContentSchema>["bundle"]["payload"],
+) {
+  if (
+    payload.kind !== "template" ||
+    Object.keys(payload.parameterDefinitions ?? {}).length
+  )
+    return true;
+  const parsed = recipeTemplateSchema.parse(parseTemplateSource(payload));
+  return !!(
+    Object.keys(parsed.base).length ||
+    Object.keys(parsed.parameter_bindings ?? {}).length
+  );
+}
 type Binding = NonNullable<SubscriptionInput["template"]>;
 const capabilities = z.object({ script_sdk_versions: z.array(z.string()) });
 
 export function TemplatePicker({
   summary,
+  tools,
   value,
   onChange,
   disabled,
   kind,
   selectedKind,
+  routing,
   inputs,
   candidates,
   local,
@@ -58,11 +79,13 @@ export function TemplatePicker({
   target,
 }: {
   summary?: ReactNode;
+  tools?: ReactNode;
   value: Binding | null;
   onChange: (value: Binding | null, kind?: "script" | "template") => void;
   disabled: boolean;
   kind?: "script";
   selectedKind?: "script" | "template";
+  routing?: SubscriptionInput["routing"];
   inputs?: SubscriptionInput["inputs"];
   candidates?: Candidate[];
   local?: boolean;
@@ -95,6 +118,7 @@ export function TemplatePicker({
   const actor = useContext(ActorContext);
   const client = useQueryClient();
   const [selected, setProposal] = useState<{
+    pinned?: boolean;
     binding: Binding;
     name: string;
     plan: Plan;
@@ -113,6 +137,7 @@ export function TemplatePicker({
           binding: { recipe_id: id, version: Number(version) },
           name: pinned.data.name,
           plan: pinnedPlan,
+          pinned: requiresBinding(pinned.data.bundle.payload),
         }
       : undefined);
   const [checking, setChecking] = useState(false);
@@ -191,7 +216,12 @@ export function TemplatePicker({
         }
         const plan = readPlan(data.bundle.payload);
         if (plan && candidates) {
-          setProposal({ binding, name: data.name, plan });
+          setProposal({
+            binding,
+            name: data.name,
+            plan,
+            pinned: requiresBinding(data.bundle.payload),
+          });
           return;
         }
       } catch (e) {
@@ -206,12 +236,24 @@ export function TemplatePicker({
   const label = t(kind ? "subscriptionBindings.chooseScript" : "plans.change");
   return (
     <>
-      <div className="routing-section-heading flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3">
           <h2>{t(kind ? "subscriptionBindings.script" : "plans.title")}</h2>
           {summary}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {tools}
+          {local && onReset && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={disabled || checking}
+              onClick={onReset}
+            >
+              {t(value ? "composer.reset" : "plans.restore")}
+            </Button>
+          )}
           {value && (
             <Button
               type="button"
@@ -223,7 +265,13 @@ export function TemplatePicker({
               {t(kind ? "subscriptionBindings.noScript" : "plans.restore")}
             </Button>
           )}
-          {plan && <SavePlan plan={plan} disabled={disabled || !!invalid} />}
+          {plan && (
+            <SavePlan
+              plan={plan}
+              inputs={inputs}
+              disabled={disabled || !!invalid}
+            />
+          )}
           <Button
             type="button"
             size="sm"
@@ -315,7 +363,16 @@ export function TemplatePicker({
               {t("routing.title")} · {t("routing.official")}
             </Button>
           )}
-          {!proposal && !kind && onPreset && <h3>{t("assetLibrary.mine")}</h3>}
+          {!proposal && !kind && onPreset && (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3>{t("assetLibrary.mine")}</h3>
+              <ClashImportButton
+                onCreated={(binding, name, plan) =>
+                  setProposal({ binding, name, plan })
+                }
+              />
+            </div>
+          )}
           {proposal && local && !parts && (
             <p className="text-sm text-muted-foreground">
               {t("composer.replace")}
@@ -325,14 +382,8 @@ export function TemplatePicker({
             candidates &&
             (() => {
               const report = usage(proposal.plan, candidates);
-              const reason =
-                target !== "sing-box"
-                  ? undefined
-                  : proposal.plan.groups.some((g) => g.type === "fallback")
-                    ? "composer.incompatible"
-                    : proposal.plan.rules.some((r) => r.type === "GEOIP")
-                      ? "errors.sing_box_unsupported_geoip"
-                      : undefined;
+              const reason = planIssue(proposal.plan, target, candidates);
+              const canCopy = !proposal.pinned && !!onPreset;
               return (
                 <section
                   className="grid gap-2 rounded-md border p-3 text-sm"
@@ -344,34 +395,66 @@ export function TemplatePicker({
                       version: proposal.binding.version,
                     })}
                   </strong>
-                  <p className="text-xs text-muted-foreground">
-                    {proposal.plan.groups.map((g) => g.name).join(" · ")}
-                  </p>
-                  {!parts && (
-                    <p>
-                      {reason
-                        ? t(reason)
-                        : report.missing.size
-                          ? t("composer.needs", {
-                              names: [...report.missing].join(", "),
-                            })
-                          : t("composer.fit", {
-                              used: report.used.size,
-                              rules: proposal.plan.rules.length,
-                            })}
-                    </p>
+                  {!parts && canCopy && (
+                    <CopyReview
+                      from={proposal.plan}
+                      nodes={candidates}
+                      target={target}
+                      preview={(p) =>
+                        inputs?.length ? (
+                          <ProcessingTrial
+                            key={JSON.stringify(p)}
+                            compact
+                            disabled={disabled}
+                            input={{
+                              name: proposal.name,
+                              inputs,
+                              target,
+                              routing: { ...routing, custom: p },
+                            }}
+                          />
+                        ) : null
+                      }
+                      onUse={(p) => {
+                        onPreset?.(p);
+                        close();
+                      }}
+                    />
+                  )}
+                  {!parts && !canCopy && (
+                    <>
+                      <p>{t("copyFlow.pinned")}</p>
+                      <p>
+                        {proposal.plan.groups.map((g) => g.name).join(" · ")}
+                      </p>
+                      <p>
+                        {reason
+                          ? t(reason)
+                          : report.missing.size
+                            ? t("composer.needs", {
+                                names: [...report.missing].join(", "),
+                              })
+                            : t("composer.fit", {
+                                used: report.used.size,
+                                rules: proposal.plan.rules.length,
+                              })}
+                      </p>
+                    </>
                   )}
                   <div className="flex flex-wrap gap-2">
                     {!parts && (
                       <Button
                         type="button"
+                        variant={canCopy ? "ghost" : "default"}
                         disabled={!!reason}
                         onClick={() => choose(proposal.binding, "template")}
                       >
                         {t(
-                          report.missing.size
-                            ? "composer.complete"
-                            : "composer.use",
+                          canCopy
+                            ? "copyFlow.pin"
+                            : report.missing.size
+                              ? "composer.complete"
+                              : "composer.use",
                         )}
                       </Button>
                     )}
@@ -402,14 +485,15 @@ export function TemplatePicker({
                       current={destination}
                       from={proposal.plan}
                       nodes={candidates}
-                      singBox={target === "sing-box"}
+                      target={target}
                       onUse={(next) => {
                         onReuse(next);
                         close();
                       }}
                     />
                   )}
-                  {!parts &&
+                  {!canCopy &&
+                    !parts &&
                     !reason &&
                     !report.missing.size &&
                     !!inputs?.length && (

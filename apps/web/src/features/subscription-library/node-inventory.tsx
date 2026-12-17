@@ -40,6 +40,7 @@ export function SubscriptionNodes({
   disabled,
   preview,
   usage,
+  inventory,
   naming,
 }: {
   describe: ReturnType<typeof useNodeDescriptions>;
@@ -50,6 +51,7 @@ export function SubscriptionNodes({
   disabled: boolean;
   preview?: RoutingPreview;
   naming?: React.ReactNode;
+  inventory?: PreviewNode[][];
   usage?: (row: PreviewNode) => React.ReactNode;
 }) {
   const { t, i18n } = useTranslation();
@@ -71,12 +73,15 @@ export function SubscriptionNodes({
     type: "region",
   });
   const regions = new Map(preview?.nodes.map((node) => [node.ref, node]));
-  const rows = inputs.flatMap((input, index) => {
-    const query = queries[index];
-    return query.data && !query.isError
-      ? previewSourceNodes(input, query.data)
-      : [];
-  });
+  const rows =
+    inventory && !preview
+      ? inventory.flat()
+      : inputs.flatMap((input, index) => {
+          const query = queries[index];
+          return query.data && !query.isError
+            ? previewSourceNodes(input, query.data)
+            : [];
+        });
   for (const row of rows) {
     const resolved = regions.get(row.sourceId + ":" + row.id);
     if (resolved?.region) {
@@ -350,7 +355,7 @@ export function SubscriptionNodes({
               <TableHead>{t("subscriptionNodes.source")}</TableHead>
               <TableHead>{t("detail.nodeRegion")}</TableHead>
               <TableHead>{t("sources.protocol")}</TableHead>
-              {usage && <TableHead>{t("composer.used")}</TableHead>}
+              {usage && <TableHead>{t("draftEditor.membership")}</TableHead>}
               <TableHead>
                 <span className="sr-only">{t("detail.nodeInfo")}</span>
               </TableHead>

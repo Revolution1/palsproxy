@@ -15,7 +15,7 @@ test("output aliases validate bounded stable IDs and preserve legacy inputs", ()
     { [crypto.randomUUID()]: " " },
     { [crypto.randomUUID()]: "a".repeat(81) },
     Object.fromEntries(
-      Array.from({ length: 101 }, () => [crypto.randomUUID(), "A"]),
+      Array.from({ length: 501 }, () => [crypto.randomUUID(), "A"]),
     ),
   ]) {
     assert.equal(

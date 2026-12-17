@@ -44,7 +44,7 @@ test("untrusted formats reject unsupported security/transports, partial input, Y
     );
   }
   assert.throws(() =>
-    parseSubscription(Array.from({ length: 101 }, () => ss).join("\n")),
+    parseSubscription(Array.from({ length: 501 }, () => ss).join("\n")),
   );
 });
 
@@ -216,7 +216,7 @@ test("local paste accepts large rule lists without relaxing remote parsing or no
   assert.deepEqual(parsed.upstreamGroups?.get("Test"), ["AI"]);
   assert.deepEqual(parsed.upstreamRoutes?.get("Test"), [{ hostname: "ai.example", purpose: "ai" }]);
   assert.throws(() => parsePastedSubscription("a".repeat(4 * 1024 * 1024 + 1)), { code: "source_paste_too_large" });
-  assert.throws(() => parsePastedSubscription(Array(101).fill(ss).join("\n")), { code: "source_node_limit" });
+  assert.throws(() => parsePastedSubscription(Array(501).fill(ss).join("\n")), { code: "source_node_limit" });
   assert.throws(() => parsePastedSubscription("proxies: &a [*a]"), { code: "source_invalid_content" });
 });
 
@@ -233,7 +233,7 @@ test("URI and Base64 feeds recognize subscription headers before format and node
     assert.throws(() => parseSubscription(input, "clash"), { code: "source_format_mismatch" });
   }
   assert.equal(parseSubscription(header + Array(100).fill(link).join("\n")).nodes.length, 100);
-  assert.throws(() => inspectPastedSubscription(header + Array(101).fill(link).join("\n")), { code: "source_node_limit" });
+  assert.throws(() => inspectPastedSubscription(header + Array(501).fill(link).join("\n")), { code: "source_node_limit" });
   assert.throws(() => parseSubscription(header));
   assert.throws(() => parseSubscription("UNKNOWN=1\n" + link));
   const mixed = text + "\nSTATUS=misplaced\n" + link;

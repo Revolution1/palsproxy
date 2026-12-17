@@ -4,6 +4,7 @@ import type { RenderNode } from "./render.ts";
 import { RenderError } from "./render-error.ts";
 
 export type RenderOptions = {
+  dns?: import("@palsproxy/contracts").ClientDns;
   appendNodeId?: boolean;
   onPlan?: (plan: RecipePlan) => void;
   onList?: (count: number) => void;

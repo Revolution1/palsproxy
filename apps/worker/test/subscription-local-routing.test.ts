@@ -115,15 +115,16 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
     "/recipes/" + recipe.id + "/versions/1/preview",
     "alice",
     "POST",
-    { inputs, custom, append_node_id: true, include_redacted_config: true },
+    { inputs, custom, dns: "cloudflare-doh", append_node_id: true, include_redacted_config: true },
   );
   assert.equal(preview.status, 200);
   const data = await preview.json();
   assert.deepEqual(data.rules, rules);
+  assert.deepEqual(parse(data.redacted_config).dns.nameserver, ["https://1.1.1.1/dns-query"]);
   assert.equal(parse(data.redacted_config).proxies.length, 6);
   assert.doesNotMatch(data.redacted_config, /synthetic-|example\.invalid/);
   assert.equal(data.nodes.length, 6);
-  const draft = { ...body, name: "Copy", routing: { custom, append_node_id: true } };
+  const draft = { ...body, name: "Copy", routing: { custom, dns: "cloudflare-doh", append_node_id: true } };
   const save = await f.request(path, "alice", "PUT", draft, {
     "If-Match": '"1"',
   });
@@ -152,6 +153,8 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
   ).json();
   assert.deepEqual(secondCopy.routing, draft.routing);
   const output = parse(await (await f.request(url, "none")).text());
+  assert.deepEqual(output.dns, parse(config.yaml).dns);
+  assert.equal(output.dns.enable, true);
   assert.equal(output["mixed-port"], 7892);
   assert.equal(output.proxies.length, 6);
   assert.equal(output.rules.length, 154);

@@ -1,5 +1,23 @@
 # 项目状态
 
+[推荐 DNS](subscriptions.md#dns-设置)已用于本地新建订阅，按下载格式选择 Mihomo 分流或 sing-box、Surge 兼容配置。现有订阅和副本保持原样。未部署。见[选型记录](records/2026-12-17-subscription-draft.md#推荐-dns)。
+
+[DNS 设置](subscriptions.md#dns-设置)已在本地试用环境接入订阅表单、YAML、规则联动和模板库。支持按域名选择解析组和查询出口，带防回环和格式检查。个人 DNS 模板保存在当前浏览器，订阅仍通过原 API 保存。未部署。见[本地记录](records/2026-12-17-subscription-draft.md#dns-设置)。
+
+[按用途复用模板](subscriptions.md#复用和另存)已接入本地试用。可以从另一份订阅复用组、规则或 DNS，单独另存一个策略组，并在复制前检查动态来源。普通结构化方案可复制或绑定，脚本和带参数或基础设置的模板保留版本绑定。未部署。见[本地记录](records/2026-12-17-subscription-draft.md#按用途复用模板)。
+
+[策略组和测速设置](subscriptions.md#策略组和测速设置)已在本地接入订阅、模板、YAML 和导出。支持负载均衡和测速参数，针对客户端不兼容项给出提示。见[验证记录](records/2026-12-17-subscription-draft.md#组策略与测速)。
+
+[规则模板与订阅 DNS](subscriptions.md#规则模板与订阅-dns)已接入本地编辑器、订阅 YAML 和三种完整配置。可保留本订阅的组和兜底，按原出口复用模板条件。GFWList 由客户端定期下载。见[本地验证](records/2026-12-17-subscription-draft.md#规则模板与订阅-dns)。未部署。
+
+[上游策略组本地试用](records/2026-12-17-subscription-draft.md#上游策略组)支持保留策略或仅跟随节点。选择器支持固定节点跨页多选、组合筛选和本地组嵌套，导入上限调整到 500 个节点，字节限制仍生效。只在本地验证，未发布。见[使用指南](subscriptions.md#添加策略组成员)。
+
+[订阅编辑器本地试用](records/2026-12-17-subscription-draft.md)默认按组选择线路，保留完整节点表。来源、组和规则共用表单草稿，支持订阅 YAML、成员归属、域名试算、添加来源并分组和连续撤销。智能分流与脚本只开放来源 YAML。沿用既有保存和授权接口，未部署。见[操作指南](subscriptions.md#在订阅里调整策略组和规则)。
+
+[新建组后节点列表消失](records/2026-12-16-subscription-source-groups.md#新建组后节点列表消失)已在本地修复。分组时节点清单固定使用紧凑布局，Chrome 验证了新建组、按地区匹配、搜索、撤销和窄屏显示。未部署。
+
+[模板库与订阅升级](records/2026-12-16-template-library.md)已在本地实现并通过浏览器验证。支持本地导入 Clash/Mihomo 文件、拆分组或规则、重绑节点、保存新版本和订阅内冲突选择。远程 RULE-SET、组过滤器及任意客户端设置不做自动转换。生产未部署。见[操作指南](subscriptions.md#模板库)。
+
 [订阅加载与恢复](records/2026-12-16-subscription-source-groups.md#订阅详情重复读取排查)让节点清单和来源抽屉复用编辑器查询。直接打开订阅时提前读取模板和前四个来源，失败时区分超时、取消和网络异常。
 
 [随心跳检查 Agent 更新](records/2026-12-16-release-versions.md#随心跳检查更新)从 PP 和 Agent `0.1.0-rc.2` 开始支持。正常同步不单独轮询清单，连续 10 分钟未成功同步时启用低频检查。自动升级替换工作进程。使用 `0.1.0-rc.1` 启动器的安装要停止独立轮询，需[逐台更新启动器](playbooks/agent-and-clients.md#更新已启用自动更新的启动器)。

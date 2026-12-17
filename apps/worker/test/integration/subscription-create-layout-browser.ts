@@ -72,7 +72,7 @@ test("subscription creation uses a responsive summary and reveals invalid folded
     await activateWithKeyboard(advanced);
     await page
       .getByRole("button", {
-        name: en ? "Change plan" : "更换方案",
+        name: en ? "Change template" : "更换模板",
         exact: true,
       })
       .waitFor();

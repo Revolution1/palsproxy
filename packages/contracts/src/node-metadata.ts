@@ -84,3 +84,20 @@ export const upstreamRouteSchema = z.object({
 }).strict();
 export const upstreamRoutesSchema = z.array(upstreamRouteSchema).max(maxUpstreamHints);
 export type UpstreamRoute = z.infer<typeof upstreamRouteSchema>;
+
+// Node positions refer only to this snapshot, never to an upstream URL or a credential.
+// Named references denote other local groups or a supported built-in policy.
+export const upstreamTiming = {
+  interval: z.int().min(30).max(86400).optional(),
+  tolerance: z.int().min(0).max(60000).optional(),
+  lazy: z.boolean().optional(),
+  timeout: z.int().min(1000).max(30000).optional(),
+  strategy: z.enum(["consistent-hashing", "round-robin", "sticky-sessions"]).optional(),
+};
+export const upstreamPoliciesSchema = z.array(z.strictObject({
+  name: upstreamGroupNameSchema,
+  type: z.enum(["select", "url-test", "fallback", "load-balance", "unsupported"]),
+  members: z.array(z.union([z.int().min(0).max(499), upstreamGroupNameSchema])).max(1000),
+  ...upstreamTiming,
+})).max(100);
+export type UpstreamPolicy = z.infer<typeof upstreamPoliciesSchema>[number];

@@ -1,4 +1,3 @@
-import {PresetLibrary} from "./fit-plan";
 import { Copy } from "lucide-react";
 import { useState } from "react";
 import { AssetCode } from "./asset-code";
@@ -17,19 +16,17 @@ import { useCircleQuery } from "../circle/hooks";
 import { QueryView } from "../circle/common";
 import { RecipeParameterSummary } from "./parameter-summary";
 import { CopyRecipe } from "./shared-copy";
-export function BuiltinRecipes() {
+export function BuiltinRecipes({ kind }: { kind: string }) {
   const { t, i18n } = useTranslation(),
     [search] = useSearchParams();
   const locale = i18n.language.startsWith("zh") ? "zh-CN" : "en";
-  const kind = search.get("kind");
+
   const query = useCircleQuery(
     "/builtin-recipes" + (kind ? "?kind=" + encodeURIComponent(kind) : ""),
     builtinRecipesSchema,
   );
   return (
     <>
-      {kind!=="script" && <PresetLibrary/>}
-      <h3>{t("reuse.examples")}</h3>
       <QueryView query={query}>
         {query.data && !query.isError && (
           <ul className="divide-y divide-border">
@@ -101,7 +98,9 @@ export function BuiltinRecipeDetail() {
               {data.bundle.sdk_version}
             </p>
             {data.slug === officialRouting.slug && (
-              <p className="text-sm text-muted-foreground">{t("assetBuiltins.plannerHint")}</p>
+              <p className="text-sm text-muted-foreground">
+                {t("assetBuiltins.plannerHint")}
+              </p>
             )}
             <section className="panel space-y-4">
               <RecipeParameterSummary

@@ -53,6 +53,7 @@ test("real Worker subscription lifecycle is private, idempotent and does not iss
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   const created = subscriptionSchema.parse(await response.json()),
     path = "/subscriptions/" + created.id;
+  assert.equal(created.routing?.dns, "recommended");
   assert.deepEqual(
     await (
       await f.request("/subscriptions", "alice", "POST", f.input, {

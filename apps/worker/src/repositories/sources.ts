@@ -1,3 +1,4 @@
+import { readProjection } from "./source-catalog.ts";
 import type { UpstreamUsage } from "@palsproxy/contracts";
 import type { DatabaseStatement } from "../database/port.ts";
 
@@ -129,9 +130,9 @@ export class SourceRepository extends SourceLifecycleRepository {
           refresh_paused: Boolean(row.refresh_paused),
           distribution_paused: Boolean(row.distribution_paused),
           remote,
-          nodes: (JSON.parse(safe_nodes) as Source["nodes"]).map((node) =>
+          ...readProjection((JSON.parse(safe_nodes) as Source["nodes"]).map((node) =>
             metadata[node.id] ? { ...node, metadata: metadata[node.id] } : node,
-          ),
+          )),
           sharing: JSON.parse(sharing),
           record: JSON.parse(record),
         } as Source;

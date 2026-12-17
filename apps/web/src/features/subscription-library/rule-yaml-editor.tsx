@@ -51,13 +51,6 @@ export function RuleYamlEditor({
   const guard = useUnsavedChanges(dirty);
   const close = () => (dirty ? guard.discard(onClose) : onClose());
   const textarea = useRef<HTMLTextAreaElement>(null);
-  const gutter = useRef<HTMLPreElement>(null);
-  const highlight = useRef<HTMLPreElement>(null);
-  const syncScroll = (field: HTMLTextAreaElement) => {
-    if (gutter.current) gutter.current.scrollTop = field.scrollTop;
-    if (highlight.current)
-      highlight.current.style.transform = `translate(${-field.scrollLeft}px, ${-field.scrollTop}px)`;
-  };
   const status = useId();
   const deferred = useDeferredValue(text);
   const parsed = useMemo(
@@ -75,22 +68,6 @@ export function RuleYamlEditor({
     [plan, initial],
   );
   const error = "error" in parsed ? parsed : null;
-  const lines = text.split("\n").length;
-  const locate = (line: number) => {
-    const field = textarea.current;
-    if (!field) return;
-    const rows = text.split("\n");
-    const start = rows
-      .slice(0, line - 1)
-      .reduce((sum, row) => sum + row.length + 1, 0);
-    field.focus();
-    field.setSelectionRange(start, start + (rows[line - 1]?.length ?? 0));
-    field.scrollTop =
-      (line - 1) * parseFloat(getComputedStyle(field).lineHeight) -
-      field.clientHeight / 3;
-    field.scrollLeft = 0;
-    syncScroll(field);
-  };
   return (
     <Dialog
       open
@@ -121,44 +98,14 @@ export function RuleYamlEditor({
             </code>
           ))}
         </div>
-        <div className="grid h-[55dvh] min-h-36 min-w-0 grid-cols-[auto_minmax(0,1fr)] overflow-hidden rounded-md border focus-within:ring-2 focus-within:ring-ring/50">
-          <pre
-            ref={gutter}
-            aria-hidden="true"
-            className="m-0 max-h-full select-none overflow-hidden border-r bg-muted/50 px-2 py-3 text-right font-mono text-xs leading-6 sm:text-sm text-muted-foreground"
-          >
-            {Array.from(
-              { length: Math.min(lines, 5000) },
-              (_, i) => i + 1,
-            ).join("\n")}
-          </pre>
-          <div className="relative min-h-0 min-w-0 overflow-hidden">
-            {/* Keep selection, IME, undo and assistive technology on the native input. */}
-            <pre
-              ref={highlight}
-              aria-hidden="true"
-              className={`pointer-events-none absolute inset-0 m-0 select-none forced-colors:hidden ${codeMetrics}`}
-            >
-              <Suspense fallback={text}>
-                <HighlightedCode code={text} language="routing-yaml" />
-              </Suspense>
-            </pre>
-            <Textarea
-              ref={textarea}
-              aria-label={t("ruleYaml.title")}
-              aria-invalid={!!error}
-              aria-describedby={status}
-              className={`relative h-full min-h-0 min-w-0 resize-none! overflow-auto rounded-none! border-0 bg-transparent! text-transparent! caret-foreground shadow-none [field-sizing:fixed] focus-visible:ring-0 selection:bg-primary/20 selection:text-transparent! forced-colors:text-foreground! ${codeMetrics}`}
-              autoCapitalize="off"
-              autoCorrect="off"
-              wrap="off"
-              spellCheck={false}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onScroll={(e) => syncScroll(e.currentTarget)}
-            />
-          </div>
-        </div>
+        <YamlField
+          textarea={textarea}
+          text={text}
+          setText={setText}
+          label={t("ruleYaml.title")}
+          error={!!error}
+          status={status}
+        />
         <div className="flex flex-wrap items-center justify-end gap-2">
           <div
             id={status}
@@ -176,7 +123,7 @@ export function RuleYamlEditor({
                   variant="link"
                   size="sm"
                   className="px-0 text-destructive underline"
-                  onClick={() => locate(error.line)}
+                  onClick={() => locate(textarea.current, text, error.line)}
                 >
                   {t("ruleYaml.line", { line: formatNumber(error.line) })}
                 </Button>
@@ -215,5 +162,86 @@ export function RuleYamlEditor({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function locate(
+  field: HTMLTextAreaElement | null,
+  text: string,
+  line: number,
+) {
+  if (!field) return;
+  const rows = text.split("\n");
+  const start = rows
+    .slice(0, line - 1)
+    .reduce((sum, row) => sum + row.length + 1, 0);
+  field.focus();
+  field.setSelectionRange(start, start + (rows[line - 1]?.length ?? 0));
+  field.scrollTop =
+    (line - 1) * parseFloat(getComputedStyle(field).lineHeight) -
+    field.clientHeight / 3;
+  field.scrollLeft = 0;
+}
+export function YamlField({
+  textarea,
+  text,
+  setText,
+  label,
+  error,
+  status,
+}: {
+  textarea: React.RefObject<HTMLTextAreaElement | null>;
+  text: string;
+  setText: (text: string) => void;
+  label: string;
+  error: boolean;
+  status: string;
+}) {
+  const lines = text.split("\n").length;
+  const gutter = useRef<HTMLPreElement>(null);
+  const highlight = useRef<HTMLPreElement>(null);
+  const syncScroll = (field: HTMLTextAreaElement) => {
+    if (gutter.current) gutter.current.scrollTop = field.scrollTop;
+    if (highlight.current)
+      highlight.current.style.transform = `translate(${-field.scrollLeft}px, ${-field.scrollTop}px)`;
+  };
+  return (
+    <div className="grid h-[55dvh] min-h-36 min-w-0 grid-cols-[auto_minmax(0,1fr)] overflow-hidden rounded-md border focus-within:ring-2 focus-within:ring-ring/50">
+      <pre
+        ref={gutter}
+        aria-hidden="true"
+        className="m-0 max-h-full select-none overflow-hidden border-r bg-muted/50 px-2 py-3 text-right font-mono text-xs leading-6 sm:text-sm text-muted-foreground"
+      >
+        {Array.from({ length: Math.min(lines, 5000) }, (_, i) => i + 1).join(
+          "\n",
+        )}
+      </pre>
+      <div className="relative min-h-0 min-w-0 overflow-hidden">
+        {/* Keep selection, IME, undo and assistive technology on the native input. */}
+        <pre
+          ref={highlight}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 m-0 select-none forced-colors:hidden ${codeMetrics}`}
+        >
+          <Suspense fallback={text}>
+            <HighlightedCode code={text} language="routing-yaml" />
+          </Suspense>
+        </pre>
+        <Textarea
+          ref={textarea}
+          aria-label={label}
+          aria-invalid={!!error}
+          aria-describedby={status}
+          className={`relative h-full min-h-0 min-w-0 resize-none! overflow-auto rounded-none! border-0 bg-transparent! text-transparent! caret-foreground shadow-none [field-sizing:fixed] focus-visible:ring-0 selection:bg-primary/20 selection:text-transparent! forced-colors:text-foreground! ${codeMetrics}`}
+          autoCapitalize="off"
+          autoCorrect="off"
+          wrap="off"
+          spellCheck={false}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onScroll={(e) => syncScroll(e.currentTarget)}
+        />
+      </div>
+    </div>
   );
 }

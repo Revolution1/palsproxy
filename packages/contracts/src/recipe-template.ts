@@ -1,7 +1,8 @@
 
+import { sourceProtocolSchema } from "./protocols.ts";
 import { nodeRegionSchema, nodeTagSchema, upstreamGroupNameSchema } from "./node-metadata.ts";
 import { z } from "zod";
-import { recipePlanSchema, recipePolicySchema } from "./recipe.ts";
+import { recipeGroupSchema, validGroupOptions, recipePlanSchema, recipePolicySchema } from "./recipe.ts";
 export const sourceAliasSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,47}$/);
 const parameter = z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,47}$/);
 const parameterBindings = z
@@ -27,7 +28,7 @@ export const recipeTemplateSchema = z
     base: recipeSettingsSchema.default({}),
     groups: z
       .array(
-        recipePlanSchema.shape.groups.element.omit({ members: true }).extend({
+        recipeGroupSchema.omit({ members: true }).extend({
           on_empty: z.literal("reject").optional(),
           members: z
             .array(
@@ -39,17 +40,23 @@ export const recipeTemplateSchema = z
                     source_id: z.uuid().optional(),
                     source_alias: sourceAliasSchema.optional(),
                     upstream_group: upstreamGroupNameSchema.optional(),
+                    preserve_group: z.literal(true).optional(),
+                    protocol: sourceProtocolSchema.optional(),
+                    name_contains: z.string().trim().min(1).max(80).optional(),
                     tag: nodeTagSchema.optional(),
                     region: nodeRegionSchema.optional(),
                   })
-                  .strict(),
+                  .strict().refine(m => !m.preserve_group || Boolean(
+                    m.upstream_group && (!!m.source_id !== !!m.source_alias) &&
+                    !m.tag && !m.region && !m.protocol && !m.name_contains
+                  ), {message: "invalid_preserved_group"}),
               ]),
             )
             .min(1)
             .max(1000),
-        }).refine((group) => group.on_empty !== "reject" || group.members.every((member) =>
+        }).refine(validGroupOptions, { message: "invalid_group_options" }).refine((group) => group.on_empty !== "reject" || group.members.every((member) =>
           member.kind === "node" ||
-          (member.kind === "nodes" && !!(member.source_id || member.source_alias || member.upstream_group || member.tag || member.region))
+          (member.kind === "nodes" && !member.preserve_group && !!(member.protocol || member.name_contains || member.source_id || member.source_alias || member.upstream_group || member.tag || member.region))
         ), { path: ["members"], message: "restricted_group_requires_explicit_candidates" }),
       )
       .min(1)

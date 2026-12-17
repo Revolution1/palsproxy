@@ -108,7 +108,7 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
         return route.fulfill({ status: 503, json: {} });
       });
       await page.goto(origin + "/#" + path);
-      await page.getByText(/已选 5 个节点，方案使用 5 个/).waitFor();
+      await page.getByText(/5 个候选节点 ·/).waitFor();
       const manage = page.getByRole("button", { name: "管理来源", exact: true });
       const drawer = page.getByRole("dialog", { name: "管理来源" });
       const done = drawer.getByRole("button", { name: "完成", exact: true });
@@ -122,7 +122,7 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
       assert.equal(attempts, 2);
       assert.equal(
         await page
-          .getByText(/以下出口或规则缺少候选节点|已选 0 个节点/)
+          .getByText(/以下出口或规则缺少候选节点|0 个候选节点/)
           .count(),
         0,
       );
@@ -135,18 +135,27 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
       });
       const daily = group.getByRole("checkbox", { name: "Daily" });
       await daily.check();
-      await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+      await page.getByText(/6 个候选节点 ·/).waitFor();
       if (process.env.PALSPROXY_SCREENSHOT_DIR)
         await group.screenshot({
           path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, "add-source.png"),
         });
       await daily.uncheck();
-      await page.getByText(/已选 6 个节点，方案使用 5 个/).waitFor();
+      assert.equal(await daily.isChecked(),false);
+      await page.getByText(/6 个候选节点 ·/).waitFor();
       await daily.check();
       await manage.click();
       await cloud.uncheck();
       await done.click();
-      await page.getByText(/已选 5 个节点，方案使用 5 个/).waitFor();
+      await page.getByText(/5 个候选节点 ·/).waitFor();
+      await page.getByRole("button",{name:"从来源库添加"}).click();
+      await page.getByRole("dialog").getByRole("button",{name:/US-cloud/}).click();
+      await page.getByRole("dialog").getByRole("button",{name:"应用到草稿"}).click();
+      await page.getByText(/6 个候选节点 ·/).waitFor();
+      assert.equal(await daily.isChecked(),true);
+      await page.getByRole("button",{name:"撤销上次分流修改"}).click();
+      await page.getByText(/5 个候选节点 ·/).waitFor();
+      assert.equal(await daily.count(),0);
       await manage.click();
       await cloud.check();
       await done.click();
@@ -170,7 +179,20 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
       assert.deepEqual(updated.routing.custom.groups[1], groups[1]);
       assert.equal(updated.routing.custom.rules, undefined);
       await page.reload();
-      await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+      await page.getByText(/6 个候选节点 ·/).waitFor();
+      const action=(name:string)=>page.getByRole("button",{name,exact:true});
+      await action("订阅 YAML").click();
+      const yaml=page.getByRole("textbox",{name:"订阅 YAML"});
+      const document=await yaml.inputValue();
+      assert.ok(document.includes(sources[1].id));
+      await yaml.fill(document.replace("type: select","type: invalid"));
+      await page.getByText(/请检查组 ID/).waitFor();
+      assert.equal(await action("应用到草稿").isDisabled(),true);
+      await yaml.fill(document.replace("type: select","type: fallback"));
+      await action("应用到草稿").click();
+      await page.getByRole("region",{name:"Daily"}).getByRole("combobox",{name:"选择方式"}).filter({hasText:"故障转移"}).waitFor();
+      await action("撤销上次分流修改").click();
+      assert.equal(await action("保存并更新").count(),0);
       await context.close();
     },
   );
@@ -204,12 +226,7 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
                   : name === "catalog"
                     ? page.getByRole("tabpanel").first()
                     : name === "preview"
-                      ? panel
-                          .getByRole("button", {
-                            name: "配置预览",
-                            exact: true,
-                          })
-                          .locator("..")
+                      ? panel.locator('[data-slot="draft-review"]')
                       : panel.locator('[data-slot="composition"]');
         if (!failure && !en)
           await target.evaluate((element: HTMLElement) =>
@@ -245,38 +262,43 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
     try {
       if (en) {
         await page.goto(origin + "/#/recipes?catalog=builtin");
-        await button("Try in subscription · Simple routing").click();
+        await button("Use template · Simple routing").click();
         await page
           .getByRole("dialog")
           .getByRole("button", { name: "Create subscription", exact: true })
           .click();
         await page.getByRole("checkbox", { name: /US-main/ }).check();
         await page.getByRole("checkbox", { name: /Company/ }).check();
-        await button("Try in subscription").click();
+        await button("Use template").click();
         await button(/Simple routing/).click();
-        await page.getByText(/5 selected · 5 used/).waitFor();
+        await page.getByText(/5 candidates ·/).waitFor();
         await button("Restore smart routing").click();
         await button("Replace draft settings").click();
-        await button("Change plan").click();
+        await button("Change template").click();
         await button(/Office plan/).click();
-        await button("Set up in draft").click();
-        await select("Source for Daily", "US-main");
-        await select("Source for Office", "Company");
-        await page.getByText(/5 selected · 5 used/).waitFor();
+        await button("Pin this version").click();
+        await select("Source for Daily · main", "US-main");
+        await select("Source for Office · office", "Company");
+        await page.getByText(/5 candidates ·/).waitFor();
         await shot("mobile");
+        const openDaily=()=>page.locator('[data-slot="composition"]').getByRole("button",{name:/Daily/}).click();
+        await openDaily();
         const groupPanel = page.getByRole("complementary", { name: "Groups" });
         const daily = groupPanel
           .getByRole("textbox", { name: "Group name" })
           .first();
         await daily.fill("Daily backup");
         await shot("mobile-edit");
+        await button("Done").click();
         const ids = page.getByRole("checkbox", {
           name: "Append an ID to exported node names",
         });
         await ids.check();
         await button("Undo last routing change").click();
         assert.equal(await ids.isChecked(), true);
+        await openDaily();
         assert.equal(await daily.inputValue(), "Daily");
+        await button("Done").click();
         await button("Add rules").click();
         await page
           .getByRole("textbox", { name: "Match value" })
@@ -369,7 +391,8 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
         );
       } else {
         await page.goto(origin + "/#/subscriptions/" + sub.id);
-        await page.getByText(/已选 6 个节点，方案使用 5 个/).waitFor();
+        await page.getByText(/6 个候选节点 ·/).waitFor();
+        await button("节点与分组").click();
         await shot("nodes");
         const address = page.url();
         const groupPanel = page.getByRole("complementary", { name: "策略组" });
@@ -378,13 +401,27 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
             name: "选为组成员 · " + name,
             exact: true,
           });
-        const nodeTable = page.getByRole("table").first();
+        // The rules table remains visible even if the inventory collapses.
+        const inventory = page.locator('[data-slot="composition"]');
+        const nodeTable = inventory.getByRole("table");
+        const search = inventory.getByRole("textbox", {
+          name: "搜索节点或来源名称",
+        });
+        await button("新建策略组").click();
+        await groupPanel.getByRole("region", { name: "新组" }).waitFor();
+        await search.waitFor();
+        const cloudRow = nodeTable.getByRole("row").filter({ hasText: "US-cloud0" });
+        await cloudRow.waitFor();
+        await button("撤销上次分流修改").click();
         assert.equal(await pick("US-cloud0").count(), 0);
         await button("将 US-cloud0 加入组").click();
         await page.getByRole("menuitem", { name: "Daily" }).click();
         await groupPanel
           .getByRole("listitem")
           .filter({ hasText: "US-cloud0" })
+          .waitFor();
+        await cloudRow
+          .getByRole("button", { name: "编辑组 · Daily", exact: true })
           .waitFor();
         await button("撤销上次分流修改").click();
         assert.equal(await button("保存并更新").count(), 0);
@@ -408,10 +445,10 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           .filter({ hasText: "US-cloud0" })
           .waitFor();
         await button("撤销上次分流修改").click();
-        await button("更换方案").click();
+        await button("更换模板").click();
         await button(/Office plan/).click();
         const fit = page.waitForResponse((r: any) =>
-          r.url().endsWith("/versions/1/preview"),
+          r.url().endsWith("/subscriptions/preview"),
         );
         await page
           .getByRole("dialog")
@@ -437,7 +474,7 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
         await shot("fallback");
         await page.getByText(/还没有流量指向「美国主备」/).waitFor();
         await select("将「Daily」改为使用其他组", "美国主备");
-        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        await page.getByText(/6 个候选节点 ·/).waitFor();
         await page.getByText(/被 2 条规则和 1 个组引用/).waitFor();
         await shot("groups");
         await page
@@ -457,15 +494,15 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
         assert.equal(page.url(), address);
         await names.first().fill("Daily");
         await page.getByText(/#1 · DOMAIN → Daily/).waitFor();
-        await button("另存为个人方案").click();
+        await button("另存为模板").click();
         await page
-          .getByRole("textbox", { name: "方案名称" })
+          .getByRole("textbox", { name: "模板名称" })
           .fill("Portable routing");
         const upload = page.waitForResponse(
           (r: any) =>
             r.request().method() === "POST" && r.url().endsWith("/recipes"),
         );
-        await button("保存到我的方案").click();
+        await button("保存到我的模板").click();
         const response = await upload;
         assert.equal(response.status(), 201);
         const asset = await response.json();
@@ -477,7 +514,7 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           assert.ok(!version.bundle.payload.source.includes(source.id));
         assert.ok(version.bundle.payload.source.includes("pick_node_"));
         await button("继续编辑订阅").click();
-        await button("配置预览").click();
+        await button("检查变更").click();
         const run = page.waitForResponse((r: any) =>
           r.url().endsWith("/versions/1/preview"),
         );
@@ -506,7 +543,7 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
         await button("保存并更新").click();
         assert.equal((await save).status(), 200);
         await page.reload();
-        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        await page.getByText(/6 个候选节点 ·/).waitFor();
         const stored = await (
           await f.request("/subscriptions/" + sub.id, "alice")
         ).json();
@@ -579,8 +616,9 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
         await button("更新记录与故障排查").click();
         await button("撤销上次分流修改").click();
         assert.equal(await button("保存并更新").count(), 0);
+        await button("节点与分组").click();
         await backup.getByRole("button", { name: "下移" }).first().click();
-        await button("配置预览").click();
+        await button("检查变更").click();
         await page
           .getByText(/154 条规则的条件、出口引用和顺序保持不变/)
           .waitFor();
@@ -588,9 +626,9 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
         await button("撤销上次分流修改").click();
         assert.equal(await button("保存并更新").count(), 0);
         await page.goto(origin + "/#/recipes?catalog=builtin");
-        await button("试配与复用 · 主备线路").waitFor();
+        await button("使用模板 · 主备线路").waitFor();
         await shot("catalog");
-        await button("试配与复用 · 主备线路").click();
+        await button("使用模板 · 主备线路").click();
         await button("选择 Office copy").click();
         await select("选择主节点", /US-main0/);
         await select("选择备用节点", /US-cloud0/);
@@ -607,14 +645,14 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           .first()
           .waitFor();
         await button("撤销上次分流修改").click();
-        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        await page.getByText(/6 个候选节点 ·/).waitFor();
         await page.goto(origin + "/#/recipes");
-        await button("试配与复用 · Portable routing").click();
+        await button("使用模板 · Portable routing").click();
         await button("选择 Office copy").click();
-        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        await page.getByText(/6 个候选节点 ·/).waitFor();
         await button("只复用一部分").click();
         await page.getByRole("checkbox", { name: /Daily · 手动选择/ }).check();
-        await page.getByText(/将添加 2 个组/).waitFor();
+        await page.getByText(/同时复制引用的子组/).waitFor();
         await select("只复用一部分", "只复用分流规则");
         await select("复用范围", /仅 Office/);
         await select("Office 对应的本地组", "Daily");
@@ -625,16 +663,16 @@ test("plan fitting and editing use the current subscription draft", async (t) =>
           .first()
           .waitFor();
         await button("撤销上次分流修改").click();
-        await button("更换方案").click();
+        await button("更换模板").click();
         await button(/Portable routing/).click();
-        await button("在草稿中补齐").click();
+        await button("绑定此版本").click();
         await page
           .getByRole("dialog")
           .getByRole("button", { name: /替换/ })
           .click();
         await select("美国主备 · 固定节点 1", /US-main0/);
         await select("美国主备 · 固定节点 2", /US-cloud0/);
-        await page.getByText(/已选 6 个节点，方案使用 6 个/).waitFor();
+        await page.getByText(/6 个候选节点 ·/).waitFor();
         const original = await (
           await f.request("/subscriptions/" + sub.id, "alice")
         ).json();

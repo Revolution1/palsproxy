@@ -1,4 +1,9 @@
-import { useState } from "react";
+import { useDnsLink } from "./dns-link";
+import { DnsTrace } from "./dns-sections";
+import type { ClientDns, DnsProfile } from "@palsproxy/contracts";
+import { RuleOutlet } from "./policy-picker";
+import { RulePresets } from "./rule-presets";
+import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ArrowUp,
@@ -33,6 +38,7 @@ import { RuleYamlEditor } from "./rule-yaml-editor";
 import { GroupEditor, useMemberLabel } from "./group-editor";
 import {
   domainMatch,
+  resolveGroups,
   move,
   type Plan,
   type Group,
@@ -41,36 +47,43 @@ import {
   type Policy,
 } from "./local-routing";
 
-type Props = { plan: Plan; nodes: Candidate[]; onChange: (p: Plan) => void };
-function RuleDialog({
+type Props = {
+  plan: Plan;
+  nodes: Candidate[];
+  dns?: ClientDns;
+  onChange: (p: Plan, dns?: DnsProfile) => void;
+};
+export function RuleDialog({
+  dns,
+  target,
   plan,
   nodes,
   onChange,
   indices,
   close,
-}: Props & { indices: number[]; close: () => void }) {
+}: Props & { target?: Group; indices: number[]; close: () => void }) {
   const { t } = useTranslation();
   const original = plan.rules[indices[0]];
   const multiple = indices.length > 1;
-  const [type, setType] = useState<Rule["type"]>(original?.type ?? "DOMAIN");
+  const [type, setType] = useState<Rule["type"]>(
+    original?.type ?? (target ? "DOMAIN-SUFFIX" : "DOMAIN"),
+  );
   const [text, setText] = useState(
     original && original.type !== "MATCH" ? original.value : "",
   );
   const [policy, setPolicy] = useState<Policy>(
-    original?.policy ?? plan.rules.at(-1)!.policy,
+    original?.policy ??
+      (target ? { kind: "group", id: target.id } : plan.rules.at(-1)!.policy),
   );
   const [newGroup, setNewGroup] = useState<Group>();
   const [groups, setGroups] = useState(plan.groups);
-  const policies: Policy[] = [
-    ...groups.map((g) => ({ kind: "group" as const, id: g.id })),
-    { kind: "builtin", name: "DIRECT" },
-    { kind: "builtin", name: "REJECT" },
-    ...nodes
-      .filter((n) => n.compatible)
-      .map((n) => ({ kind: "node" as const, ref: n.ref })),
-  ];
-  const label = useMemberLabel(groups, nodes);
   const values = text.trim().split(/[\s,，]+/);
+  const [first, setFirst] = useState(!target);
+  const position = first ? 0 : plan.rules.length - 1;
+  const shadow =
+    target &&
+    type.startsWith("DOMAIN") &&
+    values.some((v) => domainMatch(plan.rules, v) >= 0);
   const proposed = indices.length
     ? plan.rules.map((r, i) =>
         indices.includes(i)
@@ -79,8 +92,18 @@ function RuleDialog({
             : { ...r, type, value: text.trim(), policy }
           : r,
       )
-    : [...values.map((value) => ({ type, value, policy })), ...plan.rules];
+    : [
+        ...plan.rules.slice(0, position),
+        ...values.map((value) => ({ type, value, policy })),
+        ...plan.rules.slice(position),
+      ];
   const parsed = customRoutingSchema.shape.rules.unwrap().safeParse(proposed);
+  const link = useDnsLink(
+    dns,
+    !indices.length && parsed.success
+      ? parsed.data.slice(position, position + values.length)
+      : [],
+  );
   const title = t(
     multiple
       ? "composer.batch"
@@ -99,9 +122,16 @@ function RuleDialog({
         <DialogContent className="max-h-[90dvh] overflow-auto">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            {t(indices.length ? "composer.affected" : "composer.paste", {
-              count: indices.length,
-            })}
+            {t(
+              target
+                ? "draftEditor.routeHint"
+                : indices.length
+                  ? "composer.affected"
+                  : "composer.paste",
+              {
+                count: indices.length,
+              },
+            )}
           </DialogDescription>
           {!multiple && type !== "MATCH" && (
             <>
@@ -116,18 +146,32 @@ function RuleDialog({
                   "IP-CIDR",
                   "IP-CIDR6",
                   "GEOIP",
+                  ...(original?.type === "RULE-SET" ? ["RULE-SET"] : []),
                 ].map((v) => (
                   <option value={v} key={v}>
                     {v}
                   </option>
                 ))}
               </SelectField>
-              <Textarea
-                aria-label={t("composer.value")}
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                aria-invalid={!!text && !parsed.success}
-              />
+              {type === "RULE-SET" ? (
+                <SelectField
+                  aria-label={t("composer.value")}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                >
+                  <option value="gfwlist">GFWList</option>
+                  <option value="proxy-servers">
+                    {t("rulePacks.servers")}
+                  </option>
+                </SelectField>
+              ) : (
+                <Textarea
+                  aria-label={t("composer.value")}
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  aria-invalid={!!text && !parsed.success}
+                />
+              )}
               {!!text && !parsed.success && (
                 <p className="text-sm text-destructive" role="alert">
                   {t("composer.badRule")}
@@ -136,20 +180,13 @@ function RuleDialog({
             </>
           )}
           <div className="grid min-w-0 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-            <SelectField
-              aria-label={t("composer.outlet")}
-              value={JSON.stringify(policy)}
-              onChange={(e) => setPolicy(JSON.parse(e.target.value))}
-            >
-              {policies.map((p) => (
-                <option key={JSON.stringify(p)} value={JSON.stringify(p)}>
-                  {label(p)}
-                  {p.kind === "node"
-                    ? " · " + nodes.find((n) => n.ref === p.ref)?.source
-                    : ""}
-                </option>
-              ))}
-            </SelectField>
+            <RuleOutlet
+              groups={groups}
+              nodes={nodes}
+              label={t("composer.outlet")}
+              value={policy}
+              onChange={setPolicy}
+            />
             <Button
               type="button"
               variant="outline"
@@ -166,16 +203,34 @@ function RuleDialog({
               {t("composer.createGroup")}
             </Button>
           </div>
+          {target && (
+            <>
+              <SelectField
+                aria-label={t("draftEditor.position")}
+                value={first ? "first" : "last"}
+                onChange={(e) => setFirst(e.target.value === "first")}
+              >
+                <option value="last">{t("draftEditor.last")}</option>
+                <option value="first">{t("draftEditor.first")}</option>
+              </SelectField>
+              {shadow && !first && (
+                <p role="alert" className="text-sm text-warning">
+                  {t("draftEditor.shadow")}
+                </p>
+              )}
+            </>
+          )}
+          {link.control}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={close}>
               {t("interaction.cancel")}
             </Button>
             <Button
               type="button"
-              disabled={!parsed.success}
+              disabled={!parsed.success || link.invalid}
               onClick={() => {
                 if (parsed.success) {
-                  onChange({ groups, rules: parsed.data });
+                  onChange({ groups, rules: parsed.data }, link.dns);
                   close();
                 }
               }}
@@ -204,16 +259,39 @@ function RuleDialog({
 }
 
 export function RuleList({
+  exclude,
   onEditGroup,
+  singBox = false,
   ...props
-}: Props & { onEditGroup?: (group: Group) => void }) {
+}: Props & {
+  exclude?: string;
+  singBox?: boolean;
+  onEditGroup?: (group: Group) => void;
+}) {
   const { plan, nodes, onChange } = props;
   const { t } = useTranslation();
   const [selected, setSelected] = useState<number[]>([]);
+  const ruleSignature = JSON.stringify(plan.rules);
+  useEffect(() => {
+    setSelected([]);
+  }, [ruleSignature]);
   const [yaml, setYaml] = useState(false);
   const [editing, setEditing] = useState<number[]>();
   const [host, setHost] = useState("");
   const match = domainMatch(plan.rules, host);
+  const uncertain =
+    !!host &&
+    plan.rules
+      .slice(0, match < 0 ? -1 : match)
+      .some((r) => r.type === "RULE-SET");
+  const effective = uncertain
+    ? undefined
+    : plan.rules[match < 0 ? plan.rules.length - 1 : match];
+  const choice = effective?.policy;
+  const destination =
+    choice?.kind === "group"
+      ? plan.groups.find((g) => g.id === choice.id)
+      : undefined;
   const [page, setPage] = useState(0);
   const size = 25;
   const lastPage = Math.ceil(plan.rules.length / size) - 1;
@@ -240,6 +318,18 @@ export function RuleList({
           <FileCode2 />
           {t("ruleYaml.open")}
         </Button>
+        <RulePresets
+          dns={props.dns}
+          exclude={exclude}
+          plan={plan}
+          singBox={singBox}
+          disabled={!onEditGroup}
+          apply={(rules, index, dns) => {
+            setSelected([]);
+            onChange({ ...plan, rules }, dns);
+            setPage(Math.floor(index / size));
+          }}
+        />
         {selected.length > 0 && (
           <Button
             type="button"
@@ -299,15 +389,39 @@ export function RuleList({
       </div>
       {host && (
         <p role="status" className="text-sm">
-          {match < 0
-            ? t("composer.noMatch")
-            : "#" +
-              (match + 1) +
-              " · " +
-              plan.rules[match].type +
-              " → " +
-              label(plan.rules[match].policy)}
+          {uncertain
+            ? t("rulePacks.unknown")
+            : match < 0
+              ? t("composer.noMatch")
+              : "#" +
+                (match + 1) +
+                " · " +
+                plan.rules[match].type +
+                " → " +
+                label(plan.rules[match].policy)}
         </p>
+      )}
+      {host && props.dns && (
+        <DnsTrace value={props.dns} plan={plan} nodes={nodes} domain={host} />
+      )}
+      {host && choice && (
+        <div className="grid gap-1 rounded-lg bg-muted/50 p-3 text-sm">
+          <strong className="[overflow-wrap:anywhere]">
+            {host} → {match < 0 ? "MATCH → " : ""}
+            {label(choice)}
+            {destination && " · " + t("composer." + destination.type)}
+          </strong>
+          {destination && (
+            <span className="max-h-24 overflow-auto [overflow-wrap:anywhere]">
+              {[...resolveGroups(plan, nodes).get(destination.id)!.values()]
+                .map((n) => n.name)
+                .join(" / ")}
+            </span>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {t("draftEditor.routeNote")}
+          </p>
+        </div>
       )}
       <div
         key={current}
@@ -337,7 +451,7 @@ export function RuleList({
                   className="max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)]"
                   key={i}
                   data-state={
-                    selected.includes(i) || (host && match === i)
+                    selected.includes(i) || (host && !uncertain && match === i)
                       ? "selected"
                       : undefined
                   }
@@ -362,7 +476,17 @@ export function RuleList({
                     <span className="text-xs text-muted-foreground">
                       {r.type}
                     </span>
-                    {!last && <div>{r.value}</div>}
+                    {!last && (
+                      <div>
+                        {r.type === "RULE-SET"
+                          ? t(
+                              r.value === "gfwlist"
+                                ? "rulePacks.gfwRow"
+                                : "rulePacks.servers",
+                            )
+                          : r.value}
+                      </div>
+                    )}
                     {r.comment && (
                       <div className="whitespace-pre-line text-xs text-muted-foreground">
                         # {r.comment}
@@ -371,44 +495,20 @@ export function RuleList({
                   </TableCell>
                   <TableCell className="max-md:col-start-2 max-md:py-0">
                     <div className="flex min-w-0 items-center gap-1">
-                      <SelectField
+                      <RuleOutlet
                         className="h-8! w-auto max-w-48 text-sm max-md:max-w-36"
-                        aria-label={t("reuse.ruleOutlet", { number: i + 1 })}
-                        value={
-                          policy.kind === "group"
-                            ? "#" + policy.id
-                            : policy.kind === "builtin"
-                              ? policy.name
-                              : "node"
-                        }
-                        onChange={(e) => {
-                          const value = e.target.value;
-                          const policy: Policy = value.startsWith("#")
-                            ? { kind: "group", id: value.slice(1) }
-                            : {
-                                kind: "builtin",
-                                name: value as "DIRECT" | "REJECT",
-                              };
+                        label={t("reuse.ruleOutlet", { number: i + 1 })}
+                        groups={plan.groups}
+                        nodes={nodes}
+                        value={policy}
+                        onChange={(policy) =>
                           change(
                             plan.rules.map((r, index) =>
                               index === i ? { ...r, policy } : r,
                             ),
-                          );
-                        }}
-                      >
-                        {policy.kind === "node" && (
-                          <option value="node" disabled>
-                            {label(policy)}
-                          </option>
-                        )}
-                        {plan.groups.map((g) => (
-                          <option key={g.id} value={"#" + g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                        <option value="DIRECT">DIRECT</option>
-                        <option value="REJECT">REJECT</option>
-                      </SelectField>
+                          )
+                        }
+                      />
                       {group && onEditGroup && (
                         <Button
                           type="button"
@@ -500,9 +600,9 @@ export function RuleList({
         <RuleDialog
           {...props}
           indices={editing}
-          onChange={(next) => {
+          onChange={(next, dns) => {
             if (!editing.length) setPage(0);
-            onChange(next);
+            onChange(next, dns);
           }}
           close={() => {
             setEditing(undefined);
