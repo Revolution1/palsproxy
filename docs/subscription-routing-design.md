@@ -1,6 +1,6 @@
 # 订阅内编排与分流方案复用
 
-2026-12-17 的[订阅编辑器设计与本地试用](subscription-draft-design.md)讨论了从出口选成员、反查引用与订阅 YAML 的交互。本地试用操作见[订阅与下载](subscriptions.md)。
+2026-12-17 的[订阅编辑器设计](subscription-draft-design.md)讨论了从出口选成员、反查引用与订阅 YAML 的交互。已上线的操作步骤见[订阅与下载](subscriptions.md)。
 
 **产品设计 · 2026-12-15**　首版已在本地实现，范围和验证见[首版记录](records/2026-12-16-subscription-routing.md)。本文也包含后续设想。当前行为见[订阅与下载](subscriptions.md)，授权和交付边界见[产品规则](product-rules.md)。
 
