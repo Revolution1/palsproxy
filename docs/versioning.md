@@ -48,7 +48,7 @@ PP 和 Agent 均使用三段版本号。小修复增加补丁号，新增功能�
 2. 只改面板时保留 Agent 版本。Agent 代码、嵌入资源或依赖发生变化时，单独提高 `apps/agent/release.json` 的版本并用 `node tools/agent-version.mjs --digest` 的完整输出更新 `source_sha256`。打包会核对源码摘要，避免遗漏变更。它不会代替维护者审核新版本号。测试文件与文档不参与摘要。Agent 有修复时即使 PP 功能没变，也用一个新的 PP 发布版本分发它。
 3. 按[发布验收](playbooks/release-verification.md)核对依赖告知、迁移与真实运行结果。先在预览实例确认更新及失败回退。非稳定版本只进入 GitHub 预发布。
 4. 需要正式发布时，按已授权范围为选定提交创建并推送 `v<PP版本>` 标签。检出干净的标签提交，执行 `pnpm build` 和 `pnpm release:github`。后者默认仅在本地显示发布说明并校验产物，未创建标签或发布。
-5. 获得发布授权后执行 `pnpm release:github --publish`。该命令要求已登录的 GitHub CLI，本地和 origin 的标签都必须指向构建提交。上传双架构 Agent、校验清单、安装脚本与 Agent 版本清单。候选版会标为预发布。GitHub Release 与 [Worker 发布](self-hosting.md#升级与恢复)分别执行。
+5. 获得发布授权后执行 `pnpm release:github --publish`。该命令要求已登录的 GitHub CLI，本地和 origin 的标签都必须指向构建提交。上传双架构 Agent、对应源码归档、校验清单、安装脚本与 Agent 版本清单。候选版会标为预发布。GitHub Release 与 [Worker 发布](self-hosting.md#升级与恢复)分别执行。
 6. 核对 Cloudflare 当前流量版本、站点清单和 API 版本，抽查真实节点心跳与代理连通性。标准部署命令把渠道、PP 版本及提交写入部署说明。
 
 从双进程版首次发布单进程 Agent 时，原启动器会拒绝缺少 `supervise --check` 的包，保留当前服务并在冷却后重试。发布前安排[一次性迁移](playbooks/agent-and-clients.md#切换到单进程-agent)。面板更新成功不能代替逐台迁移和入口验证。

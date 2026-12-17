@@ -1,7 +1,7 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
 import { fileURLToPath } from "node:url";
 
 test("real Workers runtime calls source and GitHub adapters without forwarding credentials on redirects", async (t) => {
@@ -30,7 +30,7 @@ test("real Workers runtime calls source and GitHub adapters without forwarding c
     },
   });
   const calls: string[] = [];
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: bundle.outputFiles[0].text,
     compatibilityDate: "2026-08-06",

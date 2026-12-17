@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Corresponding source and build instructions: /downloads/agent/palsproxy-agent-source.tar.gz
 set +x
 set -euo pipefail
 

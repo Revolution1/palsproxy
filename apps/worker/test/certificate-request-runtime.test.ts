@@ -1,9 +1,9 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
 test("real Agent CSR signature is verified in Workers without Node compatibility or external IO", async (t) => {
   const fixture = JSON.parse(
     await readFile(
@@ -23,7 +23,7 @@ test("real Agent CSR signature is verified in Workers without Node compatibility
       contents: `import {verifyCertificateRequest} from './certificate-request.ts'; export default {async fetch(request){try{return Response.json(await verifyCertificateRequest(await request.json(),${JSON.stringify(intent)}));}catch(e){return Response.json({code:e.code},{status:400});}}};`,
     },
   });
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: bundle.outputFiles[0].text,
     compatibilityDate: "2026-08-06",

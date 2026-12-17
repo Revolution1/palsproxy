@@ -2,7 +2,13 @@
 
 ## 当前清单
 
-当前登记 332 个依赖版本，其中 npm 276 个、Go 模块 55 个、Go 标准库及其 vendor 告知 1 组。按 SHA-256 去重后交付 545 份文本，含发布方告知、原始声明和配套许可全文。包级告知缺失 0 项。两个 sharp 预编译包的二进制归因仍为 `partial`，见本轮核对。
+PalsProxy 原创代码和文档采用 [MIT 许可证](../LICENSE)。第三方组件沿用各自许可，分发范围见 [NOTICE.md](../NOTICE.md)。
+
+标准 Agent 可执行文件包含 SagerNet、Mieru 等 GPL 组件，整体按 [GPL-3.0-or-later](../apps/agent/COPYING) 分发。源码包和二进制包中的 LICENSE 对应原创部分，COPYING 提供 GPL 全文。网页和 Worker 使用由 Mieru v3.39.0 生成的[共享描述文件](../packages/contracts/src/generated/README.md)，其[原始许可](../packages/contracts/src/generated/mieru-pattern-LICENSE)随网页告知一同提供。发布含 GPL 组件的构建时请同时提供对应版本源码。
+
+当前清单覆盖开发和构建依赖，记录 371 个版本与 576 份去重文本，包级告知缺失 0 个。macOS arm64 的 `@img/sharp-libvips-darwin-arm64@1.3.4` 仍为部分归因。该原生构建工具不随 Linux Agent 或网页分发。清单不能代替具体产物和第三方权利核对。
+
+完整构建提供网页 `/licenses.txt`、含告知的 Agent 二进制归档、同版本 `palsproxy-agent-source.tar.gz` 和 SHA256SUMS。源码包内含本地补丁、vendor 和独立编译脚本。镜像分发必须保留每个版本的源码。业务 Skill 归档包含项目许可及声明。重建清单请使用与清单一致的 macOS arm64 环境和 go.mod 指定的工具链，其他平台安装的可选原生依赖会不同。
 
 - [版本、构建范围、输入指纹和缺口](third-party/manifest.json)
 - [可阅读的逐包告知索引](third-party/NOTICE.txt)
@@ -20,7 +26,7 @@ pnpm licenses:check
 
 `licenses:export` 先完整生成临时目录，再替换带生成器标识的旧目录。替换失败时恢复旧目录。`licenses:check` 重新解析依赖并逐一比较清单、告知索引和原文哈希；输入变化、文件损坏或缺少原文会明确失败。输出目录由命令维护，人工补充来源应更新 `docs/third-party-sources/sources.json` 及相应原文后重新生成。
 
-输入指纹覆盖工作区各 package.json、pnpm 锁文件/工作区设置、Go 模块与校验文件、本地替换依赖的源码树、补丁说明、生成器和固定的上游原文。
+输入指纹覆盖工作区各 package.json、pnpm 锁文件/工作区设置、Go 模块与校验文件、本地替换依赖随源码包分发的 Git 跟踪文件、补丁说明、生成器和固定的上游原文。
 
 ## 覆盖范围
 
@@ -28,7 +34,7 @@ JavaScript 部分保守包含当前主机已安装的整个工作区，包括开
 
 Agent 部分通过 `go list -deps` 解析 `cmd/palsproxy-agent` 的 Linux amd64、Linux arm64（CGO关闭）及macOS ARM64（CGO开启）构建图，与当前三个实际产物的元数据一致。清单schema_version为2，scope.agent.cgo_enabled_by_target逐目标记录，不能把Linux覆盖推断成macOS覆盖。每个模块保存实际采用的版本和目标平台；本地 replace 保存仓库内源码位置和源码树摘要。另保留当前 Go 工具链标准库许可及 vendor 告知。此处记录依赖解析证据，目标二进制构建和真实运行验收分别维护。
 
-包声明的许可证标识按原样记录。Go 模块通过原文保留许可信息，未自动猜测 SPDX 分类。上游补充记录绑定具体包版本和提交，后续升级需要重新核对。预编译原生库中的嵌入依赖、项目发布许可证、最终产物的源码与版权告知交付仍需逐项确认。
+包声明的许可证标识按原样记录。Go 模块通过原文保留许可信息，未自动猜测 SPDX 分类。上游补充记录绑定具体包版本和提交，后续升级需要重新核对。
 
 ## sharp 预编译包的许可与版权告知（2026-12-16）
 

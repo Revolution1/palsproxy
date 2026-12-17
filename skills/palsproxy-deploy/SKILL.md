@@ -15,7 +15,7 @@ description: 安装、自托管、升级、验证、排障、备份恢复或卸�
 
 先按所选源码的 docs/versioning.md 核对渠道、完整提交号及 Agent 版本。Worker 发布可能触发配对节点静默升级并短暂中断连接。
 
-默认构建会公开分发 Linux amd64 和 arm64 节点 Agent。检查 Git、Bash、tar、sha256sum 或 shasum 和 apps/agent/go.mod 指定的 Go 工具链。发布前核对依赖告知、源码交付范围及 apps/web/dist/downloads/agent 下的安装脚本和两个压缩包的 SHA256SUMS。只有明确不分发安装包时才用 `pnpm run build:web`。构建失败时报告原因，不静默切换。
+默认构建会公开分发 Linux amd64 和 arm64 节点 Agent。检查 Git、Bash、tar、sha256sum 或 shasum 和 apps/agent/go.mod 指定的 Go 工具链。发布前核对依赖告知、源码交付范围及 apps/web/dist/downloads/agent 下的安装脚本、对应源码和两个二进制压缩包的 SHA256SUMS。只有明确不分发安装包时才用 `pnpm run build:web`。构建失败时报告原因，不静默切换。
 
 ## 选择路径
 

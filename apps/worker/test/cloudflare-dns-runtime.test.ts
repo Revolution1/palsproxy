@@ -1,7 +1,8 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { Miniflare, type Request as MiniflareRequest } from "miniflare";
+import { type Request as MiniflareRequest } from "miniflare";
 import { fileURLToPath } from "node:url";
 test("official DNS SDK executes in Workers without Node compatibility or live credentials", async (t) => {
   const zone = "a".repeat(32),
@@ -25,7 +26,7 @@ test("official DNS SDK executes in Workers without Node compatibility or live cr
   });
   const calls: string[] = [];
   let redirect = false;
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: bundle.outputFiles[0].text,
     compatibilityDate: "2026-08-06",
@@ -126,7 +127,7 @@ test("Workers preserves creation markers and recovers a lost batch receipt witho
   let writes = 0,
     reads = 0;
   let stored: any[] = [];
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: bundle.outputFiles[0].text,
     compatibilityDate: "2026-08-06",
@@ -209,7 +210,7 @@ test("certificate TXT lifecycle uses the official SDK in Workers and preserves u
     },
   ];
   const writes: any[] = [];
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: bundle.outputFiles[0].text,
     compatibilityDate: "2026-08-06",

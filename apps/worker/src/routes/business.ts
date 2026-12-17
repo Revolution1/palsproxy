@@ -1,3 +1,4 @@
+import { routePath } from "hono/route";
 import { withDatabaseBudget } from "../database/budget.ts";
 import type { Bindings } from "../types.ts";
 import { admitBusinessRequest } from "../repositories/invitations.ts";
@@ -18,7 +19,7 @@ export const businessPrincipal = async (
   const exempt = c.req.path.startsWith("/api/v1/admin/") ||
     c.req.path.startsWith("/api/v1/auth/");
   const machineRead = kind === "read" && c.env.DATABASE_PROVIDER !== "postgres" &&
-    ["/api/v1/machines", "/api/v1/machines/:id"].includes(c.req.routePath);
+    ["/api/v1/machines", "/api/v1/machines/:id"].includes(routePath(c));
   const count = async (env: Bindings) => {
     try {
       await authStore(env).limit(

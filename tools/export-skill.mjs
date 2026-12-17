@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 const root = fileURLToPath(new URL("../", import.meta.url));
 // Explicit release contents only; never copy a workspace or credential directory.
 const files = [
+  ["LICENSE", "LICENSE"],
+  ["NOTICE.md", "NOTICE.md"],
   ["skills/palsproxy/SKILL.md", "SKILL.md"],
   ["skills/palsproxy/references/fields.md", "references/fields.md"],
   ["skills/palsproxy/references/workflow.md", "references/workflow.md"],
@@ -39,7 +41,7 @@ try {
   }
   const out = resolve(root, "apps/web/public/downloads");
   await mkdir(out, {recursive: true});
-  execFileSync("tar", ["-czf", resolve(out, "palsproxy-skill.tar.gz"), "-C", stage, ...files.map(([, target]) => "palsproxy/" + target)], {env: {...process.env, COPYFILE_DISABLE: "1"}});
+  execFileSync("bash", [resolve(root, "tools/archive.sh"), resolve(out, "palsproxy-skill.tar.gz"), "-C", stage, ...files.map(([, target]) => "palsproxy/" + target)]);
   // Serve the same allowlisted tree with its rewritten relative links.
   const remote = resolve(root, "apps/web/public/skills/palsproxy");
   await rm(remote, { recursive: true, force: true });

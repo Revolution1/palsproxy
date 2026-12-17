@@ -214,6 +214,7 @@ export const capabilitiesSchema = z
     api_version: z.literal("v1"),
     schema_version: z.literal(1),
     release: releaseVersionSchema,
+    bundled_agent_version: releaseVersionSchema.nullable().optional(),
     uploaded_at: z.iso.datetime({ offset: true }).optional(),
     operations: z.array(
       z

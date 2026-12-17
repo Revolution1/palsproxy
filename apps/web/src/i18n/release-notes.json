@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.0-rc.6",
+    "zh-CN": [
+      "安装包提供对应版本的源码和许可说明。",
+      "部署前检查 Supabase 项目地址及已有实例的登录设置，升级 Agent 依赖。"
+    ],
+    "en": [
+      "Agent packages include instructions for obtaining the matching source and licenses.",
+      "Deployment checks the Supabase URL and existing login settings. Agent dependencies have been updated."
+    ]
+  },
+  {
     "version": "0.1.0-rc.5",
     "zh-CN": [
       "查询本地日志时，面板可即时通知 Agent。实时连接中断时，可选择等待心跳。",

@@ -1,6 +1,6 @@
 # 在 Cloudflare 自托管 PalsProxy
 
-推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。首次安装先初始化 Supabase，再选择[一键部署](#首次安装)或本地发布。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
+推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。首次安装先初始化 Supabase，再选择[在 Cloudflare 发布 Worker](#首次安装)或本地发布。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
 
 ## 本地按版本发布
 
@@ -10,8 +10,8 @@
 
 1. 用 Git 检出可信版本，安装 Node 24、pnpm 11.25.0 和[构建工具](#linux-agent-安装包)。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
 2. 按[首次安装说明](../skills/palsproxy-deploy/references/install.md)准备 Supabase，在仓库外保存实例配置和首次密钥。以下 DIR 为该目录的绝对路径。
-3. 新装预检用 `pnpm run deploy --instance "$DIR/instance.json" --install-secrets "$DIR/install.json"`。核对账号、域名、Supabase 项目和密钥备份后，追加 `--apply` 才会发布 Worker。上传首次密钥可能覆盖同名值，只用于全新实例。
-4. 升级时在目标版本重新安装依赖、构建，备份并按[升级与恢复](#升级与恢复)迁移数据库、更新 RPC。再使用 `pnpm run deploy --instance "$DIR/instance.json"` 预检，确认后追加 `--apply`。不传密钥文件。切换发布方式时先停掉旧触发器。
+3. 新装预检用 `pnpm run deploy --instance "$DIR/instance.json" --install-secrets "$DIR/install.json"`。核对账号、域名、Supabase 项目和密钥备份后，追加 `--apply` 才会发布 Worker。首次预检只检查文件和打包。实际发布前检查同名 Worker 并拒绝覆盖。
+4. 升级时在目标版本重新安装依赖、构建，备份并按[升级与恢复](#升级与恢复)迁移数据库、更新 RPC。核实 Wrangler 登录或 CLOUDFLARE_API_TOKEN 有读取 Worker 设置的权限。再使用 `pnpm run deploy --instance "$DIR/instance.json"` 预检，确认后追加 `--apply`。不传密钥文件。切换发布方式时先停掉旧触发器。
 5. 用 `node skills/palsproxy-deploy/scripts/verify.mjs "$ORIGIN" "$MODE"` 检查站点和登录配置。首次按页面提示完成初始化和所有者绑定，再实际登录。部署者电脑无需常驻。
 
 | INSTANCE_AUTH | 首次密钥文件所需字段 |
@@ -27,7 +27,7 @@
 1. 完成 [Supabase 指南第 1–3 步](supabase-self-hosting.md)。如果只用按钮发布，本地可跳过构建 Agent 和 Wrangler 登录，保留安装依赖、生成密钥、数据库迁移和安装 RPC。确认 `rpc_installed` 为 true。Cloudflare 按钮不会为你创建 Supabase 项目或运行 PostgreSQL 迁移。
 2. 确定站点地址，例如 `https://my-circle.<你的账号子域>.workers.dev`。也可以用 Cloudflare 同账号的空闲自定义域名。GitHub OAuth 回调地址为站点地址加 `/api/v1/auth/github/callback`。
 3. 点击 [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)，选择 Git 和 Cloudflare 账号。填写 Worker 名、`APP_ORIGIN`（站点 HTTPS 地址，无尾斜杠）和 `SUPABASE_URL`（项目 HTTPS 地址，无路径）。保留 postgres、supabase_rpc、identity-preview 和 off。不要把数据库连接串填进项目 URL。
-4. 将 worker.json 中的 **SUPABASE_SECRET_KEY、DATA_ENCRYPTION_KEY、SETUP_SECRET、GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET** 分别填入同名 Worker Secrets。不要将秘密填入普通变量、仓库或构建命令。确认下表的构建和部署命令后发布。
+4. 将 install.json 中的 **SUPABASE_SECRET_KEY、DATA_ENCRYPTION_KEY、SETUP_SECRET、GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET** 分别填入同名 Worker Secrets。不要将秘密填入普通变量、仓库或构建命令。确认下表的构建和部署命令后发布。
 5. 打开站点，用 SETUP_SECRET 初始化，按提示使用预定的 GitHub 账号完成所有者绑定。退出再登录，检查订阅下载。确认可重新登录后再移除 SETUP_SECRET。
 
 如出现 D1 创建提示，请检查是否选中了旧版仓库。旧库不会自动迁移。已运行的 D1 实例需要先备份和转换数据，不要把空的 Supabase 项目直接绑定到旧站点。
@@ -44,7 +44,7 @@
 | 部署命令 | `pnpm run deploy`，首次核对可追加 `--dry-run` |
 | 生产分支 | 默认 main，另选分支时同步设置构建变量 INSTANCE_BRANCH |
 
-- **按钮生成的副本**使用仓库中已填写的 Worker 名、站点地址和 Supabase URL。升级前核对副本中的配置，避免用上游占位值覆盖。
+- **按钮生成的副本**使用仓库中已填写的 Worker 名、站点地址和 Supabase URL，同时读取已连接 Worker 的现有设置。升级前核对副本中的配置，避免用上游占位值覆盖。
 - **从上游 Fork 的仓库**保留模板 URL 占位符时，构建脚本根据 Worker 名或唯一脚本标签继承线上普通变量，保留原有 Secrets。无法定位时设置 `INSTANCE_NAME`。新空 Worker 需设置 `INSTANCE_ORIGIN` 和 `INSTANCE_SUPABASE_URL`。在此继承模式下，二者与已有实例不符时发布会中止。
 - 使用 `INSTANCE_AUTH` 切换登录方式时同步提高 `INSTANCE_AUTH_REVISION`。构建变量会在后续发布持续生效。不要设置 INSTANCE_D1_ID。
 
@@ -60,11 +60,11 @@
 
 ## Linux Agent 安装包
 
-根目录 `pnpm run build` 默认从当前 Git 检出构建 Linux amd64 和 arm64 安装包、SHA256SUMS、release.json 和 install.sh，输出到 `apps/web/dist/downloads/agent/`，发布后可从站点的 `/downloads/agent/` 公开下载各文件。发布前核对[依赖告知和项目许可](dependency-notices.md)及源码交付范围。仅需手动接入时可用 `pnpm run build:web`，不分发安装包或更新清单。两种方式的部署命令相同。
+根目录 `pnpm run build` 默认从当前 Git 检出构建 Linux amd64 和 arm64 安装包、可离线编译的 palsproxy-agent-source.tar.gz、SHA256SUMS、release.json 和 install.sh，输出到 `apps/web/dist/downloads/agent/`，发布后可从站点的 `/downloads/agent/` 公开下载各文件。发布前核对[依赖告知和项目许可](dependency-notices.md)及源码交付范围。仅需手动接入时可用 `pnpm run build:web`，不分发安装包或更新清单。两种方式的部署命令相同。
 
-构建机需 Git、Bash、tar、sha256sum 或 shasum，以及 [go.mod](../apps/agent/go.mod) 指定的 Go 工具链（当前 go1.27.4）。[Workers Builds 镜像](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/)提供 Go，先使用默认配置。若自动下载工具链失败，可在构建变量中指定 `GO_VERSION=1.27.4`，并检查 Go 模块下载。节点服务器无需 Go。
+构建机需 Git、Bash、tar、sha256sum 或 shasum，以及 [go.mod](../apps/agent/go.mod) 指定的 Go 工具链（当前 go1.27.5）。[Workers Builds 镜像](https://developers.cloudflare.com/workers/ci-cd/builds/build-image/)提供 Go，先使用默认配置。若自动下载工具链失败，可在构建变量中指定 `GO_VERSION=1.27.5`，并检查 Go 模块下载。节点服务器无需 Go。
 
-发布后核对线上 install.sh、SHA256SUMS 及两个压缩包与本次产物一致。同时检查 `release.json` 中的版本和分架构摘要。新的一键安装会自动跟随本站发布的 Agent。
+发布后核对线上 install.sh、SHA256SUMS 及源码和两个二进制压缩包与本次产物一致。同时检查 `release.json` 中的版本、源码和分架构摘要。将源码与相应版本的安装包一起留存。新的一键安装会自动跟随本站发布的 Agent。
 
 在 HTTPS 面板选择「配对 Agent」→「生成配对令牌」→「复制安装命令」。仅在信任面板及其安装包时，在运行 systemd 的 Linux 主机用 Bash 执行，需 root 或 sudo，以及 useradd、runuser、curl、tar、sha256sum。面板明文显示完整命令。命令通过 HTTPS 下载脚本并直接交给 Bash 执行，执行前不再单独校验脚本摘要。脚本仍校验 Agent 压缩包的 SHA-256。命令含十分钟有效的一次性令牌，可能进入进程列表、历史记录或剪贴板，不要发给他人或贴进工单。若泄露，重新生成令牌以撤销旧的未使用令牌。面板版本变化导致校验失败时刷新面板，重新生成命令。不要对已有手动配对的服务器重复安装。
 

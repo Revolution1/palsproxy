@@ -16,7 +16,7 @@ export class ActivityService {
     this.repo = activityStore(env);
     this.principal = principal;
   }
-  async list(query: Record<string, string>) {
+  async list(query: Record<string, string | undefined>) {
     const { cursor = "", ...raw } = query;
     const filters = activityFiltersSchema.safeParse(raw);
     if (!filters.success)

@@ -1,3 +1,4 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -5,7 +6,6 @@ import { certificateAuthority } from "./fixtures/native-certificate.ts";
 import { verifyIssuedCertificate } from "../src/adapters/issued-certificate.ts";
 import { AcmeClientError } from "../src/adapters/acme-client.ts";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
 import { fileURLToPath } from "node:url";
 import { X509Certificate, createHash } from "node:crypto";
 import { letsEncryptRoots, letsEncryptRootFingerprints } from "../src/trust/letsencrypt-roots.ts";
@@ -47,7 +47,7 @@ test("PKIjs certificate validation executes in workerd without Node compatibilit
   const ca = await certificateAuthority(), chain = await ca.issue(csr.csr_pem, csr.server_name);
   const bundle = await build({ bundle: true, format: "esm", platform: "browser", conditions: ["workerd"], write: false,
     stdin: { resolveDir: fileURLToPath(new URL("../src/adapters/", import.meta.url)), contents: `import {verifyIssuedCertificate} from './issued-certificate.ts';export default {async fetch(request){const p=await request.json();try{return Response.json(await verifyIssuedCertificate(p.input,p.order,p.url,p.chain,p.root));}catch{return new Response(null,{status:400});}}};` } });
-  const mf = new Miniflare({ modules: true, script: bundle.outputFiles[0].text, compatibilityDate: "2026-08-06", outboundService: () => { throw new Error("certificate admission cannot use external IO"); } });
+  const mf = createTestWorker({ modules: true, script: bundle.outputFiles[0].text, compatibilityDate: "2026-08-06", outboundService: () => { throw new Error("certificate admission cannot use external IO"); } });
   t.after(() => mf.dispose());
   const send = (root: string) => mf.dispatchFetch("https://local.invalid/", { method: "POST", body: JSON.stringify({ input, order: origin + "/order/1", url: origin + "/cert/1", chain, root }) });
   const accepted = await send(ca.root);

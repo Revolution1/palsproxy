@@ -1,0 +1,16 @@
+{
+  "method": "identical-distribution-code",
+  "package": "tr46",
+  "version": "0.0.3",
+  "comparison": "https://api.github.com/repos/jsdom/tr46/compare/a8009f9ce80ff5dbe71dd71e203afe4e4c878d28...3a6f29721e7063b9ffd421e461a54beae6170001",
+  "changes": [
+    "Added LICENSE.md"
+  ],
+  "files": {
+    ".npmignore": "220244e94c71eccaccee66cac3ccd592f503f4a21caabbde6b92d16ce4434ba1",
+    "index.js": "8194f9425ce9ab06ea9aebcd64a85ec064d95d61bb349f8f1c98762ad256638e",
+    "lib/.gitkeep": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "lib/mappingTable.json": "b6b39724dca9011113a08d9d6910204062b58169e98952acdfbd19bf2c31bbff",
+    "package.json": "615087f58ee138fd35c2b414c355b72e36e5919725b8aecc1c34f6a5585b9779"
+  }
+}

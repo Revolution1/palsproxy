@@ -1,8 +1,8 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
 import { generateKeyPair, exportJWK, flattenedVerify } from "jose";
 
 test("native ACME account/order requests run in workerd without Node compatibility or external issuer", async (t) => {
@@ -29,7 +29,7 @@ export default {async fetch(request,env) {
   const signedURLs: string[] = [];
   const nonce = "abcdefghijklmnopqrstuv0123456789";
   let nonces = 0;
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true, script: bundle.outputFiles[0].text, compatibilityDate: "2026-08-06",
     bindings: { ACCOUNT_KEY: JSON.stringify(key) },
     outboundService: async (request: Request) => {

@@ -22,13 +22,13 @@ PalsProxy 是一款自托管的代理订阅管理工具。你可以和朋友共�
 
 一个朋友圈只需一人搭建站点。站点运行在 Cloudflare Workers 上，后台任务使用 Durable Objects，数据保存在 Supabase。其他成员通过邀请加入，无需注册这些云服务。只有自建节点需要在服务器上安装 PalsProxy Agent。
 
-自己部署请先按[自托管指南第 1–3 步](docs/supabase-self-hosting.md)准备账号、登录方式和数据库。也可以让 AI 助手从准备环境开始协助你。
+**当前为 0.1.0-rc.6 预览候选版。** 推荐先按[自托管指南](docs/supabase-self-hosting.md)用本地命令部署。首次需要初始化 Supabase 数据库、发布 Worker，再绑定所有者。默认使用 GitHub 登录，可使用 workers.dev 地址。先核对目标提交和[渠道说明](docs/versioning.md#选择渠道)。新账号安装和 Free 预算仍待实测。
 
 ### 让 AI 助手帮你部署
 
 将下面这段话发给可以读取仓库、运行命令的 coding agent。无需预先安装 Skill，也不用 Fork 仓库。
 
-> 请读取 https://github.com/Revolution1/palsproxy 仓库的 skills/palsproxy-deploy/SKILL.md，按它在我的 Cloudflare 账户部署 PalsProxy。优先使用稳定版，找不到时先告诉我。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
+> 请读取 https://github.com/Revolution1/palsproxy 仓库的 skills/palsproxy-deploy/SKILL.md，按它在我的 Cloudflare 账户部署 PalsProxy。使用本次预览版，先核对版本和完整提交号。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
 
 你需要准备 Supabase 项目、完成 Cloudflare 授权、选择登录方式，并在站点上绑定首位所有者。已有站点请直接说明地址和目标版本，避免重复安装。
 
@@ -42,7 +42,7 @@ PalsProxy 是一款自托管的代理订阅管理工具。你可以和朋友共�
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)
 
-点击按钮前，请先在 Supabase 中创建表并安装 RPC。填写 APP_ORIGIN、SUPABASE_URL 和[五项 Worker Secrets](docs/self-hosting.md#首次安装)。按钮要求上游仓库公开且默认分支包含部署配置。新账号端到端安装和 Free 额度仍待实测。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
+**数据库准备完成后再用按钮部署 Worker。** 请先在 Supabase 中创建表并安装 RPC。填写 APP_ORIGIN、SUPABASE_URL 和[五项 Worker Secrets](docs/self-hosting.md#首次安装)。按钮要求上游仓库公开且默认分支包含部署配置。新账号端到端安装和 Free 额度仍待实测。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
 
 ## 接入自建服务器
 
@@ -54,7 +54,14 @@ PalsProxy 是一款自托管的代理订阅管理工具。你可以和朋友共�
 
 > 请使用 palsproxy-deploy 检查我的 PalsProxy 版本和可用更新。保留原数据库、密钥、域名、登录和脚本设置，先核对可恢复点和预检结果，再按我的授权升级并验证原订阅。
 
-维护者先读[项目目标与约束](docs/project-constraints.md)和[操作手册](docs/playbooks/README.md)。项目许可证尚待所有者决定。
+## 许可与参与
+
+PalsProxy 原创代码和文档采用 [MIT 许可证](LICENSE)。第三方代码和素材保留各自许可，详见 [NOTICE](NOTICE.md) 和[依赖告知](docs/dependency-notices.md)。
+
+- 标准 Agent 链接了 GPL 组件，组合后的可执行文件按 [GPL-3.0-or-later](apps/agent/COPYING) 分发。对应源码和离线构建说明位于 `/downloads/agent/palsproxy-agent-source.tar.gz`，与二进制共用 SHA256SUMS。
+- 网页和 Worker 使用来自 Mieru 的 [GPL 描述文件](packages/contracts/src/generated/README.md)。站点在 `/licenses.txt` 提供许可文本。重新分发时请保留适用的第三方声明并提供对应版本的源码。
+
+- [贡献指南](CONTRIBUTING.md) · [安全问题反馈](SECURITY.md)
 
 ## 品牌素材
 
@@ -65,7 +72,7 @@ PalsProxy 是一款自托管的代理订阅管理工具。你可以和朋友共�
 需要 Node.js 24+、pnpm 11.25.0；默认构建还需要 Git、Bash、tar、SHA-256 工具和 [Go 工具链](apps/agent/go.mod)。
 
 ```sh
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev:web  # 会话内演示，刷新重置
 # 真实实例的迁移、初始化密钥和启动步骤见 docs/local-instance.md
 ```
@@ -74,8 +81,8 @@ pnpm dev:web  # 会话内演示，刷新重置
 
 ```sh
 pnpm check
-pnpm test
 pnpm build
+pnpm test
 pnpm check:worker
 cd apps/agent && go test ./... && go run ./cmd/palsproxy-agent version
 ```
@@ -94,16 +101,6 @@ cd apps/agent && go test ./... && go run ./cmd/palsproxy-agent version
 
 认证配置与本地测试见 [authentication](docs/authentication.md)，中英文支持见 [internationalization](docs/internationalization.md)。
 
-## 设计入口
+## 更多文档
 
-- [业务逻辑与流程](docs/business-design.md)
-- [页面与交互规划](docs/pages-and-flows.md)
-- [Coding agent API 契约](docs/agent-api-design.md)
-- [实施顺序与验收](docs/implementation-plan.md)
-- [PalsProxy 产品 skill](skills/palsproxy/SKILL.md)（通过能力发现和 API Key 操作已实现业务，未安装到个人环境）
-
-## 开发入口
-
-从 [文档索引](docs/README.md) 开始，直接使用上面的 pnpm 和 Go 命令开发验证。`references/` 存放本地参考代码，已被 Git 忽略；来源与阅读位置见 [参考代码指引](docs/references.md)。
-
-正式部署使用 [Supabase 配置示例](apps/worker/wrangler.supabase.example.jsonc)，按[自托管指南](docs/supabase-self-hosting.md)创建本地副本。
+[使用指南](docs/README.md) · [Coding Agent API](docs/agent-api-design.md) · [业务 Skill](skills/palsproxy/SKILL.md) · [部署 Skill](skills/palsproxy-deploy/SKILL.md) · [版本与回退](docs/versioning.md)

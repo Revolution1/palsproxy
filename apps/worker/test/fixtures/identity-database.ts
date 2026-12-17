@@ -1,9 +1,9 @@
+import { createTestWorker } from "./miniflare.ts";
 import type { TestContext } from "node:test";
 import { readFile, readdir, mkdir, writeFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
-import { Miniflare } from "miniflare";
 import type { Bindings } from "../../src/types.ts";
 import { proxiedTestPostgres } from "./postgres-proxy.ts";
 import { SupabaseIdentity } from "../../src/adapters/supabase-identity.ts";
@@ -28,7 +28,7 @@ export async function identityDatabase(
     APP_ORIGIN: "https://palsproxy.example.test",
   };
   if (provider === "d1") {
-    const mf = new Miniflare({
+    const mf = createTestWorker({
       modules: true,
       script: 'export default {fetch(){return new Response("fixture")}}',
       compatibilityDate: "2026-08-06",

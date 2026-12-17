@@ -1,3 +1,4 @@
+import { isSupabaseProject } from "./supabase-project.ts";
 import { manualDNSActions } from "./manual-dns-actions.ts";
 import { z } from "@palsproxy/contracts";
 import { AppError } from "../services/errors.ts";
@@ -234,9 +235,7 @@ export class SupabaseIdentity {
     }
     const name = options.functionName ?? "palsproxy_identity_v1";
     if (
-      url.protocol !== "https:" ||
-      !/[a-z0-9]/.test(url.hostname) ||
-      !/^([a-z0-9]{20})\.supabase\.co$/.test(url.hostname) ||
+      !isSupabaseProject(url.origin) ||
       url.username ||
       url.password ||
       url.port ||

@@ -8,7 +8,7 @@
 
 | 项目 | 默认D1 | 可选Supabase HTTPS RPC |
 | --- | --- | --- |
-| Wrangler模板 | `apps/worker/wrangler.deploy.example.jsonc` | `apps/worker/wrangler.supabase.example.jsonc` |
+| Wrangler模板 | `apps/worker/wrangler.deploy.example.jsonc` | `wrangler.jsonc` |
 | Worker入口 | `src/entry.ts` | `src/entry-supabase.ts` |
 | 11 月 15 日候选迁移末项 | `0135_certificate_member_revision.sql` | `0075_certificate_member_revision.sql` |
 | 迁移工具 | Wrangler D1 migrations | `apps/worker/tools/postgres-migrate.ts`，完整迁移后安装固定RPC |

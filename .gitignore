@@ -28,6 +28,13 @@ apps/worker/wrangler.deploy.jsonc
 !/.dev.vars.example
 /apps/worker/wrangler.supabase.local.jsonc
 
+# Per-instance deployment files, including misplaced first-install secrets
+migration.env
+install.json
+worker.json
+instance.json
+supabase-ca.crt
+
 # Private deployment notes, screenshots and machine-specific checks
 /apps/worker/test/integration/supabase-node-cloud.ts
 /docs/records/

@@ -1,5 +1,7 @@
 # 文档入口
 
+[贡献指南](../CONTRIBUTING.md) · [安全反馈](../SECURITY.md)
+
 | 我想做什么 | 从这里开始 |
 | --- | --- |
 | 加入朋友的站点，导入客户端 | [首次使用](../README.md#已经收到朋友的邀请) · [订阅与下载](subscriptions.md) · [输出格式](subscriptions.md#选择输出格式) · [客户端兼容性](client-compatibility.md) |

@@ -1,8 +1,8 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import { subscriptionTargetSchema } from "@palsproxy/contracts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Miniflare } from "miniflare";
 import type { D1Database } from "@cloudflare/workers-types";
 import {
   apiErrorSchema,
@@ -18,7 +18,7 @@ const input = {
   ownerEmail: "owner@example.invalid",
 };
 async function fixture(migrate = true) {
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: "export default { fetch() { return new Response('test'); } }",
     compatibilityDate: "2026-08-06",
@@ -68,6 +68,9 @@ test("discovery is honest; missing storage and unknown routes fail closed", asyn
   const cap = await app.request("/api/v1/capabilities", {}, {});
   const body = await cap.json();
   capabilitiesSchema.parse(body);
+  assert.equal(body.bundled_agent_version, null);
+  const bundled = await app.request("/api/v1/capabilities", {}, { BUNDLED_AGENT_VERSION: "0.1.0-rc.6" });
+  assert.equal(capabilitiesSchema.parse(await bundled.json()).bundled_agent_version, "0.1.0-rc.6");
   assert.deepEqual(body.client_targets, subscriptionTargetSchema.options);
   assert.equal(body.authentication.api_keys, true);
   const spec = await (await app.request("/api/v1/openapi.json", {}, {})).json();

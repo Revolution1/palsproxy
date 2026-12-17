@@ -73,6 +73,7 @@ export const agentAssets = [
   "install.sh",
   "SHA256SUMS",
   "release.json",
+  "palsproxy-agent-source.tar.gz",
   archive("amd64"),
   archive("arm64"),
 ].map((file) => dir + file);
@@ -94,15 +95,17 @@ export function verifyBuild() {
       throw Error("The Agent and panel builds do not match");
     const sums = readFileSync(dir + "SHA256SUMS", "utf8");
     const installer = readFileSync(dir + "install.sh", "utf8");
-    for (const arch of ["amd64", "arm64"]) {
-      const name = archive(arch);
+    for (const arch of ["amd64", "arm64", "source"]) {
+      const name =
+        arch === "source" ? "palsproxy-agent-source.tar.gz" : archive(arch);
       const hash = createHash("sha256")
         .update(readFileSync(dir + name))
         .digest("hex");
       if (
         hash !== agent.sha256[arch] ||
         !sums.split("\n").includes(hash + "  " + name) ||
-        !installer.includes("arch=" + arch + "; digest=" + hash + " ;;")
+        (arch !== "source" &&
+          !installer.includes("arch=" + arch + "; digest=" + hash + " ;;"))
       )
         throw Error("Agent checksum mismatch for " + arch);
     }

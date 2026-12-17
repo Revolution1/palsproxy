@@ -1,3 +1,4 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import { parse } from "yaml";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
@@ -15,7 +16,6 @@ import {
 import { join, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
-import { Miniflare } from "miniflare";
 import type { D1Database } from "@cloudflare/workers-types";
 import { circleFixture } from "./fixtures/circle.ts";
 import app from "../src/index.ts";
@@ -184,12 +184,12 @@ test("local D1 backup restores encrypted templates, plugin credentials and Surge
   await assert.rejects(restoreLocalDatabase(archive, target), {
     code: "EEXIST",
   });
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: 'export default {fetch(){return new Response("test")}}',
     compatibilityDate: "2026-08-06",
     d1Databases: { DB: "circle-test" },
-    d1Persist: restoredRoot,
+    resourcePersistencePath: restoredRoot,
   });
   t.after(() => mf.dispose());
   const db = await mf.getD1Database("DB");

@@ -1,18 +1,18 @@
 # 数据库部署配置与写入保护
 
-当前[一键部署和本地发布](self-hosting.md)使用 Supabase。D1 行写入准入关闭，不根据 D1 参考读写量或请求量限制配对。需要限制 Agent 数时，可在 DATABASE_LIMITS_JSON 中显式配置 agent_limit。下文 D1 配额表仅用于历史部署。
+当前[云端与本地发布](self-hosting.md)使用 Supabase。D1 行写入准入关闭，不根据 D1 参考读写量或请求量限制配对。需要限制 Agent 数时，可在 DATABASE_LIMITS_JSON 中显式配置 agent_limit。下文 D1 配额表仅用于历史部署。
 
 ## Supabase HTTPS RPC 安装配置
 
 支持永不过期 API 密钥的版本需要先应用 `0100_non_expiring_keys.sql` 更新 `governance_v1`，再发布 Worker。该迁移不改已有密钥。D1 和 PostgreSQL 都用整数 9007199254740991 在非空到期时间列中表示无期限，沿用授权、名额和撤销检查。API 输入和输出用显式 `null` 表示永不过期。
 
-运行配置参考 [Supabase 示例](../apps/worker/wrangler.supabase.example.jsonc)。保留 `identity-preview` 这一配置值。迁移清单以目标提交为准，实际执行请按[安装指南](supabase-self-hosting.md#3-创建数据库和-rpc)准备环境文件和同目录 CA。
+运行配置参考 [统一部署模板](../wrangler.jsonc)。保留 `identity-preview` 这一配置值。迁移清单以目标提交为准，实际执行请按[安装指南](supabase-self-hosting.md#3-创建数据库和-rpc)准备环境文件和同目录 CA。
 
 先准备项目专用schema与固定包装函数。以下命令默认只输出计划，只有显式--apply才写库；--env-file只放文件路径，不把密码/Token放参数。新schema可以初始化；既有无PalsProxy迁移ledger的schema会拒绝接管，不能据此清空已有库。
 
 ```sh
-node apps/worker/tools/postgres-migrate.ts --schema palsproxy
-node apps/worker/tools/postgres-migrate.ts --env-file work/secrets/supabase.env --schema palsproxy --apply --supabase-identity-function palsproxy_identity_v1
+node apps/worker/tools/postgres-migrate.ts --schema palsproxy --supabase-identity-function palsproxy_identity_v1
+node apps/worker/tools/postgres-migrate.ts --env-file "$DIR/migration.env" --schema palsproxy --apply --supabase-identity-function palsproxy_identity_v1
 ```
 
 这不是自动部署授权；测试用随机schema与唯一测试函数，正式目标须另核对环境。迁移使用独立DDL凭据/官方CA严格校验，运行Worker只需要Supabase Data API Secret。

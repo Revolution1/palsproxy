@@ -18,7 +18,7 @@ export class AdminAuditService {
     this.repo = adminAuditStore(env);
     this.p = p;
   }
-  async list(query: Record<string, string>) {
+  async list(query: Record<string, string | undefined>) {
     requireManager(this.p);
     const { cursor = "", ...raw } = query;
     const parsed = adminAuditFiltersSchema.safeParse(raw);

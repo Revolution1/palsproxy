@@ -63,6 +63,7 @@ app.get("/api/v1/capabilities", (c) =>
     api_version: "v1",
     schema_version: 1,
     release: apiRelease,
+    bundled_agent_version: c.env.BUNDLED_AGENT_VERSION || null,
     uploaded_at: c.env.PP_VERSION?.timestamp,
     operations: backendOperations(c.env),
     source_inputs: {

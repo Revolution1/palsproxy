@@ -1,3 +1,5 @@
+// Historical example only. Use pnpm run deploy --instance FILE from the repository root.
+// See docs/supabase-self-hosting.md for the current release flow.
 {
  "$schema":"../../node_modules/wrangler/config-schema.json",
  "name":"palsproxy-supabase",

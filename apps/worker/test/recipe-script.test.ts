@@ -1,7 +1,7 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
 import { fileURLToPath } from "node:url";
 import { recipeWorkerCode } from "../src/adapters/recipe-script.ts";
 const source = `export default async function(ctx){
@@ -32,7 +32,7 @@ test("real Worker Loader executes async recipes without parent secrets, network 
     platform: "browser",
     write: false,
   });
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: bundle.outputFiles[0].text,
     compatibilityDate: "2026-08-06",

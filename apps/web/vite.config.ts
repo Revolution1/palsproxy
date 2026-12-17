@@ -1,3 +1,4 @@
+import { webNotices } from "../../tools/web-notices.mts";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
@@ -25,6 +26,7 @@ export default defineConfig({
     {
       name: "palsproxy-release",
       generateBundle() {
+        this.emitFile({ type: "asset", fileName: "licenses.txt", source: webNotices() });
         this.emitFile({
           type: "asset",
           fileName: "release.json",

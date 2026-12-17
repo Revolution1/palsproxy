@@ -1,8 +1,8 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import { migrationStatements } from "./fixtures/migration-statements.ts";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { Miniflare } from "miniflare";
 import type { D1Database } from "@cloudflare/workers-types";
 import app from "../src/index.ts";
 import type { Bindings } from "../src/types.ts";
@@ -15,7 +15,7 @@ const secret = "synthetic-setup-secret-for-isolated-tests-only";
 const email = "owner@example.invalid",
   password = "a-long-synthetic-password-1";
 async function fixture(t: TestContext) {
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: 'export default {fetch(){return new Response("test")}}',
     compatibilityDate: "2026-08-06",

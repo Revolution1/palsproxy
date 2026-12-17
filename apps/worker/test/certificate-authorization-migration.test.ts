@@ -1,11 +1,11 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Miniflare } from "miniflare";
 import { migrationStatements } from "./fixtures/migration-statements.ts";
 
 test("0082 preserves populated challenge history and reinstates cleanup and terminal guards", async (t) => {
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true,
     script: 'export default {fetch(){return new Response("ok")}}',
     compatibilityDate: "2026-08-06",

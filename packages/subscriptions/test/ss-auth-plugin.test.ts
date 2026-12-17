@@ -108,12 +108,15 @@ test(
   "official Mihomo accepts auth-plugin defaults and the supported fingerprint values",
   { skip: !process.env.PALSPROXY_MIHOMO_BIN },
   async (t) => {
-    const { mkdtemp, writeFile, rm } = await import("node:fs/promises"),
+    const { copyFile, mkdtemp, writeFile, rm } = await import("node:fs/promises"),
       { tmpdir } = await import("node:os"),
       { join } = await import("node:path"),
       { execFileSync } = await import("node:child_process");
     const dir = await mkdtemp(join(tmpdir(), "palsproxy-auth-plugin-check-"));
     t.after(() => rm(dir, { recursive: true, force: true }));
+    // Avoid the client's first-run GeoIP download in an offline test directory.
+    if (process.env.PALSPROXY_MIHOMO_MMDB)
+      await copyFile(process.env.PALSPROXY_MIHOMO_MMDB, join(dir, "Country.mmdb"));
     for (const type of ["shadow-tls", "restls"] as const)
       for (const fingerprint of [
         undefined,

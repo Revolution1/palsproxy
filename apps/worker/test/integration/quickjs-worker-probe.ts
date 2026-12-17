@@ -1,5 +1,5 @@
+import { createTestWorker } from "../fixtures/miniflare.ts";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
@@ -51,7 +51,7 @@ export default {async fetch(){
     external: ["./engine.wasm"],
     write: false,
   });
-  const runtime = new Miniflare({
+  const runtime = createTestWorker({
     modules: [
       {
         type: "ESModule",

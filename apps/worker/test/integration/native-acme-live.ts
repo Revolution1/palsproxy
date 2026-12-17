@@ -1,8 +1,8 @@
+import { createTestWorker } from "../fixtures/miniflare.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
 
 // Explicit read-only live check. Creates no CA account, order, DNS or cloud resource.
 // With NODE_USE_ENV_PROXY=1, Node's outbound bridge honors HTTPS_PROXY; workerd
@@ -27,7 +27,7 @@ export default {async fetch() {
   });
   let posts = 0, confirmedMissing = false;
   const paths: string[] = [];
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     modules: true, script: bundle.outputFiles[0].text, compatibilityDate: "2026-08-06",
     outboundService: async (request: Request) => {
       const url = new URL(request.url);

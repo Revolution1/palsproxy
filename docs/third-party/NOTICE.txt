@@ -4,7 +4,7 @@ Generated from installed packages and Go dependency resolution.
 License identifiers are package declarations. Original notices are preserved by hash.
 Project licensing and release approval remain separate delivery requirements.
 
-Go standard library go1.27.4 (go-toolchain)
+Go standard library go1.27.5 (go-toolchain)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   golang.org/x/crypto/LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
@@ -18,9 +18,10 @@ Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
   PATENTS -> licenses/96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc.txt
 
-github.com/andybalholm/brotli v1.0.6 (go)
+github.com/andybalholm/brotli v1.3.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
+  flate/LICENSE -> licenses/2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067.txt
   LICENSE -> licenses/3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94.txt
 
 github.com/anytls/sing-anytls v0.0.11 (go)
@@ -99,7 +100,7 @@ Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/a92f49abd3f15a3523b022a9b74fb885b53c228f8244c817add3a835427b10d9.txt
 
-github.com/klauspost/compress v1.17.4 (go)
+github.com/klauspost/compress v1.21.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   gzhttp/LICENSE -> licenses/2252a5b1e2b1d3663b53ea77051b8ed065cb9270a3d1174d5d6ead8a2de051b6.txt
@@ -241,7 +242,7 @@ Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/1bfc4f32f4ec8ca8fce54bd2d97784f003786753a69a78ca74ffae1574037fb9.txt
 
-golang.org/x/crypto v0.60.0 (go)
+golang.org/x/crypto v0.61.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
@@ -259,7 +260,7 @@ Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
   PATENTS -> licenses/96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc.txt
 
-golang.org/x/net v0.63.0 (go)
+golang.org/x/net v0.65.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
@@ -277,7 +278,7 @@ Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
   PATENTS -> licenses/96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc.txt
 
-golang.org/x/text v0.44.0 (go)
+golang.org/x/text v0.45.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
@@ -294,18 +295,18 @@ Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/91276db973f25602d1aa43491f59cbc84cb88e6f151e1d0cc82a755563ce0195.txt
 
-google.golang.org/genproto/googleapis/rpc v0.0.0-20251202230838-ff82c1b0f217 (go)
+google.golang.org/genproto/googleapis/rpc v0.0.0-20260921155816-b14227669459 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt
 
-google.golang.org/grpc v1.79.3 (go)
+google.golang.org/grpc v1.86.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.txt
   NOTICE.txt -> licenses/693ff28ec216d5112ac1bbfe64ef539005867d1c7bd427b57d579683293b947f.txt
 
-google.golang.org/protobuf v1.36.11 (go)
+google.golang.org/protobuf v1.36.12 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/4835612df0098ca95f8e7d9e3bffcb02358d435dbb38057c844c99d7f725eb20.txt
@@ -344,11 +345,11 @@ Targets: installed-workspace-including-development
   https://raw.githubusercontent.com/bufbuild/protobuf-es/db9f9b8dcb6bbcd2b6661f776d098146aa5fe9f4/LICENSE -> licenses/c04b4216f1cd4c5a4f7fb2f2a1b0ae70d847e9e0cac7c9dee9bf8cc03177c449.txt
   https://raw.githubusercontent.com/bufbuild/protobuf-es/db9f9b8dcb6bbcd2b6661f776d098146aa5fe9f4/packages/protobuf/src/wire/varint.ts -> licenses/0e952cb110ff6944789fbe47c25b38819a3866c04c7c5cbea8d0c0d8f3a92f0e.txt
 
-@cloudflare/kv-asset-handler 0.5.0 (npm)
+@cloudflare/kv-asset-handler 0.5.1 (npm)
 Declared license: MIT OR Apache-2.0
 Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/cloudflare/workers-sdk/47cf644ab0e22ee2e429f19dd7ca4e84955be59b/LICENSE-APACHE -> licenses/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
-  https://raw.githubusercontent.com/cloudflare/workers-sdk/47cf644ab0e22ee2e429f19dd7ca4e84955be59b/LICENSE-MIT -> licenses/9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt
+  https://raw.githubusercontent.com/cloudflare/workers-sdk/5b44e5e2f9df23b38b17903d6f4194919042828e/LICENSE-APACHE -> licenses/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+  https://raw.githubusercontent.com/cloudflare/workers-sdk/5b44e5e2f9df23b38b17903d6f4194919042828e/LICENSE-MIT -> licenses/9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt
 
 @cloudflare/unenv-preset 2.16.2 (npm)
 Declared license: MIT OR Apache-2.0
@@ -356,20 +357,26 @@ Targets: installed-workspace-including-development
   https://raw.githubusercontent.com/cloudflare/workers-sdk/6e7712725698df46db9ec25ac738dd155ff8d39e/LICENSE-APACHE -> licenses/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
   https://raw.githubusercontent.com/cloudflare/workers-sdk/6e7712725698df46db9ec25ac738dd155ff8d39e/LICENSE-MIT -> licenses/9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt
 
-@cloudflare/workerd-darwin-arm64 1.20260730.1 (npm)
+@cloudflare/workerd-darwin-arm64 1.20261210.1 (npm)
 Declared license: Apache-2.0
 Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/cloudflare/workerd/26b5461b7dcc640bb16072f1ba6f2c6df82572ba/LICENSE -> licenses/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
+  https://raw.githubusercontent.com/cloudflare/workerd/4a278a0cbb75e516dc59ab0c08f83409156e9d3b/LICENSE -> licenses/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
 
-@cloudflare/workerd-darwin-arm64 1.20261110.1 (npm)
-Declared license: Apache-2.0
-Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/cloudflare/workerd/7303a1a93f226f1b784749e1be113b00f9033603/LICENSE -> licenses/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
-
-@cloudflare/workers-types 5.20261028.1 (npm)
+@cloudflare/workers-types 5.20261210.1 (npm)
 Declared license: MIT OR Apache-2.0
 Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/cloudflare/workerd/b986e5c477f552f4489469aac39a3ecf9ef2bc4c/LICENSE -> licenses/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
+  https://raw.githubusercontent.com/cloudflare/workerd/4a278a0cbb75e516dc59ab0c08f83409156e9d3b/LICENSE -> licenses/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
+
+@cloudflare/workers-types 5.20261216.1 (npm)
+Declared license: MIT OR Apache-2.0
+Targets: installed-workspace-including-development
+  https://raw.githubusercontent.com/cloudflare/workerd/7eef6fae3a32acd7063619ef211bb18420e31c48/LICENSE -> licenses/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
+
+@cloudflare/workers-utils 0.66.0 (npm)
+Declared license: MIT OR Apache-2.0
+Targets: installed-workspace-including-development
+  https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-APACHE -> licenses/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+  https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-MIT -> licenses/9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt
 
 @cspotcode/source-map-support 0.8.1 (npm)
 Declared license: MIT
@@ -416,25 +423,10 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE.md -> licenses/e2eaa4603c14cb26f301e88648c12a853fa3f0f5da6d4b0972958c666e7f2ab8.txt
 
-@img/sharp-darwin-arm64 0.35.2 (npm)
-Declared license: Apache-2.0
-Targets: installed-workspace-including-development
-  LICENSE -> licenses/73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68.txt
-
 @img/sharp-darwin-arm64 0.35.5 (npm)
 Declared license: Apache-2.0
 Targets: installed-workspace-including-development
   LICENSE -> licenses/73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68.txt
-
-@img/sharp-libvips-darwin-arm64 1.3.1 (npm)
-Declared license: LGPL-3.0-or-later
-Targets: installed-workspace-including-development
-Native bundle audit: partial; evidence provenance/sharp-native-provenance.json
-Originals collected from listed native sources: 28/28. Binary linkage remains unverified.
-Target Rust crates with published declarations and separate standard terms only: block@0.1.6, mac@0.1.1, malloc_buf@0.0.6, objc-foundation@0.1.1, objc_id@0.1.1
-  https://registry.npmjs.org/@img/sharp-libvips-darwin-arm64/-/sharp-libvips-darwin-arm64-1.3.1.tgz#package/README.md -> licenses/47083f1ae7e990f74a56f576bcb8434051cb84ed1982fa57932720869e5147fe.txt
-  https://www.gnu.org/licenses/lgpl-3.0.txt -> licenses/e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118.txt
-  https://www.gnu.org/licenses/gpl-3.0.txt -> licenses/3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986.txt
 
 @img/sharp-libvips-darwin-arm64 1.3.4 (npm)
 Declared license: LGPL-3.0-or-later
@@ -506,7 +498,7 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/0dea4b70b40ca57e3cfe30186e3dbd245147fe4d83ac566e92e70203aac59034.txt
 
-@oxc-project/types 0.155.0 (npm)
+@oxc-project/types 0.162.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/95ced5ecf1133fbf41d409b5555c86c344f83f3b019926057ddbc07cfdcc27b3.txt
@@ -901,11 +893,11 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/49784961ec6c4941437b7a2c54d8977d0528076a9e7c73dd40f7d0942b8f106d.txt
 
-@rolldown/binding-darwin-arm64 1.2.15 (npm)
+@rolldown/binding-darwin-arm64 1.5.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/rolldown/rolldown/89d821ca07cf9ccd84dd92bd3f48af0f579ab21a/LICENSE -> licenses/23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734.txt
-  https://raw.githubusercontent.com/rolldown/rolldown/89d821ca07cf9ccd84dd92bd3f48af0f579ab21a/THIRD-PARTY-LICENSE -> licenses/a877291d800ed43692f3f9ae09d8e01cc6f7293ad39d43896059c188ffbb8b7c.txt
+  https://raw.githubusercontent.com/rolldown/rolldown/8f03933d7466b036ff7894d4a1aab8052a5677dd/LICENSE -> licenses/23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734.txt
+  https://raw.githubusercontent.com/rolldown/rolldown/8f03933d7466b036ff7894d4a1aab8052a5677dd/THIRD-PARTY-LICENSE -> licenses/06ca95d152cebd84d9b67ca6db331a35918fc6a4958f7fb4c6f235a86f74f8e0.txt
 
 @rolldown/pluginutils 1.0.1 (npm)
 Declared license: MIT
@@ -1007,6 +999,16 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
 
+@types/node-fetch 2.6.13 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
+
+@types/node 18.19.130 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
+
 @types/node 25.9.9 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
@@ -1037,11 +1039,36 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
 
+@types/ws 8.5.10 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
+
+@types/yargs-parser 21.0.3 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
+
+@types/yargs 17.0.24 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/c2cfccb812fe482101a8f04597dfc5a9991a6b2748266c47ac91b6a5aae15383.txt
+
 @typescript/typescript-darwin-arm64 7.0.2 (npm)
 Declared license: Apache-2.0
 Targets: installed-workspace-including-development
   LICENSE -> licenses/a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47.txt
   NOTICE.txt -> licenses/f5c708b59114507b8b27b48181b6883d106bbca0c1634bbee45b5e344237b66b.txt
+
+abort-controller 3.0.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/dbbf03317f0101fed5643cd87ca80fb769e358fa4f428445bf2315deeb23a154.txt
+
+agentkeepalive 4.6.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/1069803cb5c8700c35bda7de55532d6fd50faa0b583c698a6f8d232bd4c248f7.txt
 
 aria-hidden 1.2.6 (npm)
 Declared license: MIT
@@ -1053,15 +1080,31 @@ Declared license: BSD-3-Clause
 Targets: installed-workspace-including-development
   LICENSE -> licenses/ebe5d98519d0dfcbcb80e20b22a56e7321e8557cd14355760434bbd4c1f4f683.txt
 
-blake3-wasm 2.1.5 (npm)
+asynckit 0.4.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
-  LICENSE -> licenses/6ae51be712bd278ca37cd2204a6e836d71aacea5b7b8210d5a95c0e02a15dc35.txt
+  LICENSE -> licenses/1953150d5d4b10c7542cee6f6e0c613b2682545233f069d75cfff1936386ce10.txt
 
 bytestreamjs 3.0.0 (npm)
 Declared license: BSD-3-Clause
 Targets: installed-workspace-including-development
   LICENSE -> licenses/f0fd6a4bf9bf46cfcea2005f800305fbb72cd0152b3c269cf496388258ee08f9.txt
+
+call-bind-apply-helpers 1.0.2 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292.txt
+
+chalk 5.3.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  license -> licenses/5c932d88256b4ab958f64a856fa48e8bd1f55bc1d96b8149c65689e0c61789d3.txt
+
+cloudflare 5.2.0 (npm)
+Declared license: Apache-2.0
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/9ae223044ad95fa327df2dedc769844e721050edb9bf0352dcf791e76f0f99ef.txt
+  src/internal/qs/LICENSE.md -> licenses/d8c77eaffed7f1f874b97f66ee47a557ae24fd59bae8ae14f9b1b84f26a94d2f.txt
 
 cloudflare 7.3.0 (npm)
 Declared license: Apache-2.0
@@ -1078,6 +1121,11 @@ cn 0.5.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/00ff8408e93e2ecc4d90c0edeabdf434100c3aff50acc5d330e17eccd4a3faa5.txt
+
+combined-stream 1.0.8 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  License -> licenses/47eb8ca82c798246774946d1be0f9aa08f025fa8325ced0947aeeb4c05fe5547.txt
 
 cookie 1.1.1 (npm)
 Declared license: MIT
@@ -1149,6 +1197,11 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENCE.md -> licenses/fc0397fbd5c128bec7edef4e8d3f45e15db5fd043cdd0a2edfc4f14d47fbc3e4.txt
 
+delayed-stream 1.0.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  License -> licenses/47eb8ca82c798246774946d1be0f9aa08f025fa8325ced0947aeeb4c05fe5547.txt
+
 detect-libc 2.1.2 (npm)
 Declared license: Apache-2.0
 Targets: installed-workspace-including-development
@@ -1159,6 +1212,21 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/54b32293ea560d22cd9b62af9b2cda1a030d910a48c6601d227c5ff2338d95f8.txt
 
+devtools-protocol 0.0.1182435 (npm)
+Declared license: BSD-3-Clause
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/7a209dd1b94cabdb5ea9c6f9164b9546ffa5daaa671e7767d49510db055f5c51.txt
+
+dotenv 16.3.1 (npm)
+Declared license: BSD-2-Clause
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/74b629b24865e1e83c5277ee84590b7937644d6fd959d0c7bdce758676cd2ced.txt
+
+dunder-proto 1.0.1 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/2b770a704c15de238c3f622b01b0044ddd60b49ee30608ea6991ebf19db7a7a1.txt
+
 enhanced-resolve 5.26.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
@@ -1168,6 +1236,26 @@ error-stack-parser-es 1.0.5 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/fe99ed9e409014494a8147a5276cd079eae73f6998179af39ba596e7de75e8a9.txt
+
+es-define-property 1.0.1 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292.txt
+
+es-errors 1.3.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292.txt
+
+es-object-atoms 1.1.2 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/5e325595b4ea8cfec3802f545b1def5d7b73e4a5b8e9ba63e32a320f67732292.txt
+
+es-set-tostringtag 2.1.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/1a3aeb1f1398bd697d57c3c585faadf59d825aca6e3162cd7eeb72ff76eb2466.txt
 
 es-toolkit 1.53.0 (npm)
 Declared license: MIT
@@ -1180,6 +1268,11 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE.md -> licenses/b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681.txt
 
+event-target-shim 5.0.1 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/97d87142793695cd73243de7258694abe85b3b6060fca7f247b0a2afa8219678.txt
+
 eventemitter3 5.0.4 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
@@ -1189,6 +1282,21 @@ fdir 6.5.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/9a39f2aadab11a3697edd668ff2d8ad885b649737b7ab4d3bf12b34e5ada0c86.txt
+
+form-data-encoder 1.7.2 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  license -> licenses/cd1dfbe6a9f582a5a9417cc42ca369cfb333ba5f914b1f40faad4222bf57f380.txt
+
+form-data 4.0.6 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  License -> licenses/e5b780d4f38d1d3328e3e53186c4e62d3fa149ea6f2bacd5de5ad0c30ac85343.txt
+
+formdata-node 4.4.1 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  license -> licenses/a1038921b5ad60cbad32c40b3fb1281b4715fa65961f4025cc6a1e72cde5f303.txt
 
 framer-motion 15.0.3 (npm)
 Declared license: MIT
@@ -1200,22 +1308,57 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/2a8a5d6197bb97a018b8a190dd3ed853d750ca87c8e80c17aad41d6c6ff448e1.txt
 
+function-bind 1.1.2 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/773e131a7684726005a7e4688a80b4620033bc08499bc1404dd1a1eb3bca725e.txt
+
+get-intrinsic 1.3.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/39c5ec504cf6bd5cd782a7c695828e09189df79f5d94840e4f08feb97b9fd416.txt
+
 get-nonce 1.0.1 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/acf3b087b348d2f2e731b9d4131af185aad694c1204ce14a46909483fd42da05.txt
+
+get-proto 1.0.1 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/be46ce1e3b0479af9ce82d22b465a6d7d2ff084fca0aaf3d54172da2b5eb5781.txt
+
+gopd 1.2.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/d90bf0a089da4cf43d644ed240a0b3825dcdb705e64e38371d56995a4cc9e4c5.txt
 
 graceful-fs 4.2.11 (npm)
 Declared license: ISC
 Targets: installed-workspace-including-development
   LICENSE -> licenses/f65c5d9f22a317b2a10803bd1868461ce6499c2ed7217bc80c0cc772a748789c.txt
 
+has-symbols 1.1.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/206c1adcf206dc0031b11232f5b054ec5f1662407ab1ca415247921cab2068ab.txt
+
+has-tostringtag 1.0.2 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/e2560e002e13281578c75c850061d9255c33d16d732939e8c2db64c2506642fa.txt
+
+hasown 2.0.4 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/bf9b0d665be2a689851eea667ca9f42066ea1d903b38349c51e6a44b2577680a.txt
+
 highlight.js 11.12.0 (npm)
 Declared license: BSD-3-Clause
 Targets: installed-workspace-including-development
   LICENSE -> licenses/6c081431591d9df696c82dc598fe1423765b8a299b200ed00b281afd0f64c490.txt
 
-hono 4.13.14 (npm)
+hono 5.0.3 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/a6ab98e5c77b9070c443eaff2ff81034a6f8cc05a7524d5098eb0f24defa0115.txt
@@ -1224,6 +1367,11 @@ html-parse-stringify 4.0.1 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/3eb2802a4d0ea79f80977817451b056571dccd8373c9bf4e9be4b05f86afbf90.txt
+
+humanize-ms 1.2.1 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/89807acf2309bd285f033404ee78581602f3cd9b819a16ac2f0e5f60ff4a473e.txt
 
 i18next 26.5.11 (npm)
 Declared license: MIT
@@ -1292,17 +1440,26 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/1cbe51b907662f6cb1492b16c359384a595180bf0e4d101603ed525e75c4e484.txt
 
-miniflare 4.20260730.0 (npm)
+math-intrinsics 1.1.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/cloudflare/workers-sdk/96fd16f0e06e82eb99001c70e4935e992e69cb87/LICENSE-APACHE -> licenses/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
-  https://raw.githubusercontent.com/cloudflare/workers-sdk/96fd16f0e06e82eb99001c70e4935e992e69cb87/LICENSE-MIT -> licenses/9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt
+  LICENSE -> licenses/2b770a704c15de238c3f622b01b0044ddd60b49ee30608ea6991ebf19db7a7a1.txt
 
-miniflare 5.20261110.2-beta (npm)
+mime-db 1.52.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/cloudflare/workers-sdk/1e688baedfe8b61b091043832b438c362590953a/LICENSE-APACHE -> licenses/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
-  https://raw.githubusercontent.com/cloudflare/workers-sdk/1e688baedfe8b61b091043832b438c362590953a/LICENSE-MIT -> licenses/9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt
+  LICENSE -> licenses/cc1dfd4dafa27271e8212cd3b274eeb3f262e40a6fdab36ddc3f9696f706f58b.txt
+
+mime-types 2.1.35 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/71f83c4c0621102a56d9853812777b85751bce7e9726f686f5b056c1f8a4b0e6.txt
+
+miniflare 5.20261210.1 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-APACHE -> licenses/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+  https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-MIT -> licenses/9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt
 
 minimist 1.2.8 (npm)
 Declared license: MIT
@@ -1324,10 +1481,25 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE.md -> licenses/1bf0dc3f7727723e5a032ed12164a47cf92c05204cb1a3485f123c24e2833ed1.txt
 
+ms 2.1.3 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  license.md -> licenses/1662fae9b5314d11cf51284e2dcd1f006a354f7343f08712a730fcff9a359801.txt
+
 nanoid 3.3.20 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/da4db1480d9beea3483a2eda5c53b22238d0827d57da162b48f122e04d2d9987.txt
+
+node-domexception 1.0.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/8ec1386f7f078b0c7cd25341cd80f332df902371cda9f40c10ec2b4007b420b7.txt
+
+node-fetch 2.7.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE.md -> licenses/84eaa985e1ef71b8c630e8aba73404c219ff425c6fdb45c62e998b58d4fbdc8e.txt
 
 oauth4webapi 3.8.8 (npm)
 Declared license: MIT
@@ -1432,7 +1604,7 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/be75ef59c5cf59715588a17a82dff7dd3e83c4dba3c458676bb9311e05fbedc5.txt
 
-postcss 8.5.32 (npm)
+postcss 8.5.35 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/5be1f3465bba68a626777f984878814aaf35e7ef8e9fd314d469bcf887050fb8.txt
@@ -1559,18 +1731,18 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/e98047a5dee068b33f82e8c4b7a63037b5108c93393198efd4097753004af5dd.txt
 
-rolldown 1.2.15 (npm)
+rolldown 1.5.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734.txt
-  THIRD-PARTY-LICENSE -> licenses/a877291d800ed43692f3f9ae09d8e01cc6f7293ad39d43896059c188ffbb8b7c.txt
+  THIRD-PARTY-LICENSE -> licenses/06ca95d152cebd84d9b67ca6db331a35918fc6a4958f7fb4c6f235a86f74f8e0.txt
 
 scheduler 0.28.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/da6d3703ed11cbe42bd212c725957c98da23cbff1998c05fa4b3d976d1a58e93.txt
 
-semver 7.8.5 (npm)
+semver 7.8.6 (npm)
 Declared license: ISC
 Targets: installed-workspace-including-development
   LICENSE -> licenses/4ec3d4c66cd87f5c8d8ad911b10f99bf27cb00cdfcff82621956e379186b016b.txt
@@ -1580,17 +1752,17 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/c5c6c5183a789d122f267c405f685037efb87e27fcde28ab1dd7378a2d2f5962.txt
 
-sharp 0.35.2 (npm)
-Declared license: Apache-2.0
-Targets: installed-workspace-including-development
-  LICENSE -> licenses/73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68.txt
-
 sharp 0.35.5 (npm)
 Declared license: Apache-2.0
 Targets: installed-workspace-including-development
   LICENSE -> licenses/73ba74dfaa520b49a401b5d21459a8523a146f3b7518a833eea5efa85130bf68.txt
 
 source-map-js 1.2.2 (npm)
+Declared license: BSD-3-Clause
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/6cb0631f71c7749763fd3dd1d5bee52dd1070ec17f2edc1710079ad070bd2fbd.txt
+
+source-map-js 1.3.0 (npm)
 Declared license: BSD-3-Clause
 Targets: installed-workspace-including-development
   LICENSE -> licenses/6cb0631f71c7749763fd3dd1d5bee52dd1070ec17f2edc1710079ad070bd2fbd.txt
@@ -1630,6 +1802,12 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/22c68811e174cbbfb3813d4135918df4f540959c14d872e601d9abe83d3cde8f.txt
 
+tr46 0.0.3 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+Provenance: identical distribution code; evidence provenance/tr46-0.0.3-provenance.json
+  https://raw.githubusercontent.com/jsdom/tr46/3a6f29721e7063b9ffd421e461a54beae6170001/LICENSE.md -> licenses/eeed1ca176eebad5c73870e233cfff03981fecd319c969475dfa3633036c336b.txt
+
 tslib 1.14.1 (npm)
 Declared license: 0BSD
 Targets: installed-workspace-including-development
@@ -1652,6 +1830,11 @@ Targets: installed-workspace-including-development
   NOTICE.txt -> licenses/f5c708b59114507b8b27b48181b6883d106bbca0c1634bbee45b5e344237b66b.txt
   vendor/vscode-jsonrpc/License.txt -> licenses/ec9ee83580841e8eb687aca9867f221503809ba6426c7f876ede17d91b9fcfd0.txt
 
+undici-types 5.26.5 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  https://raw.githubusercontent.com/nodejs/undici/9197790ae0d015b40b75fd0c5cdb7420704b5272/LICENSE -> licenses/a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27.txt
+
 undici-types 7.24.6 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
@@ -1662,15 +1845,10 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27.txt
 
-undici 7.28.0 (npm)
+undici 8.13.1 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
-  lib/web/fetch/LICENSE -> licenses/a21d6c8d3fc631198b97e57584697f7f9c37805c71c6cf9a12e4442b40394b88.txt
-  LICENSE -> licenses/a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27.txt
-
-undici 7.30.1 (npm)
-Declared license: MIT
-Targets: installed-workspace-including-development
+  lib/milo/LICENSE.md -> licenses/ca5cc852fbcbe4598fe1f8b04c103c8073a64fa9cbb14b358bfdd87232ae8bd9.txt
   lib/web/fetch/LICENSE -> licenses/a21d6c8d3fc631198b97e57584697f7f9c37805c71c6cf9a12e4442b40394b88.txt
   LICENSE -> licenses/a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27.txt
 
@@ -1712,28 +1890,38 @@ Targets: installed-workspace-including-development
   lib-vendor/internmap/LICENSE -> licenses/9ea8903938dab5f12c4572d60725069bec2d1b0dc3bcc210b09bae946a5ebb1f.txt
   LICENSE.txt -> licenses/909af77588b84d9e557d26c4bd1a26a282aaba7123c4a839c75287c803166955.txt
 
-vite 8.3.5 (npm)
+vite 8.4.4 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
-  LICENSE.md -> licenses/a22152baa1aef74402443008e767e7c689a524c0909d19b0431d97f5ab066a13.txt
+  LICENSE.md -> licenses/6f406a29f2fb7082b2a912cd0a4da7f90f4e1fa8f2ab02db252b1c651b600435.txt
 
-workerd 1.20260730.1 (npm)
+web-streams-polyfill 4.0.0-beta.3 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/ee2ec3f2c3216654c74a100b7c0733376fa3a6f31f1b9bab85904acc7cf9dc3a.txt
+
+webidl-conversions 3.0.1 (npm)
+Declared license: BSD-2-Clause
+Targets: installed-workspace-including-development
+  LICENSE.md -> licenses/a889cc4dbee2ae172c179856b25d75b0b7a5a136e1b97109b9b590b2ff1a879c.txt
+
+whatwg-url 5.0.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE.txt -> licenses/6b7a1792144374d84dc5ed3655b8bbe2754d06f4f1f64a9fb8b9de2d6f448b85.txt
+
+workerd 1.20261210.1 (npm)
 Declared license: Apache-2.0
 Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/cloudflare/workerd/26b5461b7dcc640bb16072f1ba6f2c6df82572ba/LICENSE -> licenses/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
+  https://raw.githubusercontent.com/cloudflare/workerd/4a278a0cbb75e516dc59ab0c08f83409156e9d3b/LICENSE -> licenses/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
 
-workerd 1.20261110.1 (npm)
-Declared license: Apache-2.0
-Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/cloudflare/workerd/7303a1a93f226f1b784749e1be113b00f9033603/LICENSE -> licenses/0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt
-
-wrangler 4.161.0 (npm)
+wrangler 4.175.0 (npm)
 Declared license: MIT OR Apache-2.0
 Targets: installed-workspace-including-development
-  https://raw.githubusercontent.com/cloudflare/workers-sdk/1e688baedfe8b61b091043832b438c362590953a/LICENSE-APACHE -> licenses/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
-  https://raw.githubusercontent.com/cloudflare/workers-sdk/1e688baedfe8b61b091043832b438c362590953a/LICENSE-MIT -> licenses/9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt
+  https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-APACHE -> licenses/62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt
+  https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-MIT -> licenses/9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt
 
-ws 8.21.0 (npm)
+ws 8.23.1 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/2b29dcfe0d6471f7e8c92c5fb38c9f93edee10330937055440192f1832b1ecef.txt
@@ -1757,6 +1945,11 @@ youch 4.1.0-beta.10 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE.md -> licenses/bba2399e2c617b0577fc3f4e22299367625824959945318b17b39ac3c910ce5f.txt
+
+zod 4.6.6 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/3f1189b28e3866e0d979968d466b78f813f76827cfdca1fbb124cc0a5c8841f8.txt
 
 zod 4.6.7 (npm)
 Declared license: MIT

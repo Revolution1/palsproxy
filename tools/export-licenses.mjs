@@ -105,7 +105,7 @@ async function recordInput(path) {
     await readFile(path),
   );
 }
-async function treeHash(directory) {
+async function treeHash(directory, shippedFiles) {
   const digest = createHash("sha256");
   async function walk(current, prefix = "") {
     for (const entry of (await readdir(current, { withFileTypes: true })).sort(
@@ -113,6 +113,8 @@ async function treeHash(directory) {
     )) {
       const name = prefix + entry.name,
         path = join(current, entry.name);
+      if (shippedFiles && !entry.isDirectory() && !shippedFiles.has(name))
+        continue;
       if (entry.isSymbolicLink())
         throw new Error("Replacement source contains a symbolic link: " + name);
       if (entry.isDirectory()) await walk(path, name + "/");
@@ -190,7 +192,15 @@ for (const target of targets) {
       if (path.startsWith(".."))
         throw new Error("Replacement must be inside the repository");
       component.replacement = path;
-      inputs[path + "/"] = await treeHash(replacement);
+      // Match the files that package-agent.sh copies. Local ignored upstream
+      // fixtures must not change the manifest on a clean checkout.
+      const shippedFiles = new Set(
+        run("git", ["ls-files", "-z", "--cached", "--", "."], {
+          cwd: replacement,
+        }).split("\0").filter(Boolean),
+      );
+      if (!shippedFiles.size) throw new Error("Untracked replacement: " + path);
+      inputs[path + "/"] = await treeHash(replacement, shippedFiles);
     }
   }
 }

@@ -11,4 +11,4 @@ sed -e "s/@AMD64@/$(awk '/amd64/{print $1}' "$dir/SHA256SUMS")/" \
 VITE_BUNDLED_AGENT=1 pnpm run build:web
 dest=apps/web/dist/downloads/agent
 mkdir -p "$dest"
-cp "$dir"/{install.sh,SHA256SUMS,release.json,palsproxy-agent-linux-amd64.tar.gz,palsproxy-agent-linux-arm64.tar.gz} "$dest/"
+cp "$dir"/{install.sh,SHA256SUMS,release.json,palsproxy-agent-source.tar.gz,palsproxy-agent-linux-amd64.tar.gz,palsproxy-agent-linux-arm64.tar.gz} "$dest/"

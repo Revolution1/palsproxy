@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 const [address, mode = "github"] = process.argv.slice(2);
 const origin = new URL(address);
 if (
@@ -23,6 +24,8 @@ if (
   !/^[a-f0-9]{40}$/.test(release.commit) ||
   !release.version ||
   release.version !== cap.release ||
+  !Number.isFinite(Date.parse(cap.uploaded_at)) ||
+  release.agent_version !== cap.bundled_agent_version ||
   (release.channel === "stable" &&
     (release.dirty || release.version.includes("-")))
 )
@@ -35,11 +38,16 @@ if (release.agent_version !== null) {
     agent.commit !== release.commit ||
     agent.channel !== release.channel ||
     (agent.channel === "stable" && agent.version.includes("-")) ||
-    !["amd64", "arm64"].every((arch) =>
+    !["amd64", "arm64", "source"].every((arch) =>
       /^[a-f0-9]{64}$/.test(agent.sha256?.[arch]),
     )
   )
     throw Error("Agent release mismatch");
+  const source = await get("/downloads/agent/palsproxy-agent-source.tar.gz");
+  const hash = createHash("sha256");
+  for await (const chunk of source.body) hash.update(chunk);
+  if (hash.digest("hex") !== agent.sha256.source)
+    throw Error("Agent source checksum mismatch");
 }
 console.log(
   "PalsProxy",

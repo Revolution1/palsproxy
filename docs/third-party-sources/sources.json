@@ -331,6 +331,186 @@
           "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
         }
       ]
+    },
+    {
+      "id": "npm:@cloudflare/kv-asset-handler@0.5.1",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fkv-asset-handler/0.5.1",
+      "package_integrity": "sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/5b44e5e2f9df23b38b17903d6f4194919042828e/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/5b44e5e2f9df23b38b17903d6f4194919042828e/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ],
+      "release_ref": "@cloudflare/kv-asset-handler@0.5.1",
+      "git_head": "5b44e5e2f9df23b38b17903d6f4194919042828e"
+    },
+    {
+      "id": "npm:@cloudflare/workerd-darwin-arm64@1.20261210.1",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fworkerd-darwin-arm64/1.20261210.1",
+      "package_integrity": "sha512-ZeZI9Mqfl5bevpUY98MGpaYMM+P0dlJLQlAkgBwaYSBxIQ0bIIIodv3wJYzqDuTVDrx9vvfaH36YfhTVjKpfjg==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/4a278a0cbb75e516dc59ab0c08f83409156e9d3b/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ],
+      "git_head": "4a278a0cbb75e516dc59ab0c08f83409156e9d3b"
+    },
+    {
+      "id": "npm:@cloudflare/workers-types@5.20261210.1",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fworkers-types/5.20261210.1",
+      "package_integrity": "sha512-Vd0mQBI15mjxeXNt8Md6pALkdVQmVoMzN96TEFQscaku8O//kbYFBQI9KDLMPFNZs2sEFutGhwWgYiS0sfgsGg==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/4a278a0cbb75e516dc59ab0c08f83409156e9d3b/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ],
+      "git_head": "4a278a0cbb75e516dc59ab0c08f83409156e9d3b"
+    },
+    {
+      "id": "npm:@cloudflare/workers-types@5.20261216.1",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fworkers-types/5.20261216.1",
+      "package_integrity": "sha512-/mL94z0tfDmCqzcRegW8hJ/O8R8qMXXcTISmmmbWWVg7+t3m9O7s4h9o+NeIES5ZQH1i7C/rx6jg4Z4W5AgATw==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/7eef6fae3a32acd7063619ef211bb18420e31c48/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ],
+      "git_head": "7eef6fae3a32acd7063619ef211bb18420e31c48"
+    },
+    {
+      "id": "npm:@cloudflare/workers-utils@0.66.0",
+      "registry": "https://registry.npmjs.org/%40cloudflare%2Fworkers-utils/0.66.0",
+      "package_integrity": "sha512-2klezv/NMCoPS1wwHNhBFigKkp/ChoYrUIYZZrcZl4nvfTYIBmlkzTWuCeKYjgpdhJ9+Rc9S93Zk1ikqN2BRwg==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ],
+      "release_ref": "@cloudflare/workers-utils@0.66.0",
+      "git_head": "d691b651a13f794400c66107fcb1669ed21a59a8"
+    },
+    {
+      "id": "npm:@rolldown/binding-darwin-arm64@1.5.0",
+      "registry": "https://registry.npmjs.org/%40rolldown%2Fbinding-darwin-arm64/1.5.0",
+      "package_integrity": "sha512-/cjoSJ0hlNkhQXGFBLj1XYqBx8LuxSomWroAO4++ilW2hlq9kIwQuaipj2FZEqJEYNPFobDAYTdmKwPz3+lt0w==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/rolldown/rolldown/8f03933d7466b036ff7894d4a1aab8052a5677dd/LICENSE",
+          "sha256": "23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734",
+          "file": "23ecfff35a5a2e80d92142f75228912c3b1abc4b5a8337a821ff4397e2f9f734.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/rolldown/rolldown/8f03933d7466b036ff7894d4a1aab8052a5677dd/THIRD-PARTY-LICENSE",
+          "sha256": "06ca95d152cebd84d9b67ca6db331a35918fc6a4958f7fb4c6f235a86f74f8e0",
+          "file": "06ca95d152cebd84d9b67ca6db331a35918fc6a4958f7fb4c6f235a86f74f8e0.txt"
+        }
+      ],
+      "release_ref": "v1.5.0",
+      "git_head": "8f03933d7466b036ff7894d4a1aab8052a5677dd"
+    },
+    {
+      "id": "npm:miniflare@5.20261210.1",
+      "registry": "https://registry.npmjs.org/miniflare/5.20261210.1",
+      "package_integrity": "sha512-99I5jhJJ+bUEbyVu/oZDpn3nPygYVetOg7HzWEqIKDQn2lC5wvJ7oAxSMl0IoZ1Yk4ELrCa2PXDtsAm/GGR8NQ==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ],
+      "release_ref": "miniflare@5.20261210.1",
+      "git_head": "d691b651a13f794400c66107fcb1669ed21a59a8"
+    },
+    {
+      "id": "npm:tr46@0.0.3",
+      "registry": "https://registry.npmjs.org/tr46/0.0.3",
+      "package_integrity": "sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/jsdom/tr46/3a6f29721e7063b9ffd421e461a54beae6170001/LICENSE.md",
+          "sha256": "eeed1ca176eebad5c73870e233cfff03981fecd319c969475dfa3633036c336b",
+          "file": "eeed1ca176eebad5c73870e233cfff03981fecd319c969475dfa3633036c336b.txt"
+        }
+      ],
+      "git_head": "3a6f29721e7063b9ffd421e461a54beae6170001",
+      "verification": {
+        "method": "identical-distribution-code",
+        "published_git_head": "a8009f9ce80ff5dbe71dd71e203afe4e4c878d28",
+        "package_tree_sha256": "626781b8ef8acecdc9511e572b038c79e716c305b06b30f675df5b87c417639d",
+        "evidence_file": "tr46-0.0.3-provenance.json",
+        "evidence_sha256": "6d0f4e37da8424f67690d7767a3d156fab6cd367d4a7436626f3149e9278cd3b"
+      }
+    },
+    {
+      "id": "npm:undici-types@5.26.5",
+      "registry": "https://registry.npmjs.org/undici-types/5.26.5",
+      "package_integrity": "sha512-JlCMO+ehdEIKqlFxk6IfVoAUVmgz7cU7zD/h9XZ0qzeosSHmUJVOzSQvvYSYWXkFXC+IfLKSIffhv0sVZup6pA==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/nodejs/undici/9197790ae0d015b40b75fd0c5cdb7420704b5272/LICENSE",
+          "sha256": "a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27",
+          "file": "a6db8096b2707bc0102d256917d4d33f298ba36d8c3f25de067a2b5bb379db27.txt"
+        }
+      ],
+      "git_head": "9197790ae0d015b40b75fd0c5cdb7420704b5272"
+    },
+    {
+      "id": "npm:workerd@1.20261210.1",
+      "registry": "https://registry.npmjs.org/workerd/1.20261210.1",
+      "package_integrity": "sha512-UC2x7nJDaaLp+gx4Ouw8+9Mqp5O+NXs9yYnn4oBqoP28I8tpBqgYt34eNH/D1SOqx3ivcUpxTe05Hoc3pvYQrA==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workerd/4a278a0cbb75e516dc59ab0c08f83409156e9d3b/LICENSE",
+          "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+          "file": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594.txt"
+        }
+      ],
+      "git_head": "4a278a0cbb75e516dc59ab0c08f83409156e9d3b"
+    },
+    {
+      "id": "npm:wrangler@4.175.0",
+      "registry": "https://registry.npmjs.org/wrangler/4.175.0",
+      "package_integrity": "sha512-tUPQf16fLCQk/JtsgVz5PksgL3+5xTbHek/pxw/PgJ4zxWA2KCUdKDiEZKlwvOIP6FYgBx9Y/EtmzJSnjIkFkQ==",
+      "notices": [
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-APACHE",
+          "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+          "file": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a.txt"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/cloudflare/workers-sdk/d691b651a13f794400c66107fcb1669ed21a59a8/LICENSE-MIT",
+          "sha256": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4",
+          "file": "9bb3b077cc8628334bab25961223dd8207252c8a56aa054195be38f1c042aaf4.txt"
+        }
+      ],
+      "release_ref": "wrangler@4.175.0",
+      "git_head": "d691b651a13f794400c66107fcb1669ed21a59a8"
     }
   ],
   "native_audits": [

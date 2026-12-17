@@ -20,6 +20,7 @@ if (!build.agent_version) throw Error("Run pnpm build with the Agent included");
 const body = [
   "PalsProxy " + tag + " · Agent v" + build.agent_version,
   build.commit,
+  "Agent 源码与构建说明 / Corresponding source and build instructions — palsproxy-agent-source.tar.gz (SHA256SUMS)",
   ...["zh-CN", "en"].map((lang) =>
     entry[lang].map((note) => "- " + note).join("\n"),
   ),

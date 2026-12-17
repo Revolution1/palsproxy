@@ -1,11 +1,11 @@
+import { createTestWorker } from "./fixtures/miniflare.ts";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
-import {Miniflare} from 'miniflare';
 import {migrationStatements} from './fixtures/migration-statements.ts';
 
 test('file-batched initialization preserves the sequential migration schema and seeded settings',async t=>{
- const runtime=new Miniflare({modules:true,script:'export default {fetch(){return new Response("fixture")}}',compatibilityDate:'2026-08-06',d1Databases:{SEQUENTIAL:'sequential',BATCHED:'batched'}});
+ const runtime=createTestWorker({modules:true,script:'export default {fetch(){return new Response("fixture")}}',compatibilityDate:'2026-08-06',d1Databases:{SEQUENTIAL:'sequential',BATCHED:'batched'}});
  t.after(()=>runtime.dispose());
  const sequential=await runtime.getD1Database('SEQUENTIAL'),batched=await runtime.getD1Database('BATCHED');
  const directory=new URL('../../../packages/database/migrations/',import.meta.url);

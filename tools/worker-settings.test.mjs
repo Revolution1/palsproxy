@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { configureProject, inheritWorker } from "./worker-settings.mjs";
+import {
+  configureProject,
+  inheritWorker,
+  configureLogin,
+  validateInstance,
+} from "./worker-settings.mjs";
 
 const template = () =>
   JSON.parse(readFileSync(new URL("../wrangler.jsonc", import.meta.url)));
@@ -25,12 +30,15 @@ const bindings =
 
 const pg = [
   origin,
+  { name: "AUTH_GITHUB_ENABLED", type: "plain_text", text: "true" },
+  { name: "AUTH_EMAIL_PASSWORD_ENABLED", type: "plain_text", text: "false" },
+  { name: "AUTH_CONFIG_REVISION", type: "plain_text", text: "1" },
   { name: "SUPABASE_SECRET_KEY", type: "secret_text" },
   { name: "DATABASE_PROVIDER", type: "plain_text", text: "postgres" },
   {
     name: "SUPABASE_URL",
     type: "plain_text",
-    text: "https://circle.supabase.co",
+    text: "https://abcdefghijklmnopqrst.supabase.co",
   },
 ];
 test("connected build inherits the exact DB and runtime settings without copying secrets", async () => {
@@ -144,12 +152,14 @@ test("button template uses only Supabase, with secrets outside tracked config", 
   );
   assert.throws(() => configureProject(config, {}), /SUPABASE_URL/);
   config.vars.APP_ORIGIN = origin.text;
-  config.vars.SUPABASE_URL = "https://circle.supabase.co";
+  config.vars.SUPABASE_URL = "https://abcdefghijklmnopqrst.supabase.co";
   configureProject(config, {});
   for (const url of [
-    "https://circle.supabase.co.evil.com",
-    "https://user@circle.supabase.co",
-    "http://circle.supabase.co",
+    "https://circle.supabase.co",
+    "https://abcdefghijklmnopqrstu.supabase.co",
+    "https://abcdefghijklmnopqrst.supabase.co.evil.com",
+    "https://user@abcdefghijklmnopqrst.supabase.co",
+    "http://abcdefghijklmnopqrst.supabase.co",
   ])
     assert.throws(
       () => configureProject(template(), { INSTANCE_SUPABASE_URL: url }),
@@ -163,10 +173,89 @@ test("empty fork uses explicit project and origin", async () => {
     {
       ...env,
       INSTANCE_ORIGIN: origin.text,
-      INSTANCE_SUPABASE_URL: "https://circle.supabase.co",
+      INSTANCE_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
     },
     bindings(),
   );
   assert.equal(config.vars.APP_ORIGIN, origin.text);
-  assert.equal(config.vars.SUPABASE_URL, "https://circle.supabase.co");
+  assert.equal(
+    config.vars.SUPABASE_URL,
+    "https://abcdefghijklmnopqrst.supabase.co",
+  );
+});
+
+test("local install rejects occupied Workers and errors other than a missing script", async () => {
+  const install = {
+    ...env,
+    INSTANCE_ORIGIN: origin.text,
+    INSTANCE_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
+  };
+  await assert.rejects(
+    inheritWorker(template(), install, bindings(), "install"),
+    /already exists/,
+  );
+  await assert.rejects(
+    inheritWorker(
+      template(),
+      install,
+      async () => new Response(null, { status: 404 }),
+      "install",
+    ),
+    /404/,
+  );
+  await inheritWorker(
+    template(),
+    install,
+    async () => Response.json({ errors: [{ code: 10007 }] }, { status: 404 }),
+    "install",
+  );
+  await assert.rejects(
+    inheritWorker(template(), install, bindings(), "upgrade"),
+    /existing Supabase/,
+  );
+});
+
+test("upgrade keeps settings and compares login revision against the connected instance", async () => {
+  const cfg = template();
+  const settings = {
+    INSTANCE_NAME: "circle",
+    INSTANCE_ORIGIN: origin.text,
+    INSTANCE_SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co",
+  };
+  validateInstance(settings);
+  assert.throws(
+    () => validateInstance({ ...settings, SITE_DNS_ENABLED: "true" }),
+    /Unknown instance/,
+  );
+  const revision = await inheritWorker(
+    cfg,
+    { ...env, ...settings },
+    bindings(
+      ...pg,
+      {
+        name: "DATABASE_LIMITS_JSON",
+        type: "plain_text",
+        text: '{"agent_limit":12}',
+      },
+      { name: "SITE_DNS_ENABLED", type: "plain_text", text: "true" },
+    ),
+    "upgrade",
+  );
+  assert.equal(cfg.keep_vars, true);
+  assert.equal(cfg.vars.DATABASE_LIMITS_JSON, '{"agent_limit":12}');
+  assert.equal(revision, "1");
+  assert.throws(
+    () => configureLogin(cfg.vars, { INSTANCE_AUTH: "both" }, true),
+    /higher/,
+  );
+  configureLogin(
+    cfg.vars,
+    { INSTANCE_AUTH: "both", INSTANCE_AUTH_REVISION: "2" },
+    true,
+  );
+  assert.equal(cfg.vars.AUTH_EMAIL_PASSWORD_ENABLED, "true");
+  assert.throws(
+    () => configureLogin(cfg.vars, { INSTANCE_AUTH_REVISION: "1" }, true),
+    /Invalid/,
+  );
 });

@@ -8,7 +8,7 @@ import {circleFixture} from "./fixtures/circle.ts";
 const archive=fileURLToPath(new URL("../../web/public/downloads/palsproxy-skill.tar.gz",import.meta.url));
 const read=(path:string)=>execFileSync("tar",["-xOf",archive,"palsproxy/"+path],{encoding:"utf8"});
 test("downloaded skill includes executable recipe example and discoverable SDK contracts",async t=>{
-  for(const path of ["SKILL.md","references/workflow.md","references/recipes.md","docs/subscriptions.md","docs/agent-usage.md","docs/source-library.md"]) assert(read(path).trim());
+  for(const path of ["LICENSE","NOTICE.md","SKILL.md","references/workflow.md","references/recipes.md","docs/subscriptions.md","docs/agent-usage.md","docs/source-library.md"]) assert(read(path).trim());
   for (const path of ["SKILL.md", "references/recipes.md", "docs/subscriptions.md", "packages/subscriptions/examples/recipe.js"])
     assert.equal(readFileSync(new URL("../../web/public/skills/palsproxy/" + path, import.meta.url),"utf8"),read(path));
   assert.match(read("SKILL.md"), /\]\(references\/fields\.md\)/);

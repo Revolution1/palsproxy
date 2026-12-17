@@ -1,3 +1,4 @@
+import { createTestWorker } from "./miniflare.ts";
 import { CertificateIssuer as NativeIssuer } from "../../src/adapters/certificate-issuer.ts";
 import {
   CertificateIssuer as TestIssuer,
@@ -8,7 +9,7 @@ import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 import type { TestContext } from "node:test";
 import { readFile, readdir } from "node:fs/promises";
-import { type WorkerOptions, Miniflare } from "miniflare";
+import { type V4WorkerOptions } from "miniflare";
 import type { D1Database } from "@cloudflare/workers-types";
 
 import app from "../../src/index.ts";
@@ -34,17 +35,21 @@ export async function circleFixture(
       | "SITE_DNS_TOKEN"
     >;
     github?: Pick<Bindings, "GITHUB_CLIENT_ID" | "GITHUB_CLIENT_SECRET">;
-    issuer?: Partial<TestIssuerBindings>;
+    issuer?: Pick<
+      TestIssuerBindings,
+      Extract<keyof TestIssuerBindings, `CERTIFICATE_${string}`>
+    >;
     origin?: string;
     runtime?: boolean;
     scriptExecution?: boolean;
     runtimePort?: number;
     persistPath?: string;
-    outboundService?: WorkerOptions["outboundService"];
+    outboundService?: V4WorkerOptions["outboundService"];
     ipMode?: string;
   } = {},
 ) {
-  { // Legacy receipt fixtures are test-only, including environments derived after setup.
+  {
+    // Legacy receipt fixtures are test-only, including environments derived after setup.
     const binding = NativeIssuer.prototype.binding;
     const exchange = (NativeIssuer.prototype as any).exchange;
     t.mock.method(
@@ -152,32 +157,36 @@ export async function circleFixture(
         write: false,
       })
     : null;
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     host: "127.0.0.1",
     port: options.runtimePort ?? 0,
-    modules: options.scriptExecution
-      ? [
-          {
-            type: "ESModule",
-            path: "entry.js",
-            contents: bundle!.outputFiles[0].text,
-          },
-          {
-            type: "CompiledWasm",
-            path: "quickjs.wasm",
-            contents: await readFile(
-              fileURLToPath(
-                import.meta.resolve("@jitl/quickjs-wasmfile-release-sync/wasm"),
+    ...(options.scriptExecution
+      ? {
+          modules: [
+            {
+              type: "ESModule",
+              path: "entry.js",
+              contents: bundle!.outputFiles[0].text,
+            },
+            {
+              type: "CompiledWasm",
+              path: "quickjs.wasm",
+              contents: await readFile(
+                fileURLToPath(
+                  import.meta
+                    .resolve("@jitl/quickjs-wasmfile-release-sync/wasm"),
+                ),
               ),
-            ),
-          },
-        ]
-      : true,
+            },
+          ],
+        }
+      : {
+          modules: true,
+          script:
+            bundle?.outputFiles[0].text ??
+            'export default {fetch(){return new Response("test")}}',
+        }),
     outboundService: options.outboundService,
-    script: options.scriptExecution
-      ? undefined
-      : (bundle?.outputFiles[0].text ??
-        'export default {fetch(){return new Response("test")}}'),
     bindings,
     compatibilityDate: "2026-08-06",
     durableObjects: {
@@ -194,7 +203,7 @@ export async function circleFixture(
         : {}),
     },
     d1Databases: { DB: "circle-test" },
-    d1Persist: options.persistPath,
+    resourcePersistencePath: options.persistPath,
   });
   t.after(() => mf.dispose());
   const db = (await mf.getD1Database(

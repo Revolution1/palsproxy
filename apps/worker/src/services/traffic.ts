@@ -19,10 +19,10 @@ export function cycleStart(now: Date, day: number) {
 export async function readTraffic(
   repo: Pick<TrafficRepository, "read">,
   p: Principal,
-  q: Record<string, string>,
+  q: Record<string, string | undefined>,
 ) {
   const compact = q.source_ids !== undefined;
-  const ids = compact ? q.source_ids.split(",") : [q.machine_id ?? q.source_id];
+  const ids = q.source_ids?.split(",") ?? [q.machine_id ?? q.source_id ?? ""];
   if (
     Object.keys(q).length !== 1 ||
     !z.array(z.uuid()).min(1).max(50).safeParse(ids).success

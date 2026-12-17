@@ -1,8 +1,8 @@
+import { createTestWorker } from "./miniflare.ts";
 import assert from "node:assert/strict";
 import type { TestContext } from "node:test";
 import { build } from "esbuild";
 import {
-  Miniflare,
   Request as RuntimeRequest,
   Response as RuntimeResponse,
 } from "miniflare";
@@ -37,7 +37,7 @@ export async function sourceRefreshRuntime(t: TestContext, env: Bindings) {
   });
   let upstreamFetches = 0;
   const actions = new Set<string>();
-  const mf = new Miniflare({
+  const mf = createTestWorker({
     host: "127.0.0.1",
     port: 0,
     compatibilityDate: "2026-08-06",

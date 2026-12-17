@@ -1,8 +1,8 @@
+import { createTestWorker } from "../fixtures/miniflare.ts";
 /** Diagnostic, not part of normal tests: an external watchdog kills this probe's process group. */
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import { Miniflare } from "miniflare";
 
 if (process.argv.includes("--child")) {
   const bundle = await build({
@@ -17,7 +17,7 @@ if (process.argv.includes("--child")) {
     platform: "browser",
     write: false,
   });
-  const runtime = new Miniflare({
+  const runtime = createTestWorker({
     modules: true,
     script: bundle.outputFiles[0].text,
     compatibilityDate: "2026-08-06",

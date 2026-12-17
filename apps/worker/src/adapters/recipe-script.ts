@@ -14,6 +14,8 @@ import type { RecipeParameters } from "@palsproxy/contracts";
 const wrapper = `
 const stringify=JSON.stringify.bind(JSON), encode=new TextEncoder(), Reply=Response;
 const quiet=Object.freeze(Object.fromEntries(['log','info','warn','error','debug','trace','dir','table','assert','time','timeEnd','timeLog','count','countReset','group','groupEnd','groupCollapsed','clear','profile','profileEnd'].map(k=>[k,()=>{}])));
+// Keep the same guest surface when workerd provides a process shim.
+Object.defineProperty(globalThis,'process',{value:undefined,writable:false,configurable:false});
 Object.defineProperty(globalThis,'console',{value:quiet,writable:false,configurable:false});
 export default {async fetch(request){
  try {

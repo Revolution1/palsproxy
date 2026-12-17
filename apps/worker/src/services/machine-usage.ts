@@ -6,7 +6,7 @@ import { TrafficRepository } from "../repositories/traffic.ts";
 import { readTraffic } from "./traffic.ts";
 export class MachineUsageService {
   readonly env: Bindings;
-  traffic(query: Record<string, string>) {
+  traffic(query: Record<string, string | undefined>) {
     return readTraffic(
       this.env.DATABASE_PROVIDER === "postgres"
         ? new PgMachineUsage(this.env)

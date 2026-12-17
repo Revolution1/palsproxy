@@ -2,7 +2,7 @@
 
 ## 升级或接管
 
-已有 Supabase 站点接入 Workers Builds 时，保留根模板的 SUPABASE_URL 占位符，构建脚本会读取所连接 Worker 的项目 URL 和模板中已有的普通变量。按钮副本若已填入具体 URL，则直接使用仓库配置。先不填实例构建变量，预检时检查原域名、登录、预算和脚本开关。缺少目标名时补 INSTANCE_NAME。确认构建令牌能读取目标设置，不能靠新建数据库解决识别失败。显式覆盖项持续生效，详情见所选版本 docs/self-hosting.md。
+已有 Supabase 站点接入 Workers Builds 时，保留根模板的 SUPABASE_URL 占位符，构建脚本会读取所连接 Worker 的项目 URL 和模板中已有的普通变量。按钮副本若已填入具体 URL，则以该 URL 核对原项目并继承运行变量。本地升级预检同样需要读取现有 Worker 设置，使用 Wrangler 登录或 CLOUDFLARE_API_TOKEN。先不填实例构建变量，预检时检查原域名、登录、预算和脚本开关。缺少目标名时补 INSTANCE_NAME。确认构建令牌能读取目标设置，不能靠新建数据库解决识别失败。显式覆盖项持续生效，详情见所选版本 docs/self-hosting.md。
 
 先定位原 instance.json 和发布方式。无文件时只从实际部署和用户备份还原非秘密参数，字段见 [安装](install.md)。核对账户、Worker、Supabase 项目 URL、域名、运行变量、Secrets 名称、登录策略版本、脚本开关和自定义绑定。若与目标版本默认 vars、资源档位或路由不兼容，先解决差异。缺失密钥不代表可以重建。单个实例只保留一个发布来源。
 

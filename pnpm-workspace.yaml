@@ -6,8 +6,12 @@ allowBuilds:
   esbuild: true
   workerd: true
 minimumReleaseAgeExclude:
-  - miniflare@5.20261110.2-beta
-  - wrangler@4.161.0
   - framer-motion@15.0.3
   - motion-dom@15.0.3
   - motion@15.0.3
+  - '@cloudflare/workers-types@5.20261216.1'
+  - '@cloudflare/workers-utils@0.66.0'
+  - miniflare@5.20261210.1
+  - wrangler@4.175.0
+overrides:
+  'sharp>semver': '7.8.6'
