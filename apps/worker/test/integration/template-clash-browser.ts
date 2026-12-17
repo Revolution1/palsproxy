@@ -107,7 +107,7 @@ test("import, bind, check conflicts, upgrade and preserve local nodes", async (t
     const detail = page.url();
     await button("使用模板 · CN2 portable").click();
     await button("选择 CN2 demo").click();
-    await button("在草稿中补齐").click();
+    await button("绑定此版本").click();
     await select("CN2 · 固定节点 1", /LA/);
     const before = await saved();
     assert.equal(before.template.version, 1);
