@@ -1,5 +1,7 @@
 # 项目状态
 
+[订阅编辑器与模板库已上线](records/2026-12-17-subscription-draft.md#生产发布与存量订阅复核)。三份存量订阅已切换为推荐 DNS，保留原有链接、来源、节点、分组和规则。另修复[自定义 DNS 出口的下载检查](records/2026-12-17-subscription-draft.md#按策略组发送-dns-的下载检查)。
+
 [推荐 DNS](subscriptions.md#dns-设置)已用于新建订阅，按下载格式选择 Mihomo 分流或 sing-box、Surge 兼容配置。现有订阅和副本保持原样。见[选型记录](records/2026-12-17-subscription-draft.md#推荐-dns)。
 
 [DNS 设置](subscriptions.md#dns-设置)已接入订阅表单、YAML、规则联动和模板库。支持按域名选择解析组和查询出口，带防回环和格式检查。个人 DNS 模板保存在当前浏览器，订阅仍通过原 API 保存。见[本地记录](records/2026-12-17-subscription-draft.md#dns-设置)。

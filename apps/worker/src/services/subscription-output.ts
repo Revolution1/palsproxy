@@ -336,9 +336,9 @@ export class SubscriptionOutput {
         ? undefined
         : async (input: readonly RenderNode[]) =>
             compileTemplate(input, template));
-    if (compile) {
-      const { plan } = await compile(nodes),
-        refs = new Set(plan.nodes.map((n) => n.ref));
+    const initial = await compile?.(nodes);
+    if (initial) {
+      const refs = new Set(initial.plan.nodes.map((n) => n.ref));
       nodes = nodes.filter((n) => refs.has(recipeNodeRef(n)));
       const used = new Set(nodes.map((n) => n.source_id));
       candidates = candidates.filter((c) => used.has(c.id));
@@ -354,9 +354,16 @@ export class SubscriptionOutput {
           ),
         }));
     }
-    // Reject target-incompatible selected connections before allocating distribution slots.
+    // Resolve DNS group IDs against this subscription before allocating slots.
+    // Admission can remove nodes, so the final render still recompiles below.
     const output = { dns: routing?.dns, appendNodeId: routing?.append_node_id };
-    renderSubscription(target, nodes, undefined, undefined, output);
+    renderSubscription(
+      target,
+      nodes,
+      initial?.plan ?? filteredBuiltinRecipe(nodes, originalNodes, purposeSources, target, routing),
+      initial?.settings,
+      output,
+    );
     const managedIds = new Set(managed.map((g) => g.source_id));
     const external = candidates.filter((c) => !managedIds.has(c.id));
     const admitted = external.length
