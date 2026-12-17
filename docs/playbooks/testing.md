@@ -33,6 +33,8 @@
 
 验证分组时，在 `[data-slot="composition"]` 内检查搜索框、具体节点行及其组链接可见。仅检查行数或页面首张表格可能漏掉清单高度归零。
 
+订阅输出格式用 `subscription-formats-browser.ts` 检查菜单边界、图标加载和选中后的名称宽度。设置 `PALSPROXY_SCREENSHOT_DIR` 后，对照 `format-menu-*` 和 `selected-*` 查看展开与收起状态。见菜单验收。
+
 ## 选择最小有效验证
 
 检查订阅导出名称时，运行 `apps/worker/test/integration/subscription-aliases-browser.ts`，用同一条链接对照开关两端的下载和跨格式预览。用 `surge-cli --check` 分别检查方括号、同名、保留策略和组名冲突。见导出命名验收。

@@ -1,3 +1,4 @@
+import { Braces, Globe, Link2 } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -44,6 +45,21 @@ export function outputLabel(
   return compact && target === "clash-meta" ? "Mihomo" : labels[target];
 }
 
+function FormatIcon({ target }: { target: SubscriptionTarget }) {
+  if (target === "auto") return <Globe size={18} aria-hidden />;
+  if (target === "uri") return <Link2 size={18} aria-hidden />;
+  if (target === "json") return <Braces size={18} aria-hidden />;
+  return (
+    <img
+      src={`/client-icons/${target}.png`}
+      width={20}
+      height={20}
+      className="size-5 shrink-0 rounded-[22%]"
+      alt=""
+    />
+  );
+}
+
 export function OutputFormat({
   value,
   onChange,
@@ -69,8 +85,20 @@ export function OutputFormat({
           ? "listHint"
           : null;
   const option = (target: SubscriptionTarget) => (
-    <SelectItem key={target} value={target}>
-      {outputLabel(target, autoLabel, false)}
+    <SelectItem
+      key={target}
+      value={target}
+      textValue={outputLabel(target, autoLabel)}
+    >
+      <span className="flex items-center gap-2.5 whitespace-nowrap py-1.5">
+        <FormatIcon target={target} />
+        {target === "clash-meta" ? (
+          <span className="grid leading-5">
+            Mihomo
+            <span className="text-xs text-muted-foreground">Clash Verge Rev · Clash Meta</span>
+          </span>
+        ) : outputLabel(target, autoLabel)}
+      </span>
     </SelectItem>
   );
   return (
@@ -110,16 +138,21 @@ export function OutputFormat({
             inline
               ? "min-w-0 w-full"
               : compact
-                ? "min-w-0 w-full sm:w-40 *:data-[slot=select-value]:truncate"
-                : "min-h-11 w-full min-w-0 max-w-full sm:w-fit *:data-[slot=select-value]:truncate"
+                ? "min-w-0 w-full sm:w-52"
+                : "min-h-11 w-full min-w-0 max-w-full sm:w-52"
           }
         >
-          <SelectValue>{outputLabel(value, autoLabel, compact)}</SelectValue>
+          <SelectValue>
+            <span className="flex items-center gap-2">
+              <FormatIcon target={value} />
+              <span className="truncate">{outputLabel(value, autoLabel)}</span>
+            </span>
+          </SelectValue>
         </SelectTrigger>
         <SelectContent
           position="popper"
           align="start"
-          className="max-w-[calc(100vw-2rem)]"
+          className="w-80 min-w-0 max-w-[calc(100vw-1.5rem)] max-h-[min(48rem,var(--radix-select-content-available-height))]"
         >
           {option("auto")}
           <SelectSeparator />

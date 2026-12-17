@@ -3112,12 +3112,9 @@ td strong {
   .subscription-buttons { gap: 4px; }
   .subscription-buttons [data-slot="button"]:not([data-size="icon"]) { padding-inline: 8px; }
 }
-@container (max-width: 380px) {
-  .subscription-buttons [data-slot="button"]:not([data-size="icon"]) svg { display: none; }
-}
-@container (max-width: 318px) {
+@container (max-width: 450px) {
+  .subscription-buttons [data-slot="button"]:not([data-size="icon"]) { flex: 1; }
   .subscription-controls { grid-template-columns: minmax(0, 1fr); }
-  .subscription-buttons > :last-child { margin-left: auto; }
 }
 
 /* Server task layout: shared Neutral tabs, explicit panel spacing. */
