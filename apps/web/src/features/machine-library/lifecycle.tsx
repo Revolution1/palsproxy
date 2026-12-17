@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type Machine,
@@ -12,7 +12,7 @@ import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { bundledAgent } from "./install-command";
 
-export function AgentCommand({ id, update = false }: { id: string; update?: boolean }) {
+export function AgentCommand({ id, update }: { id: string; update?: "enable" | "migrate" }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState("");
   if (
@@ -25,7 +25,7 @@ export function AgentCommand({ id, update = false }: { id: string; update?: bool
   const command = `curl -fsS '${location.origin}/downloads/agent/install.sh' | bash -s -- ${args}`;
   return (
     <div className="mt-4 space-y-2 text-sm">
-      <p>{t(update ? "agentLogs.enableHint" : "machines.uninstallHint")}</p>
+      <p>{t(update === "migrate" ? "agentLogs.migrateHint" : update ? "agentLogs.enableHint" : "machines.uninstallHint")}</p>
       <code className="block break-all rounded-md bg-muted p-3 select-all">
         {command}
       </code>
@@ -41,7 +41,7 @@ export function AgentCommand({ id, update = false }: { id: string; update?: bool
           }
         }}
       >
-        {t(update ? "agentLogs.copyEnable" : "machines.copyUninstall")}
+        {t(update === "migrate" ? "agentLogs.copyMigrate" : update ? "agentLogs.copyEnable" : "machines.copyUninstall")}
       </Button>
       <span role="status" className="ml-2">
         {status && t("machines." + status)}
@@ -148,7 +148,9 @@ export function MachineLifecycle({
   machine,
   done,
   pair,
+  children,
 }: {
+  children: ReactNode;
   machine: Machine;
   done: () => void;
   pair: () => void;
@@ -158,16 +160,27 @@ export function MachineLifecycle({
   const mutation = useCircleCommand(okSchema);
   const close = () => setDialog("");
   return (
-    <div className="mt-4 border-t pt-4">
-      <div className="flex flex-wrap gap-2">
+    <div className="mt-4">
+      <div className="space-y-4">
         {machine.enrollment_state !== "pending" && (
-          <Button variant="outline" onClick={() => setDialog("reset")}>
-            {t("machines.reset")}
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="min-w-0 flex-1 basis-80 text-sm text-muted-foreground">
+              {t("machines.resetHint")}
+            </p>
+            <Button variant="outline" onClick={() => setDialog("reset")}>
+              {t("machines.reset")}
+            </Button>
+          </div>
         )}
-        <Button variant="destructive" onClick={() => setDialog("delete")}>
-          {t("machines.deleteServer")}
-        </Button>
+        {children}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <p className="min-w-0 flex-1 basis-80 text-sm text-muted-foreground">
+            {t("machines.deleteHint")}
+          </p>
+          <Button variant="destructive" onClick={() => setDialog("delete")}>
+            {t("machines.deleteServer")}
+          </Button>
+        </div>
       </div>
       <AgentCommand id={machine.id} />
       {dialog === "delete" && (

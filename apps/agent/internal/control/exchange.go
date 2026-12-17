@@ -68,5 +68,11 @@ func (p *Panel) Exchange(ctx context.Context, machine string, heartbeat Heartbea
 		return invalid()
 	}
 	p.storeTaskHints(reply.Tasks, machine)
+	if hint := headers.Get(logQueryHeader); hint != "" && len(hint) <= 512 {
+		select {
+		case p.diagnostics <- hint:
+		default:
+		}
+	}
 	return snapshot, headers.Get("PalsProxy-Agent-Version"), nil
 }

@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.1.0-rc.4",
+    "zh-CN": [
+      "服务器所有者可在 Agent 日志页按时间和类型查询本地诊断。每台服务器最多保留 100 MB，面板仅在查询时转发结果。",
+      "面板响应传输中断时，已运行的代理继续服务，Agent 会重试同步和用量上报。"
+    ],
+    "en": [
+      "Server owners can query local diagnostics by time and category under Agent logs. Each server retains up to 100 MB. The panel relays results only on request.",
+      "Running proxies stay available when a panel response is interrupted. The Agent retries sync and usage reports."
+    ]
+  },
+  {
+    "version": "0.1.0-rc.3",
+    "zh-CN": [
+      "Agent 现在用一个常驻进程提供代理和自动更新。新版通过运行检查后才会成为默认版本。",
+      "旧版一键安装的服务需在原服务器执行一次迁移命令。请在自建服务器的日志页复制命令，切换时连接会短暂中断。"
+    ],
+    "en": [
+      "One Agent process now handles proxy traffic and automatic updates. A new version becomes the default after it passes runtime checks.",
+      "For earlier one-click installations, copy the migration command from the server’s Logs tab and run it once on the original host. Connections will briefly drop during the switch."
+    ]
+  },
+  {
     "version": "0.1.0-rc.2",
     "zh-CN": [
       "Agent 随心跳检查更新。已开启自动更新的服务器需单独升级一次启动器，才能停止每 30 秒一次的轮询。"

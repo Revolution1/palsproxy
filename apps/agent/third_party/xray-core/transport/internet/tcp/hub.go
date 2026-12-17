@@ -10,6 +10,7 @@ import (
 	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/common/errors"
 	"github.com/xtls/xray-core/common/net"
+	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/transport/internet"
 	"github.com/xtls/xray-core/transport/internet/reality"
 	"github.com/xtls/xray-core/transport/internet/stat"
@@ -18,6 +19,7 @@ import (
 
 // Listener is an internet.Listener that listens for TCP connections.
 type Listener struct {
+	observe       session.ConnectionObserver
 	listener      net.Listener
 	tlsConfig     *gotls.Config
 	realityConfig *goreality.Config
@@ -29,7 +31,7 @@ type Listener struct {
 // ListenTCP creates a new Listener based on configurations.
 func ListenTCP(ctx context.Context, address net.Address, port net.Port, streamSettings *internet.MemoryStreamConfig, handler internet.ConnHandler) (internet.Listener, error) {
 	l := &Listener{
-		addConn: handler,
+		addConn: handler, observe: session.ConnectionObserverFromContext(ctx),
 	}
 	tcpSettings := streamSettings.ProtocolSettings.(*Config)
 	l.config = tcpSettings
@@ -118,6 +120,9 @@ func (v *Listener) keepAccepting() {
 				conn = tls.Server(conn, v.tlsConfig)
 			} else if v.realityConfig != nil {
 				if conn, err = reality.Server(conn, v.realityConfig); err != nil {
+					if v.observe != nil {
+						v.observe("reality_failed", err)
+					}
 					errors.LogInfo(context.Background(), err.Error())
 					return
 				}

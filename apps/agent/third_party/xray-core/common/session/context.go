@@ -192,3 +192,15 @@ func MitmServerNameFromContext(ctx context.Context) string {
 	}
 	return ""
 }
+
+// Scoped to an individual core. Never hand the observer a session or address.
+type connectionObserverKey struct{}
+type ConnectionObserver func(stage string, err error)
+
+func ContextWithConnectionObserver(ctx context.Context, observe ConnectionObserver) context.Context {
+	return context.WithValue(ctx, connectionObserverKey{}, observe)
+}
+func ConnectionObserverFromContext(ctx context.Context) ConnectionObserver {
+	observe, _ := ctx.Value(connectionObserverKey{}).(ConnectionObserver)
+	return observe
+}

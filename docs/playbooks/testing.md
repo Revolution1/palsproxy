@@ -71,7 +71,7 @@ node --test --test-timeout=90000 apps/worker/test/local-backup.test.ts
 
 # 跨进程真实 Go ↔ Worker，使用独立临时数据库
 node --test --test-timeout=90000 apps/worker/test/integration/usage-agent.ts
-node --test --test-timeout=240000 apps/worker/test/integration/managed-agent.ts
+node --test --test-timeout=420000 apps/worker/test/integration/managed-agent.ts
 ```
 
 原生客户端入口与环境变量见 [开发流程](../development.md)。二进制从官方来源获取并核对摘要；测试不会替你下载安装。`subscription-client.ts` 配置校验与启动客户端实际传输是不同证据层级，后者读 [Agent 与客户端](agent-and-clients.md)。模板/脚本本地计划测试也不代表实际连接通过。

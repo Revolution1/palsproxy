@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"strings"
 
 	"palsproxy/agent/internal/usage"
 )
@@ -22,26 +21,9 @@ func (p *Panel) SendUsage(ctx context.Context, batch usage.Batch) (string, error
 	if len(data) > 256*1024 {
 		return "", errors.New("usage payload exceeds limit")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimSuffix(p.endpoint, "/heartbeat")+"/usage", bytes.NewReader(data))
+	data, err = p.agentRequest(ctx, http.MethodPost, "/usage", data, 4096)
 	if err != nil {
-		return "", errors.New("invalid usage request")
-	}
-	request.Header.Set("Authorization", "Bearer "+p.token)
-	request.Header.Set("Content-Type", "application/json")
-	response, err := p.client.Do(request)
-	if err != nil {
-		if ctx.Err() != nil {
-			return "", ctx.Err()
-		}
-		return "", &RequestError{Retryable: true}
-	}
-	defer response.Body.Close()
-	if response.StatusCode != 200 {
-		return "", &RequestError{Status: response.StatusCode, Retryable: response.StatusCode == 429 || response.StatusCode >= 500}
-	}
-	data, err = io.ReadAll(io.LimitReader(response.Body, 4097))
-	if err != nil || len(data) > 4096 {
-		return "", errors.New("invalid usage acknowledgement")
+		return "", err
 	}
 	var ack struct {
 		ID       string `json:"batch_id"`

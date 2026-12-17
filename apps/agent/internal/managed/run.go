@@ -41,7 +41,7 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 		if ctx.Err() != nil || !errors.As(err, &request) || !request.Retryable {
 			return stop(err)
 		}
-		reporter.Log(control.AgentLog{Code: "sync_retry", Status: request.Status})
+		reporter.Retry("sync_retry", request)
 		if fleet.State().CoreState == "running" {
 			if captureErr := Capture(fleet, queue); captureErr != nil {
 				return stop(captureErr)
@@ -197,7 +197,9 @@ func runWithTimings(ctx context.Context, panel *control.Panel, reporter *control
 	defer func() { cancel(context.Canceled); <-deliveryDone }()
 	defer func() {
 		if queue != nil && fleet.State().CoreState == "running" {
-			result = errors.Join(result, Capture(fleet, queue), queue.RecordGap("shutdown_tail"))
+			if err := errors.Join(Capture(fleet, queue), queue.RecordGap("shutdown_tail")); err != nil {
+				result = errors.Join(result, err)
+			}
 		}
 		if err := fleet.Close(); err != nil {
 			result = errors.Join(result, err)

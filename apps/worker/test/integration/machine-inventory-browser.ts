@@ -76,6 +76,7 @@ test("server inventory separates control/configuration, links counts and retains
     await tip.waitFor();
     assert.ok((await tip.innerText()).includes(count));
     await page.keyboard.press("Escape");
+    await tip.waitFor({ state: "hidden" });
     const report = page.getByRole("button", { name: en ? /Configuration report · Stopped/ : /配置上报 · 已停止/ });
     assert.equal(await report.locator('[data-slot="badge"]').getAttribute("data-variant"), "secondary");
     await report.scrollIntoViewIfNeeded();
@@ -85,6 +86,7 @@ test("server inventory separates control/configuration, links counts and retains
     assert.ok((await tip.innerText()).includes(en ? "No active endpoints. Stop acknowledged" : "无待运行入口，已确认停止"));
     assert.ok((await tip.innerText()).includes(en ? "Desired revision" : "期望版本"));
     await page.keyboard.press("Escape");
+    await tip.waitFor({ state: "hidden" });
     assert.equal(
       await page.getByText("Private Bob server", { exact: true }).count(),
       0,
@@ -128,37 +130,30 @@ test("server inventory separates control/configuration, links counts and retains
         exact: true,
       })
       .click();
-    assert(page.url().includes("monitor=" + id));
-    const monitor = page.getByRole("region", {
-      name: en ? "Monitor a server" : "查看服务器监控",
-      exact: true,
-    });
-    await monitor.locator("h2:focus").first().waitFor();
-    const headingVisible = await monitor.locator("h2:focus").first().evaluate((heading: HTMLElement) => {
-      const { top, bottom } = heading.getBoundingClientRect();
-      return top >= 0 && bottom <= window.innerHeight;
-    });
-    assert.ok(headingVisible, "opening a row monitor brings its focused heading into view");
-    await monitor
-      .getByRole("heading", { name: "Travel server", exact: true })
-      .waitFor();
+    const monitor=page.locator(".machine-detail-page");
+    await monitor.getByRole("heading",{name:"Travel server",exact:true}).waitFor();
+    assert(page.url().includes("/machines/"+id+"?tab=monitoring"));
     await monitor
       .getByRole("button", {
-        name: en ? "Choose server" : "选择服务器",
+        name: "Travel server",
         exact: true,
       })
       .click();
-    const picker = page.getByRole("dialog");
+    const picker = page.getByRole("menu",{name: en ? "Choose server" : "选择服务器"});
     await picker
-      .getByRole("button", { name: "Travel server", exact: true })
+      .getByRole("menuitemradio", { name: "Travel server", checked:true })
       .waitFor();
     assert.equal(
       await picker.getByText("Private Bob server", { exact: true }).count(),
       0,
     );
     await picker
-      .getByRole("button", { name: "Travel server", exact: true })
+      .getByRole("menuitemradio", { name: "Travel server", checked:true })
       .click();
+    await picker.waitFor({state:"hidden"});
+    await monitor.getByRole('tab',{name:en?'System resources':'主机资源',exact:true}).click();
+    await monitor.locator('.recharts-surface').first().waitFor();
+    await monitor.getByRole('link',{name:en?'Back to list':'返回列表',exact:true}).click();
     const fleet=page.getByRole('region',{name:en?'Server overview':'服务器概览',exact:true});
     await fleet.getByText(en?'Control connected: 1':'控制已连接：1',{exact:true}).waitFor();
     const search = page.getByLabel(
@@ -221,22 +216,18 @@ test("server inventory separates control/configuration, links counts and retains
       ),
       true,
     );
+    await page.getByRole("button",{name:en?"Monitor Travel server":"查看 Travel server 的监控",exact:true}).click();
+    await monitor.getByRole("link",{name:en?"Back to list":"返回列表",exact:true}).click();
+    await counts.waitFor();
+    assert(page.url().includes("q=Travel&connection=connected"));
     await page
       .getByRole("button", {
         name: en ? "Clear filters" : "清除筛选",
         exact: true,
       })
       .click();
-    await monitor.getByRole('tab',{name:en?'System resources':'主机资源',exact:true}).click();
-    await monitor.locator('.recharts-surface').first().waitFor();
-    await page.evaluate(()=>{(document.activeElement as HTMLElement)?.blur();window.scrollTo({top:0,behavior:'instant'});});
-    if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,'machine-list-monitor-'+lang+'.png'),fullPage:true});
-    await monitor.getByRole('tab',{name:en?'Traffic':'流量',exact:true}).click();
     assert(!page.url().includes("q="));
-    assert(page.url().includes("monitor=" + id));
-    await monitor
-      .getByRole("heading", { name: "Travel server", exact: true })
-      .waitFor();
+    assert.equal(await page.locator(".machine-monitoring").count(),0);
     await page.getByRole("link", { name: count, exact: true }).click();
     await page
       .getByRole("tab", { name: en ? "Proxy endpoints" : "代理入口", exact: true })
@@ -275,7 +266,7 @@ test("server inventory separates control/configuration, links counts and retains
     await page.reload();
     assert.equal(
       await page
-        .getByRole("button", { name: "Travel server", exact: true })
+        .getByRole("button", { name: /^Travel server/ })
         .count(),
       0,
     );

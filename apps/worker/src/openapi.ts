@@ -1,4 +1,4 @@
-import { agentVersionHeader, releaseVersionSchema, subscriptionTargetSchema } from "@palsproxy/contracts";
+import { logQueryHeader, diagnosticAnswerSchema, diagnosticQuerySchema, agentVersionHeader, releaseVersionSchema, subscriptionTargetSchema } from "@palsproxy/contracts";
 import {agentTelemetrySchema} from '@palsproxy/contracts';
 import {operationStateSchema} from "@palsproxy/contracts";
 import {sourceAttentionReasonSchema} from "@palsproxy/contracts";
@@ -53,6 +53,10 @@ const jsonResponse = (description: string, name: string) => ({
   description,
   ...(name === "AgentExchange" ? {
     headers: {
+      [logQueryHeader]: {
+        description: "Optional JSON task for this boot. Only sent to opted-in Agents on an accepted heartbeat. See AgentDiagnosticAck.next.",
+        schema: { type:"string",maxLength:512 },
+      },
       [agentVersionHeader]: {
         description: "心跳已接受且本站附带 Agent 安装包时返回目标版本。升级前仍须校验本站发布清单与对应架构包。",
         schema: z.toJSONSchema(releaseVersionSchema),
@@ -112,6 +116,8 @@ const responseNames: Record<string, string> = {
   listMachines: "Machines",
   getMachine: "Machine",
   enrollMachine: "MachineEnrollment",
+  queryAgentDiagnostics: "AgentDiagnosticPage",
+  answerAgentDiagnostics: "AgentDiagnosticAck",
   exchangeAgentControl: "AgentExchange",
   reportAgentTelemetry: "MachineHeartbeatAck",
   reportMachineHeartbeat: "MachineHeartbeatAck",
@@ -164,6 +170,8 @@ const requests: Record<string, unknown> = Object.fromEntries(
     createMachine: machineInputSchema,
     updateMachine: machineInputSchema,
     enrollMachine: machineEnrollmentInputSchema,
+    queryAgentDiagnostics: diagnosticQuerySchema,
+    answerAgentDiagnostics: diagnosticAnswerSchema,
     exchangeAgentControl: agentTelemetrySchema,
     reportAgentTelemetry: agentTelemetrySchema,
     reportMachineHeartbeat: machineHeartbeatSchema,
@@ -239,7 +247,8 @@ export const openapi = {
         { in: "query", name: "kind", required: false, schema: { type: "string", enum: ["manual", "subscription_url", "managed"] } },
         { in: "query", name: "status", required: false, schema: { type: "string", enum: ["active", "archived"] } },
       );
-      if (op.method !== "GET" && op.id !== "initializeInstance")
+      if (op.id==="exchangeAgentControl") parameters.push({in:"header",name:logQueryHeader,required:false,schema:{type:"string",enum:["1"]},description:"Accept owner-requested diagnostics on this heartbeat."});
+      if (op.method !== "GET" && op.id !== "initializeInstance" && op.authentication !== "machine")
         parameters.push({
           in: "header",
           name: "Origin",
@@ -439,6 +448,8 @@ export const openapi = {
         ...paths[op.path],
         [op.method.toLowerCase()]: {
           operationId: op.id,
+          ...(op.id==="queryAgentDiagnostics"?{description:"Owner only. Wait up to 80 seconds for a live Agent to return up to 50 structured events. Unix seconds, [from,until), maximum 24 hours. Reuse the same window and filter with next as before. No server-side log storage."}:{}),
+          ...(op.id==="answerAgentDiagnostics"?{description:"Authenticated Agent answer for a pending query only. The response can wait 10 seconds for a follow-up task."}:{}),
           ...(op.id in certificateOrderResponses ? {description: "Staging CA order only; no DNS challenge execution, certificate issuance or deployment. No request body. Start claims once; recover only looks up the original issuer receipt; explicit retry reuses the original claim with current write authority. Submitted is an unresolved outcome, not issuance success. Issuer/account changes reject forwarding. Responses omit CSR and claim IDs and use no-store.", } : {}),
           ...(op.id in certificateTaskResponses?{description:"Certificate preparation in the operator-selected staging or production environment; no CA order, DNS challenge or listener deployment. Create uses body request_id for exact-intent replay. Reads omit CSR/key material. Cancellation requires the task revision in If-Match and supports retry of that original revision. Submitted orders remain held unless the original CA authorization has a verified terminal failure, TXT cleanup is confirmed, and issuance has not started. Task expiry alone never releases an unresolved external operation. Agent polling returns only current awaiting_csr intents for the authenticated machine; CSR submission rechecks task authorization and preserves the first CSR. All responses are no-store.",...(op.authentication==='session_or_key'?{}:{} )}:{}),
           ...(['getCertificateRenewal','configureCertificateRenewal'].includes(op.id)?{description:'Persistent renewal authorization. Enable only for the current selected completed automatic deployment, with request_id and policy revision (0 when absent). Disable fences child progress without removing the loaded certificate. Scheduled children reuse the original node/DNS/issuer pins and current Key validity and ownership. Lifetime-relative renewal, never a fixed 90-day assumption. Conflicts require rereading; no blind retries.'}:{}),

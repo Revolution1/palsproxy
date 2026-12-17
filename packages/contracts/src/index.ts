@@ -32,6 +32,7 @@ export * from "./subscriptions.ts";
 export * from "./subscription-links.ts";
 export * from "./source-usage.ts";
 export * from "./machines.ts";
+export * from "./agent-diagnostics.ts";
 export * from "./agent-usage.ts";
 export * from "./node-configs.ts";
 export * from './machine-usage.ts';

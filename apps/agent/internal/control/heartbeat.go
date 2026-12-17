@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"palsproxy/agent/internal/diagnostics"
 	"palsproxy/agent/internal/hoststats"
 	"regexp"
 	"slices"
@@ -31,6 +32,7 @@ type Heartbeat struct {
 type Reporter struct {
 	// Set once before starting managed workers.
 	OnApplied  func(agentVersion string)
+	local      *diagnostics.Store
 	resources  *hoststats.Sampler
 	mu         sync.Mutex
 	bootID     string
@@ -64,10 +66,33 @@ func (r *Reporter) Update(status UpdateStatus) {
 
 const maxLogs = 12
 
-func (r *Reporter) Log(entry AgentLog) {
+func (r *Reporter) AttachLocal(store *diagnostics.Store) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.local = store
+	// The updater may have announced a trial or rollback before serve started.
+	for _, entry := range r.logs {
+		r.recordLocal(entry, "")
+	}
+}
+func (r *Reporter) recordLocal(e AgentLog, reason string) {
+	r.local.Record(diagnostics.Event{Code: e.Code, Revision: e.Revision, Status: e.Status, Reason: reason})
+}
+func (r *Reporter) Retry(code string, request *RequestError) {
+	reason := ""
+	if request.Interrupted {
+		reason = "interrupted"
+	} else if request.Status == 0 {
+		reason = "network"
+	}
+	r.log(AgentLog{Code: code, Status: request.Status}, reason)
+}
+func (r *Reporter) Log(entry AgentLog) { r.log(entry, "") }
+func (r *Reporter) log(entry AgentLog, reason string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	entry.At = time.Now().Unix()
+	r.recordLocal(entry, reason)
 	// Repeated successful polls should not push useful diagnostics out.
 	if n := len(r.logs); n > 0 {
 		last := &r.logs[n-1]

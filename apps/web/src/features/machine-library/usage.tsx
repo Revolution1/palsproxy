@@ -1,5 +1,5 @@
 import { formatBytes } from "../../lib/format-bytes";
-import {siteDateTimeFormat} from "../../i18n";
+import { siteDateTimeFormat } from "../../i18n";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { machineUsageSchema } from "@palsproxy/contracts";
@@ -40,7 +40,11 @@ export function MachineUsage({
       timeStyle: "short",
     });
   return (
-    <section className="min-w-0 max-w-full space-y-3 mt-6 border-t pt-4">
+    <section
+      className={
+        "min-w-0 max-w-full space-y-3" + (nodeId ? " mt-6 border-t pt-4" : "")
+      }
+    >
       <div className="flex items-center justify-between gap-2">
         <h3>
           {t("machineUsage.title")}
@@ -56,7 +60,9 @@ export function MachineUsage({
           {t("machines.refresh")}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{t("machineUsage.hint")}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(nodeId ? "machineUsage.hint" : "monitorView.cumulative")}
+      </p>
       <QueryView query={query}>
         {!query.isError && query.data?.items.length ? (
           <Table>
@@ -79,10 +85,16 @@ export function MachineUsage({
                     )}
                   </TableCell>
                   <TableCell>{row.display_name}</TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums" title={number.format(BigInt(row.upload_bytes)) + " B"}>
+                  <TableCell
+                    className="whitespace-nowrap tabular-nums"
+                    title={number.format(BigInt(row.upload_bytes)) + " B"}
+                  >
                     {formatBytes(row.upload_bytes, i18n.language)}
                   </TableCell>
-                  <TableCell className="whitespace-nowrap tabular-nums" title={number.format(BigInt(row.download_bytes)) + " B"}>
+                  <TableCell
+                    className="whitespace-nowrap tabular-nums"
+                    title={number.format(BigInt(row.download_bytes)) + " B"}
+                  >
                     {formatBytes(row.download_bytes, i18n.language)}
                   </TableCell>
                   <TableCell className="whitespace-nowrap">

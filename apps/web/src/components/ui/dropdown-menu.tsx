@@ -51,3 +51,24 @@ export function DropdownMenuSeparator({
     <Menu.Separator {...props} className={cn(styles.separator, className)} />
   );
 }
+
+export const DropdownMenuRadioGroup = Menu.RadioGroup;
+
+export function DropdownMenuRadioItem({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<typeof Menu.RadioItem>) {
+  return (
+    <Menu.RadioItem
+      data-slot="dropdown-menu-radio-item"
+      {...props}
+      className={cn(styles.item, "data-highlighted:bg-muted", className)}
+    >
+      <span className="flex size-3 shrink-0 items-center justify-center">
+        <Menu.ItemIndicator className="size-1.5 rounded-full bg-current" />
+      </span>
+      {children}
+    </Menu.RadioItem>
+  );
+}

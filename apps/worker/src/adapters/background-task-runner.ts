@@ -1,19 +1,22 @@
 import type {
   DurableObjectState,
 } from "@cloudflare/workers-types";
+import { DiagnosticRelay,relayOrigin } from "./diagnostic-relay.ts";
 import type { Bindings } from "../types.ts";
 import { backgroundLane } from "../domain/background-schedule.ts";
 import { runBackgroundTask } from "../services/background-tasks.ts";
 
 /** SQLite-backed platform execution only. The selected database owns durable business progress;
- * no timers, sockets, alarms, secondary ledger or public HTTP route is added.
+ * scheduling and the in-memory log relay use disjoint object names.
  */
 export class BackgroundTaskRunner {
   readonly env: Bindings;
+  private readonly diagnostics = new DiagnosticRelay();
   constructor(_state: DurableObjectState, env: Bindings) {
     this.env = env;
   }
   async fetch(request: Request) {
+    if (request.url.startsWith(relayOrigin + "/")) return this.diagnostics.fetch(request);
     if (
       request.method !== "POST" ||
       request.url !== "https://palsproxy-background.internal/run"

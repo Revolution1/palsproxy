@@ -29,6 +29,9 @@ func (p *Panel) agentRequestWithHeaders(ctx context.Context, method, path string
 		return nil, nil, errors.New("invalid agent request")
 	}
 	request.Header.Set("Authorization", "Bearer "+p.token)
+	if path == "/exchange" && p.diagnostics != nil {
+		request.Header.Set(logQueryHeader, "1")
+	}
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
@@ -44,7 +47,15 @@ func (p *Panel) agentRequestWithHeaders(ctx context.Context, method, path string
 		return nil, nil, &RequestError{Status: response.StatusCode, Retryable: response.StatusCode == 429 || response.StatusCode >= 500}
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
-	if err != nil || int64(len(data)) > limit {
+	// Headers may arrive before a reset, truncated body or read timeout.
+	// Never decode partial authority or classify it as a permanent rejection.
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, nil, ctx.Err()
+		}
+		return nil, nil, &RequestError{Retryable: true, Interrupted: true}
+	}
+	if int64(len(data)) > limit {
 		return nil, nil, errors.New("invalid agent response")
 	}
 	return data, response.Header, nil

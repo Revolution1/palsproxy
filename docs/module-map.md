@@ -1,5 +1,7 @@
 # 模块定位
 
+Agent 本地诊断由 `apps/agent/internal/diagnostics` 管理 SQLite，`internal/core` 采集连接事件，`internal/control` 随心跳接收查询。契约在 `packages/contracts/src/agent-diagnostics.ts`，Worker 的 `services/agent-diagnostics.ts` 与 `adapters/diagnostic-relay.ts` 负责授权和临时转发。页面入口在 `apps/web/src/features/machine-library/agent-logs.tsx`。
+
 当前数据库覆盖以[发布计划](backend-release-plan.md)和当前状态为准：来源、订阅、节点、DNS/ACME、计量与必要后台入口已接D1/Supabase HTTPS RPC；下文早期日期中的“待迁移/未开放”是历史定位记录，不作为当前待办。当前工作区迁移到 D1 0141、PG 0093。
 
 Agent配对存储由`repositories/machine-enrollment-store.ts`选择D1或`repositories/postgres/machine-enrollment.ts`；0044定义机器、配对与凭据事实及原子消费，MachineEnrollmentService共用令牌/限流/重放规则。PG公开机器入口尚未开放，其他节点子域继续适配。
