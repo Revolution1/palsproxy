@@ -97,12 +97,11 @@ export async function observeRollout(
         )
       : h.core_state === "stopped" &&
         !config.nodes.some((n) => n.members.length));
+  const warming =
+    !!env.PP_VERSION && now < Date.parse(env.PP_VERSION.timestamp) + 120_000;
   const result = await decide(env, {
     action: "observe",
-    // Clients already installed before digest paths still use the flat URL.
-    // Only delay new grants, never verification or an in-progress trial.
-    warming:
-      !!env.PP_VERSION && now < Date.parse(env.PP_VERSION.timestamp) + 120_000,
+    warming,
     machine: config.machine_id,
     target,
     boot: h.boot_id,
@@ -112,7 +111,9 @@ export async function observeRollout(
     failed: h.core_state === "failed",
   });
   return {
-    grant: result?.grant ? target : undefined,
+    // A previous coordinator can ignore warming or repeat an outstanding
+    // grant. Withhold the download hint here too, without delaying trial ACKs.
+    grant: !warming && result?.grant ? target : undefined,
     ack: ackRequested && result?.ack,
   };
 }
