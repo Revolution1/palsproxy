@@ -2,6 +2,20 @@
 
 完整配置支持 Mihomo（Clash Meta）、sing-box、Surge 和 Surge (macOS)。支持范围由共享契约和各目标序列化校验决定。已实测本地组合不代表公网、其他平台或Surge原生连接已验收。
 
+## 订阅 DNS 与策略组
+
+下表说明 PalsProxy 导出完整配置时的支持范围。推荐 DNS 按下载格式自动选择。改成自定义 DNS 后，切换客户端时请重新预览。
+
+| 目标 | 推荐 DNS | 常见导出限制 |
+| --- | --- | --- |
+| Mihomo | Fake-IP，按域名和出口选择解析器 | 自定义 DNS 引用的策略组必须存在。组名要能用于解析器地址。 |
+| sing-box | 真实 IP，阿里 DoH | 自定义 DNS 每组限一个解析器，引导地址最多一个。不支持导出故障转移组、负载均衡组或 GEOIP 规则。 |
+| Surge 和 Surge (macOS) | 真实 IP，阿里 DoH | 不支持指定 DNS 走某个策略组或单独配置节点解析。需另查所选节点的传输方式。 |
+
+以上推荐方案均将局域网后缀交给系统解析。自定义 DNS 的 Fake-IP、GeoSite 和按分流规则发送查询（`via: RULES`）只可导出到 Mihomo。切换回推荐方案可以解除 DNS 设置造成的限制。节点传输、组策略和分流规则仍需分别满足目标格式要求。
+
+见[设置与切换 DNS](subscriptions.md#dns-设置)和生产验证范围。
+
 ## 节点列表与通用链接
 
 [输出选择](subscriptions.md#选择输出格式)与本地验证覆盖 14 种选择。格式参考 [Sub-Store 输出模块](https://github.com/sub-store-org/Sub-Store/tree/08f69a5e8e132034d49133108f1fa2f21dfb5c32/backend/src/core/proxy-utils/producers)，使用本项目的节点模型和序列化代码。支持范围按协议和参数组合判断。
