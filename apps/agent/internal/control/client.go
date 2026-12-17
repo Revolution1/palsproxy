@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -23,6 +24,9 @@ type Panel struct {
 	token                     string
 	client                    *http.Client
 	diagnostics               chan string
+	notifications             chan bool
+	connected                 atomic.Bool
+	rolloutConfirmed          atomic.Bool
 }
 type RequestError struct {
 	Status      int

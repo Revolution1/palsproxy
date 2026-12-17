@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"palsproxy/agent/internal/nodeconfig"
 	"time"
 )
@@ -34,7 +35,24 @@ func (p *Panel) taskIdle(kind, machine string) bool {
 	return v != nil && !*v
 }
 func (p *Panel) Configuration(ctx context.Context, machine string) (nodeconfig.Snapshot, error) {
-	data, err := p.agentRequest(ctx, "GET", "/control-snapshot", nil, nodeconfig.MaxBytes+4096)
+	return p.configuration(ctx, machine, "")
+}
+func (p *Panel) CheckCandidate(ctx context.Context, machine, version string) error {
+	if version == "" {
+		return errors.New("missing candidate version")
+	}
+	_, err := p.configuration(ctx, machine, version)
+	return err
+}
+func (p *Panel) configuration(ctx context.Context, machine, version string) (nodeconfig.Snapshot, error) {
+	headers := http.Header{}
+	if version != "" {
+		headers.Set("PalsProxy-Update-Candidate", version)
+	}
+	data, response, err := p.agentRequestWithHeaders(ctx, "GET", "/control-snapshot", nil, nodeconfig.MaxBytes+4096, headers)
+	if err == nil && version != "" && response.Get("PalsProxy-Update-Candidate") != version {
+		return nodeconfig.Snapshot{}, errors.New("update not admitted")
+	}
 	if err != nil {
 
 		// A failed control read must not prolong an earlier negative hint.

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fixture } from "./fixtures/certificate-task.ts";
 test("Worker exchange returns current configuration without acknowledging an older applied presence", async (t) => {
-  const x = await fixture(t, true, { bundledAgentVersion: "0.1.0-rc.3" }),
+  const x = await fixture(t, true, { backgroundRuntime:true, bundledAgentVersion: "0.1.0-rc.3" }),
     f = x.f,
     auth = { Authorization: "Bearer " + x.token };
   const configuration = await (
@@ -62,6 +62,13 @@ test("Worker exchange returns current configuration without acknowledging an old
   const path = "/machines/" + x.machine;
   const detail = (await (await f.request(path, "alice")).json()).heartbeat;
   assert.deepEqual(detail.logs, heartbeat.logs);
+  assert.deepEqual(await (await f.request(path+"/rollout","alice")).json(),{state:"offered",target:"0.1.0-rc.3"});
+  assert.equal((await f.request(path+"/rollout","bob")).status,404);
+  const candidate="PalsProxy-Update-Candidate";
+  const preflight=async(version:string)=>(await f.request("/agent/control-snapshot","unknown","GET",undefined,{...auth,[candidate]:version})).headers.get(candidate);
+  assert.equal(await preflight("0.1.0-rc.4"),null);
+  assert.equal(await preflight("0.1.0-rc.3"),"0.1.0-rc.3");
+  assert.equal(await preflight("0.1.0-rc.3"),null);
   assert.deepEqual(detail.last_update, heartbeat.last_update);
   assert.equal((await send({ ...heartbeat, last_update: { ...heartbeat.last_update, version: "invalid" } })).status, 400);
   for (const reader of ["bob", "owner"]) {

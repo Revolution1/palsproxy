@@ -258,7 +258,7 @@ func (n *manifestCounter) RoundTrip(*http.Request) (*http.Response, error) {
 	}, nil
 }
 
-func TestHeartbeatChecksAndOutageFallback(t *testing.T) {
+func TestHeartbeatChecksRequireSiteGrantEvenDuringOutage(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var requests manifestCounter
 		m := manager{origin: "https://panel.invalid", client: &http.Client{Transport: &requests}}
@@ -282,16 +282,14 @@ func TestHeartbeatChecksAndOutageFallback(t *testing.T) {
 		check(0)
 		hints <- "0.1.2"
 		check(1)
-		time.Sleep(10*time.Minute - time.Second)
+		// An outage cannot authorize a public-manifest upgrade, even if
+		// the former ten-minute fallback would have fired multiple times.
+		time.Sleep(20 * time.Minute)
 		check(1)
-		time.Sleep(time.Second)
-		check(2)
-		time.Sleep(10 * time.Minute)
-		check(3)
 		for range 15 {
 			time.Sleep(time.Minute)
 			hints <- "0.1.0"
 		}
-		check(3)
+		check(1)
 	})
 }

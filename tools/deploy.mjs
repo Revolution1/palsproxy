@@ -158,6 +158,12 @@ if (!origin.hostname.endsWith(".workers.dev")) {
 const release = verifyBuild();
 // Use this deployment's verified assets, never a binding from a prior release.
 config.vars.BUNDLED_AGENT_VERSION = release.agent_version ?? "";
+for (const name of ["AGENT_NOTIFICATIONS_ENABLED", "AGENT_ROLLOUT_ENABLED"]) {
+  const value = settings["INSTANCE_" + name] ?? config.vars[name] ?? "true";
+  if (value !== "true" && value !== "false")
+    throw new Error("Invalid " + name);
+  config.vars[name] = value;
+}
 const message = [release.channel, "v" + release.version, release.commit, release.dirty ? "(dirty)" : ""].join(" ").trim();
 const path = `.instance-${randomUUID()}.jsonc`;
 function run(...command) {

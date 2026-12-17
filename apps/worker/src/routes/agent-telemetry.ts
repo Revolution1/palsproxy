@@ -1,8 +1,21 @@
-import { observedPublicIP, observedRegion } from "../services/machine-heartbeats.ts";
-import {AgentExchangeService} from '../services/agent-exchange.ts';
-import { pendingDiagnostics } from "../services/agent-diagnostics.ts";
-import { logQueryHeader, agentTelemetrySchema, agentVersionHeader, releaseVersionSchema } from "@palsproxy/contracts";
-import {body} from './input.ts';
+import {
+  observedPublicIP,
+  observedRegion,
+} from "../services/machine-heartbeats.ts";
+import { AgentExchangeService } from "../services/agent-exchange.ts";
+import {
+  notificationsEnabled,
+  pendingDiagnostics,
+} from "../services/agent-diagnostics.ts";
+import { observeRollout } from "../services/agent-rollout.ts";
+import {
+  notificationsHeader,
+  logQueryHeader,
+  agentTelemetrySchema,
+  agentVersionHeader,
+  updateAckHeader,
+} from "@palsproxy/contracts";
+import { body } from "./input.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { AppEnv } from "../types.ts";
@@ -35,7 +48,8 @@ agentTelemetryRoutes.post(
         await new AgentTelemetryService(c.env).receive(
           c.req.header("Authorization"),
           input,
-          observedRegion(c.req.raw), observedPublicIP(c.req.raw, c.env),
+          observedRegion(c.req.raw),
+          observedPublicIP(c.req.raw, c.env),
         ),
       );
     } catch (error) {
@@ -65,12 +79,23 @@ agentTelemetryRoutes.post(
         observedPublicIP(c.req.raw, c.env),
       );
       // Release metadata is independent of the strictly decoded control snapshot.
-      if (reply.accepted && c.env.BUNDLED_AGENT_VERSION) {
-        const version = releaseVersionSchema.safeParse(c.env.BUNDLED_AGENT_VERSION);
-        if (version.success) c.header(agentVersionHeader, version.data);
-      }
+      const update = await observeRollout(
+        c.env,
+        input.heartbeat,
+        input.presence,
+        reply,
+        c.req.header(updateAckHeader) === "1",
+      );
+      if (update?.grant) c.header(agentVersionHeader, update.grant);
+      if (update?.ack) c.header(updateAckHeader, "1");
+      if (reply.accepted && notificationsEnabled(c.env))
+        c.header(notificationsHeader, "1");
       if (reply.accepted && c.req.header(logQueryHeader) === "1") {
-        const hint = await pendingDiagnostics(c.env, reply.configuration.machine_id, input.heartbeat.boot_id);
+        const hint = await pendingDiagnostics(
+          c.env,
+          reply.configuration.machine_id,
+          input.heartbeat.boot_id,
+        );
         if (hint) c.header(logQueryHeader, hint);
       }
       return c.json(reply);

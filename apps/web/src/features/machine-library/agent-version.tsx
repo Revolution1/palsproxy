@@ -1,6 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { releaseVersionSchema, z, type Machine } from "@palsproxy/contracts";
+import {
+  rolloutStatusSchema,
+  releaseVersionSchema,
+  z,
+  type Machine,
+} from "@palsproxy/contracts";
 import { api } from "../../lib/api";
 import { siteDateTimeFormat } from "../../i18n";
 import { Badge } from "../../components/ui/badge";
@@ -14,7 +19,9 @@ const manifest = z.object({
 
 export function AgentVersion({
   heartbeat,
+  id,
 }: {
+  id: string;
   heartbeat: NonNullable<Machine["heartbeat"]>;
 }) {
   const { t, i18n } = useTranslation();
@@ -28,6 +35,22 @@ export function AgentVersion({
     retry: false,
   });
   const last = heartbeat.last_update;
+  const inspect = !!(
+    data &&
+    heartbeat.auto_update &&
+    (data.version !== heartbeat.agent_version || last?.code === "update_trial")
+  );
+  const rollout = useQuery({
+    queryKey: ["agent-rollout", id, data?.version, heartbeat.boot_id],
+    queryFn: ({ signal }) =>
+      api("/api/v1/machines/" + id + "/rollout", rolloutStatusSchema, {
+        signal,
+      }),
+    enabled: inspect,
+    refetchInterval: 30_000,
+    retry: false,
+  });
+  const status = rollout.data;
   const date = siteDateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "medium",
@@ -57,6 +80,18 @@ export function AgentVersion({
           )}
         </Badge>
       </div>
+      {inspect && !rollout.isPending && (
+        <p
+          role="status"
+          className={
+            status?.state === "paused"
+              ? "text-warning"
+              : "text-muted-foreground"
+          }
+        >
+          {t("rollout." + (status?.reason ?? status?.state ?? "unavailable"))}
+        </p>
+      )}
       {heartbeat.auto_update && (
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="text-muted-foreground">{t("release.last")}</span>

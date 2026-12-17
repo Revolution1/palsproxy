@@ -1,3 +1,4 @@
+import {rolloutStatus} from "../services/agent-rollout.ts";
 import {AgentCapacityService} from "../services/agent-capacity.ts";
 import {z} from "@palsproxy/contracts";
 import {NodeDNSExpectationsService} from "../services/node-dns-expectations.ts";
@@ -29,6 +30,10 @@ import { businessPrincipal } from "./business.ts";
 import { id, body, revision } from "./input.ts";
 import { MachineService } from "../services/machines.ts";
 export const machineRoutes = new Hono<AppEnv>();
+machineRoutes.get("/machines/:id/rollout",async c=>{
+ c.header("Cache-Control","no-store");
+ return c.json(await rolloutStatus(c.env,await businessPrincipal(c,"authenticated"),id(c)));
+});
 machineRoutes.get("/machines/capacity",async c=>{await businessPrincipal(c,"authenticated");c.header("Cache-Control","no-store");return c.json(await new AgentCapacityService(c.env).read())});
 machineRoutes.get('/machines/:id/nodes/:nodeId/dns-expectation',async c=>{c.header('Cache-Control','no-store');return c.json(await new NodeDNSExpectationsService(c.env,await businessPrincipal(c,"authenticated")).read(id(c),id(c,'nodeId')));});
 machineRoutes.put('/machines/:id/nodes/:nodeId/dns-expectation',bodyLimit({maxSize:4096,onError:()=>{throw new AppError('request_too_large',413,'请求过大。');}}),async c=>c.json(await new NodeDNSExpectationsService(c.env,await businessPrincipal(c,"authenticated")).save(id(c),id(c,'nodeId'),revision(c),await body(c,nodeDNSExpectationInputSchema),c.req.header('Idempotency-Key'))));

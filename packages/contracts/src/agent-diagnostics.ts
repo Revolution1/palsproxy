@@ -2,6 +2,8 @@ import { z } from "zod";
 import { agentLogSchema } from "./machines.ts";
 import { sourceProtocolSchema } from "./protocols.ts";
 
+export const notificationsHeader = "PalsProxy-Notifications";
+export const bootHeader = "PalsProxy-Agent-Boot";
 export const logQueryHeader = "PalsProxy-Log-Query";
 const timestamp = agentLogSchema.shape.at;
 const cursor = z.strictObject({ at: timestamp, id: z.int().positive() });
@@ -25,7 +27,9 @@ const range = (q: {
   q.until > q.from &&
   q.until - q.from <= 86400 &&
   (!q.before || (q.before.at >= q.from && q.before.at < q.until));
-export const diagnosticQuerySchema = z.strictObject(fields).refine(range);
+export const diagnosticQuerySchema = z
+  .strictObject({ ...fields, wait_for_agent: z.boolean().optional() })
+  .refine(range);
 export const diagnosticTaskSchema = z
   .strictObject({ id: z.uuid(), ...fields })
   .refine(range);

@@ -22,7 +22,7 @@
 
 ### 查询本地详细日志
 
-在「Agent 日志」的「本地详细日志」选择时段和事件类型，点「查询日志」。默认查询最近一小时。可只看异常，也可以分开看代理连接和 Agent 运行事件。首次查询通常等下一次正常心跳，最多等待约 80 秒。每页最多 50 条，收到结果后 10 秒内翻页通常无需再等心跳。离线时可查看面板已有的摘要，待 Agent 连上面板后再查本地历史。
+在「Agent 日志」的「本地详细日志」选择时段和事件类型，点「查询日志」。默认查询最近一小时。可只看异常，也可以分开看代理连接和 Agent 运行事件。每页最多 50 条。rc.5 起通过实时连接派发，服务端最多等 8 秒。通道中断时可重试，或点「等待 Agent 响应」让它在重连或下一次心跳时接收查询，最长约 80 秒。rc.4 自动使用心跳。可随时取消。实时连接状态不影响代理的在线判断。离线时可查看面板已有的摘要，待 Agent 连上面板后再查本地历史。
 
 每台托管 Agent 在私有用量目录的独立文件 `diagnostics.sqlite` 保留最多 100 MB，优先清理最旧记录，正常重启后仍可查。写入异步批处理，队列满时可丢弃日志，异常断电可能丢失近期记录。文件不可用时代理继续运行。请将它排除在用量备份之外。
 
@@ -34,7 +34,7 @@
 
 ### 自动更新
 
-新版一键安装由同一个常驻 Agent 提供代理和随心跳检查更新，默认约每分钟一次。同版不请求发布清单，也不会重启。连续 10 分钟未成功同步时，Agent 每 10 分钟独立检查一次，成功同步后停止。日志页打开时，浏览器仍会每 30 秒刷新目标版本。自动更新只信任配对的 HTTPS 站点，启用意味着信任该站点以后发布的程序。
+新版一键安装由同一个常驻 Agent 提供代理和随心跳检查更新，默认约每分钟一次。同版不请求发布清单，也不会重启。本站每次只允许一台自动升级，运行检查通过、配置一致并上报安装成功后，下一台才会获准。心跳中断时继续使用已生效的版本。准备失败、回退或 10 分钟内未确认会暂停该版本的后续升级。日志页打开时，浏览器仍会每 30 秒刷新目标版本。自动更新只信任配对的 HTTPS 站点，启用意味着信任该站点以后发布的程序。
 
 尚未启用自动更新的一键安装可在「Agent 日志」复制启用命令，原配对不变。已开启自动更新的 `0.1.0-rc.1` 和 `0.1.0-rc.2` 安装需在原主机执行日志页的[单进程迁移命令](self-hosting.md#agent-自动更新与回退)。自管 `managed` 进程和自建容器仍由部署者更新。
 
@@ -301,7 +301,9 @@ SS认证插件：Mihomo支持{type:"shadow-tls",host,version:2|3,client_fingerpr
 
 首版仅支持当前协议，无旧接口自动回退。POST `/api/v1/agent/exchange`（exchangeAgentControl）携带`{heartbeat,presence?}`，返回`{accepted,presence_status,configuration,tasks}`。机器Bearer身份、no-store。presence须匹配running心跳的boot/sequence/applied_revision；匹配当前desired的心跳/在线在同一个D1事务写入同一观测行，在线授权或证书身份校验失败时该观测整体回滚。
 
-心跳被接受且本次部署包含 Agent 安装包时，`exchange` 的响应头 `PalsProxy-Agent-Version` 给出随站点发布的程序版本号。启用自动更新的 Agent 在配置应用及上报成功后，直接在进程内比较版本。无版本号的正常同步也会推迟独立检查。版本号只用于判断是否要读取清单，下载地址始终来自原配对站点。
+心跳被接受后，`PalsProxy-Notifications: 1` 表示 Agent 可连接同源 `GET /api/v1/agent/notifications`。凭据与启动标识只进请求头。连接只接收 `diagnostics.query`，没有通用命令或日志推流。详细结果经 `POST /api/v1/agent/diagnostics` 返回。查询方使用 `POST /api/v1/machines/{id}/diagnostics`，`wait_for_agent` 为 false 时要求实时通道，true 时可等心跳。省略时优先实时连接，无连接时等心跳。
+
+只有获准升级的机器收到 `PalsProxy-Agent-Version`。候选程序通过带 `PalsProxy-Update-Candidate` 的控制快照请求核验本机一次性许可。安装成功后随交换发送 `PalsProxy-Update-Ack: 1`，收到对应确认后停止附带。服务器所有者可查 `GET /api/v1/machines/{id}/rollout`，结果只包含目标版本、本机所处阶段及适用的暂停原因。见[逐台升级与回退](self-hosting.md#agent-自动更新与回退)。
 
 服务先实时读取/必要时发布授权配置，再保存观测并返回任务提示。配置发布和观测事务相互独立，不能假定后续失败会回滚先前配置发布。presence_status为accepted、configuration_changed、not_reported或ignored；configuration_changed需先应用新配置再上报实际状态，ignored不能当新鲜在线确认。
 

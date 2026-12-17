@@ -13,6 +13,8 @@
 
 ## 设计与历史记录
 
+[即时日志与逐台升级验证](records/2026-12-17-agent-notifications-rollout.md) · [通知与升级许可设计](decisions/0018-agent-notifications-rollout.md)
+
 [订阅编辑器、模板复用与推荐 DNS 验证](records/2026-12-17-subscription-draft.md) · [模板库的 Clash 导入、版本升级和多客户端预览验证](records/2026-12-16-template-library.md)
 
 [Agent 本地详细日志、查询授权与断线恢复验证](records/2026-12-17-agent-diagnostics.md)

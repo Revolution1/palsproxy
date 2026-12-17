@@ -12,6 +12,8 @@
  "exports":{"BackgroundTaskRunner":{"type":"durable-object","storage":"sqlite"}},
  "triggers":{"crons":["*/2 * * * *","1-59/2 * * * *","2-59/10 * * * *","4-59/5 * * * *"]},
  "vars":{
+    "AGENT_NOTIFICATIONS_ENABLED": "true",
+    "AGENT_ROLLOUT_ENABLED": "true",
   "DATABASE_PROVIDER":"postgres",
   "DATABASE_WRITE_BUDGET_MODE":"off",
   "BACKGROUND_EXECUTION_MODE":"durable",

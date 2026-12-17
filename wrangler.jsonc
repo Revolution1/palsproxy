@@ -55,6 +55,8 @@
     "AUTH_EMAIL_PASSWORD_ENABLED": "false",
     "AUTH_CONFIG_REVISION": "1",
     "DISTRIBUTION_IP_MODE": "cloudflare",
+    "AGENT_NOTIFICATIONS_ENABLED": "true",
+    "AGENT_ROLLOUT_ENABLED": "true",
     "SCRIPT_EXECUTION_ENABLED": "false",
     "POSTGRES_FEATURE_SET": "identity-preview",
     "SUPABASE_URL": "https://replace-project-reference.supabase.co",

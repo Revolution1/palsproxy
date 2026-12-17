@@ -1,4 +1,5 @@
 import {
+  z,
   diagnosticAckSchema,
   diagnosticPageSchema,
   diagnosticTaskSchema,
@@ -27,7 +28,7 @@ async function send(
   env: Bindings,
   machine: string,
   boot: string,
-  action: "query" | "answer" | "hint",
+  action: "query" | "wait" | "auto" | "answer" | "hint",
   data?: unknown,
   signal?: AbortSignal,
 ) {
@@ -86,14 +87,22 @@ export async function queryDiagnostics(
       true,
     );
   const boot = before.heartbeat.boot_id;
+  const { wait_for_agent, ...query } = input;
   const reply = await send(
     env,
     machine,
     boot,
-    "query",
-    { ...input, id: crypto.randomUUID() },
+    wait_for_agent === undefined ? "auto" : wait_for_agent ? "wait" : "query",
+    { ...query, id: crypto.randomUUID() },
     signal,
   );
+  if (reply.status === 412)
+    throw new AppError(
+      "diagnostics_channel_unavailable",
+      503,
+      "实时连接暂不可用，可等待 Agent 心跳。",
+      true,
+    );
   if (reply.status === 409)
     throw new AppError(
       "diagnostics_busy",
@@ -127,10 +136,10 @@ export async function queryDiagnostics(
   return result;
 }
 
-export async function answerDiagnostics(
+async function authenticate(
   env: Bindings,
   authorization: string | undefined,
-  input: DiagnosticAnswer,
+  action: "notifications" | "diagnostics",
 ) {
   const identity =
     authorization && /^Bearer pm_[a-f0-9]{64}$/.test(authorization)
@@ -141,18 +150,56 @@ export async function answerDiagnostics(
   if (!identity)
     throw new AppError("authentication_required", 401, "需要有效机器凭证。");
   await authStore(env).limit(
-    await digest("diagnostics:" + identity.machine_id),
+    await digest(action + ":" + identity.machine_id),
     Math.floor(Date.now() / 1000),
     60,
-    24,
+    action === "notifications" ? 8 : 24,
   );
-  const reply = await send(
+  return identity.machine_id;
+}
+
+export function notificationsEnabled(env: Bindings) {
+  return (
+    !!env.BACKGROUND_RUNNER &&
+    (env.AGENT_NOTIFICATIONS_ENABLED ?? "true") === "true"
+  );
+}
+
+export async function connectDiagnostics(
+  env: Bindings,
+  request: Request,
+  boot: string | undefined,
+) {
+  const ns = env.BACKGROUND_RUNNER;
+  if (!ns || !notificationsEnabled(env)) throw unavailable();
+  if (
+    request.headers.get("Upgrade")?.toLowerCase() !== "websocket" ||
+    !z.uuid().safeParse(boot).success
+  )
+    throw new AppError(
+      "invalid_input",
+      400,
+      "请提供有效的 Agent 启动标识和 WebSocket 请求。",
+    );
+  const machine = await authenticate(
     env,
-    identity.machine_id,
-    input.boot_id,
-    "answer",
-    input,
+    request.headers.get("Authorization") ?? undefined,
+    "notifications",
   );
+  const stub = ns.get(ns.idFromName("diagnostics:" + machine + ":" + boot));
+  // Only the internal upgrade header crosses the binding.
+  return (await stub.fetch(relayOrigin + "/connect", {
+    headers: { Upgrade: "websocket" },
+  })) as unknown as Response;
+}
+
+export async function answerDiagnostics(
+  env: Bindings,
+  authorization: string | undefined,
+  input: DiagnosticAnswer,
+) {
+  const machine = await authenticate(env, authorization, "diagnostics");
+  const reply = await send(env, machine, input.boot_id, "answer", input);
   if (reply.status === 409)
     throw new AppError("diagnostics_expired", 409, "日志查询已失效。");
   if (!reply.ok) throw unavailable();

@@ -81,6 +81,8 @@ const operations = [
   "PUT /api/v1/machines/{id}",
   "POST /api/v1/agent/enroll",
   "POST /api/v1/machines/{id}/diagnostics",
+  "GET /api/v1/machines/{id}/rollout",
+  "GET /api/v1/agent/notifications",
   "POST /api/v1/agent/diagnostics",
   "POST /api/v1/agent/exchange",
   "POST /api/v1/agent/telemetry",

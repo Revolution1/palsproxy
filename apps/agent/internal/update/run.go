@@ -14,9 +14,8 @@ import (
 )
 
 const (
-	startup          = 45 * time.Second
-	observation      = 70 * time.Second
-	fallbackInterval = 10 * time.Minute
+	startup     = 45 * time.Second
+	observation = 70 * time.Second
 )
 
 func notify(message string) error {
@@ -109,8 +108,6 @@ func (m *manager) watch(ctx context.Context, s state, r *control.Reporter, hints
 	defer deadline.Stop()
 	pulse := time.NewTicker(watchdog / 3)
 	defer pulse.Stop()
-	fallback := time.NewTimer(fallbackInterval)
-	defer fallback.Stop()
 	ready, reconfirmed := false, false
 	type result struct {
 		next *build
@@ -164,12 +161,9 @@ func (m *manager) watch(ctx context.Context, s state, r *control.Reporter, hints
 			} else {
 				reconfirmed = true
 			}
-			fallback.Reset(fallbackInterval)
 			if !validVersion(hint) || !(release{Version: hint}).newerThan(s) {
 				continue
 			}
-		case <-fallback.C:
-			fallback.Reset(fallbackInterval)
 		case res := <-staged:
 			staged = nil
 			if res.err != nil {
