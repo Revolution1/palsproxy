@@ -49,7 +49,8 @@ PP 和 Agent 均使用三段版本号。小修复增加补丁号，新增功能�
 3. 按[发布验收](playbooks/release-verification.md)核对依赖告知、迁移与真实运行结果。先在预览实例确认更新及失败回退。非稳定版本只进入 GitHub 预发布。
 4. 需要正式发布时，按已授权范围为选定提交创建并推送 `v<PP版本>` 标签。检出干净的标签提交，执行 `pnpm build` 和 `pnpm release:github`。后者默认仅在本地显示发布说明并校验产物，未创建标签或发布。
 5. 获得发布授权后执行 `pnpm release:github --publish`。该命令要求已登录的 GitHub CLI，本地和 origin 的标签都必须指向构建提交。上传双架构 Agent、对应源码归档、校验清单、安装脚本与 Agent 版本清单。候选版会标为预发布。GitHub Release 与 [Worker 发布](self-hosting.md#升级与恢复)分别执行。
-6. 核对 Cloudflare 当前流量版本、站点清单和 API 版本，抽查真实节点心跳与代理连通性。标准部署命令把渠道、PP 版本及提交写入部署说明。
+6. 上游仓库的 `main` 用于合并 PR。正式上线时，维护者按[生产分支部署步骤](playbooks/deployment.md#上游生产分支)将 `production` 快进到已发布的稳定版标签对应提交。推送该分支触发 Workers Builds。单独创建 GitHub Release 不会更新站点。
+7. 核对 Cloudflare 当前流量版本、站点清单和 API 版本，抽查真实节点心跳与代理连通性。标准部署命令把渠道、PP 版本及提交写入部署说明。
 
 从双进程版首次发布单进程 Agent 时，原启动器会拒绝缺少 `supervise --check` 的包，保留当前服务并在冷却后重试。发布前安排[一次性迁移](playbooks/agent-and-clients.md#切换到单进程-agent)。面板更新成功不能代替逐台迁移和入口验证。
 
