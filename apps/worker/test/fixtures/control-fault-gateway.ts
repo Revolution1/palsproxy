@@ -16,11 +16,13 @@ export async function controlFaultGateway(t: TestContext, upstream: string) {
     exchangeRequests:0,
     configurationRequests:0,
     telemetryRequests:0,
+    diagnosticRequests:0,
   };
   const server = createServer(async (request, response) => {
     try {
       const path = request.url ?? "/";
       if(path.endsWith('/exchange'))faults.exchangeRequests++;
+      if(path.endsWith('/diagnostics'))faults.diagnosticRequests++;
       if(path.endsWith('/configuration')||path.endsWith('/control-snapshot'))faults.configurationRequests++;
       if(path.endsWith('/telemetry'))faults.telemetryRequests++;
       if (faults.offline) {
@@ -32,7 +34,7 @@ export async function controlFaultGateway(t: TestContext, upstream: string) {
       for await (const chunk of request) chunks.push(Buffer.from(chunk));
       const body = Buffer.concat(chunks);
       const headers = new Headers();
-      for (const name of ["authorization", "content-type"])
+      for (const name of ["authorization", "content-type","palsproxy-log-query"])
         if (typeof request.headers[name] === "string")
           headers.set(name, request.headers[name]);
       const result = await fetch(new URL(path, target), {
@@ -48,8 +50,8 @@ export async function controlFaultGateway(t: TestContext, upstream: string) {
           faults.loseNextUsageAck = false;
           faults.lostBatch = { id: ack.batch_id, body: body.toString() };
           faults.offline = true;
-          // Commit has happened, but the client never receives the ACK.
-          response.destroy();
+          // Commit has happened, but only the start of a 200 ACK reaches the client.
+          response.writeHead(200,{"content-length":data.length}).end(data.slice(0,5));
           return;
         }
         if (faults.lostBatch && ack.batch_id === faults.lostBatch.id) {
@@ -57,7 +59,8 @@ export async function controlFaultGateway(t: TestContext, upstream: string) {
           faults.replayBodyMatches = body.toString() === faults.lostBatch.body;
         }
       }
-      response.writeHead(result.status, { "content-type": "application/json" }).end(data);
+      const hint=result.headers.get("palsproxy-log-query");
+      response.writeHead(result.status, { "content-type": "application/json",...(hint?{"palsproxy-log-query":hint}:{}) }).end(data);
     } catch {
       if (!response.destroyed) response.writeHead(502).end();
     }

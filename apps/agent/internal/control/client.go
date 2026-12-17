@@ -22,10 +22,12 @@ type Panel struct {
 	endpoint                  string
 	token                     string
 	client                    *http.Client
+	diagnostics               chan string
 }
 type RequestError struct {
-	Status    int
-	Retryable bool
+	Status      int
+	Retryable   bool
+	Interrupted bool
 }
 
 func (e *RequestError) Error() string { return "panel heartbeat request failed" }
@@ -49,26 +51,9 @@ func (p *Panel) Heartbeat(ctx context.Context, report Heartbeat) (bool, error) {
 	if err != nil {
 		return false, errors.New("invalid heartbeat")
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, p.endpoint, bytes.NewReader(body))
+	data, err := p.agentRequest(ctx, http.MethodPost, "/heartbeat", body, 4096)
 	if err != nil {
-		return false, errors.New("invalid heartbeat request")
-	}
-	request.Header.Set("Authorization", "Bearer "+p.token)
-	request.Header.Set("Content-Type", "application/json")
-	response, err := p.client.Do(request)
-	if err != nil {
-		if ctx.Err() != nil {
-			return false, ctx.Err()
-		}
-		return false, &RequestError{Retryable: true}
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return false, &RequestError{Status: response.StatusCode, Retryable: response.StatusCode == 429 || response.StatusCode >= 500}
-	}
-	data, err := io.ReadAll(io.LimitReader(response.Body, 4097))
-	if err != nil || len(data) > 4096 {
-		return false, errors.New("invalid heartbeat acknowledgment")
+		return false, err
 	}
 	var ack struct {
 		Accepted *bool `json:"accepted"`

@@ -106,6 +106,12 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 			}
 			if r.URL.Path == "/api/v1/agent/exchange" {
 				w.Header().Set("PalsProxy-Agent-Version", "0.1.0-rc.2")
+				if status == 206 {
+					w.Header().Set("Content-Length", "7000")
+					w.WriteHeader(200)
+					w.Write([]byte(`{"accepted":true,`))
+					return
+				}
 			}
 			w.WriteHeader(status)
 			presence := "not_reported"
@@ -213,12 +219,15 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 			t.Fatal("listener survived failure")
 		}
 	}
-	for _, status := range []int32{429, 503} {
+	for _, status := range []int32{429, 503, 206} {
 		configStatus.Store(status)
 		err = Sync(context.Background(), panel, reporter, fleet, machine, queue)
 		var requestError *control.RequestError
 		if !errors.As(err, &requestError) || !requestError.Retryable {
 			t.Fatal("transient error not retryable")
+		}
+		if requestError.Interrupted != (status == 206) {
+			t.Fatal("expected a retryable interrupted body only on the truncated response")
 		}
 		c, err := tls.DialWithDialer(&net.Dialer{Timeout: time.Second}, "tcp", fmt.Sprintf("127.0.0.1:%d", port), &tls.Config{RootCAs: roots, ServerName: leaf.DNSNames[0], MinVersion: tls.VersionTLS12})
 		if err != nil {
@@ -236,11 +245,12 @@ func TestManagedSyncSurvivesTransientFailureAndStopsOnRevocation(t *testing.T) {
 	}
 	<-heartbeats // 429
 	<-heartbeats // 503
+	<-heartbeats // HTTP 200 with interrupted body
 	recovered := <-heartbeats
 	if len(versions) != 2 || versions[0] != "0.1.0-rc.2" || versions[1] != versions[0] {
 		t.Fatal("expected version only on initial apply and successful unchanged sync", versions)
 	}
-	if len(recovered.Logs) != 3 || recovered.Logs[1].Status != 429 || recovered.Logs[2].Status != 503 || recovered.Logs[2].Code != "sync_retry" {
+	if len(recovered.Logs) != 4 || recovered.Logs[3].Code != "sync_retry" || recovered.Logs[3].Status != 0 || recovered.Logs[1].Status != 429 || recovered.Logs[2].Status != 503 || recovered.Logs[2].Code != "sync_retry" {
 		t.Fatal("missing retry logs on reconnect")
 	}
 	heartbeatStatus.Store(401)

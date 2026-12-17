@@ -124,6 +124,22 @@ Targets: linux/amd64, linux/arm64, darwin/arm64
   COPYRIGHT -> licenses/66550c0ad5ca7ec1e08683e5f872cc45c741f311eee3b8ee484206ecbf9c740d.txt
   LICENSE -> licenses/f200ff9bad73385db2ed81e23ee2c1fe069eb5776e17fae4ee85ad0a9e1361a5.txt
 
+github.com/ncruces/go-sqlite3-wasm/v6 v6.8.35500 (go)
+Declared license: null
+Targets: linux/amd64, linux/arm64, darwin/arm64
+  LICENSE -> licenses/13219037ddf63dbbcf174bf59525d602df7a2e30083f63be566715c858fcb19e.txt
+  parser/LICENSE -> licenses/3b30898c44600cdd6d7859354a77c316bef0e4131f97feb22ac83aa6e3be1178.txt
+
+github.com/ncruces/go-sqlite3 v0.39.0 (go)
+Declared license: null
+Targets: linux/amd64, linux/arm64, darwin/arm64
+  LICENSE -> licenses/8929c89a593807bf0c042272adc7301376a661050876bd702ebdd36cd7c55d2b.txt
+
+github.com/ncruces/julianday v1.0.0 (go)
+Declared license: null
+Targets: linux/amd64, linux/arm64, darwin/arm64
+  LICENSE -> licenses/38ae43959daf953a393a585b2988672cb65a5a541aca0d0be5e72595a0a16883.txt
+
 github.com/pelletier/go-toml v1.9.5 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
@@ -225,7 +241,7 @@ Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/1bfc4f32f4ec8ca8fce54bd2d97784f003786753a69a78ca74ffae1574037fb9.txt
 
-golang.org/x/crypto v0.49.0 (go)
+golang.org/x/crypto v0.60.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
@@ -237,31 +253,31 @@ Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
   PATENTS -> licenses/96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc.txt
 
-golang.org/x/mod v0.33.0 (go)
+golang.org/x/mod v0.43.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
   PATENTS -> licenses/96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc.txt
 
-golang.org/x/net v0.52.0 (go)
+golang.org/x/net v0.63.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
   PATENTS -> licenses/96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc.txt
 
-golang.org/x/sync v0.20.0 (go)
+golang.org/x/sync v0.25.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
   PATENTS -> licenses/96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc.txt
 
-golang.org/x/sys v0.48.0 (go)
+golang.org/x/sys v0.51.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt
   PATENTS -> licenses/96f408bfae65bf137fc2525d3ecb030271c50c1e90799f87abf8846d8dd505cc.txt
 
-golang.org/x/text v0.35.0 (go)
+golang.org/x/text v0.44.0 (go)
 Declared license: null
 Targets: linux/amd64, linux/arm64, darwin/arm64
   LICENSE -> licenses/911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.txt

@@ -109,6 +109,7 @@ func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer inte
 	input := link.Reader
 	output := link.Writer
 
+	var lastDialError error
 	var conn stat.Connection
 	err := retry.ExponentialBackoff(5, 100).On(func() error {
 		dialDest := destination
@@ -134,6 +135,7 @@ func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer inte
 		}
 
 		rawConn, err := dialer.Dial(ctx, dialDest)
+		lastDialError = err
 		if err != nil {
 			return err
 		}
@@ -152,6 +154,13 @@ func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer inte
 		conn = rawConn
 		return nil
 	})
+	if observe := session.ConnectionObserverFromContext(ctx); observe != nil && ctx.Err() == nil && destination.Network == net.Network_TCP {
+		if err != nil {
+			observe("outbound_failed", lastDialError)
+		} else {
+			observe("outbound_connected", nil)
+		}
+	}
 	if err != nil {
 		return errors.New("failed to open connection to ", destination).Base(err)
 	}

@@ -146,3 +146,12 @@ Added 2026-11-08 after a bounded 200-round native probe matrix reproduced a VLES
 The shared transport_listener_test.go now covers gRPC and H2C occupied ports and 30 immediate-close/rebind cycles each. Twenty race repetitions pass (/tmp/palsproxy-h2-bind-fixed.log). The unchanged real protocol probe matrix passes 50 race repetitions after the fix (/tmp/palsproxy-probe-matrix-h2-fixed.log, 24.986s). Test-only synchronized traces record dial/read/write/TLS errors without payloads or credentials. This does not establish the cause of the earlier WebSocket egress failure.
 
 - `xray-core/transport/internet/http/hub.go` — `6c3183df0b4565fdd2f805576a361354d48a5669b1d603bb15aef7d6ec92162a`
+
+## Per-instance connection diagnostics (2026-12-17)
+
+Xray's standard text logs stay disabled. A context-local callback observes TCP admission, handshake failures before user identification, Reality rejection and the result of direct TCP dialing after retries. The Agent maps errors to fixed categories without formatting them. No global logger, session data or address is passed to the store. Verify with TestTrojanRealTLSMembers and the managed control outage test.
+
+- `xray-core/common/session/context.go` — `4dd581ab51d376fd229295a1250c0c95c2d1882575babfcdc5ed21ca15d0bebd`
+- `xray-core/app/proxyman/inbound/worker.go` — `935f80fb9bec69934a0756ba90d0ab986d49bfcf690c656abd8b0beffd6eb716`
+- `xray-core/transport/internet/tcp/hub.go` — `617fb8dbb2923d036077685ed58a6146df2bb85d868048682695ff06f2048634`
+- `xray-core/proxy/freedom/freedom.go` — `8d525b4beabee1808779624976e6f1e2ccec1658f7d4a70ac2accb77dae2cfbb`

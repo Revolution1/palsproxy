@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"palsproxy/agent/internal/control"
+	"palsproxy/agent/internal/diagnostics"
 	"palsproxy/agent/internal/nodeconfig"
 	"palsproxy/agent/internal/ss2022keys"
 )
@@ -34,6 +35,7 @@ type retainedCertificate struct {
 }
 
 type Fleet struct {
+	Diagnostics              *diagnostics.Store
 	issued                   *certrequest.Store
 	issuedRoots              *x509.CertPool
 	certificateMaterials     map[string]retainedCertificate
@@ -318,7 +320,11 @@ func (f *Fleet) Apply(snapshot nodeconfig.Snapshot) error {
 		if err := input.apply(node, checked.Nodes[i].Revision); err != nil {
 			return errors.Join(fail(), ErrListenerStart)
 		}
-		f.nodes[checked.Nodes[i].ID] = node
+		n := checked.Nodes[i]
+		if f.Diagnostics != nil {
+			node.instance.observe(&nodeObserver{f.Diagnostics, n.ID, n.Settings.Protocol, n.Revision})
+		}
+		f.nodes[n.ID] = node
 	}
 	f.appliedCertificates = certificates
 	f.certificateMaterials = materials

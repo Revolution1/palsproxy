@@ -41,7 +41,7 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 		if ctx.Err() != nil || !errors.As(err, &request) || !request.Retryable {
 			return stop(err)
 		}
-		reporter.Log(control.AgentLog{Code: "sync_retry", Status: request.Status})
+		reporter.Retry("sync_retry", request)
 		if fleet.State().CoreState == "running" {
 			if captureErr := Capture(fleet, queue); captureErr != nil {
 				return stop(captureErr)
