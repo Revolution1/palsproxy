@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.1.0",
+    "zh-CN": [
+      "PalsProxy 首个正式版。用 Cloudflare Workers 和 Supabase 自托管站点，邀请朋友加入。新来源默认私有，可分享给分组或整个朋友圈。",
+      "每位成员可独立选择节点、配置 DNS 和分流规则。订阅格式菜单新增客户端图标，在手机上也能查看完整的格式名称。",
+      "自建节点支持 Linux amd64 和 arm64。可在面板查看 Agent 日志，逐台升级，遇到失败时暂停后续升级。",
+      "首次安装请按仓库的自托管指南初始化数据库，再发布 Worker。新云账号的完整安装流程和免费额度下的承载能力尚未验证。"
+    ],
+    "en": [
+      "This is the first stable release of PalsProxy. Host a site on Cloudflare Workers and Supabase and invite friends. Sources start private and can be shared with groups or the whole circle.",
+      "Each member can choose nodes, DNS settings and routing rules. The subscription format menu now shows client icons and keeps full format names visible on mobile.",
+      "Self-hosted nodes support Linux amd64 and arm64. View Agent logs in the panel and update servers one at a time. A failed update pauses the rollout.",
+      "For a new site, follow the self-hosting guide to initialize the database before deploying the Worker. End-to-end setup on fresh cloud accounts and capacity on the free tier are still unverified."
+    ]
+  },
+  {
     "version": "0.1.0-rc.6",
     "zh-CN": [
       "安装包提供对应版本的源码和许可说明。",

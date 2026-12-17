@@ -17,3 +17,5 @@ Agent distributions include SOURCE.md with instructions for obtaining and rebuil
 The Mieru traffic-pattern descriptor in packages/contracts/src/generated/mieru-pattern.ts is derived from Mieru v3.39.0, pkg/appctl/proto/base.proto (Copyright (C) 2024 mieru authors), under GPL-3.0-or-later. Its license is preserved in packages/contracts/src/generated/mieru-pattern-LICENSE. The web and Worker builds use this descriptor. When distributing builds containing GPL-covered material, observe the applicable GPL terms, including making the matching source available.
 
 Web builds include /licenses.txt with the project license, the Mieru license and notices for UIArc, Octicons and JavaScript dependencies.
+
+The client identification icons come from Sub-Store Front-End and retain its GPL-3.0 license. See apps/web/public/client-icons/NOTICE.txt and LICENSE.txt in that directory for attribution, the upstream revision and the license text. These files are also served under /client-icons/.

@@ -14,6 +14,8 @@ export function webNotices() {
     "packages/contracts/src/generated/mieru-pattern-LICENSE",
     "apps/web/public/uiarc-LICENSE.txt",
     "apps/web/public/octicons-LICENSE.txt",
+    "apps/web/public/client-icons/NOTICE.txt",
+    "apps/web/public/client-icons/LICENSE.txt",
   ].map((path) => read(path).toString());
   sections.push(
     "The following inventory includes build and development tools as well as runtime packages.",

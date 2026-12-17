@@ -22,13 +22,13 @@ PalsProxy 是一款自托管的代理订阅管理工具。你可以和朋友共�
 
 一个朋友圈只需一人搭建站点。站点运行在 Cloudflare Workers 上，后台任务使用 Durable Objects，数据保存在 Supabase。其他成员通过邀请加入，无需注册这些云服务。只有自建节点需要在服务器上安装 PalsProxy Agent。
 
-**当前为 0.1.0-rc.6 预览候选版。** 推荐先按[自托管指南](docs/supabase-self-hosting.md)用本地命令部署。首次需要初始化 Supabase 数据库、发布 Worker，再绑定所有者。默认使用 GitHub 登录，可使用 workers.dev 地址。先核对目标提交和[渠道说明](docs/versioning.md#选择渠道)。新账号安装和 Free 预算仍待实测。
+推荐按[自托管指南](docs/supabase-self-hosting.md)从 [v0.1.0 正式版](https://github.com/Revolution1/palsproxy/releases/tag/v0.1.0) 部署。先初始化 Supabase 数据库，再发布 Worker，最后绑定首位所有者。默认使用 GitHub 登录，可使用 workers.dev 地址。跟进开发分支请先看[渠道说明](docs/versioning.md#选择渠道)。新云账号的完整安装流程和免费额度下的承载能力尚未验证。
 
 ### 让 AI 助手帮你部署
 
 将下面这段话发给可以读取仓库、运行命令的 coding agent。无需预先安装 Skill，也不用 Fork 仓库。
 
-> 请读取 https://github.com/Revolution1/palsproxy 仓库的 skills/palsproxy-deploy/SKILL.md，按它在我的 Cloudflare 账户部署 PalsProxy。使用本次预览版，先核对版本和完整提交号。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
+> 请在 https://github.com/Revolution1/palsproxy 核对正式版标签 v0.1.0 和完整提交号，检出该版本，读取 skills/palsproxy-deploy/SKILL.md，按它在我的 Cloudflare 账户部署 PalsProxy。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
 
 你需要准备 Supabase 项目、完成 Cloudflare 授权、选择登录方式，并在站点上绑定首位所有者。已有站点请直接说明地址和目标版本，避免重复安装。
 

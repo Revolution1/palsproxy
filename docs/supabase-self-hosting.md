@@ -2,7 +2,7 @@
 
 适用于新建独立站点。以下示例使用 `panel.example.org` 和 GitHub 登录。你需要 Cloudflare 账号、Supabase 项目、GitHub 账号和一台能运行部署命令的电脑。发布后电脑可以关机。只有托管代理节点时才需要 Linux 服务器。
 
-首次建议用账号下的 `https://<Worker 名>.<账号子域>.workers.dev`。将全文示例站点地址替换为同一个 HTTPS 地址。也可用同一账号托管的空闲自定义域名。当前为 Preview，空白云账号安装、真实 OAuth 和 Free 负载尚待实测。模板使用四条 Cron，先核对账号剩余名额和 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)。检查 [Supabase 套餐和配额](https://supabase.com/pricing)，尤其是出站流量和数据库容量。
+首次建议用账号下的 `https://<Worker 名>.<账号子域>.workers.dev`。将全文示例站点地址替换为同一个 HTTPS 地址。也可用同一账号托管的空闲自定义域名。v0.1.0 在新云账号上的完整安装流程、真实 OAuth 和免费额度下的负载尚待实测。模板使用四条 Cron，先核对账号剩余名额和 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)。检查 [Supabase 套餐和配额](https://supabase.com/pricing)，尤其是出站流量和数据库容量。
 
 已有 D1 数据的站点请先停在这里。下面的迁移命令只创建或升级 PostgreSQL 结构，**不会搬运 D1 数据**。直接切换会得到空站点。已有站点请先备份并演练数据转换。
 
@@ -22,10 +22,10 @@
 
 ## 2. 准备本地环境
 
-安装 Git、Node.js 24 或更高版本、package.json 指定的 pnpm、[Go 工具链](../apps/agent/go.mod)、Bash、tar 和 sha256sum 或 shasum。以下命令在 macOS 或 Linux 的同一个终端运行。默认检出 main 的预览版。选用[已发布的版本](versioning.md#选择渠道)时，在安装依赖前检出可信标签，记录完整提交号。全程使用同一次检出。
+安装 Git、Node.js 24 或更高版本、package.json 指定的 pnpm、[Go 工具链](../apps/agent/go.mod)、Bash、tar 和 sha256sum 或 shasum。以下命令在 macOS 或 Linux 的同一个终端运行。下例从正式版标签 v0.1.0 构建。核对[发布版本和渠道](versioning.md#选择渠道)，记录完整提交号，全程使用同一次检出。
 
 ```bash
-git clone https://github.com/Revolution1/palsproxy.git
+git clone --branch v0.1.0 https://github.com/Revolution1/palsproxy.git
 cd palsproxy
 git rev-parse HEAD
 pnpm install --frozen-lockfile
