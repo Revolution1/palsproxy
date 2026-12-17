@@ -17,6 +17,29 @@
 
 ## Workers Builds 持续部署
 
+### 上游生产分支
+
+上游仓库默认分支为 `main`，外部 PR 仅运行 GitHub Actions。Workers Builds 的生产分支与生产构建变量 `INSTANCE_BRANCH` 均设为 `production`，关闭预览分支构建。生产凭据留在 Cloudflare。自托管副本可按[自托管指南](../self-hosting.md)独立选择分支。
+
+1. 核对目标仓库、部署授权与[升级前准备](../self-hosting.md#升级与恢复)。确认目标提交已通过检查并合入 `main`，对应的正式 GitHub Release 已发布。若构建环境没有标签，先按[渠道说明](../versioning.md#选择渠道)同步 `INSTANCE_RELEASE`。发布提交不要加 `[skip ci]`。
+2. 在干净的发布检出中核对标签和完整提交号。以下命令只在标签指向 `main` 历史且可以快进时推送，保留原提交号。
+
+```sh
+set -eu
+git fetch origin main production --tags
+tag="v$(node -p 'require("./package.json").version')"
+commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+test -z "$(git status --porcelain)"
+test "$(git rev-parse HEAD)" = "$commit"
+git merge-base --is-ancestor "$commit" origin/main
+git merge-base --is-ancestor origin/production "$commit"
+git push origin "$commit:refs/heads/production"
+```
+
+3. 核对构建的分支与提交、生产流量版本、站点 `/release.json` 的 `stable` 渠道、版本和提交，以及 API 和 Agent 清单。推送相同提交不会重触发构建。需要补发时选用同一提交手动构建或从干净的标签检出按[已有站点升级步骤](../supabase-self-hosting.md)部署，不移动标签或强推。
+
+### 自托管部署
+
 [自托管与升级](../self-hosting.md) 覆盖按钮与 Fork。根模板使用 Supabase HTTPS RPC。升级前核对项目 URL、实际 schema、RPC、Worker 名称、域名与 Secret 名称。对目标 schema 先应用 PostgreSQL 迁移并更新分发函数，确认版本与回退边界。按钮安装的副本从仓库读项目 URL，通用 Fork 从连接的 Worker 读取。构建过程不接触数据库密码，不执行 D1 命令。
 
 下方 D1 专用步骤只用于维护历史版本，不适用于当前一键部署。见按钮切换记录。
