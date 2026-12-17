@@ -4,6 +4,8 @@ const operations = [
   "GET /api/v1/admin/limits",
   "PATCH /api/v1/admin/limits",
   "GET /api/v1/admin/database-budget",
+  "GET /api/v1/admin/agent-rollout",
+  "POST /api/v1/admin/agent-rollout/resume",
   "GET /api/v1/machines/capacity",
   "GET /api/v1/machines/{id}/nodes/{nodeId}/certificate-renewal",
   "PUT /api/v1/machines/{id}/nodes/{nodeId}/certificate-renewal",

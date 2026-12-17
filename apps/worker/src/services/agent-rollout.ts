@@ -1,6 +1,8 @@
 import {
   releaseVersionSchema,
   rolloutStatusSchema,
+  siteRolloutSchema,
+  type SiteRollout,
   type RolloutStatus,
   type MachineHeartbeat,
   type agentExchangeResponseSchema,
@@ -14,7 +16,8 @@ import {
   type Decision,
 } from "../adapters/agent-rollout.ts";
 import type { Bindings } from "../types.ts";
-import type { Principal } from "./principal.ts";
+import { requireManager, type Principal } from "./principal.ts";
+import { AppError } from "./errors.ts";
 import { MachineService } from "./machines.ts";
 
 function targetVersion(env: Bindings) {
@@ -96,6 +99,10 @@ export async function observeRollout(
         !config.nodes.some((n) => n.members.length));
   const result = await decide(env, {
     action: "observe",
+    // Clients already installed before digest paths still use the flat URL.
+    // Only delay new grants, never verification or an in-progress trial.
+    warming:
+      !!env.PP_VERSION && now < Date.parse(env.PP_VERSION.timestamp) + 120_000,
     machine: config.machine_id,
     target,
     boot: h.boot_id,
@@ -132,4 +139,36 @@ export async function rolloutStatus(
   return rolloutStatusSchema.parse(
     result?.status ?? { target, state: "unavailable" },
   );
+}
+
+export async function siteRollout(
+  env: Bindings,
+  p: Principal,
+  resume?: { target: string; paused_at: number },
+): Promise<SiteRollout> {
+  requireManager(p);
+  const target = targetVersion(env);
+  if (resume && resume.target !== target)
+    throw new AppError("revision_conflict", 409, "升级目标已改变，请刷新。");
+  if (!target) return { target, state: "disabled" };
+  const result = await decide(
+    env,
+    resume
+      ? { action: "resume", machine: "", target, paused_at: resume.paused_at }
+      : { action: "summary", machine: "", target },
+  );
+  if (!result)
+    throw new AppError(
+      "rollout_unavailable",
+      503,
+      "暂时无法读取升级进度。",
+      true,
+    );
+  if (resume && !result.resumed)
+    throw new AppError(
+      "revision_conflict",
+      409,
+      "升级状态已改变或不允许恢复，请刷新。",
+    );
+  return siteRolloutSchema.parse(result.status);
 }

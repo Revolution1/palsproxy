@@ -21,7 +21,7 @@
 
 上游仓库默认分支为 `main`，外部 PR 仅运行 GitHub Actions。Workers Builds 的生产分支与生产构建变量 `INSTANCE_BRANCH` 均设为 `production`，关闭预览分支构建。生产凭据留在 Cloudflare。自托管副本可按[自托管指南](../self-hosting.md)独立选择分支。
 
-1. 核对目标仓库、部署授权与[升级前准备](../self-hosting.md#升级与恢复)。确认目标提交已通过检查并合入 `main`，对应的正式 GitHub Release 已发布。若构建环境没有标签，先按[渠道说明](../versioning.md#选择渠道)同步 `INSTANCE_RELEASE`。发布提交不要加 `[skip ci]`。
+1. 核对目标仓库、部署授权与[升级前准备](../self-hosting.md#升级与恢复)。确认目标提交已通过检查并合入 `main`，对应的正式 GitHub Release 已发布。生产构建缺少标签时会获取并核对上游标签，若显式设置了 `INSTANCE_RELEASE` 则按[渠道说明](../versioning.md#选择渠道)同步固定值。发布提交不要加 `[skip ci]`。
 2. 在干净的发布检出中核对标签和完整提交号。以下命令只在标签指向 `main` 历史且可以快进时推送，保留原提交号。
 
 ```sh

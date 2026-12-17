@@ -1,4 +1,4 @@
-import { bootHeader, notificationsHeader, updateAckHeader, candidateHeader, logQueryHeader, diagnosticAnswerSchema, diagnosticQuerySchema, agentVersionHeader, releaseVersionSchema, subscriptionTargetSchema } from "@palsproxy/contracts";
+import { resumeRolloutSchema, bootHeader, notificationsHeader, updateAckHeader, candidateHeader, logQueryHeader, diagnosticAnswerSchema, diagnosticQuerySchema, agentVersionHeader, releaseVersionSchema, subscriptionTargetSchema } from "@palsproxy/contracts";
 import {agentTelemetrySchema} from '@palsproxy/contracts';
 import {operationStateSchema} from "@palsproxy/contracts";
 import {sourceAttentionReasonSchema} from "@palsproxy/contracts";
@@ -71,6 +71,8 @@ const jsonResponse = (description: string, name: string) => ({
   },
 });
 const responseNames: Record<string, string> = {
+ getSiteAgentRollout:"SiteAgentRollout",
+ resumeAgentRollout:"SiteAgentRollout",
  getAgentRollout:"AgentRollout",
  getAgentCapacity:"AgentCapacity",
  ...certificateTaskResponses,...certificateOrderResponses,
@@ -174,6 +176,7 @@ const requests: Record<string, unknown> = Object.fromEntries(
     createMachine: machineInputSchema,
     updateMachine: machineInputSchema,
     enrollMachine: machineEnrollmentInputSchema,
+    resumeAgentRollout: resumeRolloutSchema,
     queryAgentDiagnostics: diagnosticQuerySchema,
     answerAgentDiagnostics: diagnosticAnswerSchema,
     exchangeAgentControl: agentTelemetrySchema,
@@ -456,6 +459,8 @@ export const openapi = {
         ...paths[op.path],
         [op.method.toLowerCase()]: {
           operationId: op.id,
+          ...(op.id==="getSiteAgentRollout"?{description:"Site owner or administrator only. The shared slot can be waiting even when all Agents are current. A resumable preparation pause includes paused_at in Unix milliseconds."}:{}),
+          ...(op.id==="resumeAgentRollout"?{description:"Site owner or administrator only. Retry preparation on the same machine using the observed target and paused_at. Returns 409 for a stale or non-resumable pause."}:{}),
           ...(op.id==="queryAgentDiagnostics"?{description:"Owner only. Return up to 50 structured events. wait_for_agent=false requires a socket and waits up to 8s, true allows up to 80s including heartbeat delivery. Omit for automatic selection. Unix seconds, [from,until), maximum 24 hours. Reuse the same window and filter with next as before. No server-side log storage."}:{}),
           ...(op.id==="answerAgentDiagnostics"?{description:"Authenticated Agent answer for a pending query only. Socket delivery returns next=null immediately. A heartbeat reply can wait 10 seconds for a follow-up."}:{}),
           ...(op.id in certificateOrderResponses ? {description: "Staging CA order only; no DNS challenge execution, certificate issuance or deployment. No request body. Start claims once; recover only looks up the original issuer receipt; explicit retry reuses the original claim with current write authority. Submitted is an unresolved outcome, not issuance success. Issuer/account changes reject forwarding. Responses omit CSR and claim IDs and use no-store.", } : {}),

@@ -133,3 +133,84 @@ test("lost confirmation, staging error and failed runtime never open a slot", ()
     "health",
   );
 });
+
+test("warming up delays new grants and a resume cannot bypass a trial or a rollback", () => {
+  assert.ok(
+    !transition(undefined, { ...offer("one"), warming: true }, 1).reply.grant,
+  );
+  const active = transition(undefined, offer("one"), 2).state;
+  const verified = transition(active, verify, 3).state;
+  const inTrial = transition(verified, trial, 4).state;
+  const resume = {
+    action: "resume",
+    target,
+    machine: "",
+    paused_at: 5,
+  } as const;
+  for (const failed of [
+    { ...offer("one"), failed: true },
+    {
+      ...offer("one"),
+      last: { code: "update_rolled_back", version: target, at: 5 },
+    },
+    {
+      ...offer("one"),
+      last: { code: "update_stage_failed", version: target, at: 5 },
+    },
+  ] as const) {
+    const paused = transition(inTrial, failed, 5).state;
+    assert.ok(paused.reason);
+    assert.ok(!transition(paused, resume, 6).reply.resumed);
+    assert.ok(!transition(paused, offer("two"), 7).reply.grant);
+  }
+});
+
+test("only a manager can resume the observed pause, and only the failed server retries", async (t) => {
+  const f = await circleFixture(t, {
+    backgroundRuntime: true,
+    bundledAgentVersion: target,
+  });
+  const ns = f.env.BACKGROUND_RUNNER!;
+  const send = async (e: RolloutEvent) =>
+    (
+      await ns
+        .get(ns.idFromName("agent-rollout"))
+        .fetch(rolloutURL, { method: "POST", body: JSON.stringify(e) })
+    ).json<Decision>();
+  const path = "/admin/agent-rollout";
+  assert.ok((await send(offer("one"))).grant);
+  const failure = {
+    ...offer("one"),
+    last: {
+      at: 123,
+      code: "update_stage_failed",
+      version: target,
+      detail: "checksum",
+    },
+  } as const;
+  assert.equal((await send(failure)).status.reason, "staging");
+  assert.equal((await f.request(path, "alice")).status, 403);
+  const status = await (await f.request(path, "admin")).json();
+  assert.equal(status.detail, "checksum");
+  assert.equal(status.target, target);
+  assert.ok(status.paused_at > 0);
+  const input = { target, paused_at: status.paused_at };
+  const resume = (who: string, body = input) =>
+    f.request(path + "/resume", who, "POST", body);
+  assert.equal((await resume("bob")).status, 403);
+  assert.equal(
+    (await resume("admin", { ...input, target: "0.1.2" })).status,
+    409,
+  );
+  assert.equal((await resume("owner", { ...input, paused_at: 0 })).status, 409);
+  assert.ok(!(await send(offer("two"))).grant);
+  const key = await f.createKey("admin");
+  assert.equal((await resume(key.token)).status, 200);
+  assert.equal((await resume("owner")).status, 409);
+  assert.ok(!(await send(offer("two"))).grant);
+  assert.ok((await send(failure)).grant);
+  assert.ok((await send(failure)).grant);
+  assert.ok((await send(verify)).grant);
+  assert.equal((await send(trial)).status.state, "trial");
+  assert.ok(!(await send(offer("two"))).grant);
+});

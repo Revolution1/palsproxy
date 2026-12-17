@@ -2606,6 +2606,20 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     notes: releaseNotes.map(entry => entry["en"]),
   },
   rollout: {
+    title: "Agent v{{version}} rollout paused",
+    beforeResume: "After fixing the issue, retry on the original server. Other servers wait until the trial succeeds.",
+    resume: "Resume rollout",
+    resuming: "Resuming…",
+    resumed: "Rollout resumed. Waiting for a healthy heartbeat from the original server.",
+    failure: {
+      manifest: "Invalid release manifest or digest format.",
+      download: "The manifest or package could not be downloaded after retries.",
+      checksum: "The package still did not match the manifest SHA-256 after retries.",
+      archive: "The package is incomplete or malformed.",
+      version: "The candidate failed its version check.",
+      configuration: "The candidate failed its configuration or rollout authorization check.",
+      storage: "Could not save update files or state. Check disk space and permissions.",
+    },
     disabled: "Automatic rollout is disabled for this release.",
     waiting: "Waiting for a turn in the site’s one-at-a-time rollout.",
     offered: "Update approved. Waiting for the Agent to switch versions.",
@@ -3938,6 +3952,7 @@ reauthenticateGithub: "Verify again with GitHub",
       "The retry receipt expired. Check the resource list first.",
     idempotency_unavailable:
       "The original result was revoked, used or expired.",
+    rollout_unavailable: "Rollout status is unavailable. Refresh and try again.",
     revision_conflict:
       "Unable to save this version. Check the latest data and permissions before retrying.",
     revision_required: "The current revision is required. Refresh and retry.",

@@ -1,6 +1,6 @@
-import {rolloutStatus} from "../services/agent-rollout.ts";
+import {rolloutStatus, siteRollout} from "../services/agent-rollout.ts";
 import {AgentCapacityService} from "../services/agent-capacity.ts";
-import {z} from "@palsproxy/contracts";
+import {z, resumeRolloutSchema} from "@palsproxy/contracts";
 import {NodeDNSExpectationsService} from "../services/node-dns-expectations.ts";
 import {nodeDNSExpectationInputSchema} from "@palsproxy/contracts";
 import {NodeHealthService} from "../services/node-health.ts";
@@ -30,6 +30,14 @@ import { businessPrincipal } from "./business.ts";
 import { id, body, revision } from "./input.ts";
 import { MachineService } from "../services/machines.ts";
 export const machineRoutes = new Hono<AppEnv>();
+machineRoutes.get("/admin/agent-rollout", async (c) => {
+  c.header("Cache-Control", "no-store");
+  return c.json(await siteRollout(c.env, await businessPrincipal(c, "authenticated")));
+});
+machineRoutes.post("/admin/agent-rollout/resume", bodyLimit({maxSize:1024}), async (c) => {
+  const p = await businessPrincipal(c, "authenticated");
+  return c.json(await siteRollout(c.env, p, await body(c, resumeRolloutSchema)));
+});
 machineRoutes.get("/machines/:id/rollout",async c=>{
  c.header("Cache-Control","no-store");
  return c.json(await rolloutStatus(c.env,await businessPrincipal(c,"authenticated"),id(c)));

@@ -304,6 +304,8 @@ Site DNS authority is internal and exact-node; it does not appear in member DNS 
 
 用 `getAgentRollout` 读取本机的[升级阶段与暂停原因](fields.md#agent-日志与升级状态)。要确认升级成功，核对目标版本、对应的 `heartbeat.last_update.code=update_installed`、配置修订和入口状态。暂停时保留原因，勿重装或反复重试。单台结果不能代表全站。
 
+仅在有管理权限且用户明确要求恢复时，读取 `getSiteAgentRollout`，核对准备失败原因已排除、`state=paused`、`reason=staging` 且含 `paused_at`。调用 `resumeAgentRollout`（`POST /admin/agent-rollout/resume`），正文原样提交本次读取的 `{target,paused_at}`。遇 409 或结果未知先重新读取，不自动重放。恢复后只有原机器先重试，继续核对心跳。回退、超时、运行异常或缺少暂停时间时，保留暂停并报告需修复后发布更高版本。
+
 用 `queryAgentDiagnostics` [按时段查询本地详细日志](../../../docs/agent-usage.md#查询本地详细日志)。rc.5 起优先传 `wait_for_agent=false`，客户端限时建议 12 秒。若返回 `diagnostics_channel_unavailable` 或超时，可重试或传 `true` 等待重连或心跳，客户端限时建议 95 秒。rc.4 直接用等待模式。仅按用户需要查询，不轮询、持久化或转发结果。
 
 ## 机器控制协议

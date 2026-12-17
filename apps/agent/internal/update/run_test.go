@@ -85,7 +85,7 @@ exit 1
 		switch req.URL.Path {
 		case "/downloads/agent/release.json":
 			json.NewEncoder(w).Encode(r)
-		case "/downloads/agent/palsproxy-agent-linux-" + runtime.GOARCH + ".tar.gz":
+		case "/downloads/agent/sha256/" + r.SHA256[runtime.GOARCH] + "/palsproxy-agent-linux-" + runtime.GOARCH + ".tar.gz":
 			w.Write(pkg)
 		default:
 			t.Error("unexpected asset")
@@ -292,4 +292,50 @@ func TestHeartbeatChecksRequireSiteGrantEvenDuringOutage(t *testing.T) {
 		}
 		check(1)
 	})
+}
+
+func TestPinnedDownloadRetriesAndStopsBeforeTrial(t *testing.T) {
+	m, seed := fixture(t)
+	const version = "0.1.1"
+	pkg := packaged(t, "#!/bin/sh\nif [ \"$1\" = version ]; then echo 'PalsProxy Agent 0.1.1'; fi\nexit 0\n")
+	digest := fmt.Sprintf("%x", sha256.Sum256(pkg))
+	var count atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		switch req.URL.Path {
+		case "/downloads/agent/release.json":
+			json.NewEncoder(w).Encode(release{Version: version, Channel: "stable", SHA256: map[string]string{runtime.GOARCH: digest}})
+		case "/downloads/agent/sha256/" + digest + "/palsproxy-agent-linux-" + runtime.GOARCH + ".tar.gz":
+			switch count.Add(1) {
+			case 1:
+				w.WriteHeader(http.StatusServiceUnavailable)
+			case 2:
+				w.Write([]byte("stale"))
+			case 3:
+				w.Write(pkg)
+			default:
+				w.Write([]byte("stale"))
+			}
+		default:
+			t.Error("unexpected asset URL")
+			w.WriteHeader(404)
+		}
+	}))
+	defer server.Close()
+	m.client, m.origin = server.Client(), server.URL
+	s := state{Active: seed}
+	for i := 0; i < 2; i++ {
+		n, err := m.prepareWithRetry(t.Context(), s, version, []time.Duration{0, 0})
+		if i == 0 && (err != nil || n == nil || n.Version != version) {
+			t.Fatalf("retry failed: %v", err)
+		}
+		if i == 1 && (n != nil || err != checksumFailed) {
+			t.Fatalf("bad checksum accepted: %v", err)
+		}
+		if count.Load() != int32((i+1)*3) || loaded(t, m, seed) != s {
+			t.Fatal("unexpected attempt count or modified active slot")
+		}
+	}
+	if failureCode(fmt.Errorf("sensitive local path")) != storageFailed {
+		t.Fatal("unexpected private error")
+	}
 }

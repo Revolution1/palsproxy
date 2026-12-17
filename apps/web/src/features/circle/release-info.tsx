@@ -1,10 +1,12 @@
 import { useTranslation } from "react-i18next";
-import { capabilitiesSchema } from "@palsproxy/contracts";
+import { capabilitiesSchema, siteRolloutSchema } from "@palsproxy/contracts";
 import { Badge } from "../../components/ui/badge";
 import { Skeleton } from "../../components/ui/skeleton";
 import { siteDateTimeFormat } from "../../i18n";
 import notes from "../../i18n/release-notes.json";
-import { useCircleQuery } from "./hooks";
+import { useCircleCommand, useCircleQuery } from "./hooks";
+import { Button } from "../../components/ui/button";
+import { Feedback } from "./common";
 
 const releaseSchema = capabilitiesSchema
   .pick({ release: true, uploaded_at: true })
@@ -69,6 +71,7 @@ export function ReleaseInfo() {
           </dd>
         </div>
       </dl>
+      {build.agent_version && <RolloutControl />}
       {isError && (
         <p role="status" className="text-warning">
           {t("release.unavailable")}
@@ -95,5 +98,52 @@ export function ReleaseInfo() {
         ))}
       </div>
     </section>
+  );
+}
+
+function RolloutControl() {
+  const { t } = useTranslation();
+  const path = "/admin/agent-rollout";
+  const query = useCircleQuery(path, siteRolloutSchema, "", () => 30_000);
+  const resume = useCircleCommand(siteRolloutSchema);
+  const paused = query.data;
+  if (query.isError)
+    return (
+      <p role="status" className="text-warning">
+        {t("rollout.unavailable")}
+      </p>
+    );
+  if (paused?.state !== "paused")
+    return resume.isSuccess ? (
+      <p role="status">{t("rollout.resumed")}</p>
+    ) : null;
+  const { target, paused_at, reason, detail } = paused;
+  return (
+    <div className="space-y-3 rounded-lg border p-4">
+      <p className="font-medium">{t("rollout.title", { version: target })}</p>
+      <p role="status" className="text-warning">
+        {t("rollout." + (reason ?? "paused"))}
+        {detail && " " + t("rollout.failure." + detail)}
+      </p>
+      {reason === "staging" && target && paused_at !== undefined && (
+        <>
+          <p className="text-muted-foreground">{t("rollout.beforeResume")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={resume.isPending || query.isFetching}
+            onClick={() =>
+              resume.mutate({
+                path: path + "/resume",
+                input: { target, paused_at },
+              })
+            }
+          >
+            {t(resume.isPending ? "rollout.resuming" : "rollout.resume")}
+          </Button>
+          <Feedback error={resume.error} />
+        </>
+      )}
+    </div>
   );
 }

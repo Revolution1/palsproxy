@@ -9,6 +9,19 @@ export const releaseVersionSchema = z
 
 export const updateAckHeader = "PalsProxy-Update-Ack";
 export const candidateHeader = "PalsProxy-Update-Candidate";
+export const updateFailureSchema = z.enum([
+  "manifest",
+  "download",
+  "checksum",
+  "archive",
+  "version",
+  "configuration",
+  "storage",
+]);
+export const resumeRolloutSchema = z.strictObject({
+  target: releaseVersionSchema,
+  paused_at: z.int().nonnegative(),
+});
 export const rolloutStatusSchema = z.strictObject({
   target: releaseVersionSchema.nullable(),
   state: z.enum([
@@ -22,4 +35,9 @@ export const rolloutStatusSchema = z.strictObject({
   ]),
   reason: z.enum(["timeout", "rollback", "staging", "health"]).optional(),
 });
+export const siteRolloutSchema = rolloutStatusSchema.extend({
+  paused_at: z.int().nonnegative().optional(),
+  detail: updateFailureSchema.optional(),
+});
+export type SiteRollout = z.infer<typeof siteRolloutSchema>;
 export type RolloutStatus = z.infer<typeof rolloutStatusSchema>;

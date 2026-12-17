@@ -8,6 +8,7 @@
 
 - `queryAgentDiagnostics`（`POST /machines/{id}/diagnostics`）按 Unix 秒提交 `from`（含）、`until`（不含），跨度最多 24 小时。`filter` 取 `all`、`problems`、`connections` 或 `control`。`wait_for_agent=false` 只走实时通道，`true` 允许等待心跳，省略时自动选择。每页最多 50 条，翻页时保持时段和筛选不变，把非空的 `next` 原样传给 `before`。`unavailable=true` 表示本机存储不可读。
 - `getAgentRollout`（`GET /machines/{id}/rollout`）返回 `target`、`state` 和可选的 `reason`。阶段有 `waiting` 等待许可、`offered` 已放行、`trial` 试运行、`current` 已达目标版本、`disabled` 未启用或不适用、`unavailable` 暂不可查、`paused` 已暂停。暂停原因有 `staging` 准备失败、`health` 运行检查失败、`rollback` 回退、`timeout` 确认超时。
+- `getSiteAgentRollout`（`GET /admin/agent-rollout`）仅站点所有者或管理员可读。共享许可的 `waiting` 也可能表示所有机器均已更新。准备失败可能带有 `detail`（清单、下载、校验、归档、版本、配置或本机存储）和 `paused_at`（Unix 毫秒）。保留时间戳原值。
 
 ## 协议与客户端
 
