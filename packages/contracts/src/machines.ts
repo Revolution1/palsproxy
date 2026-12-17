@@ -1,4 +1,4 @@
-import { releaseVersionSchema } from "./release.ts";
+import { releaseVersionSchema, updateFailureSchema } from "./release.ts";
 import {machineCertificateSummarySchema} from "./machine-attention.ts";
 import { z } from "zod";
 import { sourceRecordSchema } from "./sources.ts";
@@ -96,6 +96,7 @@ export const machineHeartbeatSchema = z
       at: z.int().min(0).max(253402300799),
       code: z.enum(["update_trial", "update_stage_failed", "update_installed", "update_rolled_back"]),
       version: releaseVersionSchema.optional(),
+      detail: updateFailureSchema.optional(),
     }).optional().describe("Last Agent update attempt or result. Time in Unix seconds."),
     logs: z.array(agentLogSchema).max(agentLogLimit).optional()
       .describe("Recent managed Agent events for this boot, oldest first. Available in getMachine."),

@@ -1,7 +1,7 @@
 import { releaseVersionSchema } from "./release.ts";
 import project from "../../../package.json" with { type: "json" };
 import { subscriptionTargetSchema } from "./subscriptions.ts";
-import {rolloutStatusSchema} from "./release.ts";
+import {rolloutStatusSchema,siteRolloutSchema} from "./release.ts";
 import { diagnosticPageSchema, diagnosticAckSchema } from "./agent-diagnostics.ts";
 import {agentExchangeResponseSchema} from './agent-exchange.ts';
 import {agentControlSnapshotSchema} from './agent-control-snapshot.ts';
@@ -159,6 +159,8 @@ export const implementedOperations = [
   {id:"getMachine",method:"GET",path:"/api/v1/machines/{id}",authentication:"session_or_key"},
   {id:"updateMachine",method:"PUT",path:"/api/v1/machines/{id}",authentication:"session_or_key"},
   {id:"enrollMachine",method:"POST",path:"/api/v1/agent/enroll",authentication:"machine_enrollment"},
+  {id:"getSiteAgentRollout",method:"GET",path:"/api/v1/admin/agent-rollout",authentication:"session_or_key"},
+  {id:"resumeAgentRollout",method:"POST",path:"/api/v1/admin/agent-rollout/resume",authentication:"session_or_key"},
   {id:"getAgentRollout",method:"GET",path:"/api/v1/machines/{id}/rollout",authentication:"session_or_key"},
   {id:"queryAgentDiagnostics",method:"POST",path:"/api/v1/machines/{id}/diagnostics",authentication:"session_or_key"},
   {id:"connectAgentNotifications",method:"GET",path:"/api/v1/agent/notifications",authentication:"machine"},
@@ -301,6 +303,7 @@ export const responseJsonSchemas = {
   NodeArchiveImpact:z.toJSONSchema(nodeArchiveImpactSchema),
   Nodes:z.toJSONSchema(nodesResponseSchema),
   NodeCreated:z.toJSONSchema(nodeCreatedSchema),
+  SiteAgentRollout: z.toJSONSchema(siteRolloutSchema),
   AgentRollout: z.toJSONSchema(rolloutStatusSchema),
   AgentDiagnosticPage: z.toJSONSchema(diagnosticPageSchema),
   AgentDiagnosticAck: z.toJSONSchema(diagnosticAckSchema),

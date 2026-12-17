@@ -105,7 +105,10 @@ export function verifyBuild() {
         hash !== agent.sha256[arch] ||
         !sums.split("\n").includes(hash + "  " + name) ||
         (arch !== "source" &&
-          !installer.includes("arch=" + arch + "; digest=" + hash + " ;;"))
+          (!installer.includes("arch=" + arch + "; digest=" + hash + " ;;") ||
+            !readFileSync(dir + "sha256/" + hash + "/" + name).equals(
+              readFileSync(dir + name),
+            )))
       )
         throw Error("Agent checksum mismatch for " + arch);
     }

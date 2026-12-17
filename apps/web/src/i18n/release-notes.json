@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.1",
+    "zh-CN": [
+      "面板发布后预留两分钟再开始逐台升级。新版 Agent 和安装脚本按 SHA-256 下载安装包，避免混用不同版本。",
+      "新版 Agent 遇到下载或校验和错误会有限重试，并上报失败阶段。站点管理员排除准备失败的原因后，可在站点设置中恢复本版本升级。运行异常或回滚仍会暂停升级。"
+    ],
+    "en": [
+      "The panel waits two minutes after upload before starting a rollout. The new Agent and installer use SHA-256 paths to avoid mixing release assets.",
+      "The new Agent retries temporary download and checksum failures and reports the failing step. Site administrators can resume the same rollout in site settings after resolving a preparation failure. Runtime failures and rollbacks still halt the rollout."
+    ]
+  },
+  {
     "version": "0.1.0",
     "zh-CN": [
       "PalsProxy 首个正式版。用 Cloudflare Workers 和 Supabase 自托管站点，邀请朋友加入。新来源默认私有，可分享给分组或整个朋友圈。",

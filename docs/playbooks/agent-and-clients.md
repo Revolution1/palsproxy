@@ -25,7 +25,7 @@
 
 快查返回 `diagnostics_channel_unavailable` 时，先核对心跳、Agent 版本和[发布开关](../self-hosting.md#发布开关)。再用 `wait_for_agent=true` 对照相同时段和筛选。等待成功只能说明这次查询已完成，期间可能已经重连。若反复只有快查失败，检查出站 WSS、反向代理的 Upgrade 与 `PalsProxy-*` 头、Worker 的 `BACKGROUND_RUNNER` 绑定。不要把一次慢响应归因于休眠唤醒。
 
-分批发布先检查开关和 Worker 绑定。按[升级状态](../versioning.md#查看逐台升级进度)核对 `getAgentRollout`、运行版本、新启动 ID、配置和节点快照。确认上一台已上报安装成功再检查下一台。试运行期间和确认后分别用实际客户端复核入口。看到暂停先检查准备、回退、超时或运行失败的证据，避免重装绕开限制。只回退面板不会自动降级已确认的 Agent。
+分批发布先检查开关和 Worker 绑定。按[升级状态](../versioning.md#查看逐台升级进度)核对 `getAgentRollout`、运行版本、新启动 ID、配置和节点快照。确认上一台已上报安装成功再检查下一台。试运行期间和确认后分别用实际客户端复核入口。看到暂停先检查准备、回退、超时或运行失败的证据，避免重装绕开限制。核对同一清单中的摘要与当前架构固定路径、`sha256/<摘要>/<包名>` 两处下载内容。只有准备失败且原因已排除，才按[恢复步骤](../versioning.md#恢复准备失败的版本)重试原服务器。只回退面板不会自动降级已确认的 Agent。
 
 核对[自动更新](../self-hosting.md#agent-自动更新与回退)时，比较本站 `/downloads/agent/release.json`、对应架构包的 SHA-256 和心跳的 `agent_version`。单进程版用 `systemctl show -p MainPID` 和 `/proc/<PID>/exe` 核对实际程序，用 `readlink releases/current` 核对重启目标。试运行期间两者不同。验证回退时仅在隔离环境模拟新版上报失败，检查原版恢复、重启后不再尝试同一失败版本，并通过实际入口验证连接。
 

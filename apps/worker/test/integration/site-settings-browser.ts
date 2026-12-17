@@ -9,11 +9,30 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { circleFixture } from "../fixtures/circle.ts";
+import { rolloutURL } from "../../src/adapters/agent-rollout.ts";
 
 for (const lang of ["zh-CN", "en"])
   test(`site settings save and cancel ${lang}`, async (t) => {
     const origin = "http://127.0.0.1:18831";
-    const f = await circleFixture(t, { runtime: true, origin });
+    const target = "0.1.1";
+    const f = await circleFixture(t, {
+      runtime: true, origin, backgroundRuntime: true, bundledAgentVersion: target,
+    });
+    const ns = f.env.BACKGROUND_RUNNER!;
+    const stub = ns.get(ns.idFromName("agent-rollout"));
+    const observation = {
+      action: "observe", machine: "sample", target, boot: "before",
+      version: "0.1.0", healthy: true, failed: false,
+    };
+    for (const last of [undefined, {
+      code: "update_stage_failed", version: target, at: 123, detail: "checksum",
+    }]) {
+      const result = await stub.fetch(rolloutURL, {
+        method: "POST", body: JSON.stringify({ ...observation, last }),
+      });
+      assert.equal(result.status, 200);
+      await result.json();
+    }
     const browser = await launchBrowser();
     t.after(() => browser.close());
     const context = await spaContext(browser, f, origin, lang, "owner");
@@ -26,6 +45,17 @@ for (const lang of ["zh-CN", "en"])
     assert.ok((await info.innerText()).includes("v"+build.version));
     if (lang==="zh-CN") assert.ok((await page.locator(".sidebar-bottom").innerText()).includes("v"+build.version));
     await page.locator("#site-description").fill("Friends only");
+    if (build.agent_version) {
+      await info.getByRole("status").filter({ hasText: "SHA-256" }).waitFor();
+      const retry = info.getByRole("button", {
+        name: lang === "en" ? "Resume rollout" : "恢复逐台升级",
+      });
+      await activateWithKeyboard(retry);
+      await info.getByRole("status").filter({
+        hasText: lang === "en" ? "Rollout resumed" : "已恢复升级",
+      }).waitFor();
+      assert.equal(await page.locator("#site-description").inputValue(), "Friends only");
+    }
     const preview = page.getByRole("button", {
       name: lang === "en" ? "Preview before saving" : "保存前预览",
       exact: true,

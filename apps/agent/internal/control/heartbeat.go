@@ -53,6 +53,7 @@ type AgentLog struct {
 
 // Preserve the last update even after it scrolls out of the event tail.
 type UpdateStatus struct {
+	Detail  string `json:"detail,omitempty"`
 	At      int64  `json:"at"`
 	Code    string `json:"code"`
 	Version string `json:"version,omitempty"`

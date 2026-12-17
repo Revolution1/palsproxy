@@ -43,7 +43,7 @@ cd "$root"
 tmp=$(mktemp -d "$root/.install.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 file="palsproxy-agent-linux-$arch.tar.gz"
-curl --proto '=https' -fsS "$origin/downloads/agent/$file" -o "$tmp/$file"
+curl --proto '=https' -fsS "$origin/downloads/agent/sha256/$digest/$file" -o "$tmp/$file"
 (cd "$tmp" && printf '%s  %s\n' "$digest" "$file" | sha256sum -c -)
 tar -xzf "$tmp/$file" -C "$tmp"
 if ! id "$user" >/dev/null 2>&1; then

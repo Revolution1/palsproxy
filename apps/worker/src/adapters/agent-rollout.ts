@@ -1,15 +1,22 @@
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
-import type { MachineHeartbeat, RolloutStatus } from "@palsproxy/contracts";
+import type {
+  MachineHeartbeat,
+  RolloutStatus,
+  SiteRollout,
+} from "@palsproxy/contracts";
 
 export const rolloutURL = "https://palsproxy-rollout.internal/agent";
 export type RolloutEvent = { machine: string; target: string } & (
   | { action: "status" }
   | { action: "verify" }
+  | { action: "summary" }
+  | { action: "resume"; paused_at: number }
   | {
       action: "observe";
       boot: string;
       version: string;
       healthy: boolean;
+      warming?: boolean;
       failed: boolean;
       last?: MachineHeartbeat["last_update"];
     }
@@ -22,9 +29,17 @@ type Slot = {
   trial?: { boot: string; seen: number };
   verified?: boolean;
 };
-type State = { target: string; slot?: Slot; reason?: RolloutStatus["reason"] };
+type State = {
+  target: string;
+  slot?: Slot;
+  reason?: RolloutStatus["reason"];
+  paused_at?: number;
+  detail?: SiteRollout["detail"];
+  retryMachine?: string;
+};
 export type Decision = {
-  status: RolloutStatus;
+  status: SiteRollout;
+  resumed?: boolean;
   grant?: boolean;
   ack?: boolean;
 };
@@ -64,6 +79,20 @@ export function transition(
     state,
     reply: { status: { target, state: name, reason: state.reason }, ...extra },
   });
+  // A resume acknowledges exactly one reported preparation failure. It never
+  // clears a trial, rollback, expired slot, or a different deployment's pause.
+  if (e.action === "resume") {
+    if (
+      state.target !== target ||
+      state.reason !== "staging" ||
+      !state.retryMachine ||
+      state.paused_at !== e.paused_at ||
+      state.slot
+    )
+      return result("paused");
+    state = { target, retryMachine: state.retryMachine };
+    return result("waiting", { resumed: true });
+  }
   if (state.slot && !state.reason && now - state.slot.started >= 600_000)
     state = { target: state.target, reason: "timeout" };
   const slot = state.slot;
@@ -72,6 +101,19 @@ export function transition(
     if (!slot) state = { target };
     else if (e.action !== "observe" || machine !== slot.machine)
       return result("waiting");
+  }
+  if (e.action === "summary") {
+    if (state.reason)
+      return result("paused", {
+        status: {
+          target,
+          state: "paused",
+          reason: state.reason,
+          paused_at: state.paused_at,
+          detail: state.detail,
+        },
+      });
+    return result(slot?.trial ? "trial" : slot ? "offered" : "waiting");
   }
   if (state.reason) return result("paused");
   if (e.action === "status")
@@ -99,16 +141,35 @@ export function transition(
     return pause("rollback");
   if (!slot) {
     if (!newer(target, version)) return result("current", { ack: true });
-    if (!e.healthy || last?.code === "update_trial") return result("waiting");
+    if (
+      e.warming ||
+      !e.healthy ||
+      last?.code === "update_trial" ||
+      (state.retryMachine && state.retryMachine !== machine)
+    )
+      return result("waiting");
     state = {
       target,
       slot: { machine, boot, started: now, baseline: last?.at },
     };
     return result("offered", { grant: true });
   }
-  if (last?.code === "update_stage_failed" && last.at !== slot.baseline)
-    return pause("staging");
   if (e.failed) return pause("health");
+  if (
+    last?.code === "update_stage_failed" &&
+    last.at !== slot.baseline &&
+    (!last.version || last.version === state.target)
+  ) {
+    if (slot.trial || slot.boot !== boot) return pause("health");
+    state = {
+      target: state.target,
+      reason: "staging",
+      paused_at: now,
+      retryMachine: machine,
+      detail: last.detail,
+    };
+    return result("paused");
+  }
   if (
     version === state.target &&
     boot !== slot.boot &&
@@ -148,7 +209,11 @@ export async function handleRollout(
   const result = await storage.transaction(async (txn) => {
     const previous = await txn.get<State>("rollout");
     const { state, reply } = transition(previous, event, Date.now());
-    if (event.action !== "status" && state !== previous)
+    if (
+      event.action !== "status" &&
+      event.action !== "summary" &&
+      state !== previous
+    )
       await txn.put("rollout", state);
     return reply;
   });

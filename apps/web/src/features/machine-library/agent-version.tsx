@@ -109,6 +109,9 @@ export function AgentVersion({
                 }
               >
                 {t("agentLogs.events." + last.code)}
+                {last.code === "update_stage_failed" &&
+                  last.detail &&
+                  " " + t("rollout.failure." + last.detail)}
               </span>
               <time
                 className="text-xs text-muted-foreground"

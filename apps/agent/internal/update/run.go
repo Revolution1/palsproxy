@@ -110,8 +110,9 @@ func (m *manager) watch(ctx context.Context, s state, r *control.Reporter, hints
 	defer pulse.Stop()
 	ready, reconfirmed := false, false
 	type result struct {
-		next *build
-		err  error
+		next   *build
+		target string
+		err    error
 	}
 	var staged chan result
 	for {
@@ -167,14 +168,14 @@ func (m *manager) watch(ctx context.Context, s state, r *control.Reporter, hints
 		case res := <-staged:
 			staged = nil
 			if res.err != nil {
-				report(r, control.UpdateStatus{Code: "update_stage_failed", At: time.Now().Unix()}, false)
+				report(r, control.UpdateStatus{Code: "update_stage_failed", Version: res.target, Detail: string(failureCode(res.err)), At: time.Now().Unix()}, false)
 				continue
 			}
 			if res.next == nil {
 				continue
 			}
 			if err := m.save(*res.next, time.Now().Unix()); err != nil {
-				report(r, control.UpdateStatus{Code: "update_stage_failed", Version: res.next.Version, At: time.Now().Unix()}, false)
+				report(r, control.UpdateStatus{Code: "update_stage_failed", Version: res.next.Version, Detail: string(storageFailed), At: time.Now().Unix()}, false)
 				continue
 			}
 			return res.next, nil
@@ -184,8 +185,8 @@ func (m *manager) watch(ctx context.Context, s state, r *control.Reporter, hints
 		}
 		staged = make(chan result, 1)
 		go func(s state, ch chan result) {
-			next, err := m.prepare(ctx, s, hint)
-			ch <- result{next, err}
+			next, err := m.prepareWithRetry(ctx, s, hint, []time.Duration{10 * time.Second, 30 * time.Second})
+			ch <- result{next, hint, err}
 		}(s, staged)
 	}
 }
