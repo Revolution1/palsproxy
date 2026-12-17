@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { agentTelemetrySchema } from "@palsproxy/contracts";
+import { observeRollout } from "../src/services/agent-rollout.ts";
 import { fixture } from "./fixtures/certificate-task.ts";
 test("Worker exchange returns current configuration without acknowledging an older applied presence", async (t) => {
   const x = await fixture(t, true, { backgroundRuntime:true, bundledAgentVersion: "0.1.0-rc.3" }),
@@ -59,6 +61,18 @@ test("Worker exchange returns current configuration without acknowledging an old
   const reply = await r.json();
   assert.equal(reply.presence_status, "accepted");
   assert.equal(reply.configuration.revision, configuration.revision);
+  // A coordinator can already hold a grant for this server when a new
+  // Worker starts serving. Never forward it during asset propagation.
+  const input = agentTelemetrySchema.parse({ heartbeat, presence });
+  const hintAfter = async (elapsed: number) => {
+    const result = await observeRollout(
+      { ...f.env, PP_VERSION: { timestamp: new Date(Date.now() - elapsed).toISOString() } },
+      input.heartbeat, input.presence, reply, false,
+    );
+    return result?.grant;
+  };
+  assert.equal(await hintAfter(30_000), undefined);
+  assert.equal(await hintAfter(121_000), "0.1.0-rc.3");
   const path = "/machines/" + x.machine;
   const detail = (await (await f.request(path, "alice")).json()).heartbeat;
   assert.deepEqual(detail.logs, heartbeat.logs);

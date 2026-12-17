@@ -89,14 +89,24 @@ func TestNotificationsOptInAndDisable(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("missing socket")
 	}
-	for !p.connected.Load() && ctx.Err() == nil {
-		time.Sleep(time.Millisecond)
+	// The server may observe a socket close before the client's read loop
+	// returns and clears its flag. Exchange reads the client-side flag.
+	waitConnected := func(want bool) {
+		t.Helper()
+		for p.connected.Load() != want {
+			if ctx.Err() != nil {
+				t.Fatalf("notification client did not reach connected=%t", want)
+			}
+			time.Sleep(time.Millisecond)
+		}
 	}
+	waitConnected(true)
 	beat()
 	select {
 	case <-disconnected:
 	case <-ctx.Done():
 		t.Fatal("socket survived disable")
 	}
+	waitConnected(false)
 	beat()
 }

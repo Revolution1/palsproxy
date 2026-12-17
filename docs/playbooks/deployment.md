@@ -33,7 +33,7 @@ test -z "$(git status --porcelain)"
 test "$(git rev-parse HEAD)" = "$commit"
 git merge-base --is-ancestor "$commit" origin/main
 git merge-base --is-ancestor origin/production "$commit"
-git push origin "$commit:refs/heads/production"
+git push origin "${commit}:refs/heads/production"
 ```
 
 3. 核对构建的分支与提交、生产流量版本、站点 `/release.json` 的 `stable` 渠道、版本和提交，以及 API 和 Agent 清单。推送相同提交不会重触发构建。需要补发时选用同一提交手动构建或从干净的标签检出按[已有站点升级步骤](../supabase-self-hosting.md)部署，不移动标签或强推。
