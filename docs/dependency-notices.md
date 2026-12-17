@@ -15,6 +15,8 @@ PalsProxy 原创代码和文档采用 [MIT 许可证](../LICENSE)。第三方组
 - [上游发布提交、下载地址和文件校验值](third-party-sources/sources.json)
 - [Agent 本地依赖补丁及来源](../apps/agent/third_party/LOCAL-PATCHES.md)
 
+订阅输出格式使用的客户端图标来自 Sub-Store Front-End，随网页交付[来源与文件名对照](../apps/web/public/client-icons/NOTICE.txt)及[上游许可](../apps/web/public/client-icons/LICENSE.txt)，单独列于包清单之外。
+
 ## 生成与核对
 
 ```sh

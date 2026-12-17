@@ -1,0 +1,5 @@
+Client identification icons from Sub-Store Front-End (GPL-3.0, see LICENSE.txt)
+https://github.com/sub-store-org/Sub-Store-Front-End/tree/fdea554e75813a3b7884b5916b2f8c4d933d04d8/src/assets/icons
+Original PNGs, renamed from <name>_color.png. Name mappings:
+clashmeta -> clash-meta, surgeformac_icon -> surge-mac, quanx -> quantumult-x.
+Product names and marks belong to their respective owners.

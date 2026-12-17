@@ -51,6 +51,21 @@ test("one subscription offers fixed format addresses and previews at desktop and
       const panel = page.locator(".subscription-link-panel");
       const format = panel.getByRole("combobox");
       await format.click();
+      const menu = page.getByRole("listbox");
+      const logos = menu.locator("img");
+      assert.equal(await logos.count(), 11);
+      await logos.evaluateAll(async (images: HTMLImageElement[]) =>
+        Promise.all(images.map((image) => image.decode())),
+      );
+      assert.ok(await menu.evaluate((element: HTMLElement) =>
+        element.getBoundingClientRect().left >= 0 &&
+        element.getBoundingClientRect().right <= innerWidth &&
+        Array.from(element.querySelectorAll('[role="option"]')).every(
+          (row) => row.scrollWidth <= row.clientWidth && row.clientHeight <= 52,
+        ),
+      ));
+      if (process.env.PALSPROXY_SCREENSHOT_DIR)
+        await menu.screenshot({ path: join(process.env.PALSPROXY_SCREENSHOT_DIR, `format-menu-${language}.png`), animations: "disabled" });
       await page.getByRole("option", { name: "Surge", exact: true }).click();
       await panel.getByRole("button",{name:language==="en"?"More actions":"更多操作"}).click();
       const show = page.getByRole("menuitem", { name: language === "en" ? /show link/i : /显示链接/ });
@@ -226,7 +241,7 @@ test("desktop copy and QR show format exclusions and separate upstream account r
       if (process.env.PALSPROXY_SCREENSHOT_DIR)
         await page.screenshot({ path: join(process.env.PALSPROXY_SCREENSHOT_DIR, "qr-compatibility-" + lang + ".png"), mask: [dialog.locator('svg[width="240"]')], maskColor: "#64748b" });
       await page.keyboard.press("Escape");
-      for (const name of ["sing-box", "Clash Verge Rev · Mihomo (Clash Meta)"]) {
+      for (const name of ["sing-box", "Mihomo Clash Verge Rev · Clash Meta"]) {
         await choose(name);
         const good = page.waitForResponse((r: { url(): string }) => r.url().endsWith("/configuration-preview"));
         await copy.click();
@@ -330,6 +345,11 @@ test("extended output choices in list, link, QR and redacted preview", async (t)
     await page.getByRole("option", { name: "Quantumult X", exact: true }).click();
     await row.getByRole("button", { name: en ? "Copy link" : "复制链接", exact: true }).click();
     await page.locator('body[data-last-format="quantumult-x"]').waitFor();
+    const selected = row.getByRole("combobox");
+    await selected.locator('img[src$="/quantumult-x.png"]').waitFor();
+    assert.ok(await selected.getByText("Quantumult X", { exact: true }).evaluate(
+      (label: HTMLElement) => label.scrollWidth <= label.clientWidth,
+    ));
     await capture("selected");
     await row.getByRole("combobox").click();
     await page.getByRole("option", { name: "Surge (macOS)", exact: true }).click();
