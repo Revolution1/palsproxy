@@ -1,3 +1,4 @@
+import { readProjection } from "../repositories/source-catalog.ts";
 import { sourceRefreshStore } from "../repositories/source-refresh-store.ts";
 import { executeSourceSync } from "./source-sync-execution.ts";
 import { sourceIdentities } from "./source-identities.ts";
@@ -48,6 +49,7 @@ export class SourceService extends SourceContentService {
               ? {
                   nodes: input.nodes,
                   upstreamGroups: new Map(input.upstream_groups),
+                  upstreamPolicies: input.upstream_policies,
                   upstreamRoutes: new Map(input.upstream_routes),
                 }
               : undefined,
@@ -127,7 +129,7 @@ export class SourceService extends SourceContentService {
           status: "active",
           revision: 1,
           snapshot_id: snapshot.id,
-          nodes: JSON.parse(snapshot.safe_nodes),
+          ...readProjection(JSON.parse(snapshot.safe_nodes)),
           created_at: new Date().toISOString(),
         };
         await prepare(result, "source", id);
@@ -425,7 +427,7 @@ export class SourceService extends SourceContentService {
       this.p,
       id,
       revision,
-      await this.snapshot(id, nodes, stored, source.nodes, rules),
+      await this.snapshot(id, nodes, stored, source, rules),
       await this.repo.plan(
         this.p,
         id,

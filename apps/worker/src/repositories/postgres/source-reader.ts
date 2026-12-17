@@ -1,3 +1,4 @@
+import { readProjection, snapshotRowSchema } from "../source-catalog.ts";
 import { z, sourceSchema } from "@palsproxy/contracts";
 import type { Bindings } from "../../types.ts";
 import type { SourceReadActor } from "../../services/source-actor.ts";
@@ -84,7 +85,8 @@ export class PgSourceReader implements SourceReadStore {
         owner_id: ownerId ?? filters.owner_id,
         ...(accessMode === "member_catalog" ? { member_catalog: true } : {}),
       },
-      z.array(sourceSchema).max(51),
+      z.array(sourceSchema.extend({ nodes: z.array(snapshotRowSchema) })
+        .transform(row => ({ ...row, ...readProjection(row.nodes) }))).max(51),
     );
   snapshot: SourceReadStore["snapshot"] = (id, sourceId, previewMember) =>
     this.call(

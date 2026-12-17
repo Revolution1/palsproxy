@@ -39,7 +39,7 @@ test("members choose a script, save a subscription and see its processing mode i
     await page.goto(origin + "/#/subscriptions/new");
     await page.getByRole("textbox", { name: en ? "Subscription name" : "订阅名称", exact: true }).fill("Script " + lang);
     await page.getByRole("checkbox", { name: /Binding source/ }).check();
-    await page.getByRole("button", { name: en ? "Change plan" : "更换方案", exact: true }).click();
+    await page.getByRole("button", { name: en ? "Change template" : "更换模板", exact: true }).click();
     await page.getByRole("button", { name: /My processing/ }).click();
     await page.getByRole("button", {name:en?"Versions and source":"版本与源码"}).click();
     await page.getByRole("button", { name: en ? "Previous version" : "上一版本", exact: true }).click();
@@ -93,7 +93,7 @@ test("members choose a script, save a subscription and see its processing mode i
     assert.equal((await savedTrial).status(), 200);
     await page.getByRole("combobox", { name: en ? "Preview configuration" : "试运行配置" }).click();
     await page.getByRole("option", { name: en ? "Unsaved changes" : "未保存修改", exact: true }).click();
-    await page.getByRole("link", { name: en ? "View in library" : "在方案库查看", exact: true }).click();
+    await page.getByRole("link", { name: en ? "View in library" : "在模板库查看", exact: true }).click();
     await page.getByRole("alertdialog").waitFor();
     await page.getByRole("button", { name: en ? "Keep editing" : "继续编辑", exact: true }).click();
     await page.locator("pre code").waitFor();

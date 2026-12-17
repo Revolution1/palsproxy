@@ -2,6 +2,7 @@ import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
 import { scriptExecutionStore } from "../repositories/script-executions.ts";
 import { usageBudgetStore } from "../repositories/usage-budgets.ts";
 import {
+  groupCompatibility,
   recipeBundleSchema,
   recipeTemplateSchema,
   type CustomRouting,
@@ -14,13 +15,19 @@ import {
 import { compileTemplate } from "@palsproxy/subscriptions/template";
 import type { RenderNode } from "@palsproxy/subscriptions/render";
 import type { Bindings } from "../types.ts";
+import { groupErrors } from "./subscription-errors.ts";
 import { AppError } from "./errors.ts";
 import { RecipeError } from "@palsproxy/subscriptions/recipe";
 function compileParameterizedTemplate(
+  target: SubscriptionTarget | undefined,
   ...args: Parameters<typeof compileTemplate>
 ) {
   try {
-    return compileTemplate(...args);
+    const compiled = compileTemplate(...args);
+    // Check nested upstream policies after expanding the current snapshot.
+    const issue = groupCompatibility(target, compiled.plan.groups);
+    if (issue) throw new AppError(issue, 400, groupErrors[issue]);
+    return compiled;
   } catch (error) {
     if (
       error instanceof RecipeError &&
@@ -47,29 +54,19 @@ export async function compileStoredRecipe(
   local?: { custom?: CustomRouting; target: SubscriptionTarget },
 ): Promise<ReturnType<typeof compileTemplate>> {
   const custom = local?.custom;
-  if (custom) {
-    if (script || (payload && payload.kind !== "template"))
-      throw new AppError(
-        "invalid_recipe_template",
-        400,
-        "脚本不支持订阅内编排。",
-      );
-    if (
-      local.target === "sing-box" &&
-      custom.groups.some((group) => group.type === "fallback")
-    )
-      throw new AppError(
-        "sing_box_unsupported_fallback",
-        400,
-        "sing-box 不支持故障转移组。",
-      );
+  if (custom && (script || (payload && payload.kind !== "template"))) {
+    throw new AppError(
+      "invalid_recipe_template",
+      400,
+      "脚本不支持订阅内编排。",
+    );
   }
   // Strip subscription-only notes before compiling or rendering any client output.
   const rules = custom?.rules?.map(({ comment, ...rule }) => rule);
   if (!payload) {
     if (!custom || !rules)
       throw new AppError("invalid_recipe_template", 400, "缺少分流规则。");
-    return compileParameterizedTemplate(nodes, {
+    return compileParameterizedTemplate(local?.target, nodes, {
       schema_version: 1,
       groups: custom.groups,
       rules,
@@ -99,6 +96,7 @@ export async function compileStoredRecipe(
         "仅结构化模板支持订阅内编排。",
       );
     return compileParameterizedTemplate(
+      local?.target,
       nodes,
       {
         ...base.data,
@@ -128,6 +126,7 @@ export async function compileStoredRecipe(
       scriptParams,
     );
     return compileParameterizedTemplate(
+      local?.target,
       nodes,
       template,
       processed.plan,
@@ -135,22 +134,13 @@ export async function compileStoredRecipe(
     );
   }
   if (payload.kind === "template") {
-    const compiled = compileParameterizedTemplate(
+    return compileParameterizedTemplate(
+      local?.target,
       nodes,
       template,
       undefined,
       values,
     );
-    if (
-      local?.target === "sing-box" &&
-      compiled.plan.groups.some((g) => g.type === "fallback")
-    )
-      throw new AppError(
-        "sing_box_unsupported_fallback",
-        400,
-        "sing-box 不支持故障转移组。",
-      );
-    return compiled;
   }
   if (!env.RECIPE_RUNNER)
     throw new AppError(

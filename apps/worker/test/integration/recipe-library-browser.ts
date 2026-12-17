@@ -85,7 +85,7 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
         fullPage: false,
         animations: "disabled",
       });
-    await page.getByRole("combobox", { name: en ? "Plan type" : "方案类型", exact: true }).click();
+    await page.getByRole("combobox", { name: en ? "Template type" : "模板类型", exact: true }).click();
     await page.getByRole("option", { name: en ? "Scripts" : "脚本", exact: true }).click();
     await page
       .getByRole("link", { name: "Travel processing", exact: true })
@@ -211,7 +211,7 @@ test("asset categories, canonical fixed-version routes, tab state and read-only 
         reference = await demo.newPage();
       await reference.goto(process.env.PALSPROXY_DEMO_URL + "/#/recipes");
       await reference
-        .getByRole("heading", { name: "分流方案库", exact: true })
+        .getByRole("heading", { name: "模板库", exact: true })
         .waitFor();
       await reference.screenshot({
         path: resolve(

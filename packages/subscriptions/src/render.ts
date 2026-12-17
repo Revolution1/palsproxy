@@ -1,3 +1,7 @@
+import {mihomoDns,usesRemoteDns} from "./dns-profile.ts";
+import { groupTestUrl, defaultGroupInterval } from "@palsproxy/contracts";
+import { clientDns, cloudflareDoH, gfw, profileRules } from "./profile-settings.ts";
+import { UpstreamIndex } from "./upstream.ts";
 import { exportNodeNames, type RenderOptions } from "./export-names.ts";
 import {mihomoPlugin,redactPlugin} from "./shadowsocks-plugin.ts";
 import { mihomoECH, redactedECH } from "./ech.ts";
@@ -19,6 +23,7 @@ export const renderInputSchema = z
         region_source: z.enum(["declared","agent","inferred","upstream"]).optional(),
         source_alias: sourceAliasSchema.optional(),
         source_purposes: sourcePurposesSchema.optional(),
+        upstream: z.instanceof(UpstreamIndex).optional(),
         upstream_groups: upstreamGroupsSchema.optional(),
         upstream_routes: upstreamRoutesSchema.optional(),
         blocked_hostnames: blockedHostnamesSchema.optional(),
@@ -70,12 +75,18 @@ export function renderMihomo(
   const options = recipeSettingsSchema.safeParse(settings);
   if (!options.success) throw new RenderError("invalid_recipe_settings");
   const defaultGroup = builtin?.groups[0];
+  const dns = clientDns(output.dns, "clash-meta");
+  const profile = profileRules(plan, selected);
   const config = {
     "mixed-port": 7890,
     "allow-lan": false,
     mode: "rule",
     "log-level": "warning",
     ...options.data,
+    ...(typeof dns === "object" ? mihomoDns(dns,groupNames) : dns && { dns: { enable: true, nameserver: [dns === "cloudflare-doh" ? cloudflareDoH : dns] } }),
+    ...((profile.remote || usesRemoteDns(dns)) && { "rule-providers": {
+      gfwlist: { type: "http", behavior: "domain", format: "yaml", url: gfw.mihomo, path: "./ruleset/palsproxy-gfwlist.yaml", interval: 86400 },
+    }}),
     proxies: nodes,
     "proxy-groups": [
       {
@@ -98,10 +109,17 @@ export function renderMihomo(
     config["proxy-groups"] = prepared.plan.groups.map((group) => ({
       name: groupNames.get(group.id)!,
       type: group.type,
-      ...(group.type === "select" ? {} : { url: "https://www.gstatic.com/generate_204", interval: 600, lazy: true }),
+      ...(group.type === "select" ? {} : {
+        url: group.url ?? groupTestUrl.options[0],
+        interval: group.interval ?? defaultGroupInterval,
+        lazy: group.lazy ?? true,
+        ...(group.timeout !== undefined && { timeout: group.timeout }),
+        ...(group.tolerance !== undefined && { tolerance: group.tolerance }),
+        ...(group.type === "load-balance" && { strategy: group.strategy ?? "consistent-hashing" }),
+      }),
       proxies: group.members.map(policyName),
     }));
-    config.rules = prepared.plan.rules.map((rule) =>
+    config.rules = profile.rules.map((rule) =>
       rule.type === "MATCH"
         ? "MATCH," + policyName(rule.policy)
         : rule.type + "," + rule.value + "," + policyName(rule.policy) +

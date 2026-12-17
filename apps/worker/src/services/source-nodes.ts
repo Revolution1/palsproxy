@@ -57,6 +57,7 @@ export class SourceNodeService extends SourceService {
       source, input.nodes, nodes, input.clear_rename_rules ? [] : rules,
       "source.node_updated", { snapshot }, {
         upstreamGroups: new Map(input.upstream_groups),
+        upstreamPolicies: input.upstream_policies,
         upstreamRoutes: new Map(input.upstream_routes),
         originalNames: input.upstream_names ?? input.nodes.map(node => node.name),
       },
@@ -110,7 +111,7 @@ export class SourceNodeService extends SourceService {
     rules: SourceRenameRule[],
     action: "source.node_added" | "source.node_updated" | "source.node_deleted",
     impact?: { nodeId?: string; snapshot: SourceImpactSnapshot },
-    metadata: Parameters<SourceService["snapshot"]>[3] = source.nodes,
+    metadata: Parameters<SourceService["snapshot"]>[3] = source,
   ) {
     const { id, revision } = source;
     const snapshot = await this.snapshot(id, nodes, previous, metadata, rules);
@@ -152,7 +153,7 @@ export class SourceNodeService extends SourceService {
           ...nodes.map(({ id: _id, ...n }) => n),
           manualNodeSchema.parse(node),
         ];
-        const snapshot = await this.snapshot(id, next, nodes, source.nodes, rules),
+        const snapshot = await this.snapshot(id, next, nodes, source, rules),
           safe = JSON.parse(snapshot.safe_nodes) as { id: string }[];
         const result = {
           ok: true as const,

@@ -118,7 +118,7 @@ test("successful configuration history is encrypted, atomic, owner scoped and di
   const detail = await (
     await f.request(history + "/" + first.id, "alice")
   ).json();
-  assert.deepEqual(detail.input, input);
+  assert.deepEqual(detail.input, { ...input, routing: { dns: "recommended" } });
   assert(!JSON.stringify(detail).includes("history-secret-canary"));
   const stored = await f.db
     .prepare("SELECT spec_ciphertext FROM subscription_history WHERE id=?")
@@ -227,6 +227,7 @@ test("successful configuration history is encrypted, atomic, owner scoped and di
     await f.request(history + "/" + list.items[1].id, "alice")
   ).json();
   assert.equal(baseline.input.name, "Third configuration");
+  assert.equal(baseline.input.routing.dns, "recommended");
   const before = list.items[0].id;
   await f.db
     .prepare(

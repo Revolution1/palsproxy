@@ -156,7 +156,9 @@ URL 来源通过 worker/adapters/source-fetch 使用 Workers 原生 fetch。网�
 
 真实订阅：contracts/subscriptions、worker/routes/subscriptions → services/subscriptions → repositories/subscriptions 管理个人配置；subscription-download 入口使用独立 ReadPrincipal，经 SourceReader、subscription-output 与 distribution-admission 输出配置。web/features/subscription-library 负责真实中英文创建/详情/节点选择，旧 features/subscriptions 仍为演示。链接领取使用私密 scope，下载身份不能进入写服务。
 
-订阅详情的 detail 组合 link-panel 与 editor。subscription-drawers 提供来源和命名抽屉、重命名对话框，草稿由 editor 统一保存。smart-routing 按服务展示 routing-preview 的去重结果，official-script 提供源码和复制入口。分流方案库的 recipe-library/scope-tabs 处理目录和类型，list 区分空目录和无匹配结果。见[布局与验证](records/2026-12-16-layout.md)。
+模板库的 recipe-library/clash-import 使用 packages/subscriptions/src/clash-template.ts 在本地重建模板，沿用 recipes 创建与追加版本接口。subscription-library/upgrade-plan 与 upgrade-dialog 对照原模板、当前草稿和目标版本，复用 editor 的保存操作。见[模板库验证](records/2026-12-16-template-library.md)。
+
+订阅详情的 detail 组合 link-panel 与 editor。subscription-drawers 提供来源和命名抽屉、重命名对话框，草稿由 editor 统一保存。smart-routing 按服务展示 routing-preview 的去重结果，official-script 提供源码和复制入口。模板库的 recipe-library/scope-tabs 处理目录和类型，list 区分空目录和无匹配结果。见[布局与验证](records/2026-12-16-layout.md)。
 
 节点清单视图由 lib/subscription-node-view 解析 URL 参数并定义同订阅内的草稿保留策略，工作台将同一判断用于 UnsavedChangesProvider 和滚动复位，避免同页操作触发回顶。lib/use-search-update 供订阅列表及清单共用，合并连续查询参数操作；node-inventory 只组合展示与筛选。
 

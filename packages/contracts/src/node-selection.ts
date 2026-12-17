@@ -18,7 +18,7 @@ export const nodeSelectorSchema = z.discriminatedUnion("mode", [
       node_ids: z
         .array(z.uuid())
         .min(1)
-        .max(100)
+        .max(500)
         .refine((ids) => new Set(ids).size === ids.length),
     })
     .strict(),

@@ -1,3 +1,4 @@
+import { safeSnapshot } from "../repositories/source-catalog.ts";
 import type { UpstreamUsage } from "@palsproxy/contracts";
 import { validateVlessClientKeys } from "../crypto/vless-encryption.ts";
 import { usageBudgetStore } from "../repositories/usage-budgets.ts";
@@ -61,7 +62,7 @@ export class SourceContentService<
     sourceId: string,
     nodes: ManualNode[],
     previous: StoredNode[] = [],
-    metadata?: (Pick<ReturnType<typeof parseSubscription>, "upstreamGroups" | "upstreamRoutes"> & { originalNames?: string[] }) | Source["nodes"],
+    metadata?: (Pick<ReturnType<typeof parseSubscription>, "upstreamGroups" | "upstreamRoutes" | "upstreamPolicies"> & { originalNames?: string[] }) | Pick<Source, "nodes" | "upstream_policies" | "snapshot_id">,
     rules: SourceRenameRule[] = [],
   ) {
     for (const node of nodes) await validateVlessClientKeys(node);
@@ -77,8 +78,9 @@ export class SourceContentService<
       previousByConnection.set(key, matches);
     }
     // Imports supply fresh metadata by name. Manual edits retain hints only for stable IDs.
-    const upstream = Array.isArray(metadata) ? undefined : metadata;
-    const previousById = new Map(Array.isArray(metadata) ? metadata.map(node => [node.id, node]) : []);
+    const prior = metadata && "snapshot_id" in metadata ? metadata : undefined;
+    const upstream = metadata && !("snapshot_id" in metadata) ? metadata : undefined;
+    const previousById = new Map(prior?.nodes.map(node => [node.id, node]));
     const incoming = new Map<string, Set<string>>();
     const entries = [];
     for (const node of nodes) {
@@ -105,6 +107,18 @@ export class SourceContentService<
         ? candidates[0] : undefined;
       return { ...node, id: named?.id ?? renamed?.id ?? crypto.randomUUID() };
     });
+    // Re-index by stable IDs for manual edits. A fresh import always replaces the graph.
+    const positions = new Map(stored.map((n, i) => [n.id, i]));
+    const current = new Map(entries.map(({node}, i) => [node, i]));
+    const indices = prior ? prior.nodes.map(n => positions.get(n.id)) : nodes.map(n => current.get(n));
+    const policies = (prior?.upstream_policies ?? upstream?.upstreamPolicies)?.map(group => ({
+      ...group,
+      members: group.members.flatMap<string | number>(m => {
+        if (typeof m === "string") return [m];
+        const i = indices[m];
+        return i === undefined ? [] : [i];
+      }),
+    }));
     return {
       id,
       sealed_nodes: await seal(
@@ -112,7 +126,7 @@ export class SourceContentService<
         JSON.stringify(rules.length ? { nodes: stored, rules } : stored),
         JSON.stringify(["source", sourceId, id]),
       ),
-      safe_nodes: JSON.stringify(
+      safe_nodes: safeSnapshot(
         stored.map(({ id, name, protocol }, index) => {
           const original = upstream?.originalNames?.[index] ?? name;
           const old = previousById.get(id);
@@ -123,7 +137,7 @@ export class SourceContentService<
             ...(groups?.length ? { upstream_groups: groups } : {}),
             ...(routes?.length ? { upstream_routes: routes } : {}),
           };
-        }),
+        }), policies,
       ),
     };
   }

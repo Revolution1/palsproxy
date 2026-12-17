@@ -108,8 +108,8 @@ for (const lang of ["zh-CN", "en"]) {
     assert.ok(await docs.evaluate((el: HTMLElement) => el === document.activeElement));
 
     for (const name of lang === "en"
-      ? ["Sources", "Subscriptions", "Routing library", "Servers"]
-      : ["来源", "订阅", "分流方案库", "自建服务器"]) {
+      ? ["Sources", "Subscriptions", "Template library", "Servers"]
+      : ["来源", "订阅", "模板库", "自建服务器"]) {
       const tab = page.getByRole("tab", { name, exact: true });
       await tab.evaluate((el: HTMLElement) => el.scrollIntoView({block:"center",behavior:"instant"}));
       await activateWithKeyboard(tab);

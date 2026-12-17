@@ -279,9 +279,9 @@ test("paste subscription content inline, recover from bad input and use the resu
     assert.equal(await content.inputValue(), "broken: [");
     assert.equal(writes, 0);
     const uri = "ss://" + btoa("aes-128-gcm:synthetic-paste") + "@edge.example.invalid:443#Travel";
-    await content.fill(Array(101).fill(uri).join("\n"));
+    await content.fill(Array(501).fill(uri).join("\n"));
     await save.click();
-    await dialog.getByRole("alert").filter({ hasText: /100/ }).waitFor();
+    await dialog.getByRole("alert").filter({ hasText: /500/ }).waitFor();
     assert.equal(writes, 0);
     if (en) {
       const manyHints = JSON.stringify({

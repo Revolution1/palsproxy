@@ -104,7 +104,7 @@ export class SubscriptionConfigurationService {
         recipe,
         compiled?.settings,
         {
-          appendNodeId: saved.routing?.append_node_id,
+          dns: saved.routing?.dns, appendNodeId: saved.routing?.append_node_id,
           onPlan(plan) {
             routing = {
               nodes: plan.nodes.length,

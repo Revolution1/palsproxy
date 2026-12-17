@@ -1,5 +1,7 @@
 import {
   recipeTemplateSchema,
+  groupCompatibility,
+  groupTestUrl,
   type CustomRouting,
   type SubscriptionInput,
   type SubscriptionTarget,
@@ -11,6 +13,7 @@ import {
   matchesTemplateMember,
   supportsNodeProtocol,
 } from "@palsproxy/subscriptions/selection";
+import { UpstreamIndex } from "@palsproxy/subscriptions/upstream";
 import { previewSourceNodes } from "./node-preview.ts";
 
 export type Group = CustomRouting["groups"][number];
@@ -18,6 +21,30 @@ export type Member = Group["members"][number];
 export type Rule = Plan["rules"][number];
 export type Policy = Rule["policy"];
 export type Plan = Required<CustomRouting>;
+
+// The same check drives template review, partial reuse and the subscription draft.
+export function planIssue(plan: Plan, target: SubscriptionInput["target"], nodes: Candidate[]) {
+  const issue = groupCompatibility(target, plan.groups);
+  if (issue) return "errors." + issue;
+  if (target !== "sing-box" && target !== "surge") return;
+  const customProbe = plan.groups.some(g => g.url && g.url !== groupTestUrl.options[0]);
+  for (const g of plan.groups) {
+    for (const m of g.members) {
+      if (m.kind !== "nodes" || !m.preserve_group || !m.upstream_group) continue;
+      const source = nodes.find(n => m.source_id ? n.source_id === m.source_id : n.source_alias === m.source_alias);
+      const child = source?.upstream?.groups.get(m.upstream_group);
+      if (target === "sing-box") {
+        if (child?.balance) return "errors.sing_box_unsupported_load_balance";
+        if (child?.fallback) return "errors.sing_box_unsupported_fallback";
+      } else {
+        if (child?.mihomoStrategy) return "errors.surge_unsupported_strategy";
+        if (customProbe && child?.timed) return "errors.surge_conflicting_test_urls";
+      }
+    }
+  }
+  if (target === "sing-box" && plan.rules.some(r => r.type === "GEOIP"))
+    return "errors.sing_box_unsupported_geoip";
+}
 
 export function readPlan(payload?: {
   kind: string;
@@ -66,24 +93,43 @@ export function simplePlan(name: string, target: SubscriptionTarget): Plan {
   };
 }
 
+export function sourceRows(
+  inputs: SubscriptionInput["inputs"],
+  sources: (Source | undefined)[],
+) {
+  return inputs.map((item, index) => {
+    const src = sources[index];
+    return src?.id === item.source_id ? previewSourceNodes(item, src) : [];
+  });
+}
 export function candidates(
   input: SubscriptionInput,
   sources: (Source | undefined)[],
+  rows = sourceRows(input.inputs, sources),
 ) {
   return input.inputs.flatMap((item, index) => {
     const src = sources[index];
     if (!src) return [];
+    const upstream = src.upstream_policies?.length
+      ? new UpstreamIndex(src)
+      : undefined;
     const nodes = new Map(src.nodes.map((n) => [n.id, n]));
-    return previewSourceNodes(item, src)
+    return rows[index]
       .filter((n) => n.reason === "included")
       .map((row) => {
         const n = nodes.get(row.id)!;
         return {
           ref: src.id + ":" + row.id,
           source_id: src.id,
+          node_id: n.id,
+          protocol: n.protocol,
+          target: input.target,
+          fixedSource: item.selector.mode === "fixed",
+          upstream,
           source_alias: item.source_alias,
           source: src.name,
           name: row.name,
+          originalName: row.originalName,
           region: row.metadata?.region,
           tags: row.metadata?.tags,
           upstream_groups: n.upstream_groups,
@@ -95,15 +141,53 @@ export function candidates(
       });
   });
 }
-export type Candidate = ReturnType<typeof candidates>[number];
+type Row = ReturnType<typeof candidates>[number];
+type PolicyFields =
+  "originalName" | "node_id" | "protocol" | "target" | "fixedSource" | "upstream";
+export type Candidate = Omit<Row, PolicyFields> &
+  Partial<Pick<Row, PolicyFields>>;
 export function memberNodes(member: Member, nodes: Candidate[]) {
-  return nodes.filter(
+  const hits = nodes.filter(
     (node) =>
       node.compatible &&
       (member.kind === "node"
         ? node.ref === member.ref
         : member.kind === "nodes" && matchesTemplateMember(member, node)),
   );
+  if (member.kind === "nodes" && member.preserve_group) {
+    const group = hits[0]?.upstream?.groups.get(member.upstream_group!);
+    if (!group || group.unsupported) return [];
+  }
+  return hits;
+}
+// Expand each group once per evaluation. Keep the first occurrence in member order.
+export function resolveGroups(
+  plan: Plan,
+  nodes: Candidate[],
+  missing?: Set<string>,
+) {
+  const resolved = new Map<string, Map<string, Candidate>>();
+  const groups = new Map(plan.groups.map((g) => [g.id, g]));
+  function expand(id: string) {
+    const cached = resolved.get(id);
+    if (cached) return cached;
+    const hits = new Map<string, Candidate>();
+    resolved.set(id, hits);
+    for (const m of groups.get(id)?.members ?? []) {
+      if (m.kind === "builtin") continue;
+      if (m.kind === "group") {
+        for (const node of expand(m.id).values()) hits.set(node.ref, node);
+        continue;
+      }
+      const matches = memberNodes(m, nodes);
+      const group = groups.get(id)!;
+      if (!matches.length && !group.on_empty) missing?.add(group.name);
+      for (const node of matches) hits.set(node.ref, node);
+    }
+    return hits;
+  }
+  for (const g of plan.groups) expand(g.id);
+  return resolved;
 }
 export function usage(plan: Plan, nodes: Candidate[]) {
   const used = new Map<string, Set<string>>();
@@ -114,19 +198,12 @@ export function usage(plan: Plan, nodes: Candidate[]) {
     labels.add(name);
     used.set(ref, labels);
   }
+  const groups = resolveGroups(plan, nodes, missing);
+  const sourceUsage = new Map<string, Set<string>>();
   for (const group of plan.groups) {
-    let count = 0;
-    for (const member of group.members) {
-      if (member.kind === "group" || member.kind === "builtin") {
-        count++;
-        continue;
-      }
-      const hits = memberNodes(member, nodes);
-      if (!hits.length && !group.on_empty) missing.add(group.name);
-      for (const node of hits) record(node.ref, group.name);
-      count += hits.length;
-    }
-    if (!count && group.on_empty) {
+    const hits = groups.get(group.id)!;
+    for (const node of hits.values()) record(node.ref, group.name);
+    if (!hits.size && group.on_empty) {
       const last = plan.rules.at(-1)?.policy;
       if (last?.kind === "group" && last.id === group.id)
         missing.add(group.name);
@@ -139,7 +216,13 @@ export function usage(plan: Plan, nodes: Candidate[]) {
       record(policy.ref, "#" + (index + 1));
     else missing.add("#" + (index + 1));
   });
-  return { used, missing, restricted };
+  for (const [ref, labels] of used) {
+    const id = ref.split(":")[0];
+    const all = sourceUsage.get(id) ?? new Set<string>();
+    for (const label of labels) all.add(label);
+    sourceUsage.set(id, all);
+  }
+  return { used, missing, restricted, groups, sourceUsage };
 }
 export function references(plan: Plan, id: string) {
   // Count a rule once even when several paths through nested groups reach this outlet.

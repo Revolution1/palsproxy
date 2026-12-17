@@ -1,27 +1,33 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Label } from "../../components/ui/label";
 import { Button } from "../../components/ui/button";
 import { SelectField, CheckField } from "../../components/fields";
-import { appendGroups, reuseRules } from "./plan-reuse";
+import { CopyReview } from "./copy-review";
+import { withDependencies, reuseRules } from "./plan-reuse";
 import { useMemberLabel } from "./group-editor";
-import { usage, type Candidate, type Plan } from "./local-routing";
+import { planIssue, type Candidate, type Plan } from "./local-routing";
 
 export function PlanParts({
+  onlyGroups = false,
   current,
   from,
   nodes,
   onUse,
-  singBox,
+  target,
 }: {
+  onlyGroups?: boolean;
   current: Plan;
   from: Plan;
   nodes: Candidate[];
   onUse: (plan: Plan) => void;
-  singBox: boolean;
+  target?: Candidate["target"];
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState("groups");
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string[]>(() =>
+    from.groups.length === 1 ? [from.groups[0].id] : [],
+  );
   const [outlets, setOutlets] = useState(new Map<string, string>());
   const [subset, setSubset] = useState("");
   const label = useMemberLabel(from.groups, nodes);
@@ -40,43 +46,35 @@ export function PlanParts({
     exits.set(key, entry);
   }
   const groupsOnly = mode === "groups";
+  const groups = withDependencies(from, chosen);
   const next = groupsOnly
-    ? appendGroups(current, from, chosen)
+    ? undefined
     : reuseRules(current, from, outlets, subset);
-  const added = (next?.groups.length ?? 0) - current.groups.length;
-  const missing =
-    next && groupsOnly
-      ? [
-          ...usage(
-            { ...next, groups: next.groups.slice(current.groups.length) },
-            nodes,
-          ).missing,
-        ]
-      : [];
   const reason =
     next &&
     (next.rules.length > 2000 || next.groups.length > 100
       ? "reuse.limit"
-      : singBox && next.groups.some((g) => g.type === "fallback")
-        ? "composer.incompatible"
-        : singBox && next.rules.some((r) => r.type === "GEOIP")
-          ? "errors.sing_box_unsupported_geoip"
-          : undefined);
+      : planIssue(next, target, nodes));
   return (
     <div className="grid min-w-0 gap-3 border-t pt-3">
-      <SelectField
-        aria-label={t("reuse.part")}
-        value={mode}
-        onChange={(e) => setMode(e.target.value)}
-      >
-        <option value="groups">{t("reuse.groups")}</option>
-        <option value="rules">{t("reuse.rules")}</option>
-      </SelectField>
+      {!onlyGroups && (
+        <SelectField
+          aria-label={t("reuse.part")}
+          value={mode}
+          onChange={(e) => setMode(e.target.value)}
+        >
+          <option value="groups">{t("reuse.groups")}</option>
+          <option value="rules">{t("reuse.rules")}</option>
+        </SelectField>
+      )}
       {groupsOnly ? (
         <>
           <div className="grid max-h-52 gap-2 overflow-auto">
             {from.groups.map((g) => (
-              <label key={g.id} className="flex items-center gap-2 break-words">
+              <Label
+                key={g.id}
+                className="m-0! flex! cursor-pointer items-center gap-2 rounded-md px-2 py-2 break-words hover:bg-muted"
+              >
                 <CheckField
                   checked={chosen.includes(g.id)}
                   onChange={(v) =>
@@ -88,14 +86,29 @@ export function PlanParts({
                   }
                 />
                 {g.name + " · " + t("composer." + g.type)}
-              </label>
+              </Label>
             ))}
           </div>
-          <p className="text-muted-foreground">
-            {t("reuse.groupHint", { count: added })}
-          </p>
-          {!!missing.length && (
-            <p>{t("composer.needs", { names: missing.join(", ") })}</p>
+          {!!groups.length && (
+            <>
+              {groups.length > chosen.length && (
+                <p>
+                  {t("copyFlow.deps", {
+                    names: groups
+                      .filter((g) => !chosen.includes(g.id))
+                      .map((g) => g.name)
+                      .join(" / "),
+                  })}
+                </p>
+              )}
+              <CopyReview
+                current={current}
+                from={{ groups, rules: [] }}
+                nodes={nodes}
+                target={target}
+                onUse={onUse}
+              />
+            </>
           )}
         </>
       ) : (
@@ -150,19 +163,15 @@ export function PlanParts({
         </>
       )}
       {reason && <p role="alert">{t(reason)}</p>}
-      <Button
-        type="button"
-        disabled={!next || !!reason || (groupsOnly && !added)}
-        onClick={() => next && onUse(next)}
-      >
-        {t(
-          groupsOnly
-            ? "reuse.addGroups"
-            : subset
-              ? "reuse.addRules"
-              : "reuse.useRules",
-        )}
-      </Button>
+      {!groupsOnly && (
+        <Button
+          type="button"
+          disabled={!next || !!reason}
+          onClick={() => next && onUse(next)}
+        >
+          {t(subset ? "reuse.addRules" : "reuse.useRules")}
+        </Button>
+      )}
     </div>
   );
 }

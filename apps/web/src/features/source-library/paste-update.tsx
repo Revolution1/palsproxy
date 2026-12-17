@@ -108,6 +108,7 @@ export function PasteUpdate({
     const input: SourcePasteUpdate = {
       kind: "imported_nodes",
       nodes: parsed.nodes.map((node, i) => ({ ...node, name: names[i] })),
+      upstream_policies: parsed.upstream_policies,
       upstream_groups: parsed.upstream_groups,
       upstream_routes: parsed.upstream_routes,
       upstream_names:

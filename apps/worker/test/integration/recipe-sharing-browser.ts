@@ -30,7 +30,7 @@ test('members explicitly share a fixed asset, copy privately and revoke future a
   }
   await publish.click();await page.getByRole('alertdialog').getByRole('button',{name:en ? "Share version 1" : "共享版本 1",exact:true}).click();
   await page.getByText(en?'Version 1 is shared with the circle':'正在向朋友圈共享版本 1',{exact:true}).waitFor();
-  await friend.goto(origin+'/#/recipes?catalog=shared');await friend.getByRole('link',{name,exact:true}).waitFor();await shot(friend,'catalog');
+  await friend.goto(origin+'/#/recipes?catalog=shared&part=scripts');await friend.getByRole('link',{name,exact:true}).waitFor();await shot(friend,'catalog');
   await friend.getByRole('link',{name,exact:true}).click();await friend.locator('pre').filter({hasText:'export default'}).waitFor();assert.equal(await friend.getByRole('textbox').count(),0);await shot(friend,'detail');
   await friend.getByRole('button',{name:en?'Copy to my library':'复制到我的资产',exact:true}).click();const dialog=friend.getByRole('dialog');await dialog.getByLabel(en?'Copy name':'副本名称',{exact:true}).fill('My own '+lang);await shot(friend,'copy');
   const requestKeys:string[]=[];

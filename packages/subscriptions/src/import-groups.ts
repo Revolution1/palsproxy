@@ -1,10 +1,11 @@
-import { maxUpstreamHints, upstreamGroupNameSchema, upstreamRouteSchema, type ManualNode, type UpstreamRoute, z } from "@palsproxy/contracts";
+import { upstreamTiming, type UpstreamPolicy, maxUpstreamHints, upstreamGroupNameSchema, upstreamRouteSchema, type ManualNode, type UpstreamRoute, z } from "@palsproxy/contracts";
 import { upstreamPurpose } from "./upstream-purposes.ts";
 
 const groupSchema = z.object({
   name: upstreamGroupNameSchema,
+  ...upstreamTiming,
   type: z.enum(["select", "url-test", "fallback", "load-balance"]).optional(),
-  proxies: z.array(upstreamGroupNameSchema).max(100).default([]),
+  proxies: z.array(upstreamGroupNameSchema).max(1000).default([]),
   use: z.array(z.string()).max(0).optional(),
   "include-all": z.boolean().optional(),
   "include-all-proxies": z.boolean().optional(),
@@ -52,9 +53,9 @@ function localMembers(group: z.infer<typeof groupSchema>, nodeNames: ReadonlySet
 }
 
 /** Keep resolvable local group memberships. Never follow remote providers or run code. */
-function upstreamMemberships(raw: unknown, nodes: readonly Pick<ManualNode, "name" | "protocol">[], hasProviders: boolean) {
+function upstreamMemberships(raw: unknown, nodes: readonly Pick<ManualNode, "name" | "protocol">[], hasProviders: boolean, policies: UpstreamPolicy[]) {
   const result = new Map<string, string[]>();
-  if (!Array.isArray(raw) || raw.length > 64) return result;
+  if (!Array.isArray(raw) || raw.length > 100) return result;
   const types = new Map(Array.from(reserved, (name) => [name, name.toLowerCase().replaceAll("-", "")] as const));
   const ambiguous = new Set<string>();
   for (const { name, protocol } of nodes) {
@@ -96,8 +97,23 @@ function upstreamMemberships(raw: unknown, nodes: readonly Pick<ManualNode, "nam
     resolved.set(name, nodes);
     return nodes;
   };
-  for (const name of groups.keys()) {
-    for (const node of resolve(name) ?? []) {
+  const positions = new Map(nodes.map((n, i) => [n.name, i]));
+  for (const [name, group] of groups) {
+    const leaves = resolve(name);
+    if (!leaves) continue;
+    const members = localMembers(group, nodeNames, types, hasProviders)!;
+    const supported = members.every(m => !reserved.has(m) || m === "DIRECT" || m === "REJECT");
+    const { interval, tolerance, lazy, timeout, strategy } = group;
+    policies.push({
+      name, type: supported ? group.type ?? "select" : "unsupported",
+      members: members.map(m => positions.get(m) ?? m),
+      ...(interval !== undefined ? { interval } : {}),
+      ...(tolerance !== undefined ? { tolerance } : {}),
+      ...(lazy !== undefined ? { lazy } : {}),
+      ...(timeout !== undefined ? { timeout } : {}),
+      ...(group.type === "load-balance" && strategy ? { strategy } : {}),
+    });
+    for (const node of leaves) {
       const list = result.get(node) ?? [];
       list.push(name);
       result.set(node, list);
@@ -146,7 +162,8 @@ function groupRoutes(raw: unknown, localGroups: ReadonlySet<string>) {
 
 export function importUpstreamMetadata(rawGroups: unknown, rawRules: unknown,
   nodes: readonly Pick<ManualNode, "name" | "protocol">[], hasProviders: boolean) {
-  const upstreamGroups = upstreamMemberships(rawGroups, nodes, hasProviders);
+  const upstreamPolicies: UpstreamPolicy[] = [];
+  const upstreamGroups = upstreamMemberships(rawGroups, nodes, hasProviders, upstreamPolicies);
   const names = new Set(Array.from(upstreamGroups.values()).flat());
   const declarations = groupRoutes(rawRules, names);
   const upstreamRoutes = new Map<string, UpstreamRoute[]>();
@@ -157,6 +174,7 @@ export function importUpstreamMetadata(rawGroups: unknown, rawRules: unknown,
     if (memberships.length > maxUpstreamHints) upstreamGroups.set(node, memberships.slice(0, maxUpstreamHints));
   }
   return {
+    ...(upstreamPolicies.length ? { upstreamPolicies } : {}),
     ...(upstreamGroups.size ? { upstreamGroups } : {}),
     ...(upstreamRoutes.size ? { upstreamRoutes } : {}),
   };

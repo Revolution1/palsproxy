@@ -72,7 +72,7 @@ test("unconfirmed subscription creation retries the original request and opens i
     await page.getByRole("button", {
       name: en ? "Developer options" : "开发者选项", exact: true,
     }).click();
-    for (const label of en ? ["Change plan"] : ["更换方案"]) {
+    for (const label of en ? ["Change template"] : ["更换模板"]) {
       assert.equal(await page.getByRole("button", { name: label, exact: true }).isDisabled(), true);
     }
     assert.equal(

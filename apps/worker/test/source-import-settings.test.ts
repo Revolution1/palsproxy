@@ -374,13 +374,13 @@ test("account usage follows the authorized source snapshot and exposes no raw he
 });
 
 test("an imported group alone can select a node for saving and downloading", async (t) => {
-  let member = "FirstLine";
+  let member = "FirstLine", groupName = "Japan";
   const f = await circleFixture(t, {
     runtime: true, origin: "http://127.0.0.1:18839", ipMode: "local",
     outboundService: async () => new Response(
       yaml.replace("name: Node", "name: FirstLine") +
       yaml.slice("proxies:\n".length).replace("name: Node", "name: NextLine").replace("443", "444") +
-      "\nproxy-groups:\n - name: Japan\n   type: select\n   proxies: [" + member + "]\n",
+      "\nproxy-groups:\n - name: " + groupName + "\n   type: fallback\n   interval: 300\n   proxies: [" + member + "]\n",
     ),
   });
   let source = await create(f, "clash");
@@ -411,12 +411,43 @@ test("an imported group alone can select a node for saving and downloading", asy
   };
   const first = await download();
   assert(first.includes("FirstLine") && !first.includes("NextLine"));
+  // A second subscriber retains the upstream strategy, with no region filter.
+  assert.equal(source.upstream_policies?.[0].members[0], 0);
+  const preserved = await f.request("/subscriptions", "alice", "POST", {
+    name: "Follow Japan", target: "clash-meta",
+    inputs: [{source_id: source.id, required: true, selector: {mode:"all"}}],
+    routing: {custom:{
+      groups:[{id:"daily",name:"Daily",type:"select",members:[
+        {kind:"nodes",source_id:source.id,upstream_group:"Japan",preserve_group:true},
+      ]}],
+      rules:[{type:"MATCH",policy:{kind:"group",id:"daily"}}],
+    }},
+  });
+  assert.equal(preserved.status,201);
+  const followId = (await preserved.json()).id;
+  const preview = () => f.request("/subscriptions/"+followId+"/configuration-preview", "alice","POST",{target:"clash-meta"});
+  const initial = await preview();
+  assert.equal(initial.status,200);
+  const initialBody = (await initial.json()).yaml;
+  const incompatible = await f.request("/subscriptions/"+followId+"/configuration-preview", "alice","POST",{target:"sing-box"});
+  assert.equal((await incompatible.json()).error?.code, "sing_box_unsupported_fallback");
+  assert(initialBody.includes("FirstLine") && initialBody.includes("interval: 300") && !initialBody.includes("NextLine"));
   member = "NextLine";
   const refreshed = await requestAfterSourceInterval(f, "/sources/" + source.id + "/refresh",
     "alice", "POST", {}, { "If-Match": JSON.stringify(String(source.revision)) });
   assert.equal(refreshed.status, 200);
   const next = await download();
   assert(next.includes("NextLine") && !next.includes("FirstLine"));
+  const nextBody = (await (await preview()).json()).yaml;
+  assert(nextBody.includes("NextLine") && !nextBody.includes("FirstLine"));
+  groupName = "Renamed";
+  const revision = (await current(f,source.id)).revision;
+  const renamed = await requestAfterSourceInterval(f, "/sources/"+source.id+"/refresh",
+    "alice","POST",{},{"If-Match":JSON.stringify(String(revision))});
+  assert.equal(renamed.status,200);
+  const unavailable = await preview();
+  assert(!unavailable.ok && unavailable.status < 500);
+  assert(!(await unavailable.text()).includes("NextLine"));
 });
 
 test("pasted subscriptions create private manual snapshots without fetching or storing raw text", async (t) => {
@@ -487,7 +518,7 @@ test("locally parsed imports revalidate credentials and hints and keep the same 
   };
   for (const extra of [
     { content: "not accepted" }, { nodes: [{ ...node, port: 0 }] },
-    { nodes: new Array(101).fill(node) },
+    { nodes: new Array(501).fill(node) },
     { upstream_groups: [["Local", ["https://example.invalid"]]] },
     { upstream_routes: [["Local", [{ ...route, hostname: "*" }]]] },
   ]) {

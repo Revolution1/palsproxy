@@ -63,7 +63,7 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
     };
     if (en) await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(origin + "/#/recipes");
-    await page.getByRole("tab", { name: en ? "My plans" : "我的方案", exact: true }).waitFor();
+    await page.getByRole("heading", { name: en ? "My templates" : "我的模板", exact: true }).waitFor();
     const trigger = page.getByRole("button", {
       name: en ? `Delete plan “Delete example ${lang}”` : `删除方案「Delete example ${lang}」`,
       exact: true,
@@ -193,7 +193,7 @@ test("asset deletion explains bindings, cancels safely and recovers conflicts or
       assert.equal(keys[0], keys[1]);
     }
     await trigger.waitFor({state:"hidden"});
-    await page.getByText(en ? "No plans yet." : "还没有方案。", {exact:false}).waitFor();
+    await page.getByText(en ? "You have no templates in this category yet." : "你在这个分类下还没有模板。", {exact:true}).waitFor();
     assert.equal(new URL(page.url()).hash, "#/recipes");
     assert.equal((await f.request(path + "/versions/1", "alice")).status, 404);
     assert.equal(

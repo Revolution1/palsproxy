@@ -1,4 +1,4 @@
-import { sourcePurposesSchema, upstreamGroupsSchema, upstreamRoutesSchema } from "./node-metadata.ts";
+import { upstreamPoliciesSchema, sourcePurposesSchema, upstreamGroupsSchema, upstreamRoutesSchema } from "./node-metadata.ts";
 import {shadowsocksPluginSchema,ssPluginPasswordSchema,validSSPluginPassword} from "./shadowsocks-plugin.ts";
 import {tuicALPNSchema,tuicRelayModeSchema,tuicCongestionSchema} from "./tuic.ts";
 import {multiplexOptionsSchema} from "./multiplex.ts";
@@ -189,18 +189,21 @@ export const sourceUpstreamSchema = z
     upstream_headers: sourceUpstreamHeadersSchema.optional(),
   })
   .strict();
+export const importedNodeLimit = 500;
 export const sourceBodyBytes = 131072;
 export const subscriptionTextSchema = z.string().trim().min(1);
 const importedSourceSchema = manualSourceCreateSchema.extend({
     kind: z.literal("imported_nodes"),
-    upstream_groups: z.array(z.tuple([name, upstreamGroupsSchema])).max(100).optional(),
-    upstream_routes: z.array(z.tuple([name, upstreamRoutesSchema])).max(100).optional(),
+    nodes: z.array(manualNodeSchema).min(1).max(importedNodeLimit),
+    upstream_policies: upstreamPoliciesSchema.optional(),
+    upstream_groups: z.array(z.tuple([name, upstreamGroupsSchema])).max(importedNodeLimit).optional(),
+    upstream_routes: z.array(z.tuple([name, upstreamRoutesSchema])).max(importedNodeLimit).optional(),
   });
 export const sourcePasteUpdateSchema = importedSourceSchema.pick({
-  kind: true, nodes: true, upstream_groups: true, upstream_routes: true,
+  kind: true, nodes: true, upstream_groups: true, upstream_routes: true, upstream_policies: true,
 }).extend({
   impact_token: sourceImpactSchema.shape.impact_token,
-  upstream_names: z.array(name).max(100).optional(),
+  upstream_names: z.array(name).max(importedNodeLimit).optional(),
   clear_rename_rules: z.literal(true).optional(),
 }).refine(input => !input.upstream_names || input.upstream_names.length === input.nodes.length);
 export type SourcePasteUpdate = z.infer<typeof sourcePasteUpdateSchema>;
@@ -281,6 +284,7 @@ export const sourceSchema = sourceEditSchema.extend({
   revision: z.number().int().positive(),
   snapshot_id: z.uuid(),
   nodes: z.array(safeNodeSchema),
+  upstream_policies: upstreamPoliciesSchema.optional(),
   created_at: z.iso.datetime(),
 });
 export const sourcesResponseSchema = z

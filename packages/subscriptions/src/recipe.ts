@@ -14,7 +14,7 @@ import type { RenderNode } from "./render.ts";
 /** Script planning needs only public metadata, never a synthetic connection. */
 export type RecipeInputNode = Pick<
   RenderNode,
-  "region" | "region_source" | "source_id" | "node_id" | "source_alias" | "upstream_groups" | "upstream_routes" | "source_purposes" | "tags" | "blocked_hostnames"
+  "region" | "region_source" | "source_id" | "node_id" | "source_alias" | "upstream" | "upstream_groups" | "upstream_routes" | "source_purposes" | "tags" | "blocked_hostnames"
 > & {
   node: Pick<RenderNode["node"], "name" | "protocol">;
 };
