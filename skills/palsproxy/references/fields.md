@@ -2,6 +2,13 @@
 
 按操作名搜索。路径省略的前缀为 `/api/v1`。参数和权限以目标实例的 OpenAPI 为准。
 
+## Agent 日志与升级状态
+
+以下操作只读本人服务器。先用 `getMachine`（`GET /machines/{id}`）查看 `heartbeat.logs` 摘要和最后一次成功上报时间。
+
+- `queryAgentDiagnostics`（`POST /machines/{id}/diagnostics`）按 Unix 秒提交 `from`（含）、`until`（不含），跨度最多 24 小时。`filter` 取 `all`、`problems`、`connections` 或 `control`。`wait_for_agent=false` 只走实时通道，`true` 允许等待心跳，省略时自动选择。每页最多 50 条，翻页时保持时段和筛选不变，把非空的 `next` 原样传给 `before`。`unavailable=true` 表示本机存储不可读。
+- `getAgentRollout`（`GET /machines/{id}/rollout`）返回 `target`、`state` 和可选的 `reason`。阶段有 `waiting` 等待许可、`offered` 已放行、`trial` 试运行、`current` 已达目标版本、`disabled` 未启用或不适用、`unavailable` 暂不可查、`paused` 已暂停。暂停原因有 `staging` 准备失败、`health` 运行检查失败、`rollback` 回退、`timeout` 确认超时。
+
 ## 协议与客户端
 
 节点状态使用 getNodeHealth（GET /api/v1/machines/{id}/nodes/{nodeId}/health）读取 Agent 上报与已保存的 DNS/证书证据，服务器须属于当前成员。按有效期和各层状态解释结果；本机自检不等于公网端到端连通。首版不提供中央连接探测 API。详见[Agent API文档](../../../docs/agent-usage.md)。
@@ -42,7 +49,7 @@ AnyTLS 来源节点支持可选的 `client_fingerprint`、`idle_session_check_in
 
 模板真实数据试运行：previewRecipeVersion（POST /api/v1/recipes/{id}/versions/{version}/preview），body 为 {inputs}，inputs 与订阅来源选择相同（source_id、required、selector）。普通 Key 使用成员本人的编排和当前可用来源。接受已保存的结构化 YAML 或 JSON 模板。站点开启 SCRIPT_EXECUTION_ENABLED=true 后，也接受默认导出 async build(ctx) 的 JavaScript，ctx 含 sdkVersion、target、nodes(ref/name/protocol)。返回值遵循 RecipePlan。执行预算包括 32 MiB WASM 硬上限、中断及 Promise 作业各 1000 次。script_busy 返回 503、Retry-After=1，可退避重试，recipe_script_failed 需修改代码或输入。返回 state=preview，只含安全节点引用/名称、组、规则及省略原因；distribution_checked=false 表示没有预留或验证 IP 分发名额，不保证下载时仍可用。结果使用安全节点摘要，试运行结束会复核权限。权限变化时重新读取输入后重试。 正文可通过 target 选择 clash-meta、sing-box 或 surge。试运行按该格式检查配置，incompatible 返回脱敏排除对象。
 
-订阅使用单一分流方案。分流模板使用 template:{recipe_id,version}，JavaScript 使用 script:{recipe_id,version}，不可同时指定。创建时省略两者使用官方智能分流，更新时省略两者保留已选方案，两者都传 null 恢复官方方案。个人脚本需要 capabilities.script_sdk_versions 包含 "1"。升级前检查版本和用户授权。下载会在名额准入后使用获准节点重新执行脚本。详见 [订阅文档](../../../docs/subscriptions.md) 和 [脚本指南](references/recipes.md)。
+订阅使用单一分流方案。分流模板使用 template:{recipe_id,version}，JavaScript 使用 script:{recipe_id,version}，不可同时指定。创建时省略两者使用官方智能分流，更新时省略两者保留已选方案，两者都传 null 恢复官方方案。个人脚本需要 capabilities.script_sdk_versions 包含 "1"。升级前检查版本和用户授权。下载会在名额准入后使用获准节点重新执行脚本。详见 [订阅文档](../../../docs/subscriptions.md) 和 [脚本指南](recipes.md)。
 
 以下本地检查命令需要完整 PalsProxy 仓库及已安装依赖；下载的 skill 本身不是 SDK 安装包。没有仓库时使用线上 preview API，勿运行未隔离的替代执行器。
 

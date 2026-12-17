@@ -27,6 +27,7 @@
 
 | 症状或经验 | 先读 | 原始证据 |
 | --- | --- | --- |
+| Agent 日志查询慢、升级等待或暂停 | [日志与升级排查](agent-and-clients.md#日志查询和逐台升级)、[升级状态](../versioning.md#查看逐台升级进度) | 逐台升级与测速 |
 | Worker 原生 fetch 存为对象方法后失败、204 目标契约、Cron 延迟 | [线上调试](production-debugging.md)、[探测](probe-executor.md) | Free 探测验收 |
 | 本地正常但外部 UDP 不通、系统 TUN 干扰、暂停后旧链接 | [Agent 与客户端](agent-and-clients.md) | 公网端口验收 |
 | GitHub 回调回到绑定页、实际 Owner 登录 | [线上调试](production-debugging.md) | [部署及认证经过](../deployment.md)、[GitHub 适配器](../../apps/worker/src/adapters/github.ts) |

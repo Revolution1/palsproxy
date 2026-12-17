@@ -18,7 +18,8 @@ description: 在用户的 PalsProxy 站点上管理来源、分享、订阅、�
 | 列出或分享来源 | [来源库](../../docs/source-library.md) | 检查可见性、分组、明确排除和分页 |
 | 新建或更新订阅 | [订阅与下载](../../docs/subscriptions.md) | 按目标客户端预览，一次保存，核对默认链接 |
 | 编写模板或脚本 | [SDK 与示例](references/recipes.md) | 使用示例数据验证，隔离试运行，经用户要求才应用 |
-| 查询节点、Agent 日志、流量或证书 | [上报与用量](../../docs/agent-usage.md) | 用 getMachine 读取本人的服务器日志，区分上报时间、实际用量和客户端连通性 |
+| 查询 Agent 日志或升级进度 | [日志与升级](references/workflow.md#agent-日志与逐台升级) | 用 `getMachine` 读本人服务器的心跳摘要，按需用 `queryAgentDiagnostics` 查详细日志、`getAgentRollout` 查升级状态 |
+| 查询节点、流量或证书 | [上报与用量](../../docs/agent-usage.md) | 区分上报时间、实际用量和客户端连通性 |
 | 成员、邀请或站点设置 | [操作流程](references/workflow.md) | 核对当前角色、对象和保存后的状态 |
 | 排障或清理测试资源 | [操作边界](references/operations.md) | 只处理授权范围内的资源 |
 

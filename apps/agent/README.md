@@ -6,7 +6,9 @@ Agent 负责自建节点运行、成员身份同步、用量补报及健康观�
 
 当前命令包括 version、enroll、control、managed、check-certificate、prepare-certificate-request、issuer-account 和 backup-usage。managed 已接 Trojan/VMess/VLESS 的已验证 TLS 组合、普通与 SS2022 AES Shadowsocks、HTTP、SOCKS5、AnyTLS、Hysteria两代、TUIC、Mieru及Naive，以及按成员凭证、配置同步、用量耐久队列、在线/证书观测与系统资源上报。各协议传输和客户端验收范围见 [兼容矩阵](../../docs/client-compatibility.md)。control 提供独立心跳诊断。依赖来源见 [third_party](third_party/README.md)。
 
-Linux 一键安装由 systemd 启动单个 `managed --auto-update --config <绝对路径>` 进程，负责代理服务和[自动更新与回退](../../docs/self-hosting.md#agent-自动更新与回退)。`managed --check --config <绝对路径>` 可在不占用监听端口和用量队列的情况下检查配置和面板访问。独立运行 `managed` 时自行更新程序。两者均随心跳发送[最近的运行日志](../../docs/agent-usage.md#查看-agent-日志)。
+Linux 一键安装由 systemd 启动单个 `managed --auto-update --config <绝对路径>` 进程。Agent 随心跳取得[逐台升级许可](../../docs/self-hosting.md#agent-自动更新与回退)，下载并预检候选程序，试运行通过后确认安装。`managed --check --config <绝对路径>` 可在不占用监听端口和用量队列的情况下检查配置和面板访问。默认的 `managed` 命令不会自动更新。自定义 systemd 服务要启用自动更新，需按[单进程迁移步骤](../../docs/playbooks/agent-and-clients.md#切换到单进程-agent)准备程序目录和看门狗。
+
+`managed` 随心跳发送[最近运行摘要](../../docs/agent-usage.md#查看-agent-日志)，[详细日志](../../docs/agent-usage.md#查询本地详细日志)保存在本机 `diagnostics.sqlite`。自 rc.5 起，Agent 可主动向配对站点建立 WebSocket 接收查询，再通过 HTTPS 返回一页脱敏结果。无需开放入站端口。实时连接中断时可等心跳派发查询，代理继续工作。
 
 TCP Brutal启动前会通过短期loopback TCP socket检查实际内核选项，缺模块时不ACK为运行成功。无模块Linux三协议拒绝/恢复及普通复用18组合已有实际执行证据；正向tcp-brutal仍待支持该模块的Linux环境。测试缺模块路径时需显式设置PALSPROXY_TEST_EXPECT_NO_BRUTAL=1，再运行TestMultiplexBrutalMissingKernelNeverAcknowledges；测试不安装/加载模块。详细边界见docs/client-compatibility.md。
 

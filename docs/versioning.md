@@ -12,8 +12,24 @@
 | 当前面板构建 | 站点 `/release.json` 的 `commit`、`channel`、`dirty`、`built_at`、`version` 和 `agent_version` |
 | Agent 程序版本 | `apps/agent/release.json` 的 `version`。打包后按站点 `/downloads/agent/release.json` 的 `version`、`channel`、`commit` 和分架构 `sha256` 核对 |
 | 自动升级阶段 | 本机所有者查询 `getAgentRollout`，区分等待、已放行、试运行和暂停原因 |
-| 实际运行的 Agent | `getMachine` 的 `heartbeat.agent_version`、`auto_update`、`last_update` 和 `last_received_at` |
+| 实际运行的 Agent | `getMachine` 的 `heartbeat.agent_version`、`heartbeat.auto_update`、`heartbeat.last_update` 和 `last_received_at` |
 | API 兼容性 | API 路径 `v1`、能力清单的 `schema_version` 与实际 `operations`。数据库迁移编号继续独立递增 |
+
+## 查看逐台升级进度
+
+在「自建服务器 → 选择服务器 → Agent 日志」核对最新心跳和目标版本。服务器所有者也可以调用 `getAgentRollout`（`GET /api/v1/machines/{id}/rollout`）。响应只描述本机，无法据此判断全站是否已升级完成。
+
+| `state` | 如何判断和处理 |
+| --- | --- |
+| `waiting` | 尚未获准。每次只放行一台，下一台还需等自己的合格心跳。检查心跳时间、配置是否已应用以及入口状态。 |
+| `offered` | 面板已放行。Agent 仍需下载、校验和预检，原版继续服务。 |
+| `trial` | 新版正在试运行。先验证代理入口，等同一启动实例报告安装成功。 |
+| `current` | 本机已上报目标版本且未显示试运行。验收本轮升级时，再核对对应版本的 `heartbeat.last_update.code=update_installed` 和真实代理请求。首次安装可能没有升级事件。 |
+| `paused` | 本版本暂停后续升级。按 `reason` 检查准备失败（`staging`）、运行检查失败（`health`）、自动回退（`rollback`）或获准后 10 分钟未确认（`timeout`）。修复后发布更高的 Agent 版本。 |
+| `disabled` | 核对[站点开关](self-hosting.md#发布开关)、随附版本和本机自动更新状态。运行版本高于目标时不会降级。 |
+| `unavailable` | 暂时无法读取升级状态。检查 `BACKGROUND_RUNNER` 绑定和控制面服务，普通心跳可继续。 |
+
+试运行开始、本机确认安装和面板收到确认是三个时刻。面板从第一次收到试运行心跳起至少观察 70 秒，计时与本地观察可能重叠。下一台要等面板接受上一台的确认。
 
 ## 选择渠道
 

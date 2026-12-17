@@ -1,6 +1,8 @@
 # 模块定位
 
-Agent 本地诊断由 `apps/agent/internal/diagnostics` 管理 SQLite，`internal/core` 采集连接事件，`internal/control` 随心跳接收查询。契约在 `packages/contracts/src/agent-diagnostics.ts`，Worker 的 `services/agent-diagnostics.ts` 与 `adapters/diagnostic-relay.ts` 负责授权和临时转发。页面入口在 `apps/web/src/features/machine-library/agent-logs.tsx`。
+[Agent 日志](agent-usage.md#查询本地详细日志)由 `apps/agent/internal/diagnostics` 管理本地 SQLite，`internal/core` 采集连接事件。`internal/control/notifications.go` 接收 WebSocket 查询，`exchange.go` 处理心跳派发，`diagnostics.go` 通过 HTTPS 回传一页。契约在 `packages/contracts/src/agent-diagnostics.ts`，Worker 的 `services/agent-diagnostics.ts` 与 `adapters/diagnostic-relay.ts` 负责授权和临时转发。页面入口在 `apps/web/src/features/machine-library/agent-logs.tsx`，筛选与等待逻辑在同目录的 `agent-diagnostics.tsx`。
+
+[逐台升级](decisions/0018-agent-notifications-rollout.md#升级许可)由 `tools/deploy.mjs` 写入随附版本与发布开关。Worker 的 `services/agent-rollout.ts` 检查心跳和配置，`adapters/agent-rollout.ts` 通过 `BACKGROUND_RUNNER` 下独立的 Durable Object 维护站点升级进度。`apps/agent/internal/update/run.go` 管理切换和确认，`packages/contracts/src/release.ts` 定义阶段和暂停原因，`agent-version.tsx` 显示本机进度。见生产验证。
 
 当前数据库覆盖以[发布计划](backend-release-plan.md)和当前状态为准：来源、订阅、节点、DNS/ACME、计量与必要后台入口已接D1/Supabase HTTPS RPC；下文早期日期中的“待迁移/未开放”是历史定位记录，不作为当前待办。当前工作区迁移到 D1 0141、PG 0093。
 

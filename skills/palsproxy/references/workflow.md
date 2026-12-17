@@ -298,9 +298,17 @@ Read the machine node list's `site_dns_template` and each node's nullable `site_
 
 Site DNS authority is internal and exact-node; it does not appear in member DNS connection lists and grants no arbitrary DNS writes. With operator-enabled certificate automation, follow the existing certificate task/workflow endpoints for status, resume and cancellation. The server must belong to the Key’s member. Site DNS authority remains bound to that node. The operator selects staging or production, exposed as certificate_environment in the node response. Do not infer successful certificate issuance, system trust or production deployment from configuration fields alone. Archived node records are deleted only after exact ownership checks; conflicts and unknown write outcomes require recovery rather than blind repeated writes.
 
-用 `getAgentRollout` 读取本人机器的分批升级状态。本站逐台升级，暂停时检查最近更新结果，勿自动重装或反复重试。机器专用的 `connectAgentNotifications` 仅派发诊断查询，禁止用成员凭据连接。
+## Agent 日志与逐台升级
 
-按需排障先用 `getMachine` 核对心跳和最近摘要。仅服务器所有者可调用 `queryAgentDiagnostics`（POST /api/v1/machines/{id}/diagnostics）。提交 Unix 秒 `from`（含）、`until`（不含），跨度最多 24 小时，以及 `filter`（all、problems、connections、control）。传入 `wait_for_agent=false` 快查，客户端限时建议 12 秒。若返回 `diagnostics_channel_unavailable` 或超时，可让用户选择重试或传 true 等待心跳，客户端限时建议 95 秒。省略时优先实时通道，无连接才等待心跳。返回最多 50 条，继续查时保持条件并把 `next` 传为 `before`。仅按用户需要查询，不轮询、持久化或转发结果。离线或超时时稍后重试，`unavailable` 表示本地存储不可读。机器专用 `answerAgentDiagnostics` 只接收当前启动实例的待处理查询回执。
+先用 `getMachine` 核对本人服务器的 `last_received_at`、`heartbeat.agent_version`、`heartbeat.auto_update` 和 `heartbeat.logs`。日志摘要来自最近一次成功上报。查询期间心跳过期时，待上报恢复再查详细记录。
+
+用 `getAgentRollout` 读取本机的[升级阶段与暂停原因](fields.md#agent-日志与升级状态)。要确认升级成功，核对目标版本、对应的 `heartbeat.last_update.code=update_installed`、配置修订和入口状态。暂停时保留原因，勿重装或反复重试。单台结果不能代表全站。
+
+用 `queryAgentDiagnostics` [按时段查询本地详细日志](../../../docs/agent-usage.md#查询本地详细日志)。rc.5 起优先传 `wait_for_agent=false`，客户端限时建议 12 秒。若返回 `diagnostics_channel_unavailable` 或超时，可重试或传 `true` 等待重连或心跳，客户端限时建议 95 秒。rc.4 直接用等待模式。仅按用户需要查询，不轮询、持久化或转发结果。
+
+## 机器控制协议
+
+`connectAgentNotifications` 仅向 Agent 派发诊断查询，`answerAgentDiagnostics` 只接收当前启动实例的待处理查询回执。两者都要求机器身份，不能用成员凭据调用。
 
 当前首版Agent协议：机器身份POST /api/v1/agent/exchange，输入heartbeat与可选presence，响应accepted、presence_status、configuration及tasks。匹配当前版本的heartbeat/presence共用同一个原子观测行；configuration_changed应先应用当前配置再报告，ignored不是新鲜在线确认。配置发布和观测不是整体事务，失败可能保留先前合法配置发布。状态变化即时补报用POST /agent/telemetry，仅返回accepted；证书独立流程用GET /agent/control-snapshot读取配置和任务提示。无404或其他错误降级，不支持旧存储/旧Agent协议。通过实时OpenAPI核对部署能力。
 

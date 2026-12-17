@@ -12,14 +12,21 @@
 | --- | --- |
 | 账号 ID、Worker 名、SUPABASE_URL | CLOUDFLARE_ACCOUNT_ID、INSTANCE_NAME、INSTANCE_SUPABASE_URL |
 | APP_ORIGIN、SCRIPT_EXECUTION_ENABLED | INSTANCE_ORIGIN、INSTANCE_SCRIPT_EXECUTION_ENABLED（字符串） |
+| AGENT_ROLLOUT_ENABLED、AGENT_NOTIFICATIONS_ENABLED | INSTANCE_AGENT_ROLLOUT_ENABLED、INSTANCE_AGENT_NOTIFICATIONS_ENABLED（字符串 `"true"` 或 `"false"`） |
 | AUTH_CONFIG_REVISION | INSTANCE_AUTH_REVISION，原样保留 |
 | AUTH_GITHUB_ENABLED、AUTH_EMAIL_PASSWORD_ENABLED | INSTANCE_AUTH，依次为 true/false 选 github，false/true 选 password，都为 true 选 both。都关闭则先排查登录恢复 |
 
 记录当前 Worker 版本、Supabase 可恢复时间点和相配的加密密钥备份位置。检查版本间 SQL 和发布说明，先确认旧版本能否读取新结构。涉及不兼容迁移、删除、停写或升级权限时说明影响，未获授权不要继续。不得修改迁移上界绕过检查。
 
-升级保留原构建方式。在发布或推送生产分支之前，按目标版本 docs/supabase-self-hosting.md 第 3 步对原 schema 运行迁移并更新原 RPC，检查 rpc_installed。部署命令不会执行数据库迁移。默认 `pnpm run build` 更新站点提供的安装包和清单。核对所选渠道、面板和 Agent 版本。已开启自动更新的节点会跟随本站更高版本，切换时连接短暂中断。旧版一键安装需要在原主机执行日志页的一次性启用命令，保留原配对。手动管理的进程或容器由部署者更新。用 `systemctl status palsproxy-agent-<服务器ID>.service` 核对一键安装的服务（替换整个占位符）。
+升级保留原构建方式。在发布或推送生产分支之前，按目标版本 docs/supabase-self-hosting.md 第 3 步对原 schema 运行迁移并更新原 RPC，检查 rpc_installed。部署命令不会执行数据库迁移。默认 `pnpm run build` 更新站点提供的安装包和清单。核对所选渠道、面板和 Agent 版本。`BUNDLED_AGENT_VERSION` 由发布脚本从同批产物生成，不要复制旧值。
 
 本地按版本发布先构建，再执行 `pnpm run deploy --instance "$DIR/instance.json"`。核对预检与旧实例一致后追加 `--apply`。升级不带 --install-secrets，避免覆盖现有秘密。Workers Builds 模式只更新选定生产分支，监控构建。迁移成功而发布失败时保留原库，检查已应用的迁移和当前服务版本。确认向后兼容再回滚 Worker。
+
+## 核实 Agent 升级
+
+1. 逐台升级和实时日志共用 `BACKGROUND_RUNNER`，两个开关可独立配置。面板前有反向代理时，保留 `PalsProxy-*` 请求和响应头，允许 `/api/v1/agent/notifications` 升级为 WebSocket。详见所选版本的 docs/self-hosting.md。
+2. 用服务器所有者的身份在「Agent 日志」核对最新心跳和自动更新状态。包括手动安装在内，已启用自动更新的单进程服务会逐台升级。切换可能中断已有连接。仅观察时无需 SSH、重装或手动重启。旧启动器迁移与首次启用另按原服务类型处理。
+3. 按 docs/versioning.md 核对试运行、面板收到安装确认的时间和实际入口。若暂停，保留原因并停止后续操作。重新开启升级开关不会解除同版本暂停，回滚 Worker 也不会降级已确认的 Agent。
 
 ## 登录与域名
 

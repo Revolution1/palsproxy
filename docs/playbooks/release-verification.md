@@ -6,7 +6,9 @@
 
 ## 构建与来源
 
-先读[版本与发布](../versioning.md)。核对 Preview 或 Stable、PP 版本、Agent 版本和构建提交。用 `pnpm release:github` 做本地校验。发布后比较站点 `/release.json`、API 的 `release` 与 Agent 清单。已启用的节点会自动选择更高版本，检查启动、业务连接与失败回退，见独立版本验证。
+先读[版本与发布](../versioning.md)。核对 Preview 或 Stable、PP 版本、Agent 版本和构建提交。用 `pnpm release:github` 做本地校验。发布后比较站点 `/release.json`、API 的 `release`、Worker 的 `BUNDLED_AGENT_VERSION` 与 Agent 清单，见独立版本验证。
+
+Agent 版本有变化时，按[日志查询和逐台升级](agent-and-clients.md#日志查询和逐台升级)记录每台的自动更新状态、试运行与确认时间、配置修订和真实代理请求。分开报告 Worker 流量切换和 Agent 灰度结果。暂停时保留原因，失败回退在隔离环境验证。可参考生产验收记录。
 
 记录代码基线/工作区差异、依赖锁文件、构建命令、运行时与输出摘要。前端包括被入口引用的 chunk、字体、品牌与 skill 下载包；Agent 包括实际二进制、镜像和本地 replace/补丁。不要把无关 work/references 私有目录打包。
 

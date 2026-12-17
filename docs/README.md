@@ -4,16 +4,17 @@
 | --- | --- |
 | 加入朋友的站点，导入客户端 | [首次使用](../README.md#已经收到朋友的邀请) · [订阅与下载](subscriptions.md) · [输出格式](subscriptions.md#选择输出格式) · [客户端兼容性](client-compatibility.md) |
 | 分享节点或管理成员 | [来源库](source-library.md#从用户角度操作) · [粘贴更新](source-library.md#重新粘贴更新节点) · [批量改名](source-library.md#批量重命名节点) · [朋友圈与权限](circle-access.md) |
-| 接入服务器、排查故障 | [安装节点 Agent](self-hosting.md#linux-agent-安装包) · [自动更新与回退](self-hosting.md#agent-自动更新与回退) · [Agent 日志](agent-usage.md#查看-agent-日志) · [监控与用量](agent-usage.md) |
+| 接入服务器、跟踪升级 | [安装节点 Agent](self-hosting.md#linux-agent-安装包) · [自动更新与回退](self-hosting.md#agent-自动更新与回退) · [灰度进度与暂停原因](versioning.md#查看逐台升级进度) |
+| 排查断连、查看日志 | [最近运行摘要](agent-usage.md#查看-agent-日志) · [查询本地详细日志](agent-usage.md#查询本地详细日志) · [监控与用量](agent-usage.md) |
 | 搭建或升级站点 | [准备 Supabase](supabase-self-hosting.md) · [版本与发布渠道](versioning.md) · [选择发布方式](self-hosting.md) · [部署 Skill](../skills/palsproxy-deploy/SKILL.md) |
 | 导入 Clash 配置、复用分组与规则 | [跨订阅复制与另存](subscriptions.md#复用和另存) · [DNS 设置](subscriptions.md#dns-设置) · [模板库](subscriptions.md#模板库) · [升级模板](subscriptions.md#升级模板) · [设计决定](decisions/0018-template-library.md) |
-| 编写分流方案、交给 Agent 修改 | [批量编辑规则 YAML](subscriptions.md#批量编辑分流规则) · [方案 ID、说明与参数](subscriptions.md#给方案和参数写说明) · [脚本示例和工作流](../skills/palsproxy/references/recipes.md) |
+| 编写分流方案、交给 Agent 修改 | [批量编辑规则 YAML](subscriptions.md#仅编辑规则) · [方案 ID、说明与参数](subscriptions.md#给方案和参数写说明) · [脚本示例和工作流](../skills/palsproxy/references/recipes.md) |
 | 通过 API 管理订阅 | [配置凭据与发现接口](agent-api-design.md#当前实现与调用入口) · [业务 Skill](../skills/palsproxy/SKILL.md) |
 | 开发或排障 | [本地开发](development.md) · [模块地图](module-map.md) · [操作手册](playbooks/README.md) |
 
 ## 设计与开发
 
-即时日志与逐台升级验证 · [通知与升级许可设计](decisions/0018-agent-notifications-rollout.md)
+[即时日志与逐台升级设计](decisions/0018-agent-notifications-rollout.md)
 
 UIArc 全站迁移和弹窗、抽屉对照截图 · [前端组件分层与选用](engineering.md#2-前端分层)
 

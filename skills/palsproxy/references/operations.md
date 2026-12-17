@@ -6,8 +6,9 @@ Use this reference for API-based verification, diagnosis and acceptance cleanup.
 | --- | --- |
 | Verify access | Read auth/session where applicable and live capabilities; use a current member Key only for supported operations. Never print credentials or private configuration. |
 | Diagnose a source/subscription | Read the authorized resource, version, sync/build status and stable error code. Recheck current access and distribution policy; a downloaded configuration is not evidence of connectivity. |
-| Diagnose a machine | Compare desired/applied revision, heartbeat freshness and health layers. Preserve counter strings and time-window semantics; stale/unavailable does not mean zero. |
-| Run a supported connection check | Read enabled and node revision; create with request_id, wait for the formal Agent/background lifecycle, and read result plus cleanup_pending. Retry the original request after ambiguous failure; do not forge machine ACKs or receipts. |
+| Diagnose a machine | Use `getMachine` to compare revisions and heartbeat age, then check `getNodeHealth`. Preserve counter strings and time windows. Treat stale or unavailable data as unknown. |
+| Investigate an intermittent connection | Follow the [Agent log workflow](workflow.md#agent-日志与逐台升级). Query a narrow time window around the incident. Verify the selected node with the client. The API has no central probe operation. |
+| Check an automatic update | Compare `getAgentRollout` with the latest heartbeat and update result. Report a pause and its reason. Leave the service running. |
 | Clean up acceptance resources | Operate only on resources and credentials in the authorized test scope. Wait for task cleanup, revoke temporary access through supported APIs, verify denial, and retain a redacted outcome. |
 
 Use existing idempotency keys and If-Match revisions as documented; reread after conflicts instead of overwriting. A successful response proves only that operation, not full site health. Reauthentication and credential issuance must use normal supported flows. An unavailable API is a limitation to report, not permission to bypass it through a browser or database.

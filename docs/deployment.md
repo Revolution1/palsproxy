@@ -8,6 +8,7 @@
 
 - [按钮、Fork 和升级](self-hosting.md)使用根模板。手动 Wrangler 发布使用 [Supabase 示例](../apps/worker/wrangler.supabase.example.jsonc)。更新已有实例先核对 schema、RPC 名、域名、密钥和额外绑定，保留已创建的 Durable Object 类声明。
 - 保留模板的四条 Cron、`BACKGROUND_EXECUTION_MODE=durable` 和 `BACKGROUND_RUNNER`。检查账号下其他 Worker 已占的定时任务名额。
+- Agent 实时日志和逐台升级复用 `BACKGROUND_RUNNER`。按[发布开关](self-hosting.md#发布开关)核对通知和升级许可。直接用 Wrangler 发布时，将 `BUNDLED_AGENT_VERSION` 设为同批站点 `/release.json` 的 `agent_version`，仅构建面板时设为空字符串。标准部署脚本会自动填写。
 - 默认关闭 D1 写入预算。未设置 `agent_limit` 时没有应用配对数量上限。实际可用容量还受平台套餐和负载影响。
 
 ## 站点托管 DNS 配置
