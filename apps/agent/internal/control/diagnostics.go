@@ -10,11 +10,14 @@ import (
 const logQueryHeader = "PalsProxy-Log-Query"
 
 // ServeDiagnostics is configured before the first exchange. It never polls.
-// A valid heartbeat hint starts a bounded chain of owner-requested pages.
+// The socket and heartbeat feed the same bounded reader.
 // No diagnostic failure can reject a snapshot or hold up the next heartbeat.
 func (p *Panel) ServeDiagnostics(parent context.Context, store *diagnostics.Store, reporter *Reporter) func() {
 	ctx, cancel := context.WithCancel(parent)
 	p.diagnostics = make(chan string, 1)
+	p.notifications = make(chan bool, 1)
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); p.notificationsLoop(ctx, reporter.bootID) }()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -51,5 +54,5 @@ func (p *Panel) ServeDiagnostics(parent context.Context, store *diagnostics.Stor
 			}
 		}
 	}()
-	return func() { cancel(); <-done }
+	return func() { cancel(); <-done; <-stopped }
 }

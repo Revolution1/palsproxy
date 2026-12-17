@@ -61,7 +61,7 @@ export function AgentLogs({
             </span>
           )}
         </div>
-        {machine.heartbeat && <AgentVersion heartbeat={machine.heartbeat} />}
+        {machine.heartbeat && <AgentVersion id={machine.id} heartbeat={machine.heartbeat} />}
         {logs.length > 0 && (
           <p className="text-sm text-muted-foreground">
             {t("agentLogs.hint", { limit: number.format(agentLogLimit) })}

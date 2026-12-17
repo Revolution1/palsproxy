@@ -4,6 +4,8 @@ import type { DurableObjectNamespace } from "@cloudflare/workers-types";
 import type { Database } from "./database/port.ts";
 export type Bindings = {
   PP_VERSION?: { timestamp: string };
+  AGENT_NOTIFICATIONS_ENABLED?: string;
+  AGENT_ROLLOUT_ENABLED?: string;
   BUNDLED_AGENT_VERSION?: string;
   DATABASE_PROVIDER?: string;
   SUPABASE_URL?: string;

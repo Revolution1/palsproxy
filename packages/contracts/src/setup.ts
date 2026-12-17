@@ -1,6 +1,7 @@
 import { releaseVersionSchema } from "./release.ts";
 import project from "../../../package.json" with { type: "json" };
 import { subscriptionTargetSchema } from "./subscriptions.ts";
+import {rolloutStatusSchema} from "./release.ts";
 import { diagnosticPageSchema, diagnosticAckSchema } from "./agent-diagnostics.ts";
 import {agentExchangeResponseSchema} from './agent-exchange.ts';
 import {agentControlSnapshotSchema} from './agent-control-snapshot.ts';
@@ -158,7 +159,9 @@ export const implementedOperations = [
   {id:"getMachine",method:"GET",path:"/api/v1/machines/{id}",authentication:"session_or_key"},
   {id:"updateMachine",method:"PUT",path:"/api/v1/machines/{id}",authentication:"session_or_key"},
   {id:"enrollMachine",method:"POST",path:"/api/v1/agent/enroll",authentication:"machine_enrollment"},
+  {id:"getAgentRollout",method:"GET",path:"/api/v1/machines/{id}/rollout",authentication:"session_or_key"},
   {id:"queryAgentDiagnostics",method:"POST",path:"/api/v1/machines/{id}/diagnostics",authentication:"session_or_key"},
+  {id:"connectAgentNotifications",method:"GET",path:"/api/v1/agent/notifications",authentication:"machine"},
   {id:"answerAgentDiagnostics",method:"POST",path:"/api/v1/agent/diagnostics",authentication:"machine"},
   {id:"exchangeAgentControl",method:"POST",path:"/api/v1/agent/exchange",authentication:"machine"},
   {id:"reportAgentTelemetry",method:"POST",path:"/api/v1/agent/telemetry",authentication:"machine"},
@@ -297,6 +300,7 @@ export const responseJsonSchemas = {
   NodeArchiveImpact:z.toJSONSchema(nodeArchiveImpactSchema),
   Nodes:z.toJSONSchema(nodesResponseSchema),
   NodeCreated:z.toJSONSchema(nodeCreatedSchema),
+  AgentRollout: z.toJSONSchema(rolloutStatusSchema),
   AgentDiagnosticPage: z.toJSONSchema(diagnosticPageSchema),
   AgentDiagnosticAck: z.toJSONSchema(diagnosticAckSchema),
   AgentExchange: z.toJSONSchema(agentExchangeResponseSchema),

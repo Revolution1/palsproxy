@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.0-rc.5",
+    "zh-CN": [
+      "查询本地日志时，面板可即时通知 Agent。实时连接中断时，可选择等待心跳。",
+      "自动升级逐台进行。前一台通过运行检查后再升级下一台，失败或超时会暂停本次发布。"
+    ],
+    "en": [
+      "The panel can now request local Agent logs immediately. If the live connection is down, you can wait for a heartbeat.",
+      "Automatic updates run one server at a time. The next server waits for runtime checks to pass. A failure or timeout pauses the rollout."
+    ]
+  },
+  {
     "version": "0.1.0-rc.4",
     "zh-CN": [
       "服务器所有者可在 Agent 日志页按时间和类型查询本地诊断。每台服务器最多保留 100 MB，面板仅在查询时转发结果。",

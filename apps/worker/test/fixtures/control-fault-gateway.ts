@@ -1,3 +1,4 @@
+import {connect} from "node:net";
 import { createServer } from "node:http";
 import type { TestContext } from "node:test";
 
@@ -17,11 +18,16 @@ export async function controlFaultGateway(t: TestContext, upstream: string) {
     configurationRequests:0,
     telemetryRequests:0,
     diagnosticRequests:0,
+    upgrades:0,
+    hintRequests:0,
   };
   const server = createServer(async (request, response) => {
     try {
       const path = request.url ?? "/";
-      if(path.endsWith('/exchange'))faults.exchangeRequests++;
+      if(path.endsWith('/exchange')){
+        faults.exchangeRequests++;
+        if(request.headers["palsproxy-log-query"])faults.hintRequests++;
+      }
       if(path.endsWith('/diagnostics'))faults.diagnosticRequests++;
       if(path.endsWith('/configuration')||path.endsWith('/control-snapshot'))faults.configurationRequests++;
       if(path.endsWith('/telemetry'))faults.telemetryRequests++;
@@ -60,15 +66,33 @@ export async function controlFaultGateway(t: TestContext, upstream: string) {
         }
       }
       const hint=result.headers.get("palsproxy-log-query");
+      if(result.headers.has("palsproxy-notifications"))response.setHeader("palsproxy-notifications","1");
       response.writeHead(result.status, { "content-type": "application/json",...(hint?{"palsproxy-log-query":hint}:{}) }).end(data);
     } catch {
       if (!response.destroyed) response.writeHead(502).end();
     }
   });
+  const sockets=new Set<import("node:stream").Duplex>();
+  server.on("upgrade",(req,socket,head)=>{
+    if(faults.offline || req.url!=="/api/v1/agent/notifications"){socket.destroy();return;}
+    const peer=connect(Number(target.port),target.hostname);
+    sockets.add(socket);
+    const close=()=>{sockets.delete(socket);peer.destroy();socket.destroy()};
+    socket.on("error",close).on("close",close);
+    peer.on("error",close).on("close",close);
+    peer.on("connect",()=>{
+      faults.upgrades++;
+      const headers=Object.entries({...req.headers,host:target.host}).map(([key,value])=>key+": "+value);
+      peer.write(["GET "+req.url+" HTTP/1.1",...headers,"",""].join("\r\n"));
+      peer.write(head);
+      peer.pipe(socket).pipe(peer);
+    });
+  });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise<void>((resolve) => {
+    for (const socket of sockets)socket.destroy();
     server.closeAllConnections();
     server.close(() => resolve());
   }));
-  return { faults, origin: `http://127.0.0.1:${(server.address() as { port: number }).port}` };
+  return { faults, disconnect:()=>{for(const socket of sockets)socket.destroy()}, origin: `http://127.0.0.1:${(server.address() as { port: number }).port}` };
 }

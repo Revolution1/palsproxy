@@ -23,6 +23,7 @@ import { siteDateTimeFormat } from "../../i18n";
 import { AgentLogList } from "./agent-log-list";
 
 const errors: Record<string, string> = {
+  diagnostics_channel_unavailable: "disconnected",
   diagnostics_timeout: "timeout",
   request_timeout: "timeout",
   diagnostics_busy: "busy",
@@ -36,7 +37,7 @@ const errors: Record<string, string> = {
 };
 
 // Do not cache log pages, retry in the background, or refetch on tab focus.
-function useDiagnostics(id: string) {
+function useDiagnostics(id: string, heartbeatOnly: boolean) {
   const active = useRef<AbortController | null>(null);
   const [result, setResult] = useState<{
     page: DiagnosticPage;
@@ -44,9 +45,11 @@ function useDiagnostics(id: string) {
   }>();
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [last, setLast] = useState<DiagnosticQuery>();
   useEffect(() => () => active.current?.abort(), []);
   function reset() {
     setResult(undefined);
+    setLast(undefined);
     setError("");
   }
   function cancel() {
@@ -54,14 +57,18 @@ function useDiagnostics(id: string) {
     active.current = null;
     setPending(false);
   }
-  async function run(input: DiagnosticQuery) {
-    const parsed = diagnosticQuerySchema.safeParse(input);
+  async function run(input: DiagnosticQuery, wait = heartbeatOnly) {
+    const parsed = diagnosticQuerySchema.safeParse({
+      ...input,
+      wait_for_agent: wait,
+    });
     reset();
     if (!parsed.success) {
       setError("invalid");
       return;
     }
     const controller = new AbortController();
+    setLast(parsed.data);
     active.current = controller;
     setPending(true);
     try {
@@ -72,7 +79,7 @@ function useDiagnostics(id: string) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(parsed.data),
-          timeoutMs: 95000,
+          timeoutMs: wait ? 95000 : 12000,
           signal: controller.signal,
         },
       );
@@ -91,7 +98,7 @@ function useDiagnostics(id: string) {
       }
     }
   }
-  return { result, error, pending, run, cancel, reset };
+  return { result, error, pending, run, cancel, reset, last };
 }
 
 export function AgentDiagnostics({
@@ -108,7 +115,10 @@ export function AgentDiagnostics({
   const [filter, setFilter] = useState<DiagnosticQuery["filter"]>("all");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const { result, error, pending, run, cancel, reset } = useDiagnostics(id);
+  const { result, error, pending, run, cancel, reset, last } = useDiagnostics(
+    id,
+    version === "0.1.0-rc.4",
+  );
   const date = siteDateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "medium",
@@ -247,7 +257,7 @@ export function AgentDiagnostics({
       )}
       {pending && (
         <p role="status" className="text-sm text-muted-foreground">
-          {t("diagnostics.wait")}
+          {t(last?.wait_for_agent ? "diagnostics.wait" : "diagnostics.reading")}
         </p>
       )}
       {error && (
@@ -255,6 +265,21 @@ export function AgentDiagnostics({
           {t("diagnostics." + error)}
         </p>
       )}
+      {last &&
+        connected &&
+        !pending &&
+        ["disconnected", "timeout"].includes(error) && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => void run(last)}>
+              {t("diagnostics.retry")}
+            </Button>
+            {!last.wait_for_agent && (
+              <Button onClick={() => void run(last, true)}>
+                {t("diagnostics.fallback")}
+              </Button>
+            )}
+          </div>
+        )}
       {result && (
         <>
           <p className="text-sm tabular-nums text-muted-foreground">

@@ -132,7 +132,12 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  const now=Math.floor(Date.now()/1000);
  const query={from:now-3600,until:now+1,filter:'connections'};
  const logsPath='/machines/'+machine+'/diagnostics';
- const connectionLogs=f.request(logsPath,'alice','POST',query);
+ assert.equal(gateway.faults.upgrades,1);
+ assert.equal(gateway.faults.hintRequests,1);
+ const start=performance.now();
+ const connectionLogs=await f.request(logsPath,'alice','POST',{...query,wait_for_agent:false});
+ assert.equal(connectionLogs.status,200,connectionLogs.status===200?'':await connectionLogs.text());
+ t.diagnostic('First socket query '+Math.round(performance.now()-start)+'ms');
 
  const mihomo=process.env.PALSPROXY_MIHOMO_BIN;
  const client=mihomo?await startMihomo(mihomo,join(dir,'mihomo'),await(await f.request(paths.bob,'unknown')).text()):null;
@@ -148,7 +153,7 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
   const totals=await f.db.prepare('SELECT d.member_id,CAST(SUM(CAST(d.upload_bytes AS INTEGER)) AS TEXT) AS upload,CAST(SUM(CAST(d.download_bytes AS INTEGER)) AS TEXT) AS download FROM node_usage_delta_observations d JOIN node_usage_batches b ON b.machine_id=d.machine_id AND b.batch_id=d.batch_id WHERE b.node_id=? GROUP BY d.member_id').bind(node.node_id).all<{member_id:string;upload:string;download:string}>();
   return totals.results.length===2&&totals.results.every(row=>BigInt(row.upload)>=BigInt(row.member_id===f.ids.alice?4096:(client?24576:8192))&&BigInt(row.download)>=BigInt(row.member_id===f.ids.alice?4096:8192));
  });
- const page=await connectionLogs;
+ const page=connectionLogs;
  assert.equal(page.status,200);
  const events=(await page.json()).items as {id:number;code:string;node_id:string;count:number}[];
  assert.ok(events.some(e=>e.node_id===node.node_id&&e.code==='handshake_failed'));
@@ -157,6 +162,10 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  for(const value of [alicePassword,bobPassword,'127.0.0.1','localhost',f.ids.alice,f.ids.bob,token]) assert.ok(!raw.includes(value));
  assert.equal(gateway.faults.diagnosticRequests,1);
  t.diagnostic('Real managed Agent responded to an explicit owner query with structured handshake and outbound events.');
+ gateway.disconnect();
+ const reconnect=await f.request(logsPath,'alice','POST',{...query,wait_for_agent:true});
+ assert.equal(reconnect.status,200);
+ assert.ok(gateway.faults.upgrades>=2);
  // Public group edits only; the running Agent performs normal synchronization.
  await members([]);
  assert.equal((await f.request('/sources/'+machine,'bob')).status,404);

@@ -125,7 +125,7 @@ Use the live contract for paths, bodies and limits. Sharing access does not expo
 
 `GET /api/v1/agent/configuration` 仅接受 `pm_` 机器凭证，不接受成员会话或 API Key。返回本机最新封存节点及独立成员密码，响应 `Cache-Control: no-store`；不得复制到日志、页面、共享产物或普通缓存。每机器每分钟最多 12 次读取。
 
-401 表示机器身份失效；409 表示节点授权或配置需要修复。Agent 托管同步逻辑遇到配置/心跳失败会先停止托管监听，永久拒绝退出，临时网络/429/5xx 退避重试。当前 managed.Run 已有真实监听集成测试，已由 managed --config 启动；control 命令仍只发送心跳。网页创建节点和配置更新仍待公开 API；不要直接写数据库绕过授权发布流程。
+401 表示机器身份失效；409 表示节点授权或配置需要修复。Agent 托管同步收到永久拒绝时停止监听并退出。临时网络故障、429 或 5xx 时保留已生效的监听并退避重试。当前 managed.Run 已有真实监听集成测试，已由 managed --config 启动；control 命令仍只发送心跳。网页创建节点和配置更新仍待公开 API；不要直接写数据库绕过授权发布流程。
 
 
 ## Agent 用量上报
@@ -298,7 +298,9 @@ Read the machine node list's `site_dns_template` and each node's nullable `site_
 
 Site DNS authority is internal and exact-node; it does not appear in member DNS connection lists and grants no arbitrary DNS writes. With operator-enabled certificate automation, follow the existing certificate task/workflow endpoints for status, resume and cancellation. The server must belong to the Key’s member. Site DNS authority remains bound to that node. The operator selects staging or production, exposed as certificate_environment in the node response. Do not infer successful certificate issuance, system trust or production deployment from configuration fields alone. Archived node records are deleted only after exact ownership checks; conflicts and unknown write outcomes require recovery rather than blind repeated writes.
 
-按需排障先用 `getMachine` 核对心跳和最近摘要。仅服务器所有者可调用 `queryAgentDiagnostics`（POST /api/v1/machines/{id}/diagnostics）。提交 Unix 秒 `from`（含）、`until`（不含），跨度最多 24 小时，以及 `filter`（all、problems、connections、control）。等待下一次心跳，客户端超时建议 95 秒。返回最多 50 条，继续查时保持条件并把 `next` 传为 `before`。仅按用户需要查询，不轮询、持久化或转发结果。离线或超时时稍后重试，`unavailable` 表示本地存储不可读。机器专用 `answerAgentDiagnostics` 只接收当前启动实例的待处理查询回执。
+用 `getAgentRollout` 读取本人机器的分批升级状态。本站逐台升级，暂停时检查最近更新结果，勿自动重装或反复重试。机器专用的 `connectAgentNotifications` 仅派发诊断查询，禁止用成员凭据连接。
+
+按需排障先用 `getMachine` 核对心跳和最近摘要。仅服务器所有者可调用 `queryAgentDiagnostics`（POST /api/v1/machines/{id}/diagnostics）。提交 Unix 秒 `from`（含）、`until`（不含），跨度最多 24 小时，以及 `filter`（all、problems、connections、control）。传入 `wait_for_agent=false` 快查，客户端限时建议 12 秒。若返回 `diagnostics_channel_unavailable` 或超时，可让用户选择重试或传 true 等待心跳，客户端限时建议 95 秒。省略时优先实时通道，无连接才等待心跳。返回最多 50 条，继续查时保持条件并把 `next` 传为 `before`。仅按用户需要查询，不轮询、持久化或转发结果。离线或超时时稍后重试，`unavailable` 表示本地存储不可读。机器专用 `answerAgentDiagnostics` 只接收当前启动实例的待处理查询回执。
 
 当前首版Agent协议：机器身份POST /api/v1/agent/exchange，输入heartbeat与可选presence，响应accepted、presence_status、configuration及tasks。匹配当前版本的heartbeat/presence共用同一个原子观测行；configuration_changed应先应用当前配置再报告，ignored不是新鲜在线确认。配置发布和观测不是整体事务，失败可能保留先前合法配置发布。状态变化即时补报用POST /agent/telemetry，仅返回accepted；证书独立流程用GET /agent/control-snapshot读取配置和任务提示。无404或其他错误降级，不支持旧存储/旧Agent协议。通过实时OpenAPI核对部署能力。
 

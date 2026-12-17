@@ -13,6 +13,8 @@
 
 ## 设计与开发
 
+即时日志与逐台升级验证 · [通知与升级许可设计](decisions/0018-agent-notifications-rollout.md)
+
 UIArc 全站迁移和弹窗、抽屉对照截图 · [前端组件分层与选用](engineering.md#2-前端分层)
 
 [导出节点名和可选短 ID](subscriptions.md#导出节点名) · 双语截图与 Surge 离线校验

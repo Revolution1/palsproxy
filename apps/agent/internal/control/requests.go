@@ -23,13 +23,16 @@ func (p *Panel) agentRequest(ctx context.Context, method, path string, body []by
 	return data, err
 }
 
-func (p *Panel) agentRequestWithHeaders(ctx context.Context, method, path string, body []byte, limit int64) ([]byte, http.Header, error) {
+func (p *Panel) agentRequestWithHeaders(ctx context.Context, method, path string, body []byte, limit int64, headers ...http.Header) ([]byte, http.Header, error) {
 	request, err := http.NewRequestWithContext(ctx, method, strings.TrimSuffix(p.endpoint, "/heartbeat")+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, nil, errors.New("invalid agent request")
 	}
+	if len(headers) > 0 {
+		request.Header = headers[0]
+	}
 	request.Header.Set("Authorization", "Bearer "+p.token)
-	if path == "/exchange" && p.diagnostics != nil {
+	if path == "/exchange" && p.diagnostics != nil && !p.connected.Load() {
 		request.Header.Set(logQueryHeader, "1")
 	}
 	if body != nil {

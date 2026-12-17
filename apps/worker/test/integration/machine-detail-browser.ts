@@ -10,7 +10,7 @@ import { digest } from "../../src/services/setup.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 test("server tasks have stable deep links, scoped events, records in settings and responsive layout", async (t) => {
   const origin = "https://127.0.0.1:18888",
-    f = await circleFixture(t, { runtime: true, backgroundRuntime: true, origin, databaseBudget: "{}" });
+    f = await circleFixture(t, { runtime: true, backgroundRuntime: true, bundledAgentVersion:"0.1.0-rc.5", origin, databaseBudget: "{}" });
   const m = { id: await sharedManagedSource(f) };
   await f.request("/machines", "alice", "POST", { name: "Other server" });
   const token = "pm_" + "e".repeat(64),
@@ -172,13 +172,27 @@ test("server tasks have stable deep links, scoped events, records in settings an
         assert.equal(await pendingDiagnostics(f.env,m.id,boot),undefined);
         await local.getByRole("combobox",{name:en?"Event type":"事件类型"}).click();
         await page.getByRole("option",{name:en?"Problems only":"仅异常"}).click();
+        if(en){
+          await query.click();
+          await local.getByRole("alert").filter({hasText:/Live logs are unavailable/}).waitFor();
+          if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"agent-retry-"+lang+".png"),animations:"disabled",fullPage:true});
+        } else if(process.env.PALSPROXY_TEST_BUNDLED_AGENT!=="0"){
+          await panel.getByText(/本站逐台升级/).waitFor();
+        }
         const receipt=page.waitForResponse(endpoint+"/diagnostics",{timeout:10000});
-        await query.click();
+        if(en) await local.getByRole("button",{name:"Wait for Agent"}).click();
+        else await query.click();
         await local.getByRole("status").waitFor();
-        for(let i=0;i<40 && !await pendingDiagnostics(f.env,m.id,boot);i++) await delay(50);
         const auth={Authorization:"Bearer "+ token};
         const heartbeat={...snapshot.heartbeat,sequence:snapshot.heartbeat.sequence+1,sampled_at:new Date().toISOString()};
-        const exchange=await f.request("/agent/exchange","unknown","POST",{heartbeat},{...auth,[logQueryHeader]:"1"});
+        const receive=()=>f.request("/agent/exchange","unknown","POST",{heartbeat},{...auth,[logQueryHeader]:"1"});
+        let exchange=await receive();
+        for(let i=0;i<5 && !exchange.headers.get(logQueryHeader);i++){
+          await delay(150);
+          heartbeat.sequence++;
+          heartbeat.sampled_at=new Date().toISOString();
+          exchange=await receive();
+        }
         assert.equal(exchange.status,200);
         const applied=(await exchange.json()).configuration.revision;
         const task=JSON.parse(exchange.headers.get(logQueryHeader)??"null");
@@ -202,6 +216,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         if(process.env.PALSPROXY_SCREENSHOT_DIR)await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"agent-local-"+lang+".png"),animations:"disabled",fullPage:true});
         await local.getByRole("button",{name:en?"View older logs":"查看更早的日志"}).click();
+        if(en) await local.getByRole("button",{name:"Wait for Agent"}).click();
         const next=(await (await more).json()).next;
         assert.deepEqual(next.before,{id:2,at:at-15});
         const last=answer(next.id,[],null);
@@ -210,7 +225,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
         // The first exchange reconciles the shared audience. Report the revision
         // a managed Agent would apply before checking the next language.
         assert.equal((await f.request("/agent/heartbeat","unknown","POST",{
-          ...heartbeat,sequence:heartbeat.sequence+1,sampled_at:new Date().toISOString(),applied_revision:applied,
+          ...heartbeat,agent_version:"0.1.0-rc.5",sequence:heartbeat.sequence+1,sampled_at:new Date().toISOString(),applied_revision:applied,
         },auth)).status,200);
         await local.getByRole("combobox").first().click();
         await page.getByRole("option",{name:en?"Custom range":"自定义时段"}).click();

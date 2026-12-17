@@ -17,6 +17,7 @@ require (
 	github.com/coreos/go-systemd/v22 v22.8.0
 	github.com/enfein/mieru/v3 v3.39.0
 	github.com/google/uuid v1.6.0
+	github.com/gorilla/websocket v1.5.3
 	github.com/miekg/dns v1.1.72
 	github.com/ncruces/go-sqlite3 v0.39.0
 	github.com/sagernet/quic-go v0.59.0-sing-box-mod.2
@@ -43,7 +44,6 @@ require (
 	github.com/go-ole/go-ole v1.2.6 // indirect
 	github.com/gofrs/uuid/v5 v5.3.2 // indirect
 	github.com/google/btree v1.1.3 // indirect
-	github.com/gorilla/websocket v1.5.3 // indirect
 	github.com/hashicorp/yamux v0.1.2 // indirect
 	github.com/juju/ratelimit v1.0.2 // indirect
 	github.com/klauspost/compress v1.17.4 // indirect

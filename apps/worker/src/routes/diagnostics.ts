@@ -1,11 +1,13 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
+  bootHeader,
   diagnosticAnswerSchema,
   diagnosticQuerySchema,
 } from "@palsproxy/contracts";
 import type { AppEnv } from "../types.ts";
 import {
+  connectDiagnostics,
   answerDiagnostics,
   queryDiagnostics,
 } from "../services/agent-diagnostics.ts";
@@ -32,6 +34,15 @@ diagnosticRoutes.post("/machines/:id/diagnostics", limit(1024), async (c) => {
       c.req.raw.signal,
     ),
   );
+});
+diagnosticRoutes.get("/agent/notifications", async (c) => {
+  try {
+    return await connectDiagnostics(c.env, c.req.raw, c.req.header(bootHeader));
+  } catch (error) {
+    if (error instanceof AppError && error.status === 429)
+      c.header("Retry-After", "60");
+    throw error;
+  }
 });
 diagnosticRoutes.post("/agent/diagnostics", limit(16384), async (c) =>
   c.json(

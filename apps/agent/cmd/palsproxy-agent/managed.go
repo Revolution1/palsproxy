@@ -150,6 +150,17 @@ func serveManaged(ctx context.Context, config managedConfig, identity control.Id
 		return err
 	}
 	defer panel.Close()
+	// The updater stages .agent-* and runs --check while the old runtime still
+	// serves. Even a manifest fetched independently needs a current site grant.
+	if check {
+		exe, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(filepath.Base(exe), ".agent-") {
+			return panel.CheckCandidate(ctx, config.MachineID, version)
+		}
+	}
 	// Authenticate the configured machine before opening/replaying its queue.
 	if _, err := panel.Configuration(ctx, config.MachineID); err != nil {
 		return err

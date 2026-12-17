@@ -1,22 +1,39 @@
 import type {
   DurableObjectState,
+  WebSocket as Socket,
 } from "@cloudflare/workers-types";
-import { DiagnosticRelay,relayOrigin } from "./diagnostic-relay.ts";
+import { DiagnosticRelay, relayOrigin } from "./diagnostic-relay.ts";
 import type { Bindings } from "../types.ts";
+import { handleRollout, rolloutURL } from "./agent-rollout.ts";
 import { backgroundLane } from "../domain/background-schedule.ts";
 import { runBackgroundTask } from "../services/background-tasks.ts";
 
-/** SQLite-backed platform execution only. The selected database owns durable business progress;
- * scheduling and the in-memory log relay use disjoint object names.
+/** Separate names isolate scheduling, ephemeral diagnostics and the single
+ * persistent rollout slot. No configuration or log pages enter storage.
  */
 export class BackgroundTaskRunner {
   readonly env: Bindings;
-  private readonly diagnostics = new DiagnosticRelay();
-  constructor(_state: DurableObjectState, env: Bindings) {
+  private readonly diagnostics: DiagnosticRelay;
+  private readonly state: DurableObjectState;
+  constructor(state: DurableObjectState, env: Bindings) {
+    this.state = state;
     this.env = env;
+    this.diagnostics = new DiagnosticRelay(state);
+  }
+  webSocketMessage(ws: Socket) {
+    ws.close(1008, "receive only");
+  }
+  webSocketError(ws: Socket) {
+    ws.close(1011, "connection error");
+  }
+  webSocketClose(ws: Socket) {
+    ws.close();
   }
   async fetch(request: Request) {
-    if (request.url.startsWith(relayOrigin + "/")) return this.diagnostics.fetch(request);
+    if (request.url === rolloutURL && request.method === "POST")
+      return handleRollout(this.state.storage, request);
+    if (request.url.startsWith(relayOrigin + "/"))
+      return this.diagnostics.fetch(request);
     if (
       request.method !== "POST" ||
       request.url !== "https://palsproxy-background.internal/run"

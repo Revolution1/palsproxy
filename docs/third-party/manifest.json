@@ -19,7 +19,7 @@
     "standard_library_vendor_notices": true
   },
   "inputs": {
-    "apps/agent/go.mod": "5617641fbddd8f6cfe7a2e32c33e9433526b9c1b46f4c76ddad20e0e4205b426",
+    "apps/agent/go.mod": "336d2ef120bc16957584a57e0d88d2dc800e5d54e25d0ba20752f9fb07299f5a",
     "apps/agent/go.sum": "648265ad69be9adb5669ddd6a9994cf3e3b0cbc597b3e7701b5dff9237010aec",
     "apps/agent/third_party/LOCAL-PATCHES.md": "fdc309db399cc99164845302cb2aedefe7b0bac149d5a0d138aaa01e648dbb0c",
     "apps/agent/third_party/naive-codec/": "85f4a63f3a482cc51532562638e6f3264f5633785b76c79f52dcc99d3a2d2684",
@@ -384,9 +384,9 @@
     "docs/third-party-sources/react-remove-scroll-bar-2.3.8-provenance.json": "c23415d8b54ab41c803d6612ac937d7b9528c3b520c6d188efe6334c7707e1df",
     "docs/third-party-sources/sharp-native-provenance.json": "8161ee708fcb8aedfc0cec01a39f0fcb580d2ee2ee2939c5c1d08781475708ed",
     "docs/third-party-sources/sources.json": "95011bf99ea26977cf9bda851a214e011070959459ade81c25f733f78617a305",
-    "package.json": "4391ef5cfbf50d0bb3900d85dd84a536f2a82972f5693db8b79fb33c355ea06f",
+    "package.json": "c1085697a2e92590e0522bb3c0c53932d3514d41a6cf2294ff7f0adf6fb48c8f",
     "packages/contracts/package.json": "6b049df580a68413b812d2ac6492d2df2691dd36076407c1c715c346e3b58863",
-    "packages/subscriptions/package.json": "3d5b0e9f45a8c07782e3a305e9c4f75f7a96e610dcc02c31774949a1efde99ed",
+    "packages/subscriptions/package.json": "816485f82b8964fcded06593335d3777c67a1b2d6835eb3765fee2e28237533e",
     "pnpm-lock.yaml": "fffed43dc9b8822cb7521fa03d250ac2b30afdf0729bb186f47ae79e9e5c7b37",
     "pnpm-workspace.yaml": "aa2b5ba3fafe1e7b49140f5f69a5e17df332ea408cc692d260ab1f75c574569e",
     "tools/export-licenses.mjs": "72af56662bd8c22d08d91e9996152840ce0aa976dc1e182e7da7a0ae64b05d4b"
