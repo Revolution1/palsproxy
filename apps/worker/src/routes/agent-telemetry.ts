@@ -1,6 +1,7 @@
 import { observedPublicIP, observedRegion } from "../services/machine-heartbeats.ts";
 import {AgentExchangeService} from '../services/agent-exchange.ts';
-import { agentTelemetrySchema, agentVersionHeader, releaseVersionSchema } from "@palsproxy/contracts";
+import { pendingDiagnostics } from "../services/agent-diagnostics.ts";
+import { logQueryHeader, agentTelemetrySchema, agentVersionHeader, releaseVersionSchema } from "@palsproxy/contracts";
 import {body} from './input.ts';
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -56,9 +57,10 @@ agentTelemetryRoutes.post(
   async (c) => {
     c.header("Cache-Control", "no-store");
     try {
+      const input = await body(c, agentTelemetrySchema);
       const reply = await new AgentExchangeService(c.env).receive(
         c.req.header("Authorization"),
-        await body(c, agentTelemetrySchema),
+        input,
         observedRegion(c.req.raw),
         observedPublicIP(c.req.raw, c.env),
       );
@@ -66,6 +68,10 @@ agentTelemetryRoutes.post(
       if (reply.accepted && c.env.BUNDLED_AGENT_VERSION) {
         const version = releaseVersionSchema.safeParse(c.env.BUNDLED_AGENT_VERSION);
         if (version.success) c.header(agentVersionHeader, version.data);
+      }
+      if (reply.accepted && c.req.header(logQueryHeader) === "1") {
+        const hint = await pendingDiagnostics(c.env, reply.configuration.machine_id, input.heartbeat.boot_id);
+        if (hint) c.header(logQueryHeader, hint);
       }
       return c.json(reply);
     } catch (error) {

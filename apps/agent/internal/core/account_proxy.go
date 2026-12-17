@@ -30,6 +30,7 @@ type memberProxyCounter struct {
 }
 
 type accountProxyServer struct {
+	observer                observerSlot
 	installProbeUser        func(probeidentity.Profile) error
 	removeProbeUser         func(string) error
 	configuredAuthenticator *auth.Authenticator
@@ -170,7 +171,15 @@ func (h *accountProxyForwarder) NewConnection(ctx context.Context, conn net.Conn
 	if dial == nil {
 		dial = (&net.Dialer{Timeout: 10 * time.Second}).DialContext
 	}
+	h.server.observer.notify("connection_opened", nil)
 	upstream, err := dial(ctx, "tcp", metadata.Destination.String())
+	if ctx.Err() == nil {
+		if err != nil {
+			h.server.observer.notify("outbound_failed", err)
+		} else {
+			h.server.observer.notify("outbound_connected", nil)
+		}
+	}
 	if err != nil {
 		failure := errors.New("proxy destination unavailable")
 		_ = N.ReportHandshakeFailure(conn, failure)

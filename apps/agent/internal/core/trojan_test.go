@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -14,6 +15,7 @@ import (
 	"math/big"
 	"net"
 	"os"
+	"palsproxy/agent/internal/diagnostics"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -53,6 +55,12 @@ func TestTrojanRealTLSMembers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer instance.Close()
+	logsDir := t.TempDir()
+	os.Chmod(logsDir, 0700)
+	logs := diagnostics.Start(logsDir, "test")
+	defer logs.Close()
+	const id = "22222222-2222-4222-8222-222222222222"
+	instance.observe(&nodeObserver{logs, id, "trojan", 1})
 	echo, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -90,6 +98,17 @@ func TestTrojanRealTLSMembers(t *testing.T) {
 		if writeErr != nil || readErr != nil || string(response) != "palsproxy-echo" {
 			t.Fatalf("member connection failed: write=%v read=%v", writeErr, readErr)
 		}
+	}
+	q := diagnostics.Query{ID: id, From: time.Now().Unix() - 120, Until: time.Now().Unix() + 10, Filter: "connections"}
+	counts := map[string]int64{}
+	for _, e := range logs.Read(context.Background(), q).Items {
+		if e.Node != id || e.Protocol != "trojan" {
+			t.Fatal("incorrect diagnostic binding")
+		}
+		counts[e.Code] += e.Count
+	}
+	if counts["connection_opened"] != 3 || counts["outbound_connected"] != 2 || counts["handshake_failed"] != 1 {
+		t.Fatalf("unexpected telemetry %v", counts)
 	}
 	manager := instance.GetFeature(stats.ManagerType()).(stats.Manager)
 	for _, member := range input.Members {

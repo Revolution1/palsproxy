@@ -19,16 +19,16 @@
     "standard_library_vendor_notices": true
   },
   "inputs": {
-    "apps/agent/go.mod": "9c916b2a8c12d0acf55db7457fb3c8f25f8babee041a73cd9addb36a081386c3",
-    "apps/agent/go.sum": "08c7f02cf489fc7ea8184428ae7cd0b55d47c582d29f7114bd5cd2b569506f45",
-    "apps/agent/third_party/LOCAL-PATCHES.md": "155eba2e0f6b22fd815bd3bc13aa27710b6703a0e7cdd1b86d60df7dad958c58",
+    "apps/agent/go.mod": "5617641fbddd8f6cfe7a2e32c33e9433526b9c1b46f4c76ddad20e0e4205b426",
+    "apps/agent/go.sum": "648265ad69be9adb5669ddd6a9994cf3e3b0cbc597b3e7701b5dff9237010aec",
+    "apps/agent/third_party/LOCAL-PATCHES.md": "fdc309db399cc99164845302cb2aedefe7b0bac149d5a0d138aaa01e648dbb0c",
     "apps/agent/third_party/naive-codec/": "85f4a63f3a482cc51532562638e6f3264f5633785b76c79f52dcc99d3a2d2684",
     "apps/agent/third_party/sing-anytls/": "5f2c2eef1ce9785aa32872051c12fb0b5f1c242c681f1c98a11809e51015d81d",
     "apps/agent/third_party/sing-mux/": "ad6dd5ce08dec8ce5365923dff7b90200c90f475881843fd6a7720a12e171976",
     "apps/agent/third_party/sing-quic/": "3d17c3e78d4991fff1b43b82b9223d6ea99fe3209815550278a6b77ebc08fdf2",
     "apps/agent/third_party/sing-shadowsocks/": "44af518b3d0bf54f6581732e5e2197f147082b2b100ff96ac4a45e38cda12bea",
     "apps/agent/third_party/sing/": "b68d0b2025d64e2288f89599f4622ec01ea3d1ea5a6970b4665338be326abb2b",
-    "apps/agent/third_party/xray-core/": "ca9685c7abbbbc8b4e7d5675e5014b5a4e81c0569011d8e4bcf672ecd5b32705",
+    "apps/agent/third_party/xray-core/": "9db579ae259ae4cb568bf86729dbd0a275d9965af41a8ca4be4cd621db0fa3a5",
     "apps/web/package.json": "a1d982884ab086845025cedfeb8630566688f4c9646eb62b278aaf1079f37da9",
     "apps/worker/package.json": "f3135af6a2b97767ab0905b8a9b79c19561300592b8794817fb309d0d5da7b5b",
     "docs/third-party-sources/002c2696d92b5c8cf956c11072baa58eaf9f6ade995c031ea635c6a1ee342ad1.txt": "002c2696d92b5c8cf956c11072baa58eaf9f6ade995c031ea635c6a1ee342ad1",
@@ -384,7 +384,7 @@
     "docs/third-party-sources/react-remove-scroll-bar-2.3.8-provenance.json": "c23415d8b54ab41c803d6612ac937d7b9528c3b520c6d188efe6334c7707e1df",
     "docs/third-party-sources/sharp-native-provenance.json": "8161ee708fcb8aedfc0cec01a39f0fcb580d2ee2ee2939c5c1d08781475708ed",
     "docs/third-party-sources/sources.json": "95011bf99ea26977cf9bda851a214e011070959459ade81c25f733f78617a305",
-    "package.json": "f675703e8ae970cb3b4c80824b2e464d901e6a4c87dbd22b211a682ef3531437",
+    "package.json": "4391ef5cfbf50d0bb3900d85dd84a536f2a82972f5693db8b79fb33c355ea06f",
     "packages/contracts/package.json": "6b049df580a68413b812d2ac6492d2df2691dd36076407c1c715c346e3b58863",
     "packages/subscriptions/package.json": "3d5b0e9f45a8c07782e3a305e9c4f75f7a96e610dcc02c31774949a1efde99ed",
     "pnpm-lock.yaml": "fffed43dc9b8822cb7521fa03d250ac2b30afdf0729bb186f47ae79e9e5c7b37",
@@ -884,6 +884,68 @@
       ]
     },
     {
+      "id": "go:github.com/ncruces/go-sqlite3-wasm/v6@v6.8.35500",
+      "ecosystem": "go",
+      "name": "github.com/ncruces/go-sqlite3-wasm/v6",
+      "version": "v6.8.35500",
+      "declared_license": null,
+      "targets": [
+        "linux/amd64",
+        "linux/arm64",
+        "darwin/arm64"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE",
+          "sha256": "13219037ddf63dbbcf174bf59525d602df7a2e30083f63be566715c858fcb19e",
+          "file": "licenses/13219037ddf63dbbcf174bf59525d602df7a2e30083f63be566715c858fcb19e.txt"
+        },
+        {
+          "source": "parser/LICENSE",
+          "sha256": "3b30898c44600cdd6d7859354a77c316bef0e4131f97feb22ac83aa6e3be1178",
+          "file": "licenses/3b30898c44600cdd6d7859354a77c316bef0e4131f97feb22ac83aa6e3be1178.txt"
+        }
+      ]
+    },
+    {
+      "id": "go:github.com/ncruces/go-sqlite3@v0.39.0",
+      "ecosystem": "go",
+      "name": "github.com/ncruces/go-sqlite3",
+      "version": "v0.39.0",
+      "declared_license": null,
+      "targets": [
+        "linux/amd64",
+        "linux/arm64",
+        "darwin/arm64"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE",
+          "sha256": "8929c89a593807bf0c042272adc7301376a661050876bd702ebdd36cd7c55d2b",
+          "file": "licenses/8929c89a593807bf0c042272adc7301376a661050876bd702ebdd36cd7c55d2b.txt"
+        }
+      ]
+    },
+    {
+      "id": "go:github.com/ncruces/julianday@v1.0.0",
+      "ecosystem": "go",
+      "name": "github.com/ncruces/julianday",
+      "version": "v1.0.0",
+      "declared_license": null,
+      "targets": [
+        "linux/amd64",
+        "linux/arm64",
+        "darwin/arm64"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE",
+          "sha256": "38ae43959daf953a393a585b2988672cb65a5a541aca0d0be5e72595a0a16883",
+          "file": "licenses/38ae43959daf953a393a585b2988672cb65a5a541aca0d0be5e72595a0a16883.txt"
+        }
+      ]
+    },
+    {
       "id": "go:github.com/pelletier/go-toml@v1.9.5",
       "ecosystem": "go",
       "name": "github.com/pelletier/go-toml",
@@ -1277,10 +1339,10 @@
       ]
     },
     {
-      "id": "go:golang.org/x/crypto@v0.49.0",
+      "id": "go:golang.org/x/crypto@v0.60.0",
       "ecosystem": "go",
       "name": "golang.org/x/crypto",
-      "version": "v0.49.0",
+      "version": "v0.60.0",
       "declared_license": null,
       "targets": [
         "linux/amd64",
@@ -1325,10 +1387,10 @@
       ]
     },
     {
-      "id": "go:golang.org/x/mod@v0.33.0",
+      "id": "go:golang.org/x/mod@v0.43.0",
       "ecosystem": "go",
       "name": "golang.org/x/mod",
-      "version": "v0.33.0",
+      "version": "v0.43.0",
       "declared_license": null,
       "targets": [
         "linux/amd64",
@@ -1349,10 +1411,10 @@
       ]
     },
     {
-      "id": "go:golang.org/x/net@v0.52.0",
+      "id": "go:golang.org/x/net@v0.63.0",
       "ecosystem": "go",
       "name": "golang.org/x/net",
-      "version": "v0.52.0",
+      "version": "v0.63.0",
       "declared_license": null,
       "targets": [
         "linux/amd64",
@@ -1373,10 +1435,10 @@
       ]
     },
     {
-      "id": "go:golang.org/x/sync@v0.20.0",
+      "id": "go:golang.org/x/sync@v0.25.0",
       "ecosystem": "go",
       "name": "golang.org/x/sync",
-      "version": "v0.20.0",
+      "version": "v0.25.0",
       "declared_license": null,
       "targets": [
         "linux/amd64",
@@ -1397,10 +1459,10 @@
       ]
     },
     {
-      "id": "go:golang.org/x/sys@v0.48.0",
+      "id": "go:golang.org/x/sys@v0.51.0",
       "ecosystem": "go",
       "name": "golang.org/x/sys",
-      "version": "v0.48.0",
+      "version": "v0.51.0",
       "declared_license": null,
       "targets": [
         "linux/amd64",
@@ -1421,10 +1483,10 @@
       ]
     },
     {
-      "id": "go:golang.org/x/text@v0.35.0",
+      "id": "go:golang.org/x/text@v0.44.0",
       "ecosystem": "go",
       "name": "golang.org/x/text",
-      "version": "v0.35.0",
+      "version": "v0.44.0",
       "declared_license": null,
       "targets": [
         "linux/amd64",

@@ -20,6 +20,7 @@ import (
 	"palsproxy/agent/internal/certrequest"
 	"palsproxy/agent/internal/control"
 	"palsproxy/agent/internal/core"
+	"palsproxy/agent/internal/diagnostics"
 	"palsproxy/agent/internal/managed"
 	"palsproxy/agent/internal/nodeconfig"
 	"palsproxy/agent/internal/update"
@@ -177,7 +178,14 @@ func serveManaged(ctx context.Context, config managedConfig, identity control.Id
 	}
 	defer requests.Close()
 	fleet := core.NewFleetWithIssuedCertificates(config.MachineID, store, requests, receiveRoots)
+	logs := diagnostics.Start(config.UsageDir, hex.EncodeToString(binding[:]))
+	defer logs.Close()
+	reporter.AttachLocal(logs)
+	fleet.Diagnostics = logs
+	stopQueries := panel.ServeDiagnostics(ctx, logs, reporter)
+	defer stopQueries()
 	reporter.Log(control.AgentLog{Code: "managed_started"})
+	defer reporter.Log(control.AgentLog{Code: "managed_stopped"})
 	return managed.RunWithTimings(ctx, panel, reporter, fleet, config.MachineID, queue, requests, func(status managed.CertificatePreparation) {
 		switch status.State {
 		case "idle", "prepared", "waiting_for_current_tasks", "awaiting_deployment",

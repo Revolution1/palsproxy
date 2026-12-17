@@ -29,7 +29,7 @@ func deliverWithInterval(ctx context.Context, panel *control.Panel, queue *usage
 			if !errors.As(err, &requestError) || !requestError.Retryable {
 				return err
 			}
-			reporter.Log(control.AgentLog{Code: "usage_retry", Status: requestError.Status})
+			reporter.Retry("usage_retry", requestError)
 			delay = backoff
 			backoff = min(2*backoff, 5*time.Minute)
 		} else {
