@@ -8,7 +8,7 @@ function wholeSource(m: Member) {
   return m.kind === "nodes" &&
     !m.tag &&
     !m.region &&
-    !m.upstream_group &&
+    !m.upstream_group && !m.protocol && !m.name_contains &&
     !m.source_alias
     ? m.source_id
     : undefined;
@@ -77,7 +77,7 @@ export function AddedSourceGroups({
                     m.kind === "nodes" &&
                     !m.region &&
                     !m.tag &&
-                    !m.upstream_group &&
+                    !m.upstream_group && !m.protocol && !m.name_contains &&
                     (!m.source_id || m.source_id === source_id) &&
                     (!m.source_alias || m.source_alias === source_alias) &&
                     m !== direct,

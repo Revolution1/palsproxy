@@ -4,10 +4,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./upstream": "./src/upstream.ts",
     "./selection": "./src/selection.ts",
     "./import": "./src/import.ts",
     "./render": "./src/render.ts",
     "./managed": "./src/managed.ts",
+    "./clash-template": "./src/clash-template.ts",
+    "./subscription-yaml": "./src/subscription-yaml.ts",
     "./rule-yaml": "./src/rule-yaml.ts",
     "./recipe": "./src/recipe.ts",
     "./template-source": "./src/template-source.ts",

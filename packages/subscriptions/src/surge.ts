@@ -1,3 +1,6 @@
+import {surgeDns} from "./dns-profile.ts";
+import { groupTestUrl, defaultGroupInterval, groupCompatibility } from "@palsproxy/contracts";
+import { clientDns, cloudflareDoH, gfw, profileRules } from "./profile-settings.ts";
 import { exportNodeNames, type RenderOptions, lineLabel } from "./export-names.ts";
 import {
   recipeSettingsSchema,
@@ -243,7 +246,15 @@ export function renderSurge(
     options.data["log-level"] === "error"
   )
     throw new RenderError("surge_unsupported_settings");
+  const issue = groupCompatibility("surge", plan.groups);
+  if (issue) throw new RenderError(issue);
+  const timed = plan.groups.find(g => g.type !== "select");
+  const testUrl = timed?.url ?? groupTestUrl.options[0];
+  const dns = clientDns(output.dns, "surge");
+  const profileDns=typeof dns==="object"?surgeDns(dns,groupNames):undefined;
   const general = [
+    ...(timed ? ["proxy-test-url = " + testUrl, "internet-test-url = " + testUrl] : []),
+    ...(profileDns?profileDns.general:dns === "cloudflare-doh" ? ["encrypted-dns-server = " + cloudflareDoH] : dns ? ["dns-server = " + dns] : []),
     `http-listen = ${options.data["allow-lan"] ? "0.0.0.0" : "127.0.0.1"}:${port}`,
     `socks5-listen = ${options.data["allow-lan"] ? "0.0.0.0" : "127.0.0.1"}:${port + 1}`,
     `loglevel = ${options.data["log-level"] === "debug" ? "verbose" : (options.data["log-level"] ?? "warning")}`,
@@ -251,6 +262,7 @@ export function renderSurge(
   const text = [
     "[General]",
     ...general,
+    ...(profileDns?.hosts??[]),
     "",
     "[Proxy]",
     ...nodes.map(
@@ -258,13 +270,17 @@ export function renderSurge(
     ),
     "",
     "[Proxy Group]",
-    ...plan.groups.map(
-      (g) =>
-        `${groupNames.get(g.id)} = ${g.type}, ${g.members.map(policy).join(", ")}${g.type === "select" ? "" : ", url=https://www.gstatic.com/generate_204, interval=600"}`,
-    ),
+    ...plan.groups.map(g => [
+      `${groupNames.get(g.id)} = ${g.type}`,
+      ...g.members.map(policy),
+      ...(g.type === "select" ? [] : ["interval=" + (g.interval ?? defaultGroupInterval)]),
+      ...(g.tolerance !== undefined ? ["tolerance=" + g.tolerance] : []),
+      ...(g.type === "load-balance" ? ["persistent=true"] : []),
+    ].join(", ")),
     "",
     "[Rule]",
-    ...plan.rules.map((r) =>
+    ...profileRules(plan, nodes).rules.map((r) =>
+      r.type === "RULE-SET" ? `DOMAIN-SET,${gfw.surge},${policy(r.policy)},update-interval=86400` :
       r.type === "MATCH"
         ? `FINAL,${policy(r.policy)}`
         : `${r.type},${r.value},${policy(r.policy)}${r.type === "IP-CIDR" || r.type === "IP-CIDR6" ? ",no-resolve" : ""}`,
@@ -282,6 +298,6 @@ export function renderRedactedSurge(
   output: RenderOptions = {},
 ) {
   // Validate the original before redaction, which intentionally removes endpoint/credential details.
-  renderSurge(input, recipe, settings, { appendNodeId: output.appendNodeId });
+  renderSurge(input, recipe, settings, { dns: output.dns, appendNodeId: output.appendNodeId });
   return renderSurge(redactRenderNodes(input), recipe, settings, output);
 }

@@ -67,11 +67,33 @@ export function Application({
         <p className="text-sm text-muted-foreground">
           {t("assetApply.preserve")}
         </p>
-        {saved.routing?.custom&&!draft.routing?.custom&&<p role="alert" className="text-sm">{t("composer.replace")}</p>}
+        {saved.routing?.custom && !draft.routing?.custom && (
+          <p role="alert" className="text-sm">
+            {t("composer.replace")}
+          </p>
+        )}
         <p className="text-sm">{t("assetApply.parameters")}</p>
         <dl className="grid min-w-0 gap-4 rounded-lg border border-border p-4 sm:grid-cols-2">
-          <div className="min-w-0 space-y-2"><dt className="text-sm text-muted-foreground">{t("assetApply.before")}</dt><dd>{saved.template || saved.script ? <BindingReference binding={saved.template ?? saved.script}/> : t(saved.routing?.custom?"composer.local":"routing.title")}</dd></div>
-          <div className="min-w-0 space-y-2"><dt className="text-sm text-muted-foreground">{t("assetApply.after")}</dt><dd><BindingReference binding={draft[asset.kind]}/></dd></div>
+          <div className="min-w-0 space-y-2">
+            <dt className="text-sm text-muted-foreground">
+              {t("assetApply.before")}
+            </dt>
+            <dd>
+              {saved.template || saved.script ? (
+                <BindingReference binding={saved.template ?? saved.script} />
+              ) : (
+                t(saved.routing?.custom ? "composer.local" : "routing.title")
+              )}
+            </dd>
+          </div>
+          <div className="min-w-0 space-y-2">
+            <dt className="text-sm text-muted-foreground">
+              {t("assetApply.after")}
+            </dt>
+            <dd>
+              <BindingReference binding={draft[asset.kind]} />
+            </dd>
+          </div>
         </dl>
         <ParameterFields
           definitions={asset.bundle.payload.parameterDefinitions}
@@ -87,10 +109,7 @@ export function Application({
           }}
         />
       </div>
-      <SubscriptionChangeSummary
-        saved={saved}
-        draft={draft}
-      />
+      <SubscriptionChangeSummary saved={saved} draft={draft} />
       <div className="panel space-y-3">
         <h2>{t("assetApply.preview")}</h2>
         <p className="text-sm text-muted-foreground">
@@ -111,7 +130,10 @@ export function Application({
           className="rounded-lg border border-border p-4 space-y-3"
         >
           <p>{t(uncertain ? "assetApply.uncertain" : "assetApply.conflict")}</p>
-          <Button disabled={command.isPending || refreshing} onClick={() => state.discard(() => void reload())}>
+          <Button
+            disabled={command.isPending || refreshing}
+            onClick={() => state.discard(() => void reload())}
+          >
             {t("assetApply.refresh")}
           </Button>
         </div>
@@ -129,43 +151,41 @@ export function Application({
         >
           {t("interaction.cancel")}
         </Button>
-        <Button disabled={!ready} onClick={() => setConfirm(true)}>
-          {t("assetApply.apply")}
-        </Button>
+        <ConfirmAction
+          trigger={<Button disabled={!ready}>{t("assetApply.apply")}</Button>}
+          open={confirm}
+          onOpenChange={setConfirm}
+          variant="default"
+          title={t("assetApply.apply")}
+          description={t("assetApply.confirm", { name: saved.name })}
+          disabled={!ready}
+          onConfirm={async () => {
+            if (!ready) return;
+            try {
+              const input = subscriptionInputSchema.parse(draft);
+              await command.mutateAsync({
+                path: "/subscriptions/" + saved.id,
+                method: "PUT",
+                revision: state.revision,
+                input,
+              });
+              state.accept(input, () =>
+                navigate("/subscriptions/" + saved.id + "?tab=advanced", {
+                  state: { assetApplied: true },
+                }),
+              );
+            } catch (error) {
+              setTrialEpoch((value) => value + 1);
+              state.report(error);
+              setReviewed("");
+              setConfirm(false);
+              if (isUnconfirmedMutation(error)) setUncertain(true);
+              void refresh();
+              throw error;
+            }
+          }}
+        />
       </div>
-      <ConfirmAction
-        open={confirm}
-        onOpenChange={setConfirm}
-        variant="default"
-        title={t("assetApply.apply")}
-        description={t("assetApply.confirm", { name: saved.name })}
-        disabled={!ready}
-        onConfirm={async () => {
-          if (!ready) return;
-          try {
-            const input = subscriptionInputSchema.parse(draft);
-            await command.mutateAsync({
-              path: "/subscriptions/" + saved.id,
-              method: "PUT",
-              revision: state.revision,
-              input,
-            });
-            state.accept(input, () =>
-              navigate("/subscriptions/" + saved.id + "?tab=advanced", {
-                state: { assetApplied: true },
-              }),
-            );
-          } catch (error) {
-            setTrialEpoch(value => value + 1);
-            state.report(error);
-            setReviewed("");
-            setConfirm(false);
-            if (isUnconfirmedMutation(error)) setUncertain(true);
-            void refresh();
-            throw error;
-          }
-        }}
-      />
     </section>
   );
 }

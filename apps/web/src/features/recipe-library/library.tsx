@@ -1,7 +1,6 @@
-import { BuiltinRecipes, BuiltinRecipeDetail } from "./builtins";
-import { SharedRecipes, SharedRecipeDetail } from "./shared";
+import { BuiltinRecipeDetail } from "./builtins";
+import { SharedRecipeDetail } from "./shared";
 import { Routes, Route, Navigate, useSearchParams } from "react-router-dom";
-import { RecipeList } from "./list";
 import { RecipeApply } from "./apply";
 import { RecipeDetail } from "./detail";
 import { RecipeCatalog } from "./scope-tabs";
@@ -16,15 +15,7 @@ function RecipeIndex() {
       to={recipeVersionHref(id, search.get("version") ?? "1", search)}
     />
   ) : (
-    <RecipeCatalog>
-      {search.get("catalog") === "builtin" ? (
-        <BuiltinRecipes />
-      ) : search.get("catalog") === "shared" ? (
-        <SharedRecipes />
-      ) : (
-        <RecipeList />
-      )}
-    </RecipeCatalog>
+    <RecipeCatalog />
   );
 }
 export default function RecipeLibrary() {

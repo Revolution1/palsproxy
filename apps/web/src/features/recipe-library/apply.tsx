@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   recipeVersionContentSchema,
@@ -27,7 +27,11 @@ export function RecipeApply() {
   return (
     <ResourcePage
       title={t("assetApply.open")}
-      parentTitle={!queryAccessDenied(asset) && asset.data ? asset.data.name : t("shell.recipeDetail")}
+      parentTitle={
+        !queryAccessDenied(asset) && asset.data
+          ? asset.data.name
+          : t("shell.recipeDetail")
+      }
       description={t("assetApply.hint")}
       backTo={recipeVersionHref(id, version)}
     >
@@ -71,16 +75,36 @@ function Target({ id, asset }: { id: string; asset: Asset }) {
   );
   return (
     <QueryView query={query}>
-      {query.data && !queryAccessDenied(query) && (
-        <Application
-          key={epoch}
-          reload={async () => { const result = await query.refetch(); if (!result.isError) setEpoch(value => value + 1); }}
-          saved={query.data}
-          asset={asset}
-          refreshing={query.isFetching}
-          refresh={() => query.refetch()}
-        />
-      )}
+      {query.data &&
+        !queryAccessDenied(query) &&
+        (asset.kind === "template" &&
+        query.data.routing?.custom &&
+        query.data.template?.recipe_id === asset.id &&
+        query.data.template.version !== asset.version ? (
+          <Navigate
+            replace
+            to={
+              "/subscriptions/" +
+              query.data.id +
+              "?fit=" +
+              asset.id +
+              ":" +
+              asset.version
+            }
+          />
+        ) : (
+          <Application
+            key={epoch}
+            reload={async () => {
+              const result = await query.refetch();
+              if (!result.isError) setEpoch((value) => value + 1);
+            }}
+            saved={query.data}
+            asset={asset}
+            refreshing={query.isFetching}
+            refresh={() => query.refetch()}
+          />
+        ))}
     </QueryView>
   );
 }

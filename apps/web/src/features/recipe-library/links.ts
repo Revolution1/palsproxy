@@ -1,7 +1,11 @@
-export function recipeListHref(search: URLSearchParams, scope?: "builtin" | "shared") {
+export function recipeListHref(
+  search: URLSearchParams,
+  scope?: "builtin" | "shared",
+) {
   const next = new URLSearchParams();
-  if (scope) next.set("catalog", scope);
-  for (const key of ["kind", "cursor"]) {
+  if (scope || search.get("catalog"))
+    next.set("catalog", scope ?? search.get("catalog")!);
+  for (const key of ["kind", "cursor", "part"]) {
     const value = search.get(key);
     if (value) next.set(key, value);
   }

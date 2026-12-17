@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   sourceAliasSchema,
   sourceSchema,
-  type OutputInputs,
+  type OutputInputs, type CustomRouting,
 } from "@palsproxy/contracts";
 import { useCircleQuery } from "../features/circle/hooks";
 import { Input } from "./ui/input";
@@ -24,13 +24,13 @@ export function SourceAliasFields({
   sources,
   onChange,
   disabled,
-  compact,
+  compact,groups,
 }: {
   inputs: OutputInputs;
   sources?: readonly ({ name: string } | undefined)[];
   onChange: (inputs: OutputInputs) => void;
   disabled: boolean;
-  compact?: boolean;
+  compact?: boolean;groups?:CustomRouting["groups"];
 }) {
   const id = useId(),
     { t } = useTranslation();
@@ -42,7 +42,7 @@ export function SourceAliasFields({
           : "grid gap-3 rounded-lg border p-3"
       }
     >
-      <h3 className="text-sm! font-semibold">{t("sourceAliases.title")}</h3>
+      <h3 className="text-sm! font-semibold">{t(compact?"nodeTools.refTitle":"sourceAliases.title")}</h3>
       <p className="text-xs leading-5 text-muted-foreground">
         {t(
           compact
@@ -53,6 +53,7 @@ export function SourceAliasFields({
         )}
       </p>
       {inputs.map((input, index) => {
+        const used=groups?.filter(g=>g.members.some(m=>m.kind==="nodes"&&!!input.source_alias&&m.source_alias===input.source_alias));
         const invalid =
           !!input.source_alias &&
           (!sourceAliasSchema.safeParse(input.source_alias).success ||
@@ -100,6 +101,7 @@ export function SourceAliasFields({
                 )
               }
             />
+            {!!used?.length&&<p className="col-span-full text-xs text-muted-foreground">{t("nodeTools.usedBy",{names:used.map(g=>g.name).join(" / ")})}</p>}
             {invalid && (
               <p
                 role="alert"

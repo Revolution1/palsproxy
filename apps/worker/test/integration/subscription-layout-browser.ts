@@ -70,32 +70,18 @@ test("plan empty states, routing and in-page navigation on desktop and mobile", 
         });
     };
     await page.goto(origin + "/#/recipes");
-    const empty = page.getByRole("heading", {
-      name: en ? "No personal plans yet" : "还没有个人方案",
-    });
-    await empty.waitFor();
+    const filter = page.getByRole("combobox", { name: en ? "Template origin" : "模板来源" });
+    await filter.waitFor();
     await inspect("personal-plans");
-    assert.equal(await page.locator("#recipe-type").isVisible(), false);
-    await page
-      .getByRole("link", { name: en ? "Browse presets" : "浏览内置预设" })
-      .click();
+    await filter.click();
+    await page.getByRole("option", { name: en ? "Built-in" : "官方", exact: true }).click();
     await page.waitForURL(/catalog=builtin/);
-    await page.locator("#recipe-type").waitFor();
-    await page.goBack();
-    await empty.waitFor();
-    await page
-      .getByRole("link", { name: en ? "Browse shared plans" : "查看朋友分享" })
-      .click();
-    await page.waitForURL(/catalog=shared/);
-    await page.goto(origin + "/#/recipes?kind=template");
-    await page.locator("#recipe-type").waitFor();
-    await page
-      .getByRole("button", {
-        name: en ? "Clear filters" : "清除筛选",
-        exact: true,
-      })
-      .click();
-    await empty.waitFor();
+    const groupName = en ? "Groups" : "策略组";
+    await page.getByRole("tab", { name: groupName, exact: true }).click();
+    await page.waitForURL(/part=groups/);
+    await page.reload();
+    await page.getByRole("tab", { name: groupName, selected: true }).waitFor();
+    await inspect("group-catalog");
     await page.goto(origin + "/#/subscriptions/" + sub.id);
     await page
       .getByText(en ? "All 234 nodes selected" : "已选全部 234 个节点", {

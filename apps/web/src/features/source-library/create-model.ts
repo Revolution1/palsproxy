@@ -67,7 +67,7 @@ export function blankSourceDraft(): SourceCreateDraft {
 }
 type ImportedNodes = Pick<
   Extract<SourceInput, { kind: "imported_nodes" }>,
-  "nodes" | "upstream_groups" | "upstream_routes"
+  "nodes" | "upstream_policies" | "upstream_groups" | "upstream_routes"
 >;
 
 export type PasteResult = ImportedNodes & { issues: PasteIssue[] };

@@ -4,11 +4,11 @@ import { recipeSharesSchema } from "@palsproxy/contracts";
 import { Badge } from "../../components/ui/badge";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, Pager } from "../circle/common";
-export function SharedRecipes() {
+export function SharedRecipes({ kind }: { kind: string }) {
   const { t } = useTranslation();
   const [search, setSearch] = useSearchParams();
-  const cursor = search.get("cursor") ?? "",
-    kind = search.get("kind");
+  const cursor =
+    search.get("catalog") === "shared" ? (search.get("cursor") ?? "") : "";
   const query = useCircleQuery(
     "/recipe-shares" + (kind ? "?kind=" + encodeURIComponent(kind) : ""),
     recipeSharesSchema,
@@ -21,7 +21,7 @@ export function SharedRecipes() {
           <ul className="divide-y divide-border">
             {!query.data.items.length && (
               <li className="py-6 text-sm text-muted-foreground">
-                {t(kind ? "assetLibrary.filteredEmpty" : "assetSharing.empty")}
+                {t("assetSharing.empty")}
               </li>
             )}
             {query.data.items.map((item) => (
@@ -59,6 +59,7 @@ export function SharedRecipes() {
           onChange={(value) =>
             setSearch((previous) => {
               const next = new URLSearchParams(previous);
+              next.set("catalog", "shared");
               if (value) next.set("cursor", value);
               else next.delete("cursor");
               return next;

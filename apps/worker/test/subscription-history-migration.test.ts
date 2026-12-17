@@ -25,6 +25,8 @@ test("history migration preserves populated subscriptions and default links", as
   const input = {
     name: "Before history",
     target: "clash-meta",
+    // Preserve an existing subscription that leaves DNS to the client.
+    routing: {},
     inputs: [
       { source_id: source.id, required: true, selector: { mode: "all" } },
     ],
@@ -33,6 +35,7 @@ test("history migration preserves populated subscriptions and default links", as
   assert.equal(created.status, 201);
   const before = await created.json(),
     path = `/subscriptions/${before.id}`;
+  assert.deepEqual(before.routing, {});
   const link = await (await f.request(path + "/link", "alice")).json();
   // Recreate the pre-0053 boundary with existing subscription and link rows.
   await f.db.prepare("DROP TABLE subscription_history").run();

@@ -139,7 +139,7 @@ export class SubscriptionService {
               { custom: result.data.routing?.custom, target },
             )
           : undefined;
-        renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, result.data.routing), compiled?.settings, { appendNodeId: result.data.routing?.append_node_id });
+        renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, result.data.routing), compiled?.settings, { dns: result.data.routing?.dns, appendNodeId: result.data.routing?.append_node_id });
         validated = {
           target,
           nodes: compiled ? prepareRecipe(nodes, compiled.plan).nodes : nodes,
@@ -198,7 +198,12 @@ export class SubscriptionService {
       "POST /subscriptions",
       key,
       input,
-      (prepare) => this.persistNew(input, prepare),
+      // An explicit routing object, including {}, is already a user choice.
+      // Clones and updates retain their original DNS settings.
+      (prepare) => this.persistNew(
+        input.routing === undefined ? { ...input, routing: { dns: "recommended" } } : input,
+        prepare,
+      ),
     );
   }
   private async persistNew(

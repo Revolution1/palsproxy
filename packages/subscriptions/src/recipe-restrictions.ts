@@ -6,7 +6,7 @@ type Group = RecipePlan["groups"][number];
 type Policy = Group["members"][number];
 
 type Rule = RecipePlan["rules"][number];
-type Matcher = Pick<Exclude<Rule, { type: "MATCH" }>, "type" | "value">;
+type Matcher = Pick<Exclude<Rule, { type: "MATCH" | "GEOIP" | "RULE-SET" }>, "type" | "value">;
 
 // A matching suffix or network is a prefix of this key. The trailing "=" distinguishes
 // a single hostname from the enclosing suffix, including when the hostname is its apex.
@@ -63,7 +63,7 @@ export function prepareRoutedRecipe<T extends RecipeInputNode>(input: readonly T
   // filtered by all enclosing owner restrictions. Other traffic keeps the original plan.
   const originalRules = new Map<string, number>();
   for (const [index, rule] of prepared.plan.rules.entries()) {
-    if (rule.type === "MATCH" || rule.type === "GEOIP") continue;
+    if (rule.type === "MATCH" || rule.type === "GEOIP" || rule.type === "RULE-SET") continue;
     const key = rangeKey(rule);
     if (!originalRules.has(key)) originalRules.set(key, index);
     if (!matchers.has(key) && ancestors(key, blocked).length) matchers.set(key, rule);

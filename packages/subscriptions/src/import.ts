@@ -9,6 +9,7 @@ import {mieruClientFields,mieruUsernameSchema} from "@palsproxy/contracts";
 import {realityPublicKeySchema,realityShortIDSchema,realityFingerprintSchema} from "@palsproxy/contracts";
 import { parseDocument, isAlias, visit } from "yaml";
 import {
+  importedNodeLimit, type UpstreamPolicy,
   manualNodeSchema,
   portSetSchema,
   sourceImportFormatSchema,
@@ -458,7 +459,7 @@ function fromClash(raw: string, local: boolean, issues?: PasteIssue[]) {
   let count = 0;
   visit(doc, (_key, value, path) => {
     if (isAlias(value) || path.length > 64) throw invalid();
-    if (++count > (local ? 150000 : 10000))
+    if (++count > (local ? 150000 : 32000))
       throw local ? new SubscriptionParseError("source_paste_too_large") : invalid();
   });
   const root = doc.toJS({ maxAliasCount: 0 }) as unknown;
@@ -470,7 +471,7 @@ function fromClash(raw: string, local: boolean, issues?: PasteIssue[]) {
   )
     throw invalid();
   if (root.proxies.length < 1) throw invalid();
-  if (root.proxies.length > 100) throw new SubscriptionParseError("source_node_limit");
+  if (root.proxies.length > importedNodeLimit) throw new SubscriptionParseError("source_node_limit");
   const nodes = parseNodes(root.proxies, (raw) => {
     if (raw?.type === "anytls") {
       const { type, name, server, port, password, ...options } = raw;
@@ -582,6 +583,7 @@ function uriListBody(text: string) {
 function parseContent(text: string, inputFormat: SourceImportFormat, local: boolean, issues?: PasteIssue[]): {
   nodes: ManualNode[];
   format: "clash" | "uri" | "base64-uri";
+  upstreamPolicies?: UpstreamPolicy[];
   upstreamGroups?: ReadonlyMap<string, string[]>;
   upstreamRoutes?: ReadonlyMap<string, UpstreamRoute[]>;
 } {
@@ -613,7 +615,7 @@ function parseContent(text: string, inputFormat: SourceImportFormat, local: bool
         .map((s) => s.trim())
         .filter((s) => s && !s.startsWith("#"));
       if (lines.length < 1) throw invalid();
-      if (lines.length > 100) throw new SubscriptionParseError("source_node_limit");
+      if (lines.length > importedNodeLimit) throw new SubscriptionParseError("source_node_limit");
       return { nodes: parseNodes(lines, fromURI, issues), format: encoded ? "base64-uri" : "uri" };
     }
     return { ...fromClash(raw, local, issues), format: "clash" };

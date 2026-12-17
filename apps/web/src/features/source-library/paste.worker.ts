@@ -3,10 +3,11 @@ import { inspectPastedSubscription, SubscriptionParseError } from "@palsproxy/su
 // Parse full rulesets off the UI thread. Return normalized nodes, hints and diagnostics without raw values.
 self.onmessage = ({ data }: MessageEvent<string>) => {
   try {
-    const { nodes, issues, upstreamGroups, upstreamRoutes } = inspectPastedSubscription(data);
+    const { nodes, issues, upstreamPolicies, upstreamGroups, upstreamRoutes } = inspectPastedSubscription(data);
     self.postMessage({
       nodes,
       issues,
+      upstream_policies: upstreamPolicies,
       upstream_groups: upstreamGroups && Array.from(upstreamGroups),
       upstream_routes: upstreamRoutes && Array.from(upstreamRoutes),
     });
