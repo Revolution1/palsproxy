@@ -48,7 +48,7 @@ test("compare group cards with demo and let managers inspect archived membership
       const page = await context.newPage();
       await page.setViewportSize(viewport);
       await page.goto((index ? origin : demoURL) + "/#/circle?tab=groups");
-      const card = page.locator("article").filter({
+      const card = page.locator(index ? "tbody tr" : "article").filter({
         has: page.getByRole("heading", { name: "旅行伙伴", exact: true }),
       });
       await card.waitFor();
@@ -82,15 +82,6 @@ test("compare group cards with demo and let managers inspect archived membership
       });
       await page.keyboard.press("Escape");
       await page.getByRole("dialog").waitFor({ state: "hidden" });
-      if (index) {
-        await page.goto(origin + "/#/admin/groups");
-        await page.getByRole("heading", { name: "旅行伙伴", exact: true }).waitFor();
-        await page.waitForLoadState("networkidle");
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-        await page.screenshot({ path: resolve(output, `group-admin-live-${mobile ? "mobile" : "desktop"}.png`), fullPage: true, animations: "disabled" });
-        await page.goto(origin + "/#/circle?tab=groups");
-        await card.waitFor();
-      }
       await card
         .getByRole("button", { name: index ? "编辑" : "管理分组", exact: true })
         .click();
@@ -120,7 +111,7 @@ test("compare group cards with demo and let managers inspect archived membership
           .click();
         assert.equal((await archived).status(), 200);
         await card
-          .getByText("2 位有效成员 · 已归档", { exact: true })
+          .getByText("已归档", { exact: true })
           .waitFor();
         await card.getByRole("link", { name: "查看成员", exact: true }).click();
         await page.waitForFunction(

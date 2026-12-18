@@ -1,3 +1,4 @@
+import type { InvitationFilters } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
 import type { Principal } from "./principal.ts";
 import { requireFresh } from "./principal.ts";
@@ -29,10 +30,11 @@ export class InvitationService {
         (this.p.role !== "member" || !!a.member_invitations),
     };
   }
-  async invitations(cursor: string) {
+  async invitations(cursor: string, filters: InvitationFilters = {}) {
     const rows = await invitationStore(this.env, this.p).invitations(
       this.p,
       cursor,
+      filters,
     );
     return {
       items: rows.slice(0, 50),

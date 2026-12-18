@@ -169,6 +169,11 @@ export const keysResponseSchema = z
 export const keyCreatedSchema = z
   .object({ key: keySchema, token: z.string() })
   .strict();
+export const invitationFiltersSchema = z.object({
+  q: z.string().trim().max(254).optional(),
+  status: z.enum(["active", "expired", "consumed", "revoked"]).optional(),
+}).strict();
+export type InvitationFilters = z.infer<typeof invitationFiltersSchema>;
 export const invitationListSchema = z
   .object({
     items: z.array(

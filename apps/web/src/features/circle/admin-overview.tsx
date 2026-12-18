@@ -111,7 +111,6 @@ export function AdminOverview() {
           {[
             ["/admin/users", "circle.memberAdmin"],
             ["/admin/invites", "circle.invitations"],
-            ["/admin/groups", "circle.groups"],
             ["/admin/site", "circle.site"],
             ["/admin/audit", "adminAudit.title"],
             ["/admin/operations", "operations.title"],

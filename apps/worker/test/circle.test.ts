@@ -13,8 +13,8 @@ test("directory is available to members without private fields; administration a
     assert.deepEqual(Object.keys(m).sort(), ["avatar_url", "bio", "display_name", "groups", "id", "role", "visible_share_count"]);
   assert.equal((await f.request("/admin/members", "alice")).status, 403);
   assert.equal(
-    (await f.request("/groups", "alice", "POST", { name: "forbidden" })).status,
-    403,
+    (await f.request("/groups", "alice", "POST", { name: "Personal" })).status,
+    201,
   );
   assert.equal(
     (
@@ -159,7 +159,7 @@ test("groups use revisions, reject invalid members atomically and hide archived 
     ).status,
     409,
   );
-  let row = (await (await f.request("/groups", "alice")).json()).items[0];
+  let row = (await (await f.request("/groups", "owner")).json()).items[0];
   assert.equal(row.revision, 2);
   assert.equal(row.member_ids.length, 2);
   assert.equal(
@@ -233,8 +233,8 @@ test("API keys inherit current member and manager access while key administratio
     [201, 201],
   );
   const groups = await (await f.request("/groups", key.token)).json();
-  assert.equal(groups.items.length, 3);
-  assert.ok(groups.items.some((g: { id: string }) => g.id === other.id));
+  assert.equal(groups.items.length, 2);
+  assert.ok(!groups.items.some((g: { id: string }) => g.id === other.id));
   assert.equal(
     (
       await f.request(
@@ -245,7 +245,7 @@ test("API keys inherit current member and manager access while key administratio
         { "If-Match": '"1"' },
       )
     ).status,
-    200,
+    409,
   );
   assert.equal(
     (

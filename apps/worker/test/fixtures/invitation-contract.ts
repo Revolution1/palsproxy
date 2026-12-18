@@ -60,6 +60,9 @@ export async function invitationContract(
   assert.ok((await svc.revealInvitation(results[0].id)).url === results[0].url);
   const list = await svc.invitations("");
   assert.equal(list.items.length, 1);
+  assert.equal((await svc.invitations("", { q: "MEMBER@", status: "active" })).items.length, 1);
+  assert.equal((await svc.invitations("", { q: "%" })).items.length, 0);
+  assert.equal((await svc.invitations("", { status: "revoked" })).items.length, 0);
   assert.ok(
     !JSON.stringify(list).includes("invite="),
     "List never contains the bearer link",

@@ -40,8 +40,14 @@ export function Modal({
   const returnFocus = useRef<HTMLElement | null>(null);
   const focus: Pick<
     ComponentProps<typeof DialogContent>,
-    "onOpenAutoFocus" | "onCloseAutoFocus"
+    "onOpenAutoFocus" | "onCloseAutoFocus" | "onPointerDownOutside"
   > = {
+    // The discard prompt is portalled outside the form. Its cancel press
+    // must not dismiss the parent again while the prompt animates out.
+    onPointerDownOutside(event) {
+      if (event.target instanceof Element && event.target.closest('[role="alertdialog"], [data-slot="alert-dialog-overlay"]'))
+        event.preventDefault();
+    },
     onCloseAutoFocus:
       onCloseAutoFocus ??
       ((event) => {

@@ -76,33 +76,15 @@ test("group management works across pages, keyboard menus and ordinary-member ac
   const member = await spaContext(browser, f, origin, "zh-CN", "bob");
   const memberPage = await member.newPage();
   await memberPage.goto(origin + "/#/circle?tab=groups");
-  await memberPage
-    .getByRole("heading", { name: "Group 2", exact: true })
-    .waitFor();
-  assert.equal(
-    await memberPage
-      .getByRole("button", { name: "创建分组", exact: true })
-      .count(),
-    0,
-  );
-  assert.equal(
-    await memberPage.getByRole("button", { name: /更多操作/ }).count(),
-    0,
-  );
-  assert.equal(
-    await memberPage.getByRole("button", { name: "编辑", exact: true }).count(),
-    0,
-  );
-  assert.equal(
-    await memberPage
-      .getByRole("heading", { name: "Archived group", exact: true })
-      .count(),
-    0,
-  );
-  await memberPage
-    .getByRole("link", { name: "查看成员", exact: true })
-    .first()
-    .click();
-  assert.ok(memberPage.url().includes("group_id=" + ids[1]));
+  await memberPage.getByText("还没有分组。", { exact: true }).waitFor();
+  assert.equal(await memberPage.getByRole("row").count(), 0);
+  await memberPage.getByRole("button", { name: "创建分组" }).click();
+  const dialog = memberPage.getByRole("dialog");
+  await dialog.getByLabel("分组名称", { exact: true }).fill("Group 2");
+  await dialog.getByRole("button", { name: "创建分组" }).click();
+  await memberPage.getByRole("heading", { name: "Group 2", exact: true }).waitFor();
+  await memberPage.getByRole("link", { name: "查看成员" }).click();
+  await memberPage.waitForURL(/group_id=/);
+  assert.ok(!memberPage.url().includes(ids[1]));
   await member.close();
 });

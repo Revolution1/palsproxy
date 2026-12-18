@@ -21,7 +21,7 @@ test("all sharing effects remain browsable with recoverable pages and explicit s
       context = await spaContext(browser, f, origin, lang, "owner"),
       page = await context.newPage();
     await page.goto(origin + "/#/circle?tab=groups");
-    const card = page.locator("article").filter({
+    const card = page.locator("tbody tr").filter({
       has: page.getByRole("heading", { name: group.name, exact: true }),
     });
     const open = async () => {

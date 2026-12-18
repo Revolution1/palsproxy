@@ -55,7 +55,7 @@ test("group management retains temporary-failure drafts and clears them on acces
         .first()
         .waitFor({ state: "attached" });
     };
-    await page.goto(origin + "/#/admin/groups");
+    await page.goto(origin + "/#/circle?tab=groups");
     await page
       .getByRole("button", { name: en ? "Edit" : "编辑", exact: true })
       .click();

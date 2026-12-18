@@ -55,13 +55,13 @@ test("usage shows distinct empty/bound/distributed states, group routes and hone
       true,
     );
     const group = await (
-      await f.request("/groups", "owner", "POST", {
+      await f.request("/groups", "alice", "POST", {
         name: "Usage friends " + lang,
       })
     ).json();
     await f.request(
       `/groups/${group.id}/members`,
-      "owner",
+      "alice",
       "PUT",
       { member_ids: [f.ids.bob] },
       { "If-Match": '"1"' },

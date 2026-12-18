@@ -65,6 +65,10 @@ test("group previews compare live group unions, exclusions and retained access w
       "POST",
       proposal,
     );
+    if (who === "alice") {
+      assert.equal(previewResponse.status, 409);
+      return source;
+    }
     assert.equal(
       previewResponse.status,
       200,
@@ -106,7 +110,7 @@ test("group previews compare live group unions, exclusions and retained access w
       "If-Match": `"${revision}"`,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     });
-  assert.equal((await preview(proposal, 2, "alice")).status, 403);
+  assert.equal((await preview(proposal, 2, "alice")).status, 404);
   const response = await preview();
   assert.equal(response.status, 200, await response.clone().text());
   const impact = groupChangePreviewSchema.parse(await response.json());

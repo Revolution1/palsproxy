@@ -110,7 +110,7 @@ export const manualNodeSchema = z.discriminatedUnion("protocol", [
 export const nodesInputSchema = z
   .object({ nodes: z.array(manualNodeSchema).min(1).max(100) })
   .strict();
-export const sourceSharingSchema = z
+const sharingFields = z
   .object({
     visibility: z.enum(["private", "circle", "groups"]),
     excluded_member_ids: z
@@ -120,8 +120,8 @@ export const sourceSharingSchema = z
       .default([]),
     groups: z.array(z.object({ id: z.uuid() }).strict()).max(20),
   })
-  .strict()
-  .refine((s) =>
+  .strict();
+export const sourceSharingSchema = sharingFields.refine((s) =>
     s.visibility === "groups"
       ? s.groups.length > 0 &&
         new Set(s.groups.map((g) => g.id)).size === s.groups.length
@@ -270,6 +270,12 @@ export const safeNodeSchema = z
   .object({ id: z.uuid(), name, protocol: sourceProtocolSchema, upstream_groups: upstreamGroupsSchema.optional(), upstream_routes: upstreamRoutesSchema.optional(), metadata: nodeMetadataSchema.optional() })
   .strict();
 export const sourceSchema = sourceEditSchema.extend({
+  // Recipients see the visibility mode without the owner's audience lists.
+  sharing: z.union([sourceSharingSchema, sharingFields.extend({
+    visibility: z.literal("groups"),
+    groups: sharingFields.shape.groups.max(0),
+    excluded_member_ids: z.array(z.uuid()).max(0),
+  })]),
   governance: sourceGovernanceInfoSchema.optional(),
   record: sourceRecordSchema,
   id: z.uuid(),

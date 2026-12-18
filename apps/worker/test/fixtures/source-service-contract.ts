@@ -230,7 +230,10 @@ export async function sourceServiceContract(
   };
   await svc.update(source.id, 6, grouped);
   assert.deepEqual(await catalogDetail(), await reader.get(source.id));
-  assert.equal((await reader.get(source.id)).sharing.visibility, "groups");
+  assert.deepEqual((await reader.get(source.id)).sharing, {
+    visibility: "groups", groups: [], excluded_member_ids: [],
+  });
+  assert.deepEqual((await svc.get(source.id)).sharing, grouped.sharing);
   assert.deepEqual((await reader.get(source.id)).purposes, purposes);
   await circle.setGroupMembers(group.id, 2, []);
   await assert.rejects(catalogDetail, { code: "not_found" });

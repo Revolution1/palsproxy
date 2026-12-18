@@ -51,7 +51,7 @@ test("admin member detail preserves transient drafts and removes them on detail 
     const open = page
       .getByRole("row")
       .filter({ hasText: "alice@example.invalid" })
-      .getByRole("button", { name: en ? "Details" : "详情", exact: true });
+      .getByRole("button", { name: /Details|详情/ });
     await open.click();
     const dialog = page.getByRole("dialog");
     const role = dialog.getByRole("combobox", {

@@ -14,8 +14,6 @@ export const pages = {
     })),
   "/machines/nodes": () => import("../machine-library/node-detail"),
   "/recipes": () => import("../recipe-library/library"),
-  "/admin/groups": () =>
-    import("./groups").then((m) => ({ default: m.Groups })),
   "/admin/users": () =>
     import("./members").then((m) => ({ default: m.Members })),
   "/circle": () =>

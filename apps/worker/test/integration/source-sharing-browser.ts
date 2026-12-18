@@ -215,7 +215,7 @@ test("unified sharing previews before saving, keeps policy conflict drafts, and 
       4,
     );
     const group = await (
-      await f.request("/groups", "owner", "POST", {
+      await f.request("/groups", "alice", "POST", {
         name: "Sharing group " + lang,
       })
     ).json();
@@ -223,7 +223,7 @@ test("unified sharing previews before saving, keeps policy conflict drafts, and 
       (
         await f.request(
           `/groups/${group.id}/members`,
-          "owner",
+          "alice",
           "PUT",
           { member_ids: [f.ids.owner, f.ids.bob] },
           { "If-Match": '"1"' },
@@ -279,7 +279,7 @@ test("unified sharing previews before saving, keeps policy conflict drafts, and 
       (
         await f.request(
           `/groups/${group.id}/members`,
-          "owner",
+          "alice",
           "PUT",
           { member_ids: [f.ids.owner, f.ids.bob, f.ids.admin] },
           { "If-Match": '"2"' },

@@ -29,6 +29,7 @@ const path = require("node:path");
       .getByRole("heading", { name: "我的订阅", exact: true })
       .waitFor();
     await owner.goto(origin + "/#/admin/invitations");
+    await owner.getByRole("button", {name:"邀请朋友",exact:true}).click();
     await owner
       .locator("#invite-email")
       .fill("synthetic-join-preview@example.invalid");

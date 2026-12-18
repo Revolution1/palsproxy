@@ -202,16 +202,17 @@ export class SourceRepository extends SourceLifecycleRepository {
       throw error;
     }
   }
-  activeSharingGroups(input: SourceInput["sharing"]) {
+  activeSharingGroups(p: Principal, input: SourceInput["sharing"]) {
     if (!input.groups.length) return [];
     const guard = crypto.randomUUID();
     return [
       this.statement(
         `INSERT INTO auth_transaction_guards(id,ok)
          SELECT ?,COUNT(*)=? FROM member_groups
-         WHERE status='active' AND id IN (SELECT value FROM json_each(?))`,
+         WHERE created_by=? AND status='active' AND id IN (SELECT value FROM json_each(?))`,
         guard,
         input.groups.length,
+        p.id,
         JSON.stringify(input.groups.map((group) => group.id)),
       ),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
@@ -265,7 +266,7 @@ export class SourceRepository extends SourceLifecycleRepository {
         source.id,
       ),
       ...this.identityStatements(p, source.id, snapshot.id, identities),
-      ...this.activeSharingGroups(source.sharing),
+      ...this.activeSharingGroups(p, source.sharing),
       ...(sealedUrl && source.remote
         ? [
             this.statement(
@@ -318,7 +319,7 @@ export class SourceRepository extends SourceLifecycleRepository {
         revision,
       ),
       ...this.guard(),
-      ...(sharingChanged ? this.activeSharingGroups(input.sharing) : []),
+      ...(sharingChanged ? this.activeSharingGroups(p, input.sharing) : []),
       ...(statusChanged
         ? new SourceRefreshScheduleRepository(this.db).reconcile(id)
         : []),

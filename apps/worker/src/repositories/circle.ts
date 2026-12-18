@@ -1,3 +1,4 @@
+import type { InvitationFilters } from "@palsproxy/contracts";
 import { groupSchema } from "@palsproxy/contracts";
 import type { z, siteInputSchema, siteSchema } from "@palsproxy/contracts";
 
@@ -161,10 +162,10 @@ export class CircleRepository extends AuthRepository {
     const args: string[] = [cursor];
     const projectionArgs: string[] = [];
     if (!managed) {
-      fields += ", (SELECT json_group_array(json_object('id',id,'name',name)) FROM (SELECT g.id,g.name FROM member_group_members gm JOIN member_groups g ON g.id=gm.group_id WHERE gm.member_id=members.id AND g.status='active' ORDER BY g.name,g.id)) AS groups";
+      fields += ", (SELECT json_group_array(json_object('id',id,'name',name)) FROM (SELECT g.id,g.name FROM member_group_members gm JOIN member_groups g ON g.id=gm.group_id WHERE gm.member_id=members.id AND g.created_by=? AND g.status='active' ORDER BY g.name,g.id)) AS groups";
       const access = sourceReadAccess(p);
       fields += `, (SELECT COUNT(*) FROM sources s JOIN members m ON m.id=s.owner_id LEFT JOIN source_snapshots n ON n.id=s.snapshot_id AND n.source_id=s.id WHERE (s.kind='managed' OR n.id IS NOT NULL) AND ${access.sql} AND ${sharedSourceFilter} AND s.owner_id=members.id) AS visible_share_count`;
-      projectionArgs.push(...access.args);
+      projectionArgs.push(p.id, ...access.args);
     }
     let filter = managed ? "" : " AND status='active'";
     if (memberId) {
@@ -178,8 +179,8 @@ export class CircleRepository extends AuthRepository {
     if (managed && filters.role) {filter += " AND role=?"; args.push(filters.role);}
     if (managed && filters.status) {filter += " AND status=?"; args.push(filters.status);}
     if (filters.group_id) {
-      filter += ` AND EXISTS(SELECT 1 FROM member_group_members gm JOIN member_groups g ON g.id=gm.group_id WHERE gm.member_id=members.id AND g.id=? ${p.role === "member" ? "AND g.status='active'" : ""})`;
-      args.push(filters.group_id);
+      filter += ` AND EXISTS(SELECT 1 FROM member_group_members gm JOIN member_groups g ON g.id=gm.group_id WHERE gm.member_id=members.id AND g.id=? AND g.created_by=?)`;
+      args.push(filters.group_id,p.id);
     }
 
     const query=this.statement(`SELECT ${fields} FROM members WHERE id>? ${filter} ORDER BY id LIMIT 51`,...projectionArgs,...args);
@@ -291,8 +292,8 @@ export class CircleRepository extends AuthRepository {
         this.statement(`SELECT g.id,g.name,g.status,g.revision,
           (SELECT json_group_array(id) FROM (SELECT m.id FROM member_group_members gm JOIN members m ON m.id=gm.member_id AND m.status='active' WHERE gm.group_id=g.id ORDER BY m.id)) AS member_ids,
           (SELECT json_group_array(json_object('id',id,'display_name',display_name,'avatar_url',avatar_url)) FROM (SELECT m.id,m.display_name,(SELECT 'https://avatars.githubusercontent.com/u/'||i.provider_user_id||'?s=128' FROM member_identities i WHERE i.member_id=m.id AND i.provider='github' AND i.provider_user_id GLOB '[1-9]*' AND i.provider_user_id NOT GLOB '*[^0-9]*' AND length(i.provider_user_id)<=16) AS avatar_url FROM member_group_members gm JOIN members m ON m.id=gm.member_id AND m.status='active' WHERE gm.group_id=g.id ORDER BY m.display_name,m.id LIMIT 3)) AS member_preview
-          FROM member_groups g WHERE g.id>? AND (?<>'member' OR g.status='active') ORDER BY g.id LIMIT 51`,
-          cursor,p.role),
+          FROM member_groups g WHERE g.id>? AND g.created_by=? ORDER BY g.id LIMIT 51`,
+          cursor,p.id),
       ]);
       return results.at(-1)!.results.map(raw => {
         const row=raw as Record<string,unknown>;
@@ -326,10 +327,11 @@ export class CircleRepository extends AuthRepository {
     return this.write(p, "group.updated", id, [
       ...checks,
       this.statement(
-        "UPDATE member_groups SET name=?,status=?,revision=revision+1 WHERE id=? AND revision=? AND (?=0 OR status='active')",
+        "UPDATE member_groups SET name=?,status=?,revision=revision+1 WHERE id=? AND created_by=? AND revision=? AND (?=0 OR status='active')",
         input.name,
         input.status,
         id,
+        p.id,
         revision,
         Number(input.member_ids !== undefined),
       ),
@@ -342,9 +344,9 @@ export class CircleRepository extends AuthRepository {
   deleteGroup(p: Principal, id: string, revision: number, checks: DatabaseStatement[]) {
     return this.write(p, "group.deleted", id, [
       ...checks,
-      this.statement("UPDATE member_groups SET revision=revision+1 WHERE id=? AND revision=?", id, revision),
+      this.statement("UPDATE member_groups SET revision=revision+1 WHERE id=? AND created_by=? AND revision=?", id, p.id, revision),
       ...this.guard(),
-      this.statement("UPDATE sources SET visibility=CASE WHEN json_array_length(sharing,'$.groups')=1 THEN 'private' ELSE visibility END,sharing=json_set(sharing,'$.visibility',CASE WHEN json_array_length(sharing,'$.groups')=1 THEN 'private' ELSE visibility END,'$.groups',json((SELECT json_group_array(json(value)) FROM json_each(sources.sharing,'$.groups') WHERE json_extract(value,'$.id')<>?))),revision=revision+1 WHERE EXISTS(SELECT 1 FROM json_each(sources.sharing,'$.groups') WHERE json_extract(value,'$.id')=?)", id, id),
+      this.statement("UPDATE sources SET visibility=CASE WHEN json_array_length(sharing,'$.groups')=1 THEN 'private' ELSE visibility END,sharing=json_set(sharing,'$.visibility',CASE WHEN json_array_length(sharing,'$.groups')=1 THEN 'private' ELSE visibility END,'$.groups',json((SELECT json_group_array(json(value)) FROM json_each(sources.sharing,'$.groups') WHERE json_extract(value,'$.id')<>?))),revision=revision+1 WHERE owner_id=? AND EXISTS(SELECT 1 FROM json_each(sources.sharing,'$.groups') WHERE json_extract(value,'$.id')=?)", id, p.id, id),
       this.statement("DELETE FROM member_group_members WHERE group_id=?", id),
       this.statement("DELETE FROM member_groups WHERE id=?", id),
       ...this.guard(),
@@ -360,8 +362,9 @@ export class CircleRepository extends AuthRepository {
     return this.write(p, "group.members_updated", id, [
       ...checks,
       this.statement(
-        "UPDATE member_groups SET revision=revision+1 WHERE id=? AND revision=? AND status='active'",
+        "UPDATE member_groups SET revision=revision+1 WHERE id=? AND created_by=? AND revision=? AND status='active'",
         id,
+        p.id,
         revision,
       ),
       ...this.guard(),
@@ -474,12 +477,13 @@ export class CircleRepository extends AuthRepository {
       results = await this.db.batch([
         ...this.principalGuard(p),
         this.statement(
-          `SELECT r.*,CASE resource_kind WHEN 'notice' THEN EXISTS(SELECT 1 FROM notices n JOIN members m ON m.id=n.created_by WHERE n.id=r.resource_id AND n.created_by=? AND n.revision=1 AND n.status='draft' AND m.status='active' AND m.role IN ('owner','admin')) WHEN 'subscription_generation' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=?) WHEN 'subscription_restore' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=?) WHEN 'machine_enrollment' THEN EXISTS(SELECT 1 FROM machine_enrollments e JOIN machines m ON m.id=e.machine_id WHERE e.id=r.resource_id AND m.owner_id=? AND m.enrollment_state='pending' AND e.consumed_at IS NULL AND e.revoked_at IS NULL AND e.expires_at>?) WHEN 'machine' THEN EXISTS(SELECT 1 FROM machines m WHERE m.id=r.resource_id AND m.owner_id=? AND m.revision=1 AND m.enrollment_state='pending') WHEN 'group' THEN EXISTS(SELECT 1 FROM member_groups g WHERE g.id=r.resource_id AND g.status='active') WHEN 'subscription' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=? AND s.revision=1 AND s.status='active') WHEN 'source' THEN EXISTS(SELECT 1 FROM sources s WHERE s.id=r.resource_id AND s.owner_id=? AND s.status='active' AND s.deleted_at IS NULL) WHEN 'api_key' THEN EXISTS(SELECT 1 FROM api_keys k WHERE k.id=r.resource_id AND k.member_id=? AND k.revoked_at IS NULL AND k.expires_at>?) WHEN 'invitation' THEN EXISTS(SELECT 1 FROM invitations i WHERE i.id=r.resource_id AND i.created_by=? AND i.revoked_at IS NULL AND i.consumed_at IS NULL AND i.expires_at>? AND EXISTS(SELECT 1 FROM access_policy a JOIN members m ON m.id=i.created_by WHERE a.id=1 AND a.invitations_enabled=1 AND m.status='active' AND (m.role IN ('owner','admin') OR a.member_invitations=1))) ELSE 0 END AS available FROM operation_receipts r WHERE r.id=?`,
+          `SELECT r.*,CASE resource_kind WHEN 'notice' THEN EXISTS(SELECT 1 FROM notices n JOIN members m ON m.id=n.created_by WHERE n.id=r.resource_id AND n.created_by=? AND n.revision=1 AND n.status='draft' AND m.status='active' AND m.role IN ('owner','admin')) WHEN 'subscription_generation' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=?) WHEN 'subscription_restore' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=?) WHEN 'machine_enrollment' THEN EXISTS(SELECT 1 FROM machine_enrollments e JOIN machines m ON m.id=e.machine_id WHERE e.id=r.resource_id AND m.owner_id=? AND m.enrollment_state='pending' AND e.consumed_at IS NULL AND e.revoked_at IS NULL AND e.expires_at>?) WHEN 'machine' THEN EXISTS(SELECT 1 FROM machines m WHERE m.id=r.resource_id AND m.owner_id=? AND m.revision=1 AND m.enrollment_state='pending') WHEN 'group' THEN EXISTS(SELECT 1 FROM member_groups g WHERE g.id=r.resource_id AND g.created_by=? AND g.status='active') WHEN 'subscription' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=? AND s.revision=1 AND s.status='active') WHEN 'source' THEN EXISTS(SELECT 1 FROM sources s WHERE s.id=r.resource_id AND s.owner_id=? AND s.status='active' AND s.deleted_at IS NULL) WHEN 'api_key' THEN EXISTS(SELECT 1 FROM api_keys k WHERE k.id=r.resource_id AND k.member_id=? AND k.revoked_at IS NULL AND k.expires_at>?) WHEN 'invitation' THEN EXISTS(SELECT 1 FROM invitations i WHERE i.id=r.resource_id AND i.created_by=? AND i.revoked_at IS NULL AND i.consumed_at IS NULL AND i.expires_at>? AND EXISTS(SELECT 1 FROM access_policy a JOIN members m ON m.id=i.created_by WHERE a.id=1 AND a.invitations_enabled=1 AND m.status='active' AND (m.role IN ('owner','admin') OR a.member_invitations=1))) ELSE 0 END AS available FROM operation_receipts r WHERE r.id=?`,
           p.id,
           p.id,
           p.id,
           p.id,
           nowSeconds(),
+          p.id,
           p.id,
           p.id,
           p.id,
@@ -516,8 +520,8 @@ export class CircleRepository extends AuthRepository {
       ),
     ]);
   }
-  async invitations(p:Principal,cursor:string){
- const results=await this.db.batch([...this.principalGuard(p),this.statement("SELECT id,email,created_by,(SELECT display_name FROM members WHERE members.id=invitations.created_by) AS creator_name,created_at,expires_at,consumed_at,revoked_at FROM invitations WHERE id>? AND (?='owner' OR created_by=?) ORDER BY id LIMIT 51",cursor,p.role,p.id)]).catch(error=>{if(String(error).includes('CHECK constraint failed'))throw new AppError('forbidden',403,'邀请读取权限已改变。');throw error;});
+  async invitations(p:Principal,cursor:string, filters: InvitationFilters = {}){
+ const results=await this.db.batch([...this.principalGuard(p),this.statement("SELECT id,email,created_by,(SELECT display_name FROM members WHERE members.id=invitations.created_by) AS creator_name,created_at,expires_at,consumed_at,revoked_at FROM invitations WHERE id>? AND (?='owner' OR created_by=?) AND (?='' OR instr(lower(email),lower(?))>0) AND (?='' OR CASE WHEN revoked_at IS NOT NULL THEN 'revoked' WHEN consumed_at IS NOT NULL THEN 'consumed' WHEN expires_at<=? THEN 'expired' ELSE 'active' END=?) ORDER BY id LIMIT 51",cursor,p.role,p.id,filters.q??'',filters.q??'',filters.status??'',nowSeconds(),filters.status??'')]).catch(error=>{if(String(error).includes('CHECK constraint failed'))throw new AppError('forbidden',403,'邀请读取权限已改变。');throw error;});
  return results.at(-1)!.results as {id:string;email:string|null;created_by:string;creator_name:string;created_at:number;expires_at:number;consumed_at:number|null;revoked_at:number|null}[];
  }
   addInvitation(

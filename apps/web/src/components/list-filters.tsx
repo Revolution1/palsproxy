@@ -10,9 +10,11 @@ import { Button } from "./ui/button";
 export function ListFilters({
   children,
   onClear,
+  compact = false,
   className,
 }: {
   children: ReactNode;
+  compact?: boolean;
   onClear?: () => void;
   className?: string;
 }) {
@@ -23,6 +25,7 @@ export function ListFilters({
       aria-label={t("listFilters.title")}
       className={cn(
         "grid min-w-0 grid-cols-2 items-end gap-3 border-b pb-4 sm:flex sm:flex-wrap",
+        compact && "sm:[&>div>label]:sr-only",
         className,
       )}
     >

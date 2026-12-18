@@ -5,7 +5,7 @@ import { circleFixture } from "./fixtures/circle.ts";
 test("group preview and full roster use active public members, complete pagination and current member access", async (t) => {
   const f = await circleFixture(t);
   const group = await (
-    await f.request("/groups", "owner", "POST", { name: "Travel" })
+    await f.request("/groups", "alice", "POST", { name: "Travel" })
   ).json();
   const ids: string[] = [];
   for (let index = 0; index < 52; index++) {
@@ -27,7 +27,7 @@ test("group preview and full roster use active public members, complete paginati
     (
       await f.request(
         `/groups/${group.id}/members`,
-        "owner",
+        "alice",
         "PUT",
         { member_ids: ids },
         { "If-Match": '"1"' },
@@ -88,7 +88,7 @@ test("group preview and full roster use active public members, complete paginati
     (
       await f.request(
         `/groups/${group.id}`,
-        "owner",
+        "alice",
         "PATCH",
         { name: "Travel", status: "archived" },
         { "If-Match": '"2"' },
@@ -96,16 +96,16 @@ test("group preview and full roster use active public members, complete paginati
     ).status,
     200,
   );
-  assert.deepEqual(await list("alice"), []);
+  assert.deepEqual(await list("owner"), []);
   assert.equal(
-    (await (await f.request(`/members?group_id=${group.id}`, "alice")).json())
+    (await (await f.request(`/members?group_id=${group.id}`, "owner")).json())
       .items.length,
     0,
   );
   assert.equal(
-    (await (await f.request(`/members?group_id=${group.id}`, "owner")).json())
+    (await (await f.request(`/members?group_id=${group.id}`, "alice")).json())
       .items.length,
     50,
   );
-  assert.equal((await list("owner"))[0].member_ids.length, 51);
+  assert.equal((await list("alice"))[0].member_ids.length, 51);
 });

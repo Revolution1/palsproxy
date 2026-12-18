@@ -6,7 +6,7 @@ import {
 import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { Copy, MailPlus, LogOut, ShieldCheck } from "lucide-react";
-import { Heading } from "../../components/ui/common";
+import { Heading, Modal } from "../../components/ui/common";
 
 import { Badge } from "../../components/ui/badge";
 import { SessionList } from "./session-list";
@@ -229,16 +229,13 @@ function PasswordSettings({ session }: { session: Session }) {
     </Collapsible>
   );
 }
-export function InvitationForm() {
+export function InvitationForm({ close }: { close?: () => void }) {
   const { t } = useTranslation(),
     mutation = useCreateInvitation(),
     [copyState, setCopyState] = useState("");
   const [emailDraft, setEmailDraft] = useState("");
-  useUnsavedChanges(emailDraft.length > 0);
-  return (
-    <section className="panel">
-      <h2>{t("auth.inviteTitle")}</h2>
-      <p>{t("auth.inviteHint")}</p>
+  const guard = useUnsavedChanges(emailDraft.length > 0);
+  const content = <>
       <form
         noValidate
         className="instance-form"
@@ -299,6 +296,11 @@ export function InvitationForm() {
           {copyState && <p role="status">{t(copyState)}</p>}
         </div>
       )}
-    </section>
-  );
+  </>;
+  return close ? (
+    <Modal open presentation="drawer" title={t("auth.inviteTitle")} description={t("auth.inviteHint")}
+      onOpenChange={open=>{if (!open && !mutation.isPending) guard.discard(close)}}>
+      {content}
+    </Modal>
+  ) : <section className="panel"><h2>{t("auth.inviteTitle")}</h2><p>{t("auth.inviteHint")}</p>{content}</section>;
 }

@@ -20,8 +20,8 @@ test("group editor protects name-only and combined drafts on dismissal", async (
     const en = lang === "en";
     const context = await spaContext(browser, f, origin, lang, "owner");
     const page = await context.newPage();
-    await page.goto(origin + "/#/admin/groups");
-    const card = page.locator("article").filter({
+    await page.goto(origin + "/#/circle?tab=groups");
+    const card = page.locator("tbody tr").filter({
       has: page.getByRole("heading", { name: "Travel friends", exact: true }),
     });
     let writes = 0;
@@ -41,12 +41,13 @@ test("group editor protects name-only and combined drafts on dismissal", async (
       await page.keyboard.press("Escape");
       const confirm = page.getByRole("alertdialog");
       await confirm.waitFor();
-      await activateWithKeyboard(
-        confirm.getByRole("button", {
-          name: en ? "Keep editing" : "继续编辑",
-          exact: true,
-        }),
-      );
+      const keep = confirm.getByRole("button", {
+        name: en ? "Keep editing" : "继续编辑",
+        exact: true,
+      });
+      await keep.and(page.locator(":focus")).waitFor({ timeout: 5000 });
+      await page.keyboard.press("Enter");
+      await confirm.waitFor({ state: "hidden", timeout: 5000 });
       assert.equal(await name.inputValue(), "Unsaved name");
       if (combined)
         assert.equal(

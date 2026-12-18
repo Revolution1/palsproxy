@@ -13,7 +13,7 @@ import {
   type ManualNode,
 } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
-import { QueryView, Pager } from "../circle/common";
+import { GroupPickerEmpty, QueryView, Pager } from "../circle/common";
 import { Button } from "../../components/ui/button";
 import { Label } from "../../components/ui/label";
 import { SelectField, CheckField } from "../../components/fields";
@@ -97,12 +97,13 @@ function GroupSelection({
   const { t } = useTranslation(),
     [cursor, setCursor] = useState(""),
     query = useCircleQuery("/groups", groupsResponseSchema, cursor);
+  const activeGroups = query.data?.items.filter(group => group.status === "active");
   const remove = (id: string) =>
     change({ ...sharing, groups: sharing.groups.filter((group) => group.id !== id) });
   return (
     <div className="grid gap-3 rounded-lg border p-3">
       <p className="text-sm text-muted-foreground">{t("sources.dynamicGroupsHint")}</p>
-      {sharing.groups.filter((group) => !query.data?.items.some((item) => item.id === group.id && item.status === "active")).map((group) => (
+      {sharing.groups.filter((group) => !activeGroups?.some((item) => item.id === group.id)).map((group) => (
         <div key={group.id} className="flex flex-wrap items-center justify-between gap-2">
           <span className="break-all text-sm">{group.id}</span>
           <Button type="button" variant="ghost" disabled={disabled} onClick={() => remove(group.id)}>
@@ -111,7 +112,8 @@ function GroupSelection({
         </div>
       ))}
       <QueryView query={query}>
-        {query.data?.items.filter((group) => group.status === "active").map((group) => {
+        {activeGroups?.length === 0 && <GroupPickerEmpty />}
+        {activeGroups?.map((group) => {
           const selected = sharing.groups.some((item) => item.id === group.id);
           return (
             <Label key={group.id} className="flex min-h-11 gap-2">

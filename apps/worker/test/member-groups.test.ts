@@ -7,13 +7,13 @@ test("public member group labels include only active groups within the caller's 
   const groups = [];
   for (const name of ["Travel", "Friends"]) {
     const group = await (
-      await f.request("/groups", "owner", "POST", { name })
+      await f.request("/groups", "alice", "POST", { name })
     ).json();
     assert.equal(
       (
         await f.request(
           `/groups/${group.id}/members`,
-          "owner",
+          "alice",
           "PUT",
           { member_ids: [f.ids.bob] },
           { "If-Match": '"1"' },
@@ -44,7 +44,7 @@ test("public member group labels include only active groups within the caller's 
     (
       await f.request(
         `/groups/${groups[0].id}`,
-        "owner",
+        "alice",
         "PATCH",
         { name: "Trip", status: "active" },
         { "If-Match": '"2"' },
@@ -60,7 +60,7 @@ test("public member group labels include only active groups within the caller's 
     (
       await f.request(
         `/groups/${groups[0].id}`,
-        "owner",
+        "alice",
         "PATCH",
         { name: "Trip", status: "archived" },
         { "If-Match": '"3"' },
@@ -76,7 +76,7 @@ test("public member group labels include only active groups within the caller's 
     (
       await f.request(
         `/groups/${groups[1].id}/members`,
-        "owner",
+        "alice",
         "PUT",
         { member_ids: [] },
         { "If-Match": '"2"' },

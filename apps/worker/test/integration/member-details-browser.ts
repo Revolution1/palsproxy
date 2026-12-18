@@ -36,10 +36,10 @@ test("member drawer preserves directory focus, shows only visible shares and lea
     sources.push(await response.json());
   }
   const groupName = "Travel friends";
-  const group = await (await f.request("/groups", "owner", "POST", {name: groupName})).json();
-  assert.equal((await f.request(`/groups/${group.id}/members`, "owner", "PUT", {member_ids: [f.ids.bob]}, {"If-Match": '"1"'})).status, 200);
-  const longGroup = await (await f.request("/groups", "owner", "POST", {name: "Travel".repeat(13)})).json();
-  assert.equal((await f.request(`/groups/${longGroup.id}/members`, "owner", "PUT", {member_ids: [f.ids.bob]}, {"If-Match": '"1"'})).status, 200);
+  const group = await (await f.request("/groups", "alice", "POST", {name: groupName})).json();
+  assert.equal((await f.request(`/groups/${group.id}/members`, "alice", "PUT", {member_ids: [f.ids.bob]}, {"If-Match": '"1"'})).status, 200);
+  const longGroup = await (await f.request("/groups", "alice", "POST", {name: "Travel".repeat(13)})).json();
+  assert.equal((await f.request(`/groups/${longGroup.id}/members`, "alice", "PUT", {member_ids: [f.ids.bob]}, {"If-Match": '"1"'})).status, 200);
   const browser = await launchBrowser();
   t.after(() => browser.close());
   for (const language of ["zh-CN", "en"]) {
@@ -112,7 +112,7 @@ test("member drawer preserves directory focus, shows only visible shares and lea
     await page.waitForFunction(
       (label: string) =>
         document.activeElement?.tagName === "BUTTON" &&
-        document.activeElement.textContent === label,
+        document.activeElement.textContent?.trim() === label,
       en ? "View profile & shares" : "查看资料与分享",
     );
     assert.equal(
