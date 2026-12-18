@@ -1,6 +1,8 @@
 # Cloudflare 部署 Playbook
 
-手动新装和升级按 [Supabase 自托管](../supabase-self-hosting.md)使用根目录 `pnpm run deploy --instance`。首次密钥只传给空目标，升级先读取 Worker 设置，拒绝旧登录修订号。运行 verify.mjs 核对 capabilities、版本元数据、Agent 清单与源码。见开源预检。
+先区分目标。维护上游生产站点时，按[版本与发布](../versioning.md#准备一次发布)发布稳定版，再走[上游生产分支](#上游生产分支)。生产补发和紧急修复也遵循该流程。禁止从本机直接部署上游 Worker。
+
+独立实例的手动新装和升级按 [Supabase 自托管](../supabase-self-hosting.md)使用 `pnpm run deploy --instance`。首次密钥只传给空目标，升级先读取 Worker 设置。运行 verify.mjs 核对 capabilities、版本元数据、Agent 清单与源码。
 
 正式站点已按生产切换记录使用 Supabase。对已连接的 postgres Worker，先核对项目、schema、RPC 与 Secret 绑定，沿用现有设置，跳过下文 D1 迁移步骤。切换后先比对原订阅链接，再核对新心跳、用量和真实代理请求。不要直接回退到停止同步的旧库。
 
@@ -21,22 +23,36 @@
 
 上游仓库默认分支为 `main`，外部 PR 仅运行 GitHub Actions。Workers Builds 的生产分支与生产构建变量 `INSTANCE_BRANCH` 均设为 `production`，关闭预览分支构建。生产凭据留在 Cloudflare。自托管副本可按[自托管指南](../self-hosting.md)独立选择分支。
 
-1. 核对目标仓库、部署授权与[升级前准备](../self-hosting.md#升级与恢复)。确认目标提交已通过检查并合入 `main`，对应的正式 GitHub Release 已发布。生产构建缺少标签时会获取并核对上游标签，若显式设置了 `INSTANCE_RELEASE` 则按[渠道说明](../versioning.md#选择渠道)同步固定值。发布提交不要加 `[skip ci]`。
-2. 在干净的发布检出中核对标签和完整提交号。以下命令只在标签指向 `main` 历史且可以快进时推送，保留原提交号。
+1. 确认已获上游生产部署授权，选定正式 GitHub Release。核对目标提交已通过 `verify` 并合入 `main`。确认原流量版本、备份、旧 Worker 与目标数据库的兼容性和回退方案。涉及数据库时，先按[升级与恢复](../self-hosting.md#升级与恢复)完成已授权的迁移与 RPC 更新。Workers Builds 不会代做数据库迁移。
+2. 在选定标签的干净检出中，用已登录的 GitHub CLI 核对仓库、版本、远端标签和提交。若显式设置了 `INSTANCE_RELEASE`，按[渠道说明](../versioning.md#选择渠道)同步固定值。以下命令只用于获准上线的稳定版。任一校验失败就停止。
 
 ```sh
-set -eu
-git fetch origin main production --tags
-tag="v$(node -p 'require("./package.json").version')"
-commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
-test -z "$(git status --porcelain)"
-test "$(git rev-parse HEAD)" = "$commit"
-git merge-base --is-ancestor "$commit" origin/main
-git merge-base --is-ancestor origin/production "$commit"
-git push origin "${commit}:refs/heads/production"
+(
+  set -eu
+  repo=Revolution1/palsproxy
+  for url in "$(git remote get-url origin)" "$(git remote get-url --push origin)"; do
+    case "$url" in
+      "https://github.com/$repo"|"https://github.com/$repo.git"|"git@github.com:$repo.git") ;;
+      *) exit 1 ;;
+    esac
+  done
+  git fetch origin main production --tags
+  tag="v$(node -p 'require("./package.json").version')"
+  printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+  test "$(gh release view "$tag" -R "$repo" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft == false and .isPrerelease == false) | .tagName')" = "$tag"
+  commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
+  remote=$(git ls-remote --exit-code --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
+  test "$(printf '%s\n' "$remote" | awk 'END {print $1}')" = "$commit"
+  changes=$(git status --porcelain)
+  test -z "$changes"
+  test "$(git rev-parse HEAD)" = "$commit"
+  git merge-base --is-ancestor "$commit" origin/main
+  git merge-base --is-ancestor origin/production "$commit"
+  git push origin "${commit}:refs/heads/production"
+)
 ```
 
-3. 核对构建的分支与提交、生产流量版本、站点 `/release.json` 的 `stable` 渠道、版本和提交，以及 API 和 Agent 清单。推送相同提交不会重触发构建。需要补发时选用同一提交手动构建或从干净的标签检出按[已有站点升级步骤](../supabase-self-hosting.md)部署，不移动标签或强推。
+3. 核对 Workers Builds 的分支、提交与结果，按[线上验收](#线上验收)确认真实流量、`/release.json` 的 `stable` 渠道、版本和提交，以及 API 和 Agent 清单。构建失败时先查原因。推送相同提交不会触发新构建。需补发时在 Workers Builds 重试已核对的同一生产提交。代码修复重新走 PR 和新版本发布，禁止移动标签、强推或改用本地直传。
 
 ### 自托管部署
 
@@ -44,15 +60,15 @@ git push origin "${commit}:refs/heads/production"
 
 下方 D1 专用步骤只用于维护历史版本，不适用于当前一键部署。见按钮切换记录。
 
-## 预检
+## 历史 D1 实例预检
 
 1. 核对 Git 工作区，保留无关改动；确定本轮代码、站点、Cloudflare 账号、Worker、D1、域名与 `APP_ORIGIN`。读取现有部署版本、触发器、绑定及功能开关作为回退基线。
 2. 使用 `apps/worker/wrangler.deploy.jsonc` 的真实配置；示例 ID/域名不可部署。不要读取或输出整份秘密文件。`wrangler whoami` 核对身份；登录失效由操作者执行 `wrangler login`，不能把工具认证失败误判为服务故障。
-3. 按当前用户决定核对套餐和脚本开关；2026-12-14 用户要求开启生产个人脚本。核对实际开关、capabilities.script_sdk_versions 和隔离预览。不得自动变更套餐或将付费等同于脚本预算验收。不能从 `default_usage_model=standard` 或偶发成功推断 Paid/CPU 余量。
+3. 按当前授权核对套餐和脚本开关。核对实际开关、capabilities.script_sdk_versions 和隔离预览。不得自动变更套餐或将付费等同于脚本预算验收。不能从 `default_usage_model=standard` 或偶发成功推断 Paid/CPU 余量。
 4. 新建资源、迁移和秘密操作须属于已授权范围。已有 D1 变更前确认供应商侧可恢复点、恢复方法和对应加密密钥；本地备份 CLI 不覆盖远程 D1。记录当前迁移，不硬编码历史总数。
 5. 部署包与许可检查见 [发布验收](release-verification.md)。缺口保留；既有范围内的限时验收不能被描述为完整公开发布。
 
-## 执行顺序
+## 历史 D1 实例维护
 
 从仓库根目录构建：
 
@@ -78,7 +94,7 @@ pnpm exec wrangler deploy --config wrangler.deploy.jsonc
 
 认证环境开关变化须按 [认证文档](../authentication.md) 单调递增 `AUTH_CONFIG_REVISION`。Cron 修改有传播延迟，先查实际计划和任务，不频繁重新部署制造重复操作。部署失败时先查询当前线上版本，不能假设供应商操作没有生效。
 
-启用 Workers Builds 的实例手动发布后，核对后续发布是否覆盖本次改动。若线上页面和验收结果不一致，先对比最新 deployment、首页入口哈希和 OpenAPI，再判断是否是缓存。参见模板发布复核。
+独立自托管实例更换发布方式后，核对后续发布是否覆盖本次改动。若线上页面和验收结果不一致，先对比最新 deployment、首页入口哈希和 OpenAPI，再判断是否是缓存。参见模板发布复核。
 
 ## 回退与结束
 

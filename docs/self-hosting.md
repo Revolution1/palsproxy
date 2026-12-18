@@ -1,5 +1,7 @@
 # 在 Cloudflare 自托管 PalsProxy
 
+本文适用于独立实例。维护上游站点请走[正式发布](versioning.md#准备一次发布)和[生产分支流程](playbooks/deployment.md#上游生产分支)，不要套用本地发布命令。
+
 推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。首次安装先初始化 Supabase，再选择[在 Cloudflare 发布 Worker](#首次安装)或本地发布。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
 
 ## 本地按版本发布
@@ -42,7 +44,7 @@
 | Node / pnpm | 由 .node-version 和 package.json 的 packageManager 指定，无需手填 |
 | 构建命令 | `pnpm run build`（默认包含 Agent） |
 | 部署命令 | `pnpm run deploy`，首次核对可追加 `--dry-run` |
-| 生产分支 | 默认 main，另选分支时同步设置构建变量 INSTANCE_BRANCH |
+| 生产分支 | Fork 自行选择，建议用独立的 production 跟随正式版。构建变量 INSTANCE_BRANCH 必须与所选分支一致 |
 
 - **按钮生成的副本**使用仓库中已填写的 Worker 名、站点地址和 Supabase URL，同时读取已连接 Worker 的现有设置。升级前核对副本中的配置，避免用上游占位值覆盖。
 - **从上游 Fork 的仓库**保留模板 URL 占位符时，构建脚本根据 Worker 名或唯一脚本标签继承线上普通变量，保留原有 Secrets。无法定位时设置 `INSTANCE_NAME`。新空 Worker 需设置 `INSTANCE_ORIGIN` 和 `INSTANCE_SUPABASE_URL`。在此继承模式下，二者与已有实例不符时发布会中止。
