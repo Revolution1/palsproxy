@@ -18,6 +18,8 @@
 
 记录当前 Worker 版本、Supabase 可恢复时间点和相配的加密密钥备份位置。检查版本间 SQL 和发布说明，先确认旧版本能否读取新结构。涉及不兼容迁移、删除、停写或升级权限时说明影响，未获授权不要继续。不得修改迁移上界绕过检查。
 
+以下升级步骤仅适用于独立自托管实例。上游站点使用仓库 docs/playbooks/deployment.md 中的生产分支流程。
+
 升级保留原构建方式。在发布或推送生产分支之前，按目标版本 docs/supabase-self-hosting.md 第 3 步对原 schema 运行迁移并更新原 RPC，检查 rpc_installed。部署命令不会执行数据库迁移。默认 `pnpm run build` 更新站点提供的安装包和清单。核对所选渠道、面板和 Agent 版本。`BUNDLED_AGENT_VERSION` 由发布脚本从同批产物生成，不要复制旧值。
 
 本地按版本发布先构建，再执行 `pnpm run deploy --instance "$DIR/instance.json"`。核对预检与旧实例一致后追加 `--apply`。升级不带 --install-secrets，避免覆盖现有秘密。Workers Builds 模式只更新选定生产分支，监控构建。迁移成功而发布失败时保留原库，检查已应用的迁移和当前服务版本。确认向后兼容再回滚 Worker。

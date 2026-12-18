@@ -25,7 +25,7 @@ import {
 import { useCircleQuery } from "./hooks";
 import { QueryView, Pager } from "./common";
 import { Groups } from "./groups";
-export function CircleDirectory({ manager }: { manager: boolean }) {
+export function CircleDirectory() {
   const { t } = useTranslation();
   const { search, updateSearch } = useSearchUpdate();
   const cursor = search.get("cursor") ?? "";
@@ -138,7 +138,7 @@ export function CircleDirectory({ manager }: { manager: boolean }) {
           </QueryView>
         </TabsContent>
         <TabsContent value="groups">
-          <Groups manager={manager} />
+          <Groups />
         </TabsContent>
         <TabsContent value="shares">
           <MyShares />

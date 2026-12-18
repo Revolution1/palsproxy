@@ -205,6 +205,43 @@ export function Activity({
               </option>
             ))}
           </FilterSelect>
+          {audit && (
+            <Collapsible className="min-w-0 max-w-full self-end">
+              <CollapsibleTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="[&[aria-expanded=true]>svg]:rotate-180"
+                >
+                  {t("listFilters.byId")} <ChevronDown aria-hidden="true" />
+                </Button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="pt-2">
+                <form
+                  className="flex max-w-md gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const value = new FormData(event.currentTarget).get(
+                      "actor_id",
+                    );
+                    setFilter("actor_id", String(value ?? "").trim());
+                  }}
+                >
+                  <Input
+                    key={search.get("actor_id") ?? ""}
+                    name="actor_id"
+                    aria-label={t("adminAudit.actor")}
+                    placeholder={t("adminAudit.actor")}
+                    className="min-w-0"
+                    defaultValue={search.get("actor_id") ?? ""}
+                  />
+                  <Button type="submit" variant="outline">
+                    {t("adminAudit.filter")}
+                  </Button>
+                </form>
+              </CollapsibleContent>
+            </Collapsible>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -221,8 +258,7 @@ export function Activity({
         </ListFilters>
         {((!resourceId && resource) ||
           search.has("from") ||
-          search.has("to") ||
-          audit) && (
+          search.has("to")) && (
           <div className="activity-applied flex flex-wrap items-center gap-x-3 gap-y-1">
             {!resourceId && resource && (
               <Button
@@ -246,43 +282,6 @@ export function Activity({
                   to: formatBound(search.get("to")),
                 })}
               </p>
-            )}
-            {audit && (
-              <Collapsible className="min-w-0 max-w-full">
-                <CollapsibleTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="[&[aria-expanded=true]>svg]:rotate-180"
-                  >
-                    {t("listFilters.byId")} <ChevronDown aria-hidden="true" />
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="pt-2">
-                  <form
-                    className="flex max-w-md gap-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const value = new FormData(event.currentTarget).get(
-                        "actor_id",
-                      );
-                      setFilter("actor_id", String(value ?? "").trim());
-                    }}
-                  >
-                    <Input
-                      key={search.get("actor_id") ?? ""}
-                      name="actor_id"
-                      aria-label={t("adminAudit.actor")}
-                      placeholder={t("adminAudit.actor")}
-                      className="min-w-0"
-                      defaultValue={search.get("actor_id") ?? ""}
-                    />
-                    <Button type="submit" variant="outline">
-                      {t("adminAudit.filter")}
-                    </Button>
-                  </form>
-                </CollapsibleContent>
-              </Collapsible>
             )}
           </div>
         )}
@@ -325,7 +324,8 @@ export function Activity({
           )}
         </QueryView>
       </section>
-      <Modal presentation="drawer"
+      <Modal
+        presentation="drawer"
         title={t("adminAudit.details")}
         description={t("adminAudit.safeDetails")}
         open={!!detail && !denied}

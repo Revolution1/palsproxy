@@ -87,11 +87,11 @@ export async function memberDirectoryContract(
     "visible_share_count",
   ]);
   assert.equal(publicOwner.visible_share_count, 0);
-  assert.equal(publicOwner.groups[0].id, group.id);
+  assert.deepEqual(publicOwner.groups, []);
   assert.equal((await reader.members("", false, { q: "%_" })).items.length, 1);
   assert.equal(
     (await reader.members("", false, { group_id: group.id })).items.length,
-    2,
+    0,
   );
   const query = async (sqlite: string, pg: string, args: string[]) => {
     if (env.PG) await env.PG.transaction((tx) => tx.query(pg, args));
@@ -141,7 +141,7 @@ export async function memberDirectoryContract(
     },
     keyed = new CircleService(env, kp);
   assert.equal((await keyed.publicMember(owner.id)).visible_share_count, 1);
-  assert.equal((await keyed.publicMember(owner.id)).groups[0].id, group.id);
+  assert.deepEqual((await keyed.publicMember(owner.id)).groups, []);
   assert.deepEqual(
     await keyed.publicMember(owner.id),
     await reader.publicMember(owner.id),

@@ -8,10 +8,7 @@ import { GroupChangeService } from "./group-change.ts";
 import { idempotent } from "./idempotency.ts";
 import type { Bindings } from "../types.ts";
 import { CircleRepository } from "../repositories/circle.ts";
-import {
-  requireManager,
-  type Principal,
-} from "./principal.ts";
+import type { Principal } from "./principal.ts";
 import { AppError } from "./errors.ts";
 import {
   publicMemberSchema,
@@ -58,8 +55,6 @@ export class CircleService {
     return page(await groupCatalogStore(this.env, this.p).groups(this.p, cursor));
   }
   async createGroup(name: string, requestKey?: string) {
-    requireManager(this.p);
-
     const repo = groupCatalogStore(this.env, this.p);
     return idempotent(
       this.env,
@@ -89,8 +84,6 @@ export class CircleService {
     revision: number,
     input: z.infer<typeof groupUpdateSchema>,
   ) {
-    requireManager(this.p);
-
     const checks = input.preview_token ? await new GroupChangeService(this.env, this.p).guard(id, revision, input) : undefined;
     return groupCatalogStore(this.env, this.p).changeGroup(this.p, id, revision, input, checks);
   }
@@ -99,8 +92,6 @@ export class CircleService {
     revision: number,
     input: z.infer<typeof groupDeleteSchema>,
   ) {
-    requireManager(this.p);
-
     let checks;
     try {
       checks = await new GroupChangeService(this.env, this.p).guard(
@@ -117,8 +108,6 @@ export class CircleService {
     await groupCatalogStore(this.env, this.p).removeGroup(this.p, id, revision, checks);
   }
   setGroupMembers(id: string, revision: number, memberIds: string[]) {
-    requireManager(this.p);
-
     return groupCatalogStore(this.env, this.p).replaceGroupMembers(this.p, id, revision, memberIds);
   }
   keys(cursor:string){return new CredentialService(this.env,this.p).keys(cursor);}

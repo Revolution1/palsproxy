@@ -37,7 +37,7 @@ export function activityTargets(p: Principal) {
       UNION ALL
       SELECT e.id,'group',g.id,g.name,NULL,NULL
       FROM events e JOIN member_groups g ON g.id=e.resource_id CROSS JOIN viewer v
-      WHERE e.action LIKE 'group.%' AND (g.status='active' OR ${manager})
+      WHERE e.action LIKE 'group.%' AND g.created_by=v.id
       UNION ALL
       SELECT e.id,'member',m.id,m.display_name,NULL,NULL
       FROM events e JOIN members m ON m.id=e.resource_id

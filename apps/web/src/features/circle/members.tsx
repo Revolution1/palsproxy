@@ -1,3 +1,4 @@
+import {StatusBadge} from "../../components/status-badge";
 import { ChevronRight } from "lucide-react";
 import { AdminMemberDetails } from "./admin-member-details";
 import { Link } from "react-router-dom";
@@ -141,7 +142,7 @@ export function Members({
         )}
       </DirectoryFilters>
       <QueryView query={query}>
-        <Table>
+        <Table className="admin-table">
           <TableHeader>
             <TableRow>
               <TableHead>{t("circle.name")}</TableHead>
@@ -160,12 +161,12 @@ export function Members({
               <TableRow key={m.id}>
                 <TableCell className="whitespace-normal [overflow-wrap:anywhere]">
                   <div className="flex flex-col items-start">
-                    <span className="break-words font-medium">{m.display_name}</span>
+                    {!manager && <span className="break-words font-medium">{m.display_name}</span>}
                     {manager && "email" in m && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="-ms-2 min-h-11 text-muted-foreground sm:min-h-8"
+                        className="h-auto px-0 text-left whitespace-normal [overflow-wrap:anywhere]"
                         ref={(node) => {
                           if (node) detailTriggers.current.set(m.id, node);
                           else detailTriggers.current.delete(m.id);
@@ -176,7 +177,7 @@ export function Members({
                           setEditing(m as z.infer<typeof managedMemberSchema>);
                         }}
                       >
-                        {t("memberAdmin.viewDetails")}
+                        {m.display_name}<span className="sr-only"> {t("memberAdmin.viewDetails")}</span>
                         <ChevronRight className="size-4" aria-hidden="true" />
                       </Button>
                     )}
@@ -187,7 +188,7 @@ export function Members({
                   <>
                     <TableCell className="hidden sm:table-cell">{String(m.email)}</TableCell>
                     <TableCell className="whitespace-normal">
-                      {t("circle." + String(m.status))}
+                      <StatusBadge tone={m.status==="active"?"success":m.status==="suspended"?"error":"warning"}>{t("circle."+String(m.status))}</StatusBadge>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
                       {formatDate(Date.parse(m.created_at) / 1000)}

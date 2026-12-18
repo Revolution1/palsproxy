@@ -1,3 +1,11 @@
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../../components/ui/table";
 import { Link } from "react-router-dom";
 import { CircleAlert, Clock3, RefreshCw } from "lucide-react";
 import { formatDate } from "../../i18n";
@@ -55,7 +63,7 @@ export function Operations() {
         title={t("operations.title")}
         description={t("operations.description")}
       />
-      <ListFilters>
+      <ListFilters compact>
         <FilterSelect
           className="sm:w-56"
           label={t("operations.kind")}
@@ -129,94 +137,155 @@ export function Operations() {
       <QueryView query={query}>
         {query.data && (
           <>
-            <section className="grid gap-3">
-              {query.data.items.map((task) => (
-                <article
-                  key={task.kind + task.id}
-                  className="rounded-lg border p-5 space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2>{task.name ?? t("operations.kinds." + task.kind)}</h2>
-                      <p className="text-sm text-muted-foreground">
+            <Table
+              aria-label={t("operations.title")}
+              className="operations-table max-lg:block"
+            >
+              <TableHeader className="max-lg:sr-only">
+                <TableRow>
+                  <TableHead>{t("operations.kind")}</TableHead>
+                  <TableHead>{t("operations.target")}</TableHead>
+                  <TableHead>{t("listFilters.taskState")}</TableHead>
+                  <TableHead>{t("operations.started")}</TableHead>
+                  <TableHead>{t("operations.finished")}</TableHead>
+                  <TableHead className="text-right">
+                    {t("operations.actions")}
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="max-lg:block">
+                {query.data.items.map((task) => (
+                  <TableRow
+                    key={task.kind + task.id}
+                    className="max-lg:grid max-lg:grid-cols-1 max-lg:gap-y-1 max-lg:p-3"
+                  >
+                    <TableCell className="whitespace-normal">
+                      <div className="font-medium">
                         {t("operations.kinds." + task.kind)}
-                        {task.owner_name ? " · " + task.owner_name : ""}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={
-                        task.state === "failed" ? "destructive" : "outline"
-                      }
-                    >
-                      {t("operations.states." + task.state)}
-                    </Badge>
-                  </div>
-                  {["queued", "running", "pending", "unknown"].includes(
-                    task.state,
-                  ) && (
-                    <p className="flex items-start gap-2 text-sm leading-relaxed">
-                      {task.state === "unknown" || task.kind === "script" ? (
-                        <CircleAlert
-                          aria-hidden="true"
-                          className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400"
-                        />
-                      ) : (
-                        <Clock3
-                          aria-hidden="true"
-                          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                        />
+                      </div>
+                      <div className="break-all text-xs text-muted-foreground">
+                        {task.id}
+                      </div>
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
+                      {task.name}
+                      {task.owner_name && (
+                        <span className="text-muted-foreground lg:block">
+                          {task.name && <span className="lg:hidden"> · </span>}
+                          {task.owner_name}
+                        </span>
                       )}
-                      {t(
-                        "operations.guidance." +
-                          (task.kind === "script" ? "unknown" : task.state),
+                      {!task.name && !task.owner_name && (
+                        <span className="max-lg:hidden">—</span>
                       )}
-                    </p>
-                  )}
-                  <p className="break-all text-xs text-muted-foreground">
-                    {task.id}
-                  </p>
-                  <p className="text-sm">
-                    {t("operations.times", {
-                      start: time(task.started_at),
-                      end: time(task.finished_at),
-                    })}
-                  </p>
-                  {task.error_code && <ExecutionIssue code={task.error_code} />}
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" asChild>
-                      <Link
-                        to={
-                          "/admin/audit?object=operation&resource_id=" + task.id
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
+                      <Badge
+                        variant={
+                          task.state === "failed" ? "destructive" : "outline"
                         }
                       >
-                        {t("adminAudit.title")}
-                      </Link>
-                    </Button>
-                    {task.can_cancel && (
-                      <Button
-                        variant="outline"
-                        onClick={() => setSelected({ task, action: "cancel" })}
+                        {t("operations.states." + task.state)}
+                      </Badge>
+                      {["queued", "running", "pending", "unknown"].includes(
+                        task.state,
+                      ) && (
+                        <p className="flex items-start gap-2 text-sm leading-relaxed">
+                          {task.state === "unknown" ||
+                          task.kind === "script" ? (
+                            <CircleAlert
+                              aria-hidden="true"
+                              className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400"
+                            />
+                          ) : (
+                            <Clock3
+                              aria-hidden="true"
+                              className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                            />
+                          )}
+                          {t(
+                            "operations.guidance." +
+                              (task.kind === "script" ? "unknown" : task.state),
+                          )}
+                        </p>
+                      )}
+                      {task.error_code && (
+                        <ExecutionIssue code={task.error_code} />
+                      )}
+                    </TableCell>
+                    {(["started", "finished"] as const).map((key) => (
+                      <TableCell
+                        key={key}
+                        className="tabular-nums max-lg:text-xs"
                       >
-                        {t("operations.cancel")}
-                      </Button>
-                    )}
-                    {task.can_retry && (
-                      <Button
-                        variant="outline"
-                        onClick={() => setSelected({ task, action: "retry" })}
-                      >
-                        {t("operations.retry")}
-                      </Button>
-                    )}
-                  </div>
-                </article>
-              ))}
-              {query.data.items.length === 0 && (
-                <p className="rounded-lg border p-6">{t("operations.empty")}</p>
-              )}
-            </section>
-            <section className="rounded-lg border p-5 space-y-3">
-              <h2>{t("operations.components")}</h2>
+                        <span className="mr-2 text-muted-foreground lg:hidden">
+                          {t("operations." + key)}
+                        </span>
+                        {time(
+                          task[
+                            key === "started" ? "started_at" : "finished_at"
+                          ],
+                        )}
+                      </TableCell>
+                    ))}
+                    <TableCell>
+                      <div className="flex flex-wrap justify-end gap-1">
+                        <Button size="sm" variant="ghost" asChild>
+                          <Link
+                            to={
+                              "/admin/audit?object=operation&resource_id=" +
+                              task.id
+                            }
+                          >
+                            {t("adminAudit.title")}
+                          </Link>
+                        </Button>
+                        {task.can_cancel && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setSelected({ task, action: "cancel" })
+                            }
+                          >
+                            {t("operations.cancel")}
+                          </Button>
+                        )}
+                        {task.can_retry && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setSelected({ task, action: "retry" })
+                            }
+                          >
+                            {t("operations.retry")}
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {query.data.items.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center">
+                      {t("operations.empty")}
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+            <Pager
+              cursor={cursor}
+              next={query.data.next_cursor}
+              onChange={(value) =>
+                updateSearch((next) => {
+                  value ? next.set("cursor", value) : next.delete("cursor");
+                })
+              }
+            />
+          <section className="rounded-lg border p-3 space-y-2">
+              <h2 className="text-sm!">{t("operations.components")}</h2>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                   [
@@ -233,12 +302,12 @@ export function Operations() {
                   ],
                   ["generation", "onDemand"],
                 ].map(([key, value]) => (
-                  <div key={key}>
+                  <div className="flex items-center gap-2" key={key}>
                     <p className="text-sm">{t("operations." + key)}</p>
                     <Badge variant="outline">{t("operations." + value)}</Badge>
                   </div>
                 ))}
-                <div>
+                <div className="flex items-center gap-2">
                   <p className="text-sm">{t("operations.agents")}</p>
                   <strong>
                     {query.data.components.agents ??
@@ -252,23 +321,15 @@ export function Operations() {
                 })}
               </p>
             </section>
-            <Pager
-              cursor={cursor}
-              next={query.data.next_cursor}
-              onChange={(value) =>
-                updateSearch((next) => {
-                  value ? next.set("cursor", value) : next.delete("cursor");
-                })
-              }
-            />
-          </>
+            </>
         )}
       </QueryView>
       <aside className="rounded-lg border bg-muted/30 p-4 text-sm">
         {t("operations.boundary")}
       </aside>
       {selected && !denied && (
-        <Modal presentation="drawer"
+        <Modal
+          presentation="drawer"
           open
           title={t("operations." + selected.action)}
           description={
@@ -302,7 +363,11 @@ export function Operations() {
                 } catch {}
               }}
             >
-              {t(command.isPending ? "common.working" : "operations." + selected.action)}
+              {t(
+                command.isPending
+                  ? "common.working"
+                  : "operations." + selected.action,
+              )}
             </Button>
             <Button
               variant="outline"

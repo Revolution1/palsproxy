@@ -38,7 +38,6 @@ import {
   ArrowLeft,
   LayoutDashboard,
   ClipboardList,
-  FolderTree,
   Network,
   Gauge,
   ShieldCheck,
@@ -80,7 +79,6 @@ const Subscriptions = lazy(pages["/subscriptions"]);
 const Machines = lazy(pages["/machines"]);
 const NodeDetail = lazy(pages["/machines/nodes"]);
 const Recipes = lazy(pages["/recipes"]);
-const Groups = lazy(pages["/admin/groups"]);
 const Members = lazy(pages["/admin/users"]);
 const Directory = lazy(pages["/circle"]);
 const Keys = lazy(pages["/automation"]);
@@ -118,7 +116,6 @@ const adminNavGroups = [
     items: [
       ["/admin/users", "circle.memberAdmin", Users],
       ["/admin/invites", "circle.invitations", Mail],
-      ["/admin/groups", "circle.groups", FolderTree],
     ],
   },
   {
@@ -414,7 +411,7 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
                   <Route path="/recipes/*" element={<Recipes />} />
                   <Route
                     path="/circle"
-                    element={<Directory manager={manager} />}
+                    element={<Directory />}
                   />
                   <Route path="/automation" element={<Keys />} />
                   <Route
@@ -522,7 +519,7 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
                     path="/admin/invites"
                     element={
                       manager ? (
-                        <Invitations />
+                        <Invitations managed />
                       ) : (
                         <Navigate replace to="/subscriptions" />
                       )
@@ -534,13 +531,7 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
                   />
                   <Route
                     path="/admin/groups"
-                    element={
-                      manager ? (
-                        <Groups manager administration />
-                      ) : (
-                        <Navigate replace to="/subscriptions" />
-                      )
-                    }
+                    element={<Navigate replace to="/circle?tab=groups" />}
                   />
                   <Route
                     path="/admin/site"

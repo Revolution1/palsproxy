@@ -14,7 +14,13 @@ export function useSearchUpdate() {
     const next = new URLSearchParams(pending.current.value);
     change(next);
     pending.current.value = next;
-    setSearch(next, { replace });
+    const pageKey = ["cursor", "group_cursor"].find(key =>
+      next.has(key) && next.get(key) !== search.get(key)
+    );
+    setSearch(next, {
+      replace,
+      state: pageKey && !replace ? { pageCursor: next.get(pageKey) } : null,
+    });
   };
   return { search, updateSearch };
 }

@@ -71,7 +71,7 @@ test("group change preview is cancellable and refreshes stale sharing before con
       page = await context.newPage();
     await page.goto(origin + "/#" + (process.env.PALSPROXY_GROUPS_ROUTE || "/circle?tab=groups"));
     const card = page
-      .locator("article")
+      .locator("tbody tr")
       .filter({ has: page.getByRole("heading", { name, exact: true }) });
     await card
       .getByRole("button", { name: en ? "Edit" : "编辑", exact: true })

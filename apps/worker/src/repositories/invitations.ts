@@ -1,3 +1,4 @@
+import type { InvitationFilters } from "@palsproxy/contracts";
 import { z } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
 import { CircleRepository } from "./circle.ts";
@@ -131,12 +132,12 @@ class PgInvitations implements InvitationStore {
   async cleanReceipts(_now: number) {
     await call(this.env, this.p, "invitation_clean_receipts", {}, z.null());
   }
-  invitations(p: Principal, cursor: string) {
+  invitations(p: Principal, cursor: string, filters: InvitationFilters = {}) {
     return call(
       this.env,
       p,
       "invitations_list",
-      { cursor },
+      { cursor, filters },
       z.array(invitation).max(51),
     );
   }

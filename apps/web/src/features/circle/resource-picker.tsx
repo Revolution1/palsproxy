@@ -10,7 +10,8 @@ import {
   type z,
 } from "@palsproxy/contracts";
 import { useCircleQuery } from "./hooks";
-import { QueryView, Pager } from "./common";
+import { Label } from "../../components/ui/label";
+import { GroupPickerEmpty, QueryView, Pager } from "./common";
 import { CheckField } from "../../components/fields";
 export function ResourcePicker({
   kind,
@@ -53,6 +54,9 @@ export function ResourcePicker({
               : membersResponseSchema,
     cursor,
   );
+  const items = query.data?.items.filter(item =>
+    kind !== "groups" || ("status" in item && item.status === "active") || selected.includes(item.id)
+  );
   return (
     <div className="rounded-lg border p-3">
       <p>
@@ -72,8 +76,8 @@ export function ResourcePicker({
       </p>
       <QueryView query={query}>
         <div className="grid gap-2">
-          {query.data?.items.map((item) => (
-            <label className="flex items-center gap-2" key={item.id}>
+          {items?.map((item) => (
+            <Label className="min-h-9 break-all" key={item.id}>
               <CheckField
                 checked={selected.includes(item.id)}
                 disabled={
@@ -89,11 +93,12 @@ export function ResourcePicker({
                 }
               />
               {"name" in item ? item.name : item.display_name}
-            </label>
+            </Label>
           ))}
         </div>
-        {!query.data?.items.length && (
-          <p className="hint">{t("circle.empty")}</p>
+        {!items?.length && (kind === "groups"
+          ? <GroupPickerEmpty />
+          : <p className="hint">{t("circle.empty")}</p>
         )}
         <Pager
           cursor={cursor}

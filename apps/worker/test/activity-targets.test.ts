@@ -200,8 +200,8 @@ test("directory and account targets preserve public-member and manager-only boun
       .run();
   const rows = await activity(f);
   assert.equal(
-    rows.find((row) => row.action === "group.updated")!.target?.name,
-    "Weekend pals",
+    rows.find((row) => row.action === "group.updated")!.target,
+    null,
   );
   assert.equal(
     rows.find((row) => row.action === "member.profile_updated")!.target?.name,

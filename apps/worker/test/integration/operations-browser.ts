@@ -63,14 +63,14 @@ for (const lang of ["zh-CN", "en"])
       .getByText(lang === "en" ? "Unavailable" : "暂不可用", { exact: true })
       .waitFor();
     await page
-      .getByRole("heading", { name: "Travel subscription sync", exact: true })
+      .locator("tbody tr").filter({hasText: "Travel subscription sync"})
       .waitFor();
     await page
       .getByText(lang === "en" ? "On request" : "按需执行", { exact: true })
       .waitFor();
     assert.equal(
       await page
-        .locator("article")
+        .locator("tbody tr")
         .first()
         .evaluate((task: HTMLElement) => {
           const components = [...document.querySelectorAll("h2")].find(
@@ -113,7 +113,7 @@ for (const lang of ["zh-CN", "en"])
       .first();
     assert.equal(job!.state, "cancelled");
     await activateWithKeyboard(
-      page.locator("article").getByRole("link", {
+      page.locator("tbody tr").getByRole("link", {
         name: lang === "en" ? "Audit log" : "操作审计",
         exact: true,
       }),
@@ -191,7 +191,7 @@ for (const lang of ["zh-CN", "en"])
       page = await context.newPage();
     await page.goto(origin + "/#/admin/operations?kind=generation");
     await page
-      .getByRole("heading", { name: "Personal subscription", exact: true })
+      .locator("tbody tr").filter({hasText: "Personal subscription"})
       .waitFor();
     await activateWithKeyboard(
       page.getByRole("button", {

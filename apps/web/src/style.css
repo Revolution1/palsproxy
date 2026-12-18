@@ -3474,3 +3474,21 @@ td strong {
 
 .monitor-plot { --monitor-primary: #2563eb; --monitor-secondary: #7c3aed; }
 .dark .monitor-plot { --monitor-primary: #60a5fa; --monitor-secondary: #c4b5fd; }
+
+.live-workspace .operations-table td { padding: 7px 14px; }
+@media (width < 64rem) {
+  .live-workspace .operations-table td { padding: 0; border: 0; min-width: 0; }
+  .operations-table tr + tr { border-top: 1px solid var(--border); }
+}
+
+.live-workspace .admin-table td { padding: 7px 14px; white-space: normal; }
+.live-workspace .admin-table th { padding-inline: 14px; }
+.live-workspace :is(.admin-stack,.admin-actions) :is(th,td):last-child { text-align: right; }
+@media (width < 40rem) {
+  .live-workspace .admin-stack, .admin-stack tbody { display: block; }
+  .admin-stack thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .admin-stack tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px; padding: 12px; }
+  .live-workspace .admin-stack td { padding: 0; border: 0; min-width: 0; }
+  .admin-stack td:last-child { grid-column: 1 / -1; }
+  .admin-stack td:nth-child(even) { text-align: right; }
+}

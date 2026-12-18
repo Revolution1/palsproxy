@@ -59,7 +59,7 @@ export function SourceGovernance() {
     : query.data?.items.find((row) => row.id === selection?.id);
   const action = (row: Row) => (
     <Button
-      variant="outline"
+      variant="outline" size="sm"
       onClick={() =>
         setSelection({
           id: row.id,
@@ -76,7 +76,7 @@ export function SourceGovernance() {
     </Button>
   );
   const status = (row: Row) => (
-    <div className="space-y-2">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <Badge
         variant={
           row.governance?.state === "quarantined" ? "destructive" : "outline"
@@ -111,7 +111,7 @@ export function SourceGovernance() {
           : ""}
       </p>
       {row.error_code && (
-        <p className="text-sm">{formatErrorCode(row.error_code)}</p>
+        <p className="w-full text-sm text-destructive">{formatErrorCode(row.error_code)}</p>
       )}
       {row.governance && (
         <p className="max-w-md whitespace-pre-wrap break-words text-sm">
@@ -211,8 +211,8 @@ export function SourceGovernance() {
         </ListFilters>
       </form>
       <QueryView query={query}>
-        <div className="hidden md:block rounded-lg border">
-          <Table className="m-0!">
+        <div className="hidden md:block">
+          <Table className="admin-table admin-actions m-0!">
             <TableHeader>
               <TableRow>
                 {["source", "owner", "sharing", "state", "actions"].map(

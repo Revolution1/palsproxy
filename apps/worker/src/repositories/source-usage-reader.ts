@@ -32,7 +32,7 @@ const usage = `WITH source AS (${sourceSelection}
     u.first_distributed_at,u.last_distributed_at,COALESCE(u.distribution_count,0) AS distribution_count,
     r.member_id=s.owner_id AS is_owner,
     r.member_id IN (SELECT value FROM json_each(s.sharing,'$.excluded_member_ids')) AS excluded,
-    (SELECT json_group_array(json_object('id',id,'name',name)) FROM (SELECT g.id,g.name FROM json_each(s.sharing,'$.groups') sg JOIN member_groups g ON g.id=json_extract(sg.value,'$.id') JOIN member_group_members gm ON gm.group_id=g.id WHERE gm.member_id=r.member_id AND g.status='active' ORDER BY g.id)) AS groups_json
+    (SELECT json_group_array(json_object('id',id,'name',name)) FROM (SELECT g.id,g.name FROM json_each(s.sharing,'$.groups') sg JOIN member_groups g ON g.created_by=s.owner_id AND g.id=json_extract(sg.value,'$.id') JOIN member_group_members gm ON gm.group_id=g.id WHERE gm.member_id=r.member_id AND g.status='active' ORDER BY g.id)) AS groups_json
   FROM recipients r JOIN members m ON m.id=r.member_id LEFT JOIN refs ON refs.member_id=r.member_id LEFT JOIN source_usage_summaries u ON u.source_id=(SELECT id FROM source) AND u.member_id=r.member_id CROSS JOIN source s
 ), annotated AS (
   SELECT p.*,

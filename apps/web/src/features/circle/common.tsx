@@ -1,3 +1,4 @@
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { CircleCheck, CircleX, Clock3, RefreshCw } from "lucide-react";
 import { HelpTip } from "../../components/help-tip";
 import { useTranslation } from "react-i18next";
@@ -6,6 +7,20 @@ import { Button } from "../../components/ui/button";
 import { Skeleton, type LoadingLayout } from "../../components/ui/common";
 import { ApiError } from "../../lib/api";
 import { errorKey, formatErrorCode } from "../../i18n";
+export function GroupPickerEmpty() {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+      {t("circle.noActiveGroups")}
+      <Button asChild variant="outline" size="sm">
+        <Link to="/circle?tab=groups" target="_blank" rel="noopener noreferrer">
+          {t("circle.groups")}
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 export function Feedback({
   error,
   pending,
@@ -117,8 +132,16 @@ export function Pager({
   onChange: (v: string) => void;
 }) {
   const { t } = useTranslation();
+  const location = useLocation();
+  const navigate = useNavigate();
+  if (!cursor && !next) return null;
   return (
-    <div className="flex gap-2 mt-4">
+    <div className="flex flex-wrap justify-end gap-2 mt-4">
+      {cursor && location.state?.pageCursor === cursor && (
+        <Button type="button" variant="outline" onClick={() => navigate(-1)}>
+          {t("circle.previousPage")}
+        </Button>
+      )}
       {cursor && (
         <Button type="button" variant="outline" onClick={() => onChange("")}>
           {t("circle.firstPage")}

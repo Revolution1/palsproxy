@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import { useTranslation } from "react-i18next";
 import {
   noticeInputSchema,
@@ -14,7 +15,7 @@ import { Button } from "../../components/ui/button";
 import { SelectField } from "../../components/fields";
 import { FieldError, RevisionConflict } from "../../components/form-feedback";
 import { ResourcePicker } from "./resource-picker";
-import { useCircleCommand } from "./hooks";
+import { ActorContext, useCircleCommand } from "./hooks";
 import { Feedback } from "./common";
 export function NoticeEditor({
   notice,
@@ -24,6 +25,7 @@ export function NoticeEditor({
   close: () => void;
 }) {
   const { t } = useTranslation();
+  const actor = useContext(ActorContext);
   const state = useVersionedForm<z.infer<typeof noticeInputSchema>>({
     values: notice
       ? {
@@ -118,11 +120,14 @@ export function NoticeEditor({
             disabled={command.isPending}
           >
             <option value="all">{t("notices.all")}</option>
-            <option value="groups">{t("notices.groups")}</option>
+            {(!notice || notice.created_by === actor) && (
+              <option value="groups">{t("notices.groups")}</option>
+            )}
           </SelectField>
         </div>
         {draft.audience === "groups" && (
           <>
+            <p className="hint">{t("notices.groupHint")}</p>
             <ResourcePicker
               kind="groups"
               selected={draft.group_ids}

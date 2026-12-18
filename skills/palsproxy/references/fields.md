@@ -132,13 +132,13 @@ listSubscriptions 使用 q/status/target 组合查询，先根据当前发现的
 
 节点标注使用 updateSourceNodeMetadata，PUT /api/v1/sources/{id}/nodes/{nodeId}/metadata，正文 {region:"JP",tags:["fast"]}，读取最新来源 revision 后提供 If-Match 与稳定 Idempotency-Key。仅来源所有者可写。region 为两位地区代码或 null；tags 最多 10 个唯一标签、各 32 字符；{region:null,tags:[]} 清空。向用户说明会影响规则订阅，下游仍要显式保存选择规则。丢响应以相同正文和键重试，版本冲突重新读取核对，不能自动覆盖。标注为所有者维护的参考标签，禁止推定出口地理位置。刷新保留同一稳定身份标注；新连接身份保持未知。
 
-成员目录 listMembers 支持 q（最多 80 字，昵称字面包含、ASCII 忽略大小写）和 group_id（有效分组 UUID），两者同时指定时取交集，筛选后再分页。未指定分组仍能浏览全部有效成员。公开目录按当前成员身份筛选；普通成员可查有效组，管理员还可筛选归档组。翻页须保留原筛选，修改筛选后清空 cursor。
+成员目录 listMembers 支持 q（最多 80 字，昵称字面包含、ASCII 忽略大小写）和 group_id（有效分组 UUID），两者同时指定时取交集，筛选后再分页。未指定分组仍能浏览全部有效成员。公开目录按当前成员身份筛选；所有成员只可查看和管理自己创建的分组，含归档组。来源分享和管理员定向公告只能选择自己的有效分组，接收方看不到名单。翻页须保留原筛选，修改筛选后清空 cursor。
 
 公开资料 updateMyProfile 接受 display_name 和可选 bio，bio 为最多 280 字的纯文本。省略 bio 保留原简介，空字符串显式清空；网页与有效 Key 共用本人资料更新服务。成员目录返回公开 bio，禁止把邮箱、凭证或私人配置写入公开简介。
 
 ## 成员与活动
 
-成员目录的 groups 是公开分组标签，只含有效分组的 id/name。会话与有效 Key 都返回成员所属有效组，按 group_id 翻页时保留相同筛选。后台成员响应继续使用独立契约。
+成员目录的 groups 仅含调用者创建且目标成员已加入的有效分组 id/name。会话与所属成员的有效 Key 使用相同规则，按 group_id 翻页时保留相同筛选。后台成员响应继续使用独立契约。
 
 成员目录 visible_share_count 是对当前身份可见的有效非私有来源总数，包含所有分页。查看对应列表使用 listSources 的 view=visible_shared 与 owner_id，翻页保留两者。不含私有、归档、删除或失去访问权的来源，暂停分发仍可发现，不表示可下载或在线。调用方获准读取成员目录时，分享数与当前成员在来源目录实际可见的分享一致。
 
@@ -146,7 +146,7 @@ listSubscriptions 使用 q/status/target 组合查询，先根据当前发现的
 
 已绑定 GitHub 的成员使用只读的 avatar_url，由绑定的数字 ID 生成。无绑定或头像加载失败时可显示昵称首字。修改头像请前往 GitHub 个人设置，PATCH /me 只接受 display_name 与可选 bio。不要发送图片、头像地址或凭证给外部服务。
 
-分组列表 member_preview 仅为至多三人的摘要，完整名单调用 listMembers 并传 group_id，继续翻页时保留该条件。Key 与会话读取相同的当前有效组员摘要。管理员能查看归档组名单，普通成员只能查看有效组。
+分组列表 member_preview 仅为至多三人的摘要，完整名单调用 listMembers 并传 group_id，继续翻页时保留该条件。Key 与会话读取相同的当前有效组员摘要。每位成员均可查看自己创建的有效组和归档组名单。
 
 我的分享统计可调用 getSourceUsageSummaries（POST /api/v1/source-usage/summaries），先读取当前来源页，再传 sources: [{id, revision}]，1–50 个唯一来源。所列来源均须属于当前成员。409 时重读来源页再查询；不混合旧版本统计。summary 包含全量最近分发 last_distributed_at，null 表示无记录，budget 为账户窗口观测，自建来源为 null。不得把统计解释为代理在线或成员设备数。明细使用 getSourceUsage 分页。
 
@@ -337,7 +337,7 @@ getCertificateProgress（GET `/api/v1/machines/{id}/nodes/{nodeId}/certificate-t
 
 GET /api/v1/me/access 返回本人 can_invite、invitation_days、key_days（有效会话或 Key）。有效 Key 沿用所属成员当前的邀请管理权限。普通成员仅在站点允许时创建自己的邀请，可查看/撤销自己的历史邀请，不获得其他成员邀请信息。恢复邀请链接仍需创建者近期浏览器认证；自动化应在创建时安全保存返回链接，或以原幂等请求恢复。成员名额由接受邀请的事务检查，未使用邀请不预占名额。
 
-站内公告：GET /api/v1/notices 仅返回当前成员可见的已发布正文，GET /api/v1/admin/notices 与写操作需当前管理角色。POST /api/v1/admin/notices 携带 Idempotency-Key 创建草稿，输入 title、body（纯文本，最多3000字符）、audience（all/groups）、group_ids（all时为空，groups时为当前有效分组）。PATCH /api/v1/admin/notices/{id} 携带 If-Match 编辑未发布公告；POST 同资源 /publish 或 /withdraw 携带 If-Match 和空对象完成发布或撤下。保存不发布，已发布内容须先撤下再编辑。遇到版本冲突重新读取并确认，不能盲目覆盖；创建幂等回执仅在首版草稿且创建者仍有权限时恢复。此功能不发送邮件或站外消息，无预约发布能力。
+站内公告：GET /api/v1/notices 仅返回当前成员可见的已发布正文，GET /api/v1/admin/notices 与写操作需当前管理角色。POST /api/v1/admin/notices 携带 Idempotency-Key 创建草稿，输入 title、body（纯文本，最多3000字符）、audience（all/groups）、group_ids（all时为空，groups时为公告创建者自己的有效分组）。分组公告限创建者管理，全体公告可由管理员共同管理。PATCH /api/v1/admin/notices/{id} 携带 If-Match 编辑未发布公告；POST 同资源 /publish 或 /withdraw 携带 If-Match 和空对象完成发布或撤下。保存不发布，已发布内容须先撤下再编辑。遇到版本冲突重新读取并确认，不能盲目覆盖；创建幂等回执仅在首版草稿且创建者仍有权限时恢复。此功能不发送邮件或站外消息，无预约发布能力。
 
 用量与限制：GET /api/v1/admin/limits 返回 policy、sampled_at 和 usage，需要当前管理身份。PATCH 同路径提交全部九个策略字段与当前 If-Match；降低限制前说明影响，冲突重新读取，不盲目覆盖。字段为 sources_per_member、subscriptions_per_member、refresh_minutes、concurrent_builds、daily_builds、daily_fetches、daily_scripts、daily_requests、content_bytes；范围以OpenAPI为准，content_bytes为字节。每日次数按UTC日记录已准入尝试，失败不退款；来源/订阅暂停或归档仍占数量。内容存储是加密快照、资产版本及订阅产物/历史的实际字节，不是Cloudflare账单容量。降低不删除资源或取消已领取任务。请求预算不阻断登录和管理恢复；usage_budget_exceeded按Retry-After等待或经授权提高预算。来源 sync.eligible_at 表示自动刷新最早可执行的时间。所有者手动刷新可以立即尝试，复用已排队的任务。
 

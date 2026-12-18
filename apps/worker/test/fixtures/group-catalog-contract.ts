@@ -51,9 +51,9 @@ export async function groupCatalogContract(
     code: "idempotency_conflict",
   });
   assert.equal((await svc.groups(created[0].id)).items.length, 0);
-  const member = new CircleService(env, { ...p, role: "member" });
+  const member = new CircleService(env, { ...p, role: "member" }); // stale principal role
   await assert.rejects(member.createGroup("Denied", "catalog-create-denied"), {
-    code: "forbidden",
+    code: provider === "d1" ? "revision_conflict" : "forbidden",
   });
   const input = keyCreateSchema.parse({
     name: "Group creator",

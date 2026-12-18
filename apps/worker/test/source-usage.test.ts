@@ -282,7 +282,7 @@ test("distribution aggregates preserve first time and roll back stale source wri
       "INSERT INTO member_groups(id,name,created_by,created_at) VALUES(?,?,?,?)",
       groupId,
       "Usage group",
-      f.ids.owner,
+      f.ids.alice,
       "2026-10-31",
     )
     .run();

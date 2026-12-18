@@ -6,7 +6,7 @@ import {
 } from "@palsproxy/contracts";
 import { type GroupChangeState } from "../repositories/group-change.ts";
 import type { Bindings } from "../types.ts";
-import { requireManager, type Principal } from "./principal.ts";
+import type { Principal } from "./principal.ts";
 import { AppError } from "./errors.ts";
 import { secretDigest } from "../crypto/secrets.ts";
 
@@ -21,8 +21,6 @@ export class GroupChangeService {
     this.repo = groupCatalogStore(env, p);
   }
   async inspect(id: string, revision: number, request: Proposal) {
-    requireManager(this.p);
-
     const { preview_token: _token, ...proposal } = request;
     const snapshot = await this.repo.snapshot(this.p, id);
     const state = JSON.parse(snapshot) as GroupChangeState;

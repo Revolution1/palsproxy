@@ -8,13 +8,13 @@ test("members can search and filter the directory with reload, tab and clear rec
   const origin = "http://127.0.0.1:18837";
   const f = await circleFixture(t, { runtime: true, origin });
   const group = await (
-    await f.request("/groups", "owner", "POST", { name: "Travel" })
+    await f.request("/groups", "alice", "POST", { name: "Travel" })
   ).json();
   assert.equal(
     (
       await f.request(
         `/groups/${group.id}/members`,
-        "owner",
+        "alice",
         "PUT",
         { member_ids: [f.ids.bob] },
         { "If-Match": '"1"' },

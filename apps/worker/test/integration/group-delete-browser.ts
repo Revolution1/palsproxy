@@ -20,7 +20,7 @@ test("group deletion previews sharing impact, cancels safely and recovers a lost
     const context = await spaContext(browser, f, origin, lang, "owner");
     const page = await context.newPage();
     await page.goto(origin + "/#/circle?tab=groups");
-    const card = page.locator("article").filter({
+    const card = page.locator("tbody tr").filter({
       has: page.getByRole("heading", { name: group.name, exact: true }),
     });
     const label = en ? "Delete group" : "删除分组";

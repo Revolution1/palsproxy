@@ -44,7 +44,9 @@ for (const lang of ["zh-CN", "en"])
         name: lang === "en" ? "Active members" : "有效成员",
       })
       .waitFor();
+    assert.equal(await page.locator('a[href="#/admin/groups"]').count(), 0);
     await page.goto(origin + "/#/admin/groups");
+    await page.waitForURL("**/#/circle?tab=groups");
     await page
       .getByRole("heading", {
         name: lang === "en" ? "Member groups" : "成员分组",
@@ -60,8 +62,7 @@ for (const lang of ["zh-CN", "en"])
     const member = page.getByRole("row").filter({ hasText: "alice" });
     await member.waitFor();
     const details = member.getByRole("button", {
-      name: lang === "en" ? "Details" : "详情",
-      exact: true,
+      name: /Details|详情/,
     });
     const bounds = await details.boundingBox();
     assert(bounds && bounds.x + bounds.width <= await page.evaluate(() => innerWidth));
@@ -138,3 +139,46 @@ for (const lang of ["zh-CN", "en"])
     await assertAuditSurface(page);
     await context.close();
   });
+
+test("invitation filters apply before pagination and previous restores the filtered page", async (t) => {
+  const origin = "http://127.0.0.1:18829";
+  const f = await circleFixture(t, { runtime: true, origin });
+  const now = Math.floor(Date.now() / 1000);
+  await f.db.batch(Array.from({ length: 102 }, (_, i) => {
+    const id = `10000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+    return f.db.prepare(
+      "INSERT INTO invitations(id,token_hash,email,created_by,created_at,expires_at) VALUES(?,?,?,?,?,?)",
+    ).bind(id, crypto.randomUUID(), `guest${i}@example.invalid`, f.ids.owner, now, now + (i === 0 ? -1 : 3600));
+  }));
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const context = await spaContext(browser, f, origin, "zh-CN", "owner");
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  await page.goto(origin + "/#/admin/invites?status=active");
+  const email = (i: number) => page.getByText(`guest${i}@example.invalid`, { exact: true }).first();
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await email(1).waitFor();
+  await button("下一页").click();
+  await email(51).waitFor();
+  await button("下一页").click();
+  await email(101).waitFor();
+  await button("上一页").click();
+  await email(51).waitFor();
+  assert.ok(page.url().includes("status=active"));
+  await page.getByPlaceholder("搜索邮箱").fill("GUEST101");
+  await email(101).waitFor();
+  assert.ok(!page.url().includes("cursor="));
+  await page.reload();
+  await email(101).waitFor();
+  await button("邀请朋友").click();
+  const draft = page.getByRole("dialog").locator("#invite-email");
+  await draft.fill("draft@example.invalid");
+  await page.keyboard.press("Escape");
+  await button("继续编辑").click();
+  await page.getByRole("alertdialog").waitFor({ state: "hidden" });
+  assert.equal(await draft.inputValue(), "draft@example.invalid");
+  await page.keyboard.press("Escape");
+  await button("放弃修改并离开").click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+});

@@ -196,11 +196,11 @@ test("circle and group sharing follow the active roster and explicit exclusions"
   assert.equal((await f.request("/sources/" + s.id, "admin")).status, 200);
   assert.equal((await f.request("/sources/" + s.id, "bob")).status, 404);
   const group = await (
-    await f.request("/groups", "owner", "POST", { name: "Friends" })
+    await f.request("/groups", "alice", "POST", { name: "Friends" })
   ).json();
   await f.request(
     "/groups/" + group.id + "/members",
-    "owner",
+    "alice",
     "PUT",
     { member_ids: [f.ids.bob] },
     { "If-Match": '"1"' },
@@ -214,7 +214,7 @@ test("circle and group sharing follow the active roster and explicit exclusions"
   assert.equal((await f.request("/sources/" + s.id, "admin")).status, 404);
   await f.request(
     "/groups/" + group.id + "/members",
-    "owner",
+    "alice",
     "PUT",
     { member_ids: [f.ids.bob, f.ids.admin] },
     { "If-Match": '"2"' },
@@ -238,7 +238,7 @@ test("circle and group sharing follow the active roster and explicit exclusions"
   assert.equal((await f.request("/sources/" + s.id, "admin")).status, 404);
   await f.request(
     "/groups/" + group.id + "/members",
-    "owner",
+    "alice",
     "PUT",
     { member_ids: [f.ids.admin] },
     { "If-Match": '"3"' },

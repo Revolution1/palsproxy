@@ -12,7 +12,7 @@ test("group deletion revokes only this group, preserves resources, and rejects s
   const headers = { "If-Match": '"2"' };
   const preview = async (who = "owner") =>
     f.request(path + "/preview", who, "POST", { action: "delete" }, headers);
-  assert.equal((await preview("bob")).status, 403);
+  assert.equal((await preview("bob")).status, 404);
   const key = await f.createKey("owner");
   assert.equal((await preview(key.token)).status, 200);
   const first = await (await preview()).json();

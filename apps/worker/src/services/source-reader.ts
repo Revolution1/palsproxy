@@ -4,6 +4,7 @@ import {
   sourceListFiltersSchema,
   validationIssues,
   type SourceListFilters,
+  type Source,
 } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
 import { SourceRepository } from "../repositories/sources.ts";
@@ -23,6 +24,13 @@ export class SourceReader {
       (env.DATABASE_PROVIDER === "postgres"
         ? new PgSourceReader(env, p)
         : new SourceRepository(env.DB));
+  }
+  private project(row: Source): Source {
+    if (row.owner_id === this.p.id) return row;
+    return {
+      ...row,
+      sharing: { visibility: row.sharing.visibility, groups: [], excluded_member_ids: [] },
+    };
   }
   async list(
     cursor: string,
@@ -50,13 +58,13 @@ export class SourceReader {
       accessMode,
     );
     return {
-      items: rows.slice(0, 50),
+      items: rows.slice(0, 50).map(row => this.project(row)),
       next_cursor: rows.length > 50 ? rows[49].id : null,
     };
   }
   async get(id: string, accessMode?: "member_catalog") {
     const row = (await this.repo.list(this.p, "", id, undefined, undefined, accessMode))[0];
     if (!row) throw new AppError("not_found", 404, "来源不存在或不可访问。");
-    return row;
+    return this.project(row);
   }
 }

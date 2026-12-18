@@ -22,11 +22,15 @@
 
 ## 2. 准备本地环境
 
-安装 Git、Node.js 24 或更高版本、package.json 指定的 pnpm、[Go 工具链](../apps/agent/go.mod)、Bash、tar 和 sha256sum 或 shasum。以下命令在 macOS 或 Linux 的同一个终端运行。下例从正式版标签 v0.1.0 构建。核对[发布版本和渠道](versioning.md#选择渠道)，记录完整提交号，全程使用同一次检出。
+安装 Git、Node.js 24 或更高版本、package.json 指定的 pnpm、[Go 工具链](../apps/agent/go.mod)、Bash、tar 和 sha256sum 或 shasum。以下命令在 macOS 或 Linux 的同一个终端运行。下例仅用于独立实例。从[正式版列表](https://github.com/Revolution1/palsproxy/releases)选择稳定版，将标签填入下方提示。核对[发布版本和渠道](versioning.md#选择渠道)，记录完整提交号，全程使用同一次检出。
 
 ```bash
-git clone --branch v0.1.0 https://github.com/Revolution1/palsproxy.git
-cd palsproxy
+printf '输入已核对的正式版标签 '
+read -r tag
+printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || exit 1
+git clone --branch "$tag" https://github.com/Revolution1/palsproxy.git || exit 1
+cd palsproxy || exit 1
+test "$(git rev-parse HEAD)" = "$(git rev-parse --verify "refs/tags/$tag^{commit}")" || exit 1
 git rev-parse HEAD
 pnpm install --frozen-lockfile
 pnpm build

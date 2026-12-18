@@ -5,11 +5,11 @@ import { circleFixture } from "./fixtures/circle.ts";
 test("member share counts match visible shared sources across sessions and Keys, including self, exclusions and groups", async (t) => {
   const f = await circleFixture(t);
   const group = await (
-    await f.request("/groups", "owner", "POST", { name: "Travel" })
+    await f.request("/groups", "bob", "POST", { name: "Travel" })
   ).json();
   await f.request(
     `/groups/${group.id}/members`,
-    "owner",
+    "bob",
     "PUT",
     { member_ids: [f.ids.alice] },
     { "If-Match": '"1"' },
@@ -90,7 +90,7 @@ test("member share counts match visible shared sources across sessions and Keys,
   assert.equal((await counts("alice")).member.visible_share_count, 2);
   await f.request(
     `/groups/${group.id}/members`,
-    "owner",
+    "bob",
     "PUT",
     { member_ids: [] },
     { "If-Match": '"2"' },

@@ -12,7 +12,7 @@ test("ordinary members open group rosters, retain group across pages and inspect
   const origin = "http://127.0.0.1:18845";
   const f = await circleFixture(t, { runtime: true, origin });
   const group = await (
-    await f.request("/groups", "owner", "POST", { name: "Travel friends" })
+    await f.request("/groups", "alice", "POST", { name: "Travel friends" })
   ).json();
   const ids: string[] = [];
   for (let index = 0; index < 52; index++) {
@@ -34,7 +34,7 @@ test("ordinary members open group rosters, retain group across pages and inspect
     (
       await f.request(
         `/groups/${group.id}/members`,
-        "owner",
+        "alice",
         "PUT",
         { member_ids: ids },
         { "If-Match": '"1"' },
@@ -52,7 +52,7 @@ test("ordinary members open group rosters, retain group across pages and inspect
     await page.goto(
       origin + "/#/circle?tab=groups&q=stale&cursor=" + crypto.randomUUID(),
     );
-    const card = page.locator("article").filter({
+    const card = page.locator("tbody tr").filter({
       has: page.getByRole("heading", { name: "Travel friends", exact: true }),
     });
     await card.waitFor();
@@ -66,7 +66,7 @@ test("ordinary members open group rosters, retain group across pages and inspect
       await card
         .getByRole("button", { name: en ? "Edit" : "编辑", exact: true })
         .count(),
-      0,
+      1,
     );
     assert.equal(
       await page.evaluate(

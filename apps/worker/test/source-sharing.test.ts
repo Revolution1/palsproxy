@@ -190,14 +190,14 @@ test("membership or policy changes invalidate previews and source+policy changes
 test("an empty shared group follows its live roster, exclusions override rejoin, and private scope revokes access", async (t) => {
   const f = await circleFixture(t),
     s = await source(f);
-  const created = await f.request("/groups", "owner", "POST", {
+  const created = await f.request("/groups", "alice", "POST", {
     name: "Friends",
   });
   const g = await created.json();
   const members = async (revision: number, ids: string[]) => {
     const r = await f.request(
       `/groups/${g.id}/members`,
-      "owner",
+      "alice",
       "PUT",
       { member_ids: ids },
       { "If-Match": `"${revision}"` },
@@ -299,11 +299,11 @@ test("sharing previews account for member status and the current group roster", 
   const f = await circleFixture(t),
     s = await source(f);
   const g = await (
-    await f.request("/groups", "owner", "POST", { name: "Empty approval" })
+    await f.request("/groups", "alice", "POST", { name: "Empty approval" })
   ).json();
   await f.request(
     `/groups/${g.id}/members`,
-    "owner",
+    "alice",
     "PUT",
     { member_ids: [f.ids.bob] },
     { "If-Match": '"1"' },
@@ -331,7 +331,7 @@ test("sharing previews account for member status and the current group roster", 
     .run();
   await f.request(
     `/groups/${g.id}/members`,
-    "owner",
+    "alice",
     "PUT",
     { member_ids: [f.ids.admin] },
     { "If-Match": '"2"' },
@@ -345,8 +345,8 @@ test("sharing previews account for member status and the current group roster", 
 test("0141 preserves source and group revisions, exclusions and the live audience when removing historical grants", async (t) => {
   const f = await circleFixture(t, { migrationsThrough: "0140_member_key_permissions.sql", extraMigrations: ["0145_account_sessions.sql"] });
   const s = await source(f);
-  const group = await (await f.request("/groups", "owner", "POST", { name: "Current members" })).json();
-  await f.request("/groups/" + group.id + "/members", "owner", "PUT", { member_ids: [f.ids.bob, f.ids.admin] }, { "If-Match": '"1"' });
+  const group = await (await f.request("/groups", "alice", "POST", { name: "Current members" })).json();
+  await f.request("/groups/" + group.id + "/members", "alice", "PUT", { member_ids: [f.ids.bob, f.ids.admin] }, { "If-Match": '"1"' });
   const legacy = {
     visibility: "groups",
     groups: [{ id: group.id, revision: 1, member_ids: [f.ids.admin] }],

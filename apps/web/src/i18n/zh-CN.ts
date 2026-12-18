@@ -682,10 +682,10 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
  httpNode:{authentication:"使用用户名和密码认证",plainHint:"HTTP 使用独立代理账号。启用 TLS 可加密客户端到服务器的连接。",username:"代理用户名",tls:"启用 TLS"},
  certificateRenewal:{"title":"自动续期","active":"已启用","disabled":"未启用","attention":"需要处理","hint":"沿用原证书的 CA 环境，按证书实际寿命安排续期，新证书确认加载前保留旧证书。","next":"下次续期：{{time}}","running":"已有续期任务，具体进度见上方证书任务。","requiresLoaded":"先完成一次自动证书部署，再启用持续续期。","enable":"启用自动续期","disable":"关闭自动续期","confirm":"确认","enableHint":"授权此节点配置、DNS 授权和签发实例执行后续续期，每次会创建独立任务。权限或配置变化会停止自动推进。","disableHint":"停止后续续期及当前续期任务的新操作，保留已加载证书。未决任务可能仍需取消和清理。","errors":{"authorization_changed":"配置或权限发生变化，请检查原设置后重新授权续期。","execution_unavailable":"原签发实例不可用，请检查配置。","renewal_failed":"续期需要处理，请检查原任务；此前证书不会被自动撤下。"}},
  certificateWorkflow:{applyProduction:"自动管理正式证书",productionWarning:"站点已配置正式 CA，将为此精确 TLS 域名申请公开受信任的证书。加载后自动续期，签发期间保留当前证书。",environments:{staging:"测试 CA",production:"正式 CA"},completedHint:"本次任务已按要求确认 Agent 接收和加载；当前证书健康状态见下方。",cancelledHint:"任务已停止，原请求结果与验证记录已核对完成，可重新申请证书。","cancel":"停止证书任务","confirmCancel":"确认停止并清理","cancelHint":"停止后续签发和部署，核对原请求结果并清理原验证记录。外部结果未知时继续保留任务占用。已选择部署的证书不能在这里停止，此操作不会回滚已加载证书。","stoppingHint":"已停止新操作，正在核对原结果；验证记录和在途结果确认前保留任务占用。","title":"自动证书任务","apply":"自动管理测试证书","confirm":"确认自动管理证书","warning":"本站当前使用测试 CA，普通客户端可能不信任该证书。后台完成签发、安装及续期。签发期间保留当前证书。","connection":"精确域名的 DNS 授权","noConnection":"本页没有匹配授权。可浏览下一页，或在下方 DNS 授权区域添加该 TLS 域名的授权。","more":"下一页授权","first":"返回第一页","resume":"修复问题后继续原任务","states":{"active":"进行中","attention":"需要处理","cancel_requested":"正在停止","completed":"已完成","cancelled":"已取消","failed":"失败"},"stages":{"preparing":"等待 Agent 准备证书请求","order":"准备原证书订单","dns":"配置域名验证记录","challenge":"等待域名验证","cleanup":"清理验证记录","issuance":"等待签发结果","delivery":"等待 Agent 接收证书","loading":"核对 Agent 当前加载结果"},"errors":{"authorization_changed":"授权、节点配置或期限已变化，请先核对原任务。","stage_budget_exhausted":"本阶段已达到重试上限，修复问题后可继续原任务。","authorization_failed":"域名验证失败，请检查 DNS 和验证记录。","execution_unavailable":"执行暂不可用，请先核对原任务结果。"}},
- operations:{"onDemand": "按需执行", "guidance": {"queued": "等待后台执行，可稍后刷新查看结果。", "running": "已开始执行，可稍后刷新查看结果。", "pending": "等待检查当前保存的配置。", "unknown": "尚未确认结束结果。请先查看操作审计，再决定下一步。"},unavailable:"暂不可用","showAll":"查看全部任务","title":"运行与任务","description":"查看后台执行记录，定位失败并处理可安全操作的任务。","kind":"任务类型","all":"全部类型","refresh":"刷新","components":"组件状态","fetcher":"来源抓取器","scripts":"隔离执行器","generation":"生成调度","agents":"已配对服务器","configured":"已配置","unconfigured":"未配置","scheduled":"定时调度","observation":"采样于 {{time}}。配置存在不代表服务健康；服务器数量不是在线数量。","kinds":{"sync":"来源同步","generation":"订阅生成","script":"脚本执行"},"states":{"unknown":"结束状态未知","queued":"排队中","running":"执行中","pending":"待执行","succeeded":"已成功","failed":"已失败","cancelled":"已取消"},"times":"开始：{{start}} · 完成：{{end}}","error":"错误代码","cancel":"取消任务","retry":"重新排队","empty":"没有符合条件的运行记录。","boundary":"来源同步按任务记录；订阅生成展示当前配置的最新状态。脚本只保留最近七天的执行元数据，无法直接重放或中止；运行中但未记录结束不代表仍在执行。","cancelImpact":"取消会阻止这次来源同步提交结果。已经发出的上游请求无法收回；取消不会暂停以后自动刷新。","retryImpact":"按当前订阅配置重新排队，仍需通过来源权限和用量预算检查。不会重放旧配置或绕过隔离。","back":"返回"},
+ operations:{"target":"对象 / 所有者","actions":"操作","started":"开始","finished":"完成","onDemand": "按需执行", "guidance": {"queued": "等待后台执行，可稍后刷新查看结果。", "running": "已开始执行，可稍后刷新查看结果。", "pending": "等待检查当前保存的配置。", "unknown": "尚未确认结束结果。请先查看操作审计，再决定下一步。"},unavailable:"暂不可用","showAll":"查看全部任务","title":"运行与任务","description":"查看后台执行记录，定位失败并处理可安全操作的任务。","kind":"任务类型","all":"全部类型","refresh":"刷新","components":"组件状态","fetcher":"来源抓取器","scripts":"隔离执行器","generation":"生成调度","agents":"已配对服务器","configured":"已配置","unconfigured":"未配置","scheduled":"定时调度","observation":"采样于 {{time}}。配置存在不代表服务健康；服务器数量不是在线数量。","kinds":{"sync":"来源同步","generation":"订阅生成","script":"脚本执行"},"states":{"unknown":"结束状态未知","queued":"排队中","running":"执行中","pending":"待执行","succeeded":"已成功","failed":"已失败","cancelled":"已取消"},"times":"开始：{{start}} · 完成：{{end}}","error":"错误代码","cancel":"取消任务","retry":"重新排队","empty":"没有符合条件的运行记录。","boundary":"来源同步按任务记录；订阅生成展示当前配置的最新状态。脚本只保留最近七天的执行元数据，无法直接重放或中止；运行中但未记录结束不代表仍在执行。","cancelImpact":"取消会阻止这次来源同步提交结果。已经发出的上游请求无法收回；取消不会暂停以后自动刷新。","retryImpact":"按当前订阅配置重新排队，仍需通过来源权限和用量预算检查。不会重放旧配置或绕过隔离。","back":"返回"},
  governance:{"adminReleaseNext": "管理员可解除隔离，随后由来源所有者检查并恢复提供。", "ownerReviewNext": "等待来源所有者检查内容并恢复提供。", "recordState": "来源记录：{{state}}","title":"资源治理","hint":"查看来源的共享状态与异常，隔离有问题的来源并通知所有者处理。","search":"搜索来源或所有者","state":"治理状态","all":"全部状态","searchButton":"搜索","source":"节点源","owner":"所有者","sharing":"分享范围","actions":"操作","empty":"没有符合条件的来源。","quarantine":"隔离来源","release":"解除隔离","states":{"quarantined":"已隔离","review":"待所有者检查","clear":"未隔离"},"boundary":"这里只展示治理所需的来源信息，不展示私人订阅地址、节点凭证或配置。隔离无法收回已经下载的第三方节点凭证；自建节点权限在 Agent 同步后生效。","target":"来源：{{name}}","quarantineImpact":"隔离会暂停刷新与分发、取消待执行同步，并使依赖此来源的订阅重新检查。所有者仍可检查和修复来源。","releaseImpact":"解除后仍保持暂停，由所有者检查后恢复；不会自动恢复分享或旧凭证的可用性。","changed":"来源状态已变化，请关闭后重新选择操作。","reason":"处理原因","reasonHint":"请说明原因与需要采取的行动。该说明对来源所有者可见，最多 500 字。","ownerQuarantined":"管理员已暂停此来源的刷新和分发。请根据原因修复，并联系管理员解除隔离。","ownerURLReview":"隔离已解除。请先恢复刷新并完成一次新的同步，检查内容后再恢复分发。","ownerReview":"隔离已解除，但分发仍暂停。请检查节点及分享范围，再确认恢复分发。"},
  usageSettings:{"title":"用量与限制","description":"查看 PalsProxy 的实际用量，管理资源数量和执行预算。","refresh":"刷新用量","day":"每日预算按 UTC 00:00 重置；失败执行也计次。","sampled":"采样时间：{{time}}","current":"来源 {{sources}} · 订阅 {{subscriptions}} · 有效构建任务 {{builds}} · 内容存储 {{bytes}} 字节","observation":"这些是本实例记录的用量，不是 Cloudflare 账单、上游流量或在线设备数。","groups":{"resources":"资源与刷新","execution":"执行与请求预算","storage":"内容存储"},"metrics":{"builds":"今日构建","fetches":"今日抓取","scripts":"今日脚本","requests":"今日业务请求"},"fields":{"sources_per_member":"每人来源上限","subscriptions_per_member":"每人订阅上限","refresh_minutes":"自动刷新最短间隔（分钟）","concurrent_builds":"并发构建任务上限","daily_builds":"每日构建次数","daily_fetches":"每日抓取次数","daily_scripts":"每日脚本次数","daily_requests":"每日业务请求次数","content_bytes":"内容存储上限（MiB）"},"notes":{"sources_per_member":"未删除的手动及URL来源，归档仍占用；托管节点来源不计入。","subscriptions_per_member":"所有保存的订阅，暂停仍占用；删除才释放数量。","refresh_minutes":"同一来源的自动任务从最近一次抓取开始计时。手动刷新可以立即发起。","concurrent_builds":"当前有效任务租约的上限，不是所有 Worker 实例的总并发。降低不取消已领取任务。","daily_builds":"成功领取后台生成任务才计次，失败不退回额度。","daily_fetches":"准备发起一次上游抓取计一次，失败也计入。","daily_scripts":"所有预览、生成、下载中的隔离脚本调用；纯模板不计入。","daily_requests":"通过身份和scope检查的业务API与有效订阅下载。预算拒绝不计次，后续执行失败不退款。","content_bytes":"1 MiB = 1,048,576 字节。统计加密快照、资产版本和生成内容，包括保留历史，不含元数据和索引开销。"},"reduced":"正在降低限制，请确认影响","impactTitle":"保存后的影响","impact":"降低预算不会删除已有资源或中断已领取的任务。已用量超过新额度时，后续新增或执行会受限；归档、暂停和失败不会退回额度。","recovery":"每日次数于 UTC 次日重置。可提高预算恢复准入；登录与管理入口不受业务请求预算阻断。"},
- notices:{"adminTitle":"通知与公告","title":"圈内公告","adminHint":"准备草稿、选择受众，再发布到站内。","readerHint":"仅显示当前可见的已发布公告，每两秒刷新；撤下后下次刷新移除。","refresh":"刷新公告","create":"新建公告","edit":"编辑草稿","editorHint":"仅保存草稿，不自动发布。正文按纯文本显示，最多3000字。","titleField":"公告标题","bodyField":"公告正文","audience":"受众","all":"全体成员","groups":"指定分组","selected":"已选 {{count}} 个分组","saveDraft":"保存草稿","draft":"草稿","published":"已发布","withdrawn":"已撤下","neverPublished":"尚未发布","publishedAt":"发布时间：{{time}}","withdrawToEdit":"先撤下，再编辑；保存后需再次发布。","withdraw":"撤下","publish":"发布","withdrawHint":"撤下后，成员的新请求将看不到这则公告。已读取内容无法收回。","publishHint":"发布后所选受众即可在站内查看完整正文。请确认内容和受众。","empty":"当前没有可显示的公告。"},
+ notices:{"groupHint":"公告随你的分组名单自动更新可见范围，收件人看不到分组信息。","adminTitle":"通知与公告","title":"圈内公告","adminHint":"准备草稿、选择受众，再发布到站内。","readerHint":"仅显示当前可见的已发布公告，每两秒刷新；撤下后下次刷新移除。","refresh":"刷新公告","create":"新建公告","edit":"编辑草稿","editorHint":"仅保存草稿，不自动发布。正文按纯文本显示，最多3000字。","titleField":"公告标题","bodyField":"公告正文","audience":"受众","all":"全体成员","groups":"指定分组","selected":"已选 {{count}} 个分组","saveDraft":"保存草稿","draft":"草稿","published":"已发布","withdrawn":"已撤下","neverPublished":"尚未发布","publishedAt":"发布时间：{{time}}","withdrawToEdit":"先撤下，再编辑；保存后需再次发布。","withdraw":"撤下","publish":"发布","withdrawHint":"撤下后，成员的新请求将看不到这则公告。已读取内容无法收回。","publishHint":"发布后所选受众即可在站内查看完整正文。请确认内容和受众。","empty":"当前没有可显示的公告。"},
  accessSettings:{"title":"注册与访问","description":"管理朋友如何加入，以及新会话和密钥的有效期。","inviteOnly":"公开注册关闭，仅限邀请加入。","members":"当前成员 {{count}} 人。","readOnly":"只有站点所有者可以修改这些策略。","invitation_days":"新邀请有效期（天）","member_limit":"成员上限","session_days":"新会话有效期（天）","key_days":"定期 API 密钥最长有效期（天）","invitations_enabled":"接受邀请加入","member_invitations":"允许普通成员创建自己的邀请","password_allowed":"允许邮箱密码登录","github_allowed":"允许 GitHub 登录","environmentBlocked":"部署配置已关闭或尚未配置此登录方式，面板不能覆盖。","impactTitle":"保存后的影响","impact":"期限仅影响新建邀请、会话和定期密钥。成员也可选择永不过期。降低成员上限不移除现有成员，满额后停止接受加入。关闭登录方式会使对应旧会话失效。","recovery":"不能关闭当前会话使用的登录方式或最后一个所有者可用的登录方式；请先通过另一方式登录。部署错误需由部署管理员恢复。","invitesDisabled":"当前策略不允许你创建邀请。已有邀请仍可查看和撤销。"},
  adminAudit: {"chooseMember":"按成员筛选","chooseMemberHint":"搜索昵称，选择要查看操作记录的成员。","selectedMember":"已选择成员","clearMember":"清除成员筛选",task:"关联任务",revision:"资源版本",filter:"筛选","title":"操作审计","description":"查看朋友圈内的操作记录，追踪操作人和对象。事件结果不代表任务当前状态。","actor":"操作人 ID","system":"系统或历史账号","onlyActor":"只看此操作人","allResults":"全部结果","details":"查看详情","safeDetails":"只读脱敏记录，不包含凭证、原始配置或私人订阅内容。未记录的请求编号不会由事件编号推测。","event":"事件编号","object":"对象编号","action":"操作","request":"关联请求编号","error":"错误代码","unrecorded":"未记录"},
  adminOverview: {"inventory":"站点统计","recentFailures":"最近同步失败","failureWindow":"最近 24 小时内的五条最新失败记录；数量按任务计算，不代表不同来源。","noFailures":"最近 24 小时没有记录到同步失败。","inspectTask":"查看任务","title":"管理概览","hint":"查看需要处理的来源、服务器与任务。","refresh":"刷新统计","sampled":"采样时间：{{time}}","manage":"管理入口","active_members":"有效成员","suspended_members":"已停用成员","active_invitations":"可用邀请","sources":"节点源","subscriptions":"订阅","machines":"服务器记录","paired_machines":"已配对服务器","sync_pending":"待处理同步","sync_failed_24h":"24 小时同步失败","notes":{"active_members":"当前状态为有效的成员，不代表在线人数。","suspended_members":"当前已停用的成员。","active_invitations":"未使用、未撤销、未过期；管理员仅统计自己创建的邀请，所有者统计全部。","sources":"未删除的来源，包括暂停或归档记录。","subscriptions":"当前保存的订阅，包括暂停状态。","machines":"全部服务器记录，包括未配对与已撤销。","paired_machines":"仅表示凭证配对完成，不证明心跳、监听或协议健康。","sync_pending":"当前排队或运行中的来源同步任务。","sync_failed_24h":"最近24小时结束且状态失败的同步任务数，不是失败来源数。"}},
@@ -1740,7 +1740,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     routes: {
       owner: "来源所有者",
       circle: "整个朋友圈",
-      groups: "已确认的分组",
+      groups: "分享分组",
       none: "当前无分享授权",
     },
     reasons: {
@@ -1788,7 +1788,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     stop: "停止向此人分享",
     stopAll: "停止分享",
     stopAllHint:
-      "确认后改为仅自己可见，并移除分组分享批准。来源和已有订阅会保留，其他成员的后续获取会重新检查权限。",
+      "确认后改为仅自己可见，并停止分组分享。来源和已有订阅会保留，其他成员的后续获取会重新检查权限。",
     stopAllTitle: "停止分享 {{name}}？",
     stopTitle: "停止向 {{name}} 分享？",
     stopHint:
@@ -3115,6 +3115,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     changeURLHint: "验证新链接并成功导入后才替换；失败保留原链接和节点。",
     refreshedAt: "最近成功刷新：{{date}}",
     refreshFailed: "最近刷新失败，仍保留上次有效节点。",
+    dynamicGroupsHint: "只能选择自己的分组。成员变动会自动更新分享范围，明确排除的成员始终无法访问。",
     removeGroup: "移除分组授权",
     savedApprovalCount: "保存的确认名单 {{count}} 人",
     currentApprovalCount: "当前名单已确认 {{count}} 人",
@@ -3323,10 +3324,10 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     memberChangeHint:
       "停用会立即撤销该成员全部会话和 API 密钥，恢复后需重新登录和创建密钥。不能移除最后一位有效所有者。",
     groupHint:
-      "分组用于整理分享对象。以后新增组员不会自动获得原有来源，仍需贡献者批准。",
+      "只有你能看到和管理这些分组。分享来源时选择分组，就能只分享给组内的朋友。",
     deleteGroup: "删除分组",
     deleteGroupHint:
-      "删除后无法恢复此分组。成员和来源会保留，该组的分享批准会移除，其他组批准仍有效。已下载的配置无法收回。",
+      "删除后无法恢复此分组。成员和来源会保留，经本组获得的访问权将失效，其他分组的授权不受影响。已下载的配置无法收回。",
     groupWillDelete: "确认后删除",
     groupActions: "{{name}}的更多操作",
     emptyGroupPage: "这一页已没有分组，可返回第一页继续查看。",
@@ -3353,11 +3354,11 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     groupAdded: "加入成员",
     groupRemoved: "移出成员",
     groupVisibleImpact:
-      "对你可见的关联分享 {{count}} 个。其他不可见来源也可能受影响。",
+      "关联我的 {{count}} 个来源。分组变动也会影响已发布的分组公告。",
     groupVisibleImpact_one:
-      "对你可见的关联分享 {{count}} 个。其他不可见来源也可能受影响。",
+      "关联我的 {{count}} 个来源。分组变动也会影响已发布的分组公告。",
     groupVisibleImpact_other:
-      "对你可见的关联分享 {{count}} 个。其他不可见来源也可能受影响。",
+      "关联我的 {{count}} 个来源。分组变动也会影响已发布的分组公告。",
     groupImpactUnavailable: "此密钥没有来源读取权限，无法显示分享影响。",
     groupImpact_gained: "获得访问",
     groupImpact_lost: "失去访问",
@@ -3372,8 +3373,17 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     saveMembers: "保存组员",
     saved: "已保存",
     empty: "暂无记录",
+    noActiveGroups: "本页暂无可选分组。你可以在朋友圈创建或恢复分组。",
     emptyGroups: "还没有分组。",
     emptyKeys: "还没有 API 密钥。",
+    previousPage: "上一页",
+    publishTime: "发布时间",
+    emailSearch: "搜索邮箱",
+    anyStatus: "全部状态",
+    groupNameColumn: "分组名称",
+    memberCountColumn: "成员数",
+    previewNotice: "预览",
+    titleColumn: "标题",
     firstPage: "回到第一页",
     nextPage: "下一页",
     createKey: "创建密钥",
@@ -3397,7 +3407,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     allowCreate: "允许创建新分组，并将其纳入此密钥范围",
     emptySelection:
       "个人脚本和基础订阅管理已包含在内。若要编辑来源设置或管理服务器，可在这里选择相应操作和资源。",
-    allowedGroups: "允许访问的分组",
+    allowedGroups: "我的分组",
     allowedMembers: "允许管理的成员",
     validity: "有效期",
     days: "{{count}} 天",

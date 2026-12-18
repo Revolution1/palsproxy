@@ -152,13 +152,13 @@ test("all current sharing groups are shown once; exclusions, pauses, archival an
   const groups = [];
   for (const name of ["Close friends", "Travel"]) {
     const g = await (
-      await f.request("/groups", "owner", "POST", { name })
+      await f.request("/groups", "alice", "POST", { name })
     ).json();
     assert.equal(
       (
         await f.request(
           `/groups/${g.id}/members`,
-          "owner",
+          "alice",
           "PUT",
           { member_ids: [f.ids.bob] },
           { "If-Match": '"1"' },
@@ -186,7 +186,7 @@ test("all current sharing groups are shown once; exclusions, pauses, archival an
   assert.equal((await usage(f, s.id)).summary.bound_members, 1);
   await f.request(
     `/groups/${groups[0].id}/members`,
-    "owner",
+    "alice",
     "PUT",
     { member_ids: [] },
     { "If-Match": '"2"' },
@@ -198,7 +198,7 @@ test("all current sharing groups are shown once; exclusions, pauses, archival an
     assert.equal(current.authorization.groups.length, 1);
   await f.request(
     `/groups/${groups[1].id}/members`,
-    "owner",
+    "alice",
     "PUT",
     { member_ids: [] },
     { "If-Match": '"2"' },
@@ -208,7 +208,7 @@ test("all current sharing groups are shown once; exclusions, pauses, archival an
   assert.equal(current.authorization.kind, "none");
   await f.request(
     `/groups/${groups[1].id}/members`,
-    "owner",
+    "alice",
     "PUT",
     { member_ids: [f.ids.bob] },
     { "If-Match": '"3"' },

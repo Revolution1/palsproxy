@@ -1,3 +1,12 @@
+import {
+  Table,
+  TableBody,
+  TableHeader,
+  TableHead,
+  TableCell,
+  TableRow,
+} from "../../components/ui/table";
+import { StatusBadge } from "../../components/status-badge";
 import { useSearchUpdate } from "../../lib/use-search-update";
 import { MoreHorizontal, Plus } from "lucide-react";
 import {
@@ -22,7 +31,7 @@ import {
 import { useCircleQuery } from "./hooks";
 import { QueryView, Pager, queryAccessDenied } from "./common";
 import { Button } from "../../components/ui/button";
-export function Groups({ manager, administration = false }: { manager: boolean; administration?: boolean }) {
+export function Groups() {
   const { search, updateSearch } = useSearchUpdate();
   const cursor = search.get("group_cursor") ?? "";
   const setCursor = (value: string) =>
@@ -30,7 +39,7 @@ export function Groups({ manager, administration = false }: { manager: boolean; 
       if (value) next.set("group_cursor", value);
       else next.delete("group_cursor");
     });
-  const { t } = useTranslation(),
+  const { t, i18n } = useTranslation(),
     [editing, setEditing] = useState<z.infer<typeof groupSchema> | null>(null),
     query = useCircleQuery("/groups", groupsResponseSchema, cursor);
   const [deleting, setDeleting] = useState<z.infer<typeof groupSchema> | null>(
@@ -40,9 +49,7 @@ export function Groups({ manager, administration = false }: { manager: boolean; 
   const [lifecycle, setLifecycle] = useState<z.infer<
     typeof groupSchema
   > | null>(null);
-  const Title = administration ? "h1" : "h2";
-  const GroupTitle = administration ? "h2" : "h3";
-  const canManage = manager && !queryAccessDenied(query);
+  const canManage = !queryAccessDenied(query);
   useEffect(() => {
     if (canManage) return;
     setEditing(null);
@@ -50,11 +57,56 @@ export function Groups({ manager, administration = false }: { manager: boolean; 
     setLifecycle(null);
     setCreating(false);
   }, [canManage]);
+  const actions = (g: z.infer<typeof groupSchema>) => (
+    <div className="flex flex-wrap items-center justify-end gap-1">
+      <Button asChild variant="ghost" size="sm">
+        <Link
+          to={
+            "/circle?" + new URLSearchParams({ tab: "members", group_id: g.id })
+          }
+        >
+          {t("circle.viewGroupMembers")}
+        </Link>
+      </Button>
+      {canManage && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setEditing(g)}>
+            {t("circle.edit")}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("circle.groupActions", {
+                  name: g.name,
+                })}
+              >
+                <MoreHorizontal aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setLifecycle(g)}>
+                {t(g.status === "active" ? "circle.archive" : "circle.restore")}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setDeleting(g)}
+              >
+                {t("circle.deleteGroup")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      )}
+    </div>
+  );
   return (
     <section className="grid gap-5">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0 grid gap-2">
-          <Title>{t("circle.groups")}</Title>
+          <h2>{t("circle.groups")}</h2>
           <p className="m-0! max-w-2xl text-sm text-muted-foreground">
             {t("circle.groupHint")}
           </p>
@@ -66,100 +118,95 @@ export function Groups({ manager, administration = false }: { manager: boolean; 
           </Button>
         )}
       </div>
-      {canManage && creating && <GroupCreator close={() => setCreating(false)} />}
+      {canManage && creating && (
+        <GroupCreator close={() => setCreating(false)} />
+      )}
       <QueryView query={query}>
-        <div className="grid gap-5 md:grid-cols-2">
-          {query.data?.items.map((g) => (
-            <article key={g.id} className="panel flex min-w-0 flex-col gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0 grid gap-2">
-                  <GroupTitle className="break-words">{g.name}</GroupTitle>
-                  <p className="m-0! text-sm text-muted-foreground">
-                    {t("circle.groupSize", { count: g.member_ids.length })} ·{" "}
-                    {t("circle." + g.status)}
-                  </p>
-                </div>
-              </div>
-              <ul
-                aria-label={t("circle.groupPreview")}
-                className="m-0! grid gap-2 p-0!"
-              >
-                {g.member_preview.map((member) => (
-                  <li
-                    key={member.id}
-                    className="flex min-w-0 items-center gap-2"
-                  >
-                    <MemberAvatar member={member} className="size-7 shrink-0" />
-                    <span className="min-w-0 break-words text-sm">
-                      {member.display_name}
-                    </span>
-                  </li>
+        {!!query.data?.items.length && (
+          <Table
+            aria-label={t("circle.groups")}
+            className="admin-table admin-stack"
+          >
+            <TableHeader>
+              <TableRow>
+                {[
+                  "groupNameColumn",
+                  "memberCountColumn",
+                  "groupPreview",
+                  "status",
+                  "actions",
+                ].map((key) => (
+                  <TableHead key={key}>{t("circle." + key)}</TableHead>
                 ))}
-              </ul>
-              {g.member_preview.length > 0 &&
-                g.member_ids.length > g.member_preview.length && (
-                  <p className="m-0! text-sm text-muted-foreground">
-                    {t("circle.moreGroupMembers", {
-                      count: g.member_ids.length - g.member_preview.length,
-                    })}
-                  </p>
-                )}
-              {g.member_ids.length === 0 && (
-                <p className="m-0! text-sm text-muted-foreground">
-                  {t("circle.emptyGroupMembers")}
-                </p>
-              )}
-              <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-                <Button asChild variant="outline">
-                  <Link
-                    to={
-                      (administration ? "/admin/users?" : "/circle?") +
-                      new URLSearchParams(administration ? {group_id: g.id} : { tab: "members", group_id: g.id })
-                    }
-                  >
-                    {t("circle.viewGroupMembers")}
-                  </Link>
-                </Button>
-                {canManage && (
-                  <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" onClick={() => setEditing(g)}>
-                      {t("circle.edit")}
-                    </Button>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          aria-label={t("circle.groupActions", {
-                            name: g.name,
-                          })}
-                        >
-                          <MoreHorizontal aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setLifecycle(g)}>
-                          {t(
-                            g.status === "active"
-                              ? "circle.archive"
-                              : "circle.restore",
-                          )}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onSelect={() => setDeleting(g)}
-                        >
-                          {t("circle.deleteGroup")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {query.data.items.map((g) => (
+                <TableRow key={g.id}>
+                  <TableCell>
+                    <h3 className="text-sm! font-medium! break-words">
+                      {g.name}
+                    </h3>
+                  </TableCell>
+                  <TableCell>
+                    <span className="sm:hidden">
+                      {t("circle.groupSize", { count: g.member_ids.length })}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {g.member_ids.length.toLocaleString(i18n.language)}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <ul
+                        aria-label={t("circle.groupPreview")}
+                        className="m-0! p-0! list-none flex -space-x-1.5"
+                      >
+                        {g.member_preview.map((m) => (
+                          <li key={m.id} title={m.display_name}>
+                            <MemberAvatar
+                              member={m}
+                              className="size-6 ring-2 ring-background"
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                      <span className="max-w-56 truncate text-muted-foreground">
+                        {g.member_preview
+                          .map((m) => m.display_name)
+                          .join(", ") || "—"}
+                      </span>
+                      {g.member_ids.length > g.member_preview.length && (
+                        <>
+                          <span className="sr-only">
+                            {t("circle.moreGroupMembers", {
+                              count:
+                                g.member_ids.length - g.member_preview.length,
+                            })}
+                          </span>
+                          <span aria-hidden>
+                            +
+                            {(
+                              g.member_ids.length - g.member_preview.length
+                            ).toLocaleString(i18n.language)}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge
+                      tone={g.status === "active" ? "success" : "secondary"}
+                    >
+                      {t("circle." + g.status)}
+                    </StatusBadge>
+                  </TableCell>
+                  <TableCell>{actions(g)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
         {!query.data?.items.length && (
           <p>{t(cursor ? "circle.emptyGroupPage" : "circle.emptyGroups")}</p>
         )}

@@ -6,7 +6,7 @@ import { AppError } from "../services/errors.ts";
 // Internal only. No member email, subscription ID, credential or IP enters the fingerprint.
 const state = `json_object(
  'members',json((SELECT json_group_array(json_object('id',id,'display_name',display_name,'status',status)) FROM (SELECT id,display_name,status FROM members ORDER BY id))),
- 'groups',json((SELECT json_group_array(json_object('id',g.id,'revision',g.revision,'status',g.status,'members',json((SELECT json_group_array(member_id) FROM (SELECT member_id FROM member_group_members WHERE group_id=g.id ORDER BY member_id))))) FROM (SELECT * FROM member_groups WHERE id IN (SELECT json_extract(value,'$.id') FROM json_each(?,'$.groups') UNION SELECT json_extract(value,'$.id') FROM json_each(s.sharing,'$.groups')) ORDER BY id) g)))`;
+ 'groups',json((SELECT json_group_array(json_object('id',g.id,'revision',g.revision,'status',g.status,'members',json((SELECT json_group_array(member_id) FROM (SELECT member_id FROM member_group_members WHERE group_id=g.id ORDER BY member_id))))) FROM (SELECT * FROM member_groups WHERE created_by=s.owner_id AND id IN (SELECT json_extract(value,'$.id') FROM json_each(?,'$.groups') UNION SELECT json_extract(value,'$.id') FROM json_each(s.sharing,'$.groups')) ORDER BY id) g)))`;
 export type SharingState = {
   members: { id: string; display_name: string; status: string }[];
   groups: { id: string; revision: number; status: string; members: string[] }[];
@@ -115,7 +115,7 @@ export class SourceSharingRepository extends DistributionRepository {
         snapshot.revision,
       ),
       ...this.guard(),
-      ...this.activeSharingGroups(input.sharing),
+      ...this.activeSharingGroups(p, input.sharing),
       this.statement(
         "UPDATE node_instances SET sharing_managed=1 WHERE id IN (SELECT node_id FROM source_managed_nodes WHERE source_id=?)",
         snapshot.id,

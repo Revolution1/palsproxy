@@ -1,5 +1,7 @@
 # Cloudflare 部署准备
 
+上游站点必须先[发布稳定版](versioning.md#准备一次发布)，再按[生产分支流程](playbooks/deployment.md#上游生产分支)上线。下方手动发布说明仅适用于独立自托管实例。
+
 从仓库根目录执行 `pnpm run build` 默认同时构建面板与 Linux 双架构 Agent，发布后安装包可公开下载。构建依赖、Workers Builds 配置及 systemd 接入见[自托管指南](self-hosting.md#linux-agent-安装包)。
 
 新站点参见[Supabase 环境申请与部署](supabase-self-hosting.md)。

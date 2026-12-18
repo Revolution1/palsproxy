@@ -39,7 +39,7 @@
 
 Workers Builds 的构建分支和 `INSTANCE_BRANCH` 同为 `production` 且未设置 `INSTANCE_RELEASE` 时，完整构建要求版本标签指向当前提交。本地检出没有该标签时，构建会从上游公开仓库获取该版本标签。自托管分支有独立改动时，可显式固定自己的发行提交或选择其他分支。
 
-- **Preview 预览版**适合持续跟进开发。Workers Builds 的 main 分支默认使用此渠道，未标记的提交、候选版和含本地改动的构建也属于 Preview。同一产品版本下可能有多个预览构建，通过完整提交号区分。
+- **Preview 预览版**适合持续跟进开发。选择 main 持续构建的自托管 Fork 默认使用此渠道，未标记的提交、候选版和含本地改动的构建也属于 Preview。同一产品版本下可能有多个预览构建，通过完整提交号区分。
 - **Stable 稳定版**适合希望自己控制升级时点的自建站点。选择上游非预发布的 GitHub Release，核对标签与提交。检出对应标签的干净工作区再执行 `pnpm build`，版本和标签必须一致，随附的 Agent 也必须是正式版本。
 - 从 Fork 运行 Workers Builds 时，将独立生产分支快进到选中版本，并配置 `INSTANCE_BRANCH`。浅克隆无法取得标签时，可将构建环境的 `INSTANCE_RELEASE` 设为已核实的 `v<PP版本>@<完整40位提交号>`。构建和部署使用同一变量。版本或提交不符、存在本地改动时会失败。每次升级同步更新固定值。固定候选版仍会显示 Preview。
 - 两种渠道都只跟随配对面板分发的 Agent。站点从 Stable 切换到 Preview 可能触发更高版本的候选 Agent。切回旧面板不会强制 Agent 降级。
@@ -48,14 +48,16 @@ Workers Builds 的构建分支和 `INSTANCE_BRANCH` 同为 `production` 且未�
 
 ## 准备一次发布
 
+上游按开发、发版、上线分开执行。先核对[授权范围](../AGENTS.md#上游分支与发布)。候选版、草稿和未发版的 `main` 提交均不能推进 `production`。
+
 PP 和 Agent 均使用三段版本号。小修复增加补丁号，新增功能增加次版本号，不兼容变更增加主版本号。预览和候选后缀只接受 `-preview.N` 和 `-rc.N`。Git 标签使用 `v` 前缀，版本字段不带该前缀。示例顺序为 `0.1.0-preview.9 < 0.1.0-rc.2 < 0.1.0-rc.10 < 0.1.0 < 0.1.1`。
 
 1. 在根 `package.json` 确定这次 PP 版本，在 `apps/web/src/i18n/release-notes.json` 首项维护对应中英文说明。站点和 GitHub 共用说明。发布过的版本不复用，不移动已有标签。
 2. 只改面板时保留 Agent 版本。Agent 代码、嵌入资源或依赖发生变化时，单独提高 `apps/agent/release.json` 的版本并用 `node tools/agent-version.mjs --digest` 的完整输出更新 `source_sha256`。打包会核对源码摘要，避免遗漏变更。它不会代替维护者审核新版本号。测试文件与文档不参与摘要。Agent 有修复时即使 PP 功能没变，也用一个新的 PP 发布版本分发它。
 3. 按[发布验收](playbooks/release-verification.md)核对依赖告知、迁移与真实运行结果。先在预览实例确认更新及失败回退。非稳定版本只进入 GitHub 预发布。
-4. 需要正式发布时，按已授权范围为选定提交创建并推送 `v<PP版本>` 标签。检出干净的标签提交，执行 `pnpm build` 和 `pnpm release:github`。后者默认仅在本地显示发布说明并校验产物，未创建标签或发布。
-5. 获得发布授权后执行 `pnpm release:github --publish`。该命令要求已登录的 GitHub CLI，本地和 origin 的标签都必须指向构建提交。上传双架构 Agent、对应源码归档、校验清单、安装脚本与 Agent 版本清单。候选版会标为预发布。GitHub Release 与 [Worker 发布](self-hosting.md#升级与恢复)分别执行。
-6. 上游仓库的 `main` 用于合并 PR。正式上线时，维护者按[生产分支部署步骤](playbooks/deployment.md#上游生产分支)将 `production` 快进到已发布的稳定版标签对应提交。推送该分支触发 Workers Builds。单独创建 GitHub Release 不会更新站点。
+4. 版本及说明通过 PR 合入 `main` 后，核对选定提交的完整 SHA 和 `verify` 结果。获得发布授权后，为该提交创建并推送 `v<PP版本>` 标签。检出干净的标签提交，执行 `pnpm build` 和 `pnpm release:github`。后者默认仅在本地显示发布说明并校验产物，未创建标签或发布。
+5. 获得发布授权后执行 `pnpm release:github --publish`。该命令要求已登录的 GitHub CLI，本地和 origin 的标签都必须指向构建提交。上传双架构 Agent、对应源码归档、校验清单、安装脚本与 Agent 版本清单。候选版会标为预发布。核对 Release 已发布、标签提交与构建一致，检查附件及校验清单。只获准发版时到此结束。
+6. 上游仓库的 `main` 用于合并 PR。取得上线授权后，维护者完成数据库备份、目标版本迁移与 RPC 核验，再按[生产分支部署步骤](playbooks/deployment.md#上游生产分支)将 `production` 快进到已发布的稳定版标签对应提交。推送该分支触发 Workers Builds。单独创建 GitHub Release 不会更新站点。
 7. 核对 Cloudflare 当前流量版本、站点清单和 API 版本，抽查真实节点心跳与代理连通性。标准部署命令把渠道、PP 版本及提交写入部署说明。
 
 从双进程版首次发布单进程 Agent 时，原启动器会拒绝缺少 `supervise --check` 的包，保留当前服务并在冷却后重试。发布前安排[一次性迁移](playbooks/agent-and-clients.md#切换到单进程-agent)。面板更新成功不能代替逐台迁移和入口验证。

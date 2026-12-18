@@ -39,6 +39,7 @@ import {
   groupMembersInputSchema,
   keyCreateSchema,
   invitationCreateSchema,
+  invitationFiltersSchema,
 } from "@palsproxy/contracts";
 import type { AppEnv } from "../types.ts";
 import { CircleService } from "../services/circle.ts";
@@ -182,9 +183,12 @@ circleRoutes.post("/api-keys/:id/revoke", async (c) => {
 });
 
 const invites=async(c:C,access?:"authenticated")=>new InvitationService(c.env,await businessPrincipal(c,access));
-circleRoutes.get("/invitations", async (c) =>
-  c.json(await (await invites(c, "authenticated")).invitations(cursor(c))),
-);
+circleRoutes.get("/invitations", async (c) => {
+  const { cursor: _cursor, ...filters } = c.req.query();
+  const parsed = invitationFiltersSchema.safeParse(filters);
+  if (!parsed.success) throw new AppError("invalid_input", 400, "邀请筛选无效。");
+  return c.json(await (await invites(c, "authenticated")).invitations(cursor(c), parsed.data));
+});
 circleRoutes.post("/invitations", async (c) => {
   const s = await invites(c, "authenticated");
   return c.json(
