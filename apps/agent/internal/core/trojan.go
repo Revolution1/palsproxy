@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/netip"
 	"palsproxy/agent/internal/multiplexconfig"
+	"palsproxy/agent/internal/nodeconfig"
 	"palsproxy/agent/internal/xhttpconfig"
 	"regexp"
 	"strings"
@@ -64,7 +65,8 @@ type Trojan = TLSNode
 var memberID = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,80}$`)
 
 type Instance struct {
-	observer observerSlot
+	changeUsers func([]nodeconfig.Member, []nodeconfig.Member, func() error) error
+	observer    observerSlot
 	*xray.Instance
 	cancel       context.CancelFunc
 	accountProxy *accountProxyServer

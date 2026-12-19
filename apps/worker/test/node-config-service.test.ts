@@ -1,3 +1,4 @@
+import { reconciledSeeds } from "./fixtures/managed-seeds.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { sourceSchema, sourcesResponseSchema, nodeCreationSchema, privateNodeConfigSchema } from "@palsproxy/contracts";
@@ -60,7 +61,7 @@ test("node creation generates separate encrypted member credentials and returns 
 test('managed SS upgrade preserves node history and delivers independent credentials',async(t)=>{
  const {readFile}=await import('node:fs/promises');
  const {migrationStatements}=await import('./fixtures/migration-statements.ts');
- const f=await circleFixture(t),machineId=crypto.randomUUID();
+ const f=await circleFixture(t, {migrationsThrough:"0146_personal_groups.sql"}),machineId=crypto.randomUUID();
  const p:Principal={id:f.ids.alice,role:'member',kind:'session',hash:await digest(f.cookies.alice.split('=')[1]),created_at:100};
  await new MachineRepository(f.db).create(p,machineId,{name:'SS upgrade'});
  await f.db.prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?").bind(machineId).run();
@@ -174,14 +175,14 @@ for(const protocol of ['vmess','vless'] as const) test(protocol+' creates privat
  const service=new NodeConfigService(f.env,p);
  const created=await service.provisionIdempotent(machineId,1,{name:protocol,settings:{protocol,listen:'127.0.0.1',port:8443,server:'node.example.invalid',server_port:443,server_name:'node.example.invalid',certificate_ref:'main'}},crypto.randomUUID());
  const token='pm_'+'f'.repeat(64);await f.db.prepare('INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)').bind(crypto.randomUUID(),machineId,await digest(token)).run();
- const agent=new AgentConfigService(f.env),initial=(await agent.read('Bearer '+token)).nodes[0];
+ const initial=(await reconciledSeeds(f.env,token)).nodes[0];
  assert.equal(initial.settings.protocol,protocol);assert.match(initial.members[0].password,/^[a-f0-9-]{36}$/);assert.notEqual(initial.members[0].password,f.ids.alice);assert.equal(JSON.stringify(created).includes(initial.members[0].password),false);
  const share=async(visibility:string)=>{const source=await(await f.request('/sources/'+machineId,'alice')).json();const changed=await f.request('/sources/'+machineId,'alice','PATCH',{name:source.name,record:source.record,status:'active',sharing:{visibility,groups:[],excluded_member_ids:[]}},{'If-Match':`"${source.revision}"`});assert.equal(changed.status,200);};
- await share('circle');const shared=(await agent.read('Bearer '+token)).nodes[0];
+ await share('circle');const shared=(await reconciledSeeds(f.env,token)).nodes[0];
  const alice=shared.members.find(m=>m.member_id===f.ids.alice)!,bob=shared.members.find(m=>m.member_id===f.ids.bob)!;
  assert.equal(alice.password,initial.members[0].password);assert.match(bob.password,/^[a-f0-9-]{36}$/);assert.notEqual(alice.password,bob.password);
- await share('private');const removed=(await agent.read('Bearer '+token)).nodes[0];assert.deepEqual(removed.members,[alice]);
- await share('circle');const rejoined=(await agent.read('Bearer '+token)).nodes[0];assert.notEqual(rejoined.members.find(m=>m.member_id===f.ids.bob)!.password,bob.password);assert.equal(rejoined.members.find(m=>m.member_id===f.ids.alice)!.password,alice.password);
+ await share('private');const removed=(await reconciledSeeds(f.env,token)).nodes[0];assert.deepEqual(removed.members,[alice]);
+ await share('circle');const rejoined=(await reconciledSeeds(f.env,token)).nodes[0];assert.notEqual(rejoined.members.find(m=>m.member_id===f.ids.bob)!.password,bob.password);assert.equal(rejoined.members.find(m=>m.member_id===f.ids.alice)!.password,alice.password);
 });
 
 for(const protocol of ["http","socks","mieru","naive"]) test(protocol+" control plane seals distinct accounts and preserves them on owner updates",async t=>{

@@ -10,7 +10,6 @@ export type SubscriptionLinksStore = Pick<
   | "createLink"
   | "renameLink"
   | "setLinkStatus"
-  | "rotateLink"
   | "receipt"
   | "readReceipt"
   | "cleanReceipts"

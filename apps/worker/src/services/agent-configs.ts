@@ -10,6 +10,8 @@ import { type StoredNodeConfig } from "../repositories/agent-configs.ts";
 import { type AudienceChange } from "../repositories/agent-audience.ts";
 import { seal, unseal } from "../crypto/secrets.ts";
 import { digest } from "./setup.ts";
+import { readAccess } from "../repositories/subscription-access.ts";
+import { projectAccess } from "./subscription-access.ts";
 import { allocateNodeMembers } from "./node-credentials.ts";
 import { AppError } from "./errors.ts";
 
@@ -138,6 +140,14 @@ export class AgentConfigService {
         });
       }),
     );
+    const grants = snapshot.nodes.some(n => n.sharing_managed)
+      ? await readAccess(this.env, {machineHash:hash}) : [];
+    if (grants.some(g=>g.desired_revision!==snapshot.desired_revision))
+      throw new AppError("revision_conflict",409,"节点访问已改变，请重试。");
+    const wire = await Promise.all(nodes.map(async (node,index)=>{
+      if (!snapshot.nodes[index].sharing_managed) return node;
+      return projectAccess(this.env,node,grants.filter(g=>g.node_id===node.node_id));
+    }));
     await publication.assertCurrent(
       hash,
       snapshot.id,
@@ -157,13 +167,14 @@ export class AgentConfigService {
         revision: node.revision,
         tls_required: usesManagedTLS(node.settings),
       })),
+      snapshot.desired_revision,
     );
     const response = agentConfigurationSchema.safeParse({
       machine_id: snapshot.id,
       revision: snapshot.desired_revision,
       // CSR preparation runs independently. Selection advances the machine
       // revision, so a pending listener never blocks unrelated live nodes.
-      nodes: nodes
+      nodes: wire
         .filter(node => mode === "control" || !node.await_site_certificate || node.issued_certificate)
         .map(({ pending_member_ids: _pending, await_site_certificate: _waiting, ...node }) => node),
     });

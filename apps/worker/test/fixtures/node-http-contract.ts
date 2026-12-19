@@ -194,8 +194,8 @@ export async function nodeHTTPContract(
         nodes: configuration.nodes.map((n: any) => ({
           node_id: n.node_id,
           revision: n.revision,
-          members: n.members.map((m: any) => ({
-            member_id: m.member_id,
+          members: Object.keys(n.access_owners).map(member_id => ({
+            member_id,
             active_ips: 0,
           })),
         })),
@@ -211,8 +211,8 @@ export async function nodeHTTPContract(
     epoch: "http-boot",
     revision: node.revision,
     sampled_at,
-    members: configuration.nodes[0].members.map((m: any) => ({
-      member_id: m.member_id,
+    members: Object.keys(configuration.nodes[0].access_owners).map(member_id => ({
+      member_id,
       upload_bytes: "1234",
       download_bytes: "5678",
     })),

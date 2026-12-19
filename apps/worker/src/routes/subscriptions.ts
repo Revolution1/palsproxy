@@ -93,7 +93,7 @@ subscriptionRoutes.get("/subscriptions/:id", async (c) =>
     await new SubscriptionService(
       c.env,
       await businessPrincipal(c, "authenticated"),
-    ).get(id(c)),
+    ).detail(id(c)),
   ),
 );
 subscriptionRoutes.get("/subscriptions/:id/link", async (c) => {
@@ -145,14 +145,13 @@ subscriptionRoutes.put("/subscriptions/:id/status", async (c) => {
   );
   return c.json({ ok: true });
 });
-subscriptionRoutes.post("/subscriptions/:id/link/reset", async (c) => {
+subscriptionRoutes.post("/subscriptions/:id/credentials/reset", async (c) => {
   const service = new SubscriptionService(
     c.env,
     await businessPrincipal(c, "authenticated"),
   );
   await body(c, z.object({}).strict());
-  await service.rotate(id(c), revision(c));
-  return c.json({ ok: true });
+  return c.json(await service.rotate(id(c), revision(c), c.req.header("Idempotency-Key")));
 });
 
 subscriptionRoutes.post("/subscriptions/:id/clone", async c => {

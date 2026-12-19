@@ -96,27 +96,6 @@ export class PgSubscriptionLinks extends PgSubscriptions {
       p,
     );
   };
-  rotateLink: SubscriptionLinksStore["rotateLink"] = async (
-    p,
-    id,
-    link_id,
-    revision,
-    token,
-  ) => {
-    await this.call(
-      "subscription_links_rotate",
-      {
-        id,
-        link_id,
-        revision,
-        ...token,
-        updated_at: new Date().toISOString(),
-        audit_id: crypto.randomUUID(),
-      },
-      z.null(),
-      p,
-    );
-  };
   override readReceipt: SubscriptionLinksStore["readReceipt"] = (
     p,
     receipt_id,

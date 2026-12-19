@@ -317,6 +317,23 @@ export class CircleRepository extends AuthRepository {
     ];
     await this.write(p, "group.created", id, statements);
   }
+  // Check the final union of active groups, never the temporary empty roster
+  // between DELETE and INSERT. Other groups can still authorize the member.
+  private revokeRemovedGroupAccess(id: string) {
+    return this.statement(
+      `UPDATE subscription_node_access SET generation=generation+1 WHERE retired=0 AND source_id IN (
+       SELECT s.id FROM sources s JOIN member_groups changed ON changed.created_by=s.owner_id AND changed.id=?
+       WHERE s.kind='managed' AND s.visibility='groups' AND EXISTS (
+         SELECT 1 FROM json_each(s.sharing,'$.groups') sg WHERE json_extract(sg.value,'$.id')=changed.id)
+      ) AND NOT EXISTS (
+       SELECT 1 FROM sources s WHERE s.id=subscription_node_access.source_id AND (
+         s.owner_id=subscription_node_access.member_id OR EXISTS (
+           SELECT 1 FROM json_each(s.sharing,'$.groups') sg JOIN member_groups g ON g.id=json_extract(sg.value,'$.id') AND g.created_by=s.owner_id
+           JOIN member_group_members gm ON gm.group_id=g.id WHERE gm.member_id=subscription_node_access.member_id AND g.status='active'
+         )))`,
+      id,
+    );
+  }
   updateGroup(
     p: Principal,
     id: string,
@@ -339,6 +356,7 @@ export class CircleRepository extends AuthRepository {
       ...(input.member_ids === undefined
         ? []
         : this.groupMemberStatements(id, input.member_ids)),
+      this.revokeRemovedGroupAccess(id),
     ]);
   }
   deleteGroup(p: Principal, id: string, revision: number, checks: DatabaseStatement[]) {
@@ -369,6 +387,7 @@ export class CircleRepository extends AuthRepository {
       ),
       ...this.guard(),
       ...this.groupMemberStatements(id, memberIds),
+      this.revokeRemovedGroupAccess(id),
     ]);
   }
   private groupMemberStatements(id: string, memberIds: string[]) {
@@ -477,7 +496,7 @@ export class CircleRepository extends AuthRepository {
       results = await this.db.batch([
         ...this.principalGuard(p),
         this.statement(
-          `SELECT r.*,CASE resource_kind WHEN 'notice' THEN EXISTS(SELECT 1 FROM notices n JOIN members m ON m.id=n.created_by WHERE n.id=r.resource_id AND n.created_by=? AND n.revision=1 AND n.status='draft' AND m.status='active' AND m.role IN ('owner','admin')) WHEN 'subscription_generation' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=?) WHEN 'subscription_restore' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=?) WHEN 'machine_enrollment' THEN EXISTS(SELECT 1 FROM machine_enrollments e JOIN machines m ON m.id=e.machine_id WHERE e.id=r.resource_id AND m.owner_id=? AND m.enrollment_state='pending' AND e.consumed_at IS NULL AND e.revoked_at IS NULL AND e.expires_at>?) WHEN 'machine' THEN EXISTS(SELECT 1 FROM machines m WHERE m.id=r.resource_id AND m.owner_id=? AND m.revision=1 AND m.enrollment_state='pending') WHEN 'group' THEN EXISTS(SELECT 1 FROM member_groups g WHERE g.id=r.resource_id AND g.created_by=? AND g.status='active') WHEN 'subscription' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=? AND s.revision=1 AND s.status='active') WHEN 'source' THEN EXISTS(SELECT 1 FROM sources s WHERE s.id=r.resource_id AND s.owner_id=? AND s.status='active' AND s.deleted_at IS NULL) WHEN 'api_key' THEN EXISTS(SELECT 1 FROM api_keys k WHERE k.id=r.resource_id AND k.member_id=? AND k.revoked_at IS NULL AND k.expires_at>?) WHEN 'invitation' THEN EXISTS(SELECT 1 FROM invitations i WHERE i.id=r.resource_id AND i.created_by=? AND i.revoked_at IS NULL AND i.consumed_at IS NULL AND i.expires_at>? AND EXISTS(SELECT 1 FROM access_policy a JOIN members m ON m.id=i.created_by WHERE a.id=1 AND a.invitations_enabled=1 AND m.status='active' AND (m.role IN ('owner','admin') OR a.member_invitations=1))) ELSE 0 END AS available FROM operation_receipts r WHERE r.id=?`,
+          `SELECT r.*,CASE resource_kind WHEN 'notice' THEN EXISTS(SELECT 1 FROM notices n JOIN members m ON m.id=n.created_by WHERE n.id=r.resource_id AND n.created_by=? AND n.revision=1 AND n.status='draft' AND m.status='active' AND m.role IN ('owner','admin')) WHEN 'subscription_generation' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=?) WHEN 'subscription_restore' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=?) WHEN 'machine_enrollment' THEN EXISTS(SELECT 1 FROM machine_enrollments e JOIN machines m ON m.id=e.machine_id WHERE e.id=r.resource_id AND m.owner_id=? AND m.enrollment_state='pending' AND e.consumed_at IS NULL AND e.revoked_at IS NULL AND e.expires_at>?) WHEN 'machine' THEN EXISTS(SELECT 1 FROM machines m WHERE m.id=r.resource_id AND m.owner_id=? AND m.revision=1 AND m.enrollment_state='pending') WHEN 'group' THEN EXISTS(SELECT 1 FROM member_groups g WHERE g.id=r.resource_id AND g.created_by=? AND g.status='active') WHEN 'subscription' THEN EXISTS(SELECT 1 FROM subscriptions s WHERE s.id=r.resource_id AND s.owner_id=? AND ((s.revision=1 AND s.status='active') OR r.response_json='{"ok":true}')) WHEN 'source' THEN EXISTS(SELECT 1 FROM sources s WHERE s.id=r.resource_id AND s.owner_id=? AND s.status='active' AND s.deleted_at IS NULL) WHEN 'api_key' THEN EXISTS(SELECT 1 FROM api_keys k WHERE k.id=r.resource_id AND k.member_id=? AND k.revoked_at IS NULL AND k.expires_at>?) WHEN 'invitation' THEN EXISTS(SELECT 1 FROM invitations i WHERE i.id=r.resource_id AND i.created_by=? AND i.revoked_at IS NULL AND i.consumed_at IS NULL AND i.expires_at>? AND EXISTS(SELECT 1 FROM access_policy a JOIN members m ON m.id=i.created_by WHERE a.id=1 AND a.invitations_enabled=1 AND m.status='active' AND (m.role IN ('owner','admin') OR a.member_invitations=1))) ELSE 0 END AS available FROM operation_receipts r WHERE r.id=?`,
           p.id,
           p.id,
           p.id,

@@ -64,7 +64,7 @@ func StartNaive(input Naive) (*Instance, error) {
 		ErrorLog:          log.New(io.Discard, "", 0),
 		BaseContext:       func(net.Listener) context.Context { return ctx },
 		Handler: http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-			serveNaive(server, authenticator, writer, request, input.UDPOverTCP)
+			serveNaive(server, server.authenticator(), writer, request, input.UDPOverTCP)
 		}),
 	}
 	if err = http2.ConfigureServer(httpServer, &http2.Server{}); err != nil {
@@ -96,7 +96,7 @@ func StartNaive(input Naive) (*Instance, error) {
 	}
 	server.workers.Add(1)
 	go func() { defer server.workers.Done(); _ = httpServer.Serve(server.listener) }()
-	return &Instance{cancel: cancel, accountProxy: server}, nil
+	return server.instance(cancel), nil
 }
 
 func serveNaive(server *accountProxyServer, authenticator *auth.Authenticator, writer http.ResponseWriter, request *http.Request, allowUDP bool) {

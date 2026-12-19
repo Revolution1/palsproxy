@@ -168,19 +168,7 @@ func testSOCKSRuntime(t *testing.T, secure bool) {
 		}
 		active = append(active, tcp, packets)
 	}
-	sample, err := runtime.Usage()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(sample.Members) != 2 {
-		t.Fatal("missing member samples")
-	}
-	for _, member := range sample.Members {
-		expected := int64(len(member.MemberID)*1000 + len(member.MemberID) + 4)
-		if member.UploadBytes != expected || member.DownloadBytes != expected || member.ActiveIPs != 0 {
-			t.Fatalf("incorrect member sample: %+v", member)
-		}
-	}
+	sample := awaitEchoUsage(t, runtime.Usage, func(id string) int64 { return int64(len(id)*1000 + len(id+"-tcp")) })
 	removed := input.Accounts[0]
 	input.Accounts = input.Accounts[1:]
 	if err := runtime.ApplySOCKS(2, input); err != nil {

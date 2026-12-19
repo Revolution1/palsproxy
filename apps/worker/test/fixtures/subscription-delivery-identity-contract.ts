@@ -221,7 +221,7 @@ export async function subscriptionDeliveryIdentityContract(
     new SubscriptionOutput(env, before.p).prepare(before.inputs),
   );
   await share("circle");
-  await links.rotate(sub.id, "default", 3);
+  await svc.rotate(sub.id, 3);
   await assert.rejects(download.resolve(secret.token));
   const current = await links.secret(sub.id, "default");
   assert((await download.resolve(current.token)).p);

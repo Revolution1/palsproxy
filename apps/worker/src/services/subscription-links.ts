@@ -134,16 +134,6 @@ export class SubscriptionLinksService {
     await this.ownedLink(id, linkId);
     await this.repo.setLinkStatus(this.p, id, linkId, revision, status);
   }
-  async rotate(id: string, linkId: string, revision: number) {
-    await this.ownedLink(id, linkId);
-    await this.repo.rotateLink(
-      this.p,
-      id,
-      linkId,
-      revision,
-      await createSubscriptionToken(this.env, id, linkId),
-    );
-  }
   async secret(id: string, linkId: string) {
     const { parent, row } = await this.ownedLink(id, linkId);
     const token = await readSubscriptionToken(this.env, id, linkId, row);

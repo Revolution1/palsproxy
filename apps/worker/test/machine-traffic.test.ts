@@ -161,8 +161,8 @@ test("default five-minute usage has an indexed predecessor and exact nanosecond 
         epoch: "default-cadence",
         revision: node.revision,
         sampled_at: stamps[i],
-        members: node.members.map((m, index) => ({
-          member_id: m.member_id,
+        members: Object.keys(node.access_owners!).map((member_id, index) => ({
+          member_id,
           upload_bytes:
             index === 0
               ? (9007199254740993n + BigInt(i) * 10n).toString()

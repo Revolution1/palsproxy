@@ -29,10 +29,10 @@ func StartHysteria(input Hysteria) (*Instance, error) {
 		for index, member := range input.Transport.Members {
 			ids[index], passwords[index] = member.ID, member.Password
 		}
-		service.UpdateUsers(ids, passwords)
+		service.UpdateUsers(handler.server.transportNames(ids), passwords)
 		handler.server.configureProbeUsers(memberProbeUsers(input.Transport.Members), func(values []auth.User) error {
 			ids, passwords := splitProbeUsers(values)
-			service.UpdateUsers(ids, passwords)
+			service.UpdateUsers(handler.server.transportNames(ids), passwords)
 			return nil
 		})
 		return service, nil

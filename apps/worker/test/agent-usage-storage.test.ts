@@ -24,7 +24,7 @@ test("usage batches deduplicate atomically, bind epochs and preserve historical 
  assert.deepEqual(await response.json(),{batch_id:batch.batch_id,replayed:true});
  assert.equal((await f.request('/agent/usage','owner','POST',batch)).status,401);
  assert.equal((await f.request('/agent/usage','owner','POST',{...batch,machine_id:machine},{Authorization:'Bearer '+token})).status,400);
- assert.equal((await f.request('/agent/usage','owner','POST','x'.repeat(256*1024),{Authorization:'Bearer '+token})).status,413);
+ assert.equal((await f.request('/agent/usage','owner','POST','x'.repeat(384*1024),{Authorization:'Bearer '+token})).status,413);
  await assert.rejects(()=>repo.receive(tokenHash,{...batch,members:[{...batch.members[0],upload_bytes:'1'},batch.members[1]]}),{code:'usage_batch_conflict'});
  for(const changed of [{...batch,batch_id:'bad-member',members:[batch.members[0]]},{...batch,batch_id:'bad-node',node_id:crypto.randomUUID()},{...batch,batch_id:'bad-version',revision:2},{...batch,batch_id:'too-old',sampled_at:new Date(Date.now()-8*86400_000).toISOString()}]) await assert.rejects(()=>repo.receive(tokenHash,changed));
  assert.equal(await f.db.prepare('SELECT count(*) AS n FROM node_usage_batches').first('n'),1);

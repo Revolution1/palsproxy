@@ -343,10 +343,16 @@ test("sharing previews account for member status and the current group roster", 
   assert.equal((await f.request(`/sources/${s.id}`, "admin")).status, 200);
 });
 test("0141 preserves source and group revisions, exclusions and the live audience when removing historical grants", async (t) => {
-  const f = await circleFixture(t, { migrationsThrough: "0140_member_key_permissions.sql", extraMigrations: ["0145_account_sessions.sql"] });
+  // Exercise the current authenticated group write against the pre-0141
+  // sharing data. Sessions and per-subscription withdrawal are independent.
+  const f = await circleFixture(t, {
+    migrationsThrough: "0140_member_key_permissions.sql",
+    extraMigrations: ["0145_account_sessions.sql", "0147_subscription_access.sql"],
+  });
   const s = await source(f);
   const group = await (await f.request("/groups", "alice", "POST", { name: "Current members" })).json();
-  await f.request("/groups/" + group.id + "/members", "alice", "PUT", { member_ids: [f.ids.bob, f.ids.admin] }, { "If-Match": '"1"' });
+  const updated = await f.request("/groups/" + group.id + "/members", "alice", "PUT", { member_ids: [f.ids.bob, f.ids.admin] }, { "If-Match": '"1"' });
+  assert.equal(updated.status, 200);
   const legacy = {
     visibility: "groups",
     groups: [{ id: group.id, revision: 1, member_ids: [f.ids.admin] }],

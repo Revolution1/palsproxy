@@ -163,36 +163,6 @@ export class SubscriptionLinksRepository extends SubscriptionRepository {
           ),
     );
   }
-  rotateLink(
-    p: Principal,
-    subscriptionId: string,
-    linkId: string,
-    revision: number,
-    token: { hash: string; sealed: string },
-  ) {
-    return this.change(
-      p,
-      subscriptionId,
-      linkId,
-      revision,
-      "subscription.link_rotated",
-      linkId === "default"
-        ? this.statement(
-            "UPDATE subscriptions SET token_hash=?,sealed_token=? WHERE id=?",
-            token.hash,
-            token.sealed,
-            subscriptionId,
-          )
-        : this.statement(
-            "UPDATE subscription_links SET token_hash=?,sealed_token=?,updated_at=? WHERE subscription_id=? AND id=?",
-            token.hash,
-            token.sealed,
-            new Date().toISOString(),
-            subscriptionId,
-            linkId,
-          ),
-    );
-  }
   override async readReceipt(p: Principal, id: string) {
     try {
       const result = await this.db.batch([

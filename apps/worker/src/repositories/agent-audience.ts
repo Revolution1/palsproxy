@@ -42,16 +42,18 @@ export class AgentAudienceRepository extends CircleRepository {
       revision: number;
       tls_required: boolean;
     }[] = [],
+    desiredRevision?:number,
   ) {
     // A readonly batch gives one current authority/audience snapshot. Only the
     // exceptional metadata backfill uses the guarded write transaction below.
     const audience = new ManagedSourceAudienceRepository(this.db);
     const checks = await this.db.batch([
       this.statement(
-        "SELECT CASE WHEN EXISTS(SELECT 1 FROM machine_credentials c JOIN machines m ON m.id=c.machine_id JOIN members owner ON owner.id=m.owner_id WHERE c.token_hash=? AND c.revoked_at IS NULL AND m.id=? AND m.revision=? AND m.enrollment_state='paired' AND owner.status='active') THEN 1 ELSE 0 END AS ok",
+        "SELECT CASE WHEN EXISTS(SELECT 1 FROM machine_credentials c JOIN machines m ON m.id=c.machine_id JOIN members owner ON owner.id=m.owner_id WHERE c.token_hash=? AND c.revoked_at IS NULL AND m.id=? AND m.revision=? AND m.desired_revision=coalesce(?,m.desired_revision) AND m.enrollment_state='paired' AND owner.status='active') THEN 1 ELSE 0 END AS ok",
         hash,
         machineId,
         revision,
+        desiredRevision??null,
       ),
       ...audiences.map((a) => audience.audienceAssertion(a.node_id, a.members)),
       this.statement(
@@ -75,6 +77,7 @@ export class AgentAudienceRepository extends CircleRepository {
       revision,
       audiences,
       metadata,
+      desiredRevision,
     );
   }
   private async assertAndBackfill(
@@ -83,17 +86,19 @@ export class AgentAudienceRepository extends CircleRepository {
     revision: number,
     audiences: { node_id: string; members: string[] }[],
     metadata: { node_id: string; revision: number; tls_required: boolean }[],
+    desiredRevision?:number,
   ) {
     const guard = crypto.randomUUID(),
       audience = new ManagedSourceAudienceRepository(this.db);
     try {
       await this.db.batch([
         this.statement(
-          "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machine_credentials c JOIN machines m ON m.id=c.machine_id JOIN members owner ON owner.id=m.owner_id WHERE c.token_hash=? AND c.revoked_at IS NULL AND m.id=? AND m.revision=? AND m.enrollment_state='paired' AND owner.status='active') THEN 1 ELSE 0 END",
+          "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machine_credentials c JOIN machines m ON m.id=c.machine_id JOIN members owner ON owner.id=m.owner_id WHERE c.token_hash=? AND c.revoked_at IS NULL AND m.id=? AND m.revision=? AND m.desired_revision=coalesce(?,m.desired_revision) AND m.enrollment_state='paired' AND owner.status='active') THEN 1 ELSE 0 END",
           guard,
           hash,
           machineId,
           revision,
+          desiredRevision??null,
         ),
         this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
         ...audiences.flatMap((a) =>

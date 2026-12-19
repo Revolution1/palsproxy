@@ -73,6 +73,21 @@ export const trafficSchema = z.object({
           reset_day: z.number(),
         })
         .nullable(),
+      subscriptions: z
+        .array(
+          z.object({
+            day: transfer,
+            month: transfer,
+            lifetime: transfer,
+            node: z.uuid(),
+            node_name: z.string(),
+            member: z.uuid(),
+            display: z.string(),
+            reference: z.string(),
+            name: z.string().nullable(),
+          }),
+        )
+        .optional(),
       rows: z.array(
         totals.extend({
           node: z.uuid(),

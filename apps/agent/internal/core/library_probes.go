@@ -20,6 +20,7 @@ func (s *accountProxyServer) configureProbeUsers(base []auth.User, update func([
 		}
 		return update(users)
 	}
+	s.refreshUsers = func(users []auth.User) error { base = users; return refresh() }
 	s.installProbeUser = func(probeidentity.Profile) error { return refresh() }
 	s.removeProbeUser = func(string) error { return refresh() }
 }

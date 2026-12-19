@@ -81,7 +81,7 @@ async function fixture(t: any) {
   };
 }
 
-test("named links independently rename, pause and rotate while parent pause covers every link", async (t) => {
+test("named links independently rename and pause while credential reset and parent pause cover every link", async (t) => {
   const f = await fixture(t),
     original = await f.secret(),
     phone = await f.create("Phone"),
@@ -134,13 +134,12 @@ test("named links independently rename, pause and rotate while parent pause cove
     200,
   );
   assert.equal((await f.download(phoneSecret.url)).status, 200);
-  assert.equal(
-    (await f.write(`/links/${phone.id}/reset`, "POST", {})).status,
-    200,
-  );
-  assert.equal((await f.download(phoneSecret.url)).status, 404);
+  assert.equal((await f.write("/credentials/reset", "POST", {})).status, 200);
+  for (const old of [original, phoneSecret, laptopSecret])
+    assert.equal((await f.download(old.url)).status, 404);
+  const replacement = await f.secret(laptop.id);
   assert.notEqual((await f.secret(phone.id)).url, phoneSecret.url);
-  assert.equal((await f.secret(laptop.id)).url, laptopSecret.url);
+  assert.notEqual(replacement.url, laptopSecret.url);
   assert.equal(
     (await f.write("/links/default/status", "PUT", { status: "paused" }))
       .status,
@@ -151,12 +150,12 @@ test("named links independently rename, pause and rotate while parent pause cove
     "paused",
   );
   assert.equal((await f.download(original.url)).status, 404);
-  assert.equal((await f.download(laptopSecret.url)).status, 200);
-  assert.equal((await f.write("/link/reset", "POST", {})).status, 200);
+  assert.equal((await f.download(replacement.url)).status, 200);
+  assert.equal((await f.write("/credentials/reset", "POST", {})).status, 200);
   assert.equal(
     (await f.secret()).status,
     "paused",
-    "legacy reset does not resume a paused default link",
+    "credential reset does not resume a paused default link",
   );
 });
 
@@ -504,7 +503,7 @@ test("concurrent final-slot creation never exceeds fifty links and retries remai
     200,
   );
   assert.equal(
-    (await f.write(`/links/${created.link.id}/reset`, "POST", {})).status,
+    (await f.write("/credentials/reset", "POST", {})).status,
     200,
   );
   assert.equal((await f.list()).items.length, 50);
@@ -538,7 +537,7 @@ test("restoring a suspended member keeps saved subscriptions and requires new li
   const revoked = await f.request(f.path + "/link", "alice");
   assert.equal(revoked.status, 409);
   assert.equal((await revoked.json()).error.code, "subscription_link_reset_required");
-  assert.equal((await f.write("/link/reset", "POST", {})).status, 200);
+  assert.equal((await f.write("/credentials/reset", "POST", {})).status, 200);
   assert.equal((await f.download((await f.secret()).url)).status, 200);
   assert.equal((await f.download(main.url)).status, 404);
   assert.equal((await f.download(namedSecret.url)).status, 404);

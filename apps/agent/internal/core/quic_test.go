@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"palsproxy/agent/internal/nodeconfig"
 	"strings"
 	"testing"
 	"time"
@@ -186,38 +187,51 @@ func TestQUICMemberTrafficAndRevocation(t *testing.T) {
 					}
 				}
 			}
-			sample, err := runtime.Usage()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(sample.Members) != 2 {
-				t.Fatal("missing member counters")
-			}
-			for _, member := range sample.Members {
-				expected := int64(len(member.MemberID) * 1600)
-				if member.UploadBytes != expected || member.DownloadBytes != expected || member.ActiveIPs != 0 {
-					t.Fatalf("incorrect member counters: %+v", member)
-				}
-			}
+			sample := awaitEchoUsage(t, runtime.Usage, func(id string) int64 { return int64(len(id) * 800 * 2) })
 			wrong := accounts[0]
 			wrong.Password = strings.Repeat("x", 64)
 			if err := transfer(clientFor(wrong), false, "denied"); err == nil {
 				t.Fatal("wrong credential accepted")
 			}
-			if err := apply(2, accounts[1:]); err != nil {
+			var before []nodeconfig.Member
+			for _, a := range accounts {
+				before = append(before, nodeconfig.Member{ID: a.ID, Password: a.Password, UUID: a.UUID})
+			}
+			after := append([]nodeconfig.Member(nil), before...)
+			rotated := accounts[0]
+			rotated.Password = strings.Repeat("r", 64)
+			after[0].Password = rotated.Password
+			if err := runtime.changeAccess(2, before, after, nil); err != nil {
 				t.Fatal(err)
 			}
-			if err := transfer(clients[accounts[0].ID], true, "revoked"); err == nil {
+			if err := transfer(clients[rotated.ID], false, "stale"); err == nil {
+				t.Fatal("idle QUIC connection survived rotation")
+			}
+			if err := transfer(clientFor(rotated), false, "new"); err != nil {
+				t.Fatal(err)
+			}
+			// A hot credential change preserves the other authenticated transport.
+			for _, packet := range []bool{false, true} {
+				if err := transfer(clients[accounts[1].ID], packet, "retained"); err != nil {
+					t.Fatal("unrelated session failed during hot update", err)
+				}
+			}
+			// A full listener replacement closes every transport. Check credentials
+			// with fresh clients instead of racing asynchronous QUIC close delivery.
+			if err := apply(3, accounts[1:]); err != nil {
+				t.Fatal(err)
+			}
+			if err := transfer(clientFor(rotated), true, "revoked"); err == nil {
 				t.Fatal("revoked member accepted")
 			}
-			if err := transfer(clients[accounts[1].ID], true, "retained"); err != nil {
+			if err := transfer(clientFor(accounts[1]), true, "retained"); err != nil {
 				t.Fatal("retained member rejected", err)
 			}
 			next, err := runtime.Usage()
 			if err != nil || next.Epoch == sample.Epoch || len(next.Members) != 1 {
 				t.Fatal("invalid replacement epoch")
 			}
-			if err := apply(3, nil); err == nil {
+			if err := apply(4, nil); err == nil {
 				t.Fatal("empty audience accepted")
 			}
 			if _, err := runtime.Usage(); err == nil {

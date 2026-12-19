@@ -4,7 +4,14 @@ package usage
 import "time"
 
 // Sample uses the existing local storage field names. Wire encoding is separate.
+type Access struct {
+	AccessID      string
+	MemberID      string
+	UploadBytes   int64
+	DownloadBytes int64
+}
 type Sample struct {
+	Accesses       []Access `json:"accesses,omitempty"`
 	Epoch          string
 	Revision       uint64
 	SampledAt      time.Time

@@ -30,8 +30,8 @@ test("Worker exchange returns current configuration without acknowledging an old
     nodes: configuration.nodes.map((n: any) => ({
       node_id: n.node_id,
       revision: n.revision,
-      members: n.members.map((m: any) => ({
-        member_id: m.member_id,
+      members: Object.keys(n.access_owners).map(member_id => ({
+        member_id,
         active_ips: 0,
       })),
     })),
@@ -127,7 +127,8 @@ test("Worker exchange returns current configuration without acknowledging an old
   const c = await changed.json();
   assert.equal(c.presence_status, "configuration_changed");
   assert.ok(c.configuration.revision > heartbeat.applied_revision);
-  assert.equal(c.configuration.nodes[0].members.length, 1);
+  assert.equal(Object.keys(c.configuration.nodes[0].access_owners).length, 1);
+  assert.deepEqual(c.configuration.nodes[0].members, []);
   assert.equal(
     await f.db
       .prepare("SELECT sequence FROM machine_presence_runtime WHERE machine_id=?")
@@ -151,8 +152,8 @@ test("Worker exchange returns current configuration without acknowledging an old
     nodes: c.configuration.nodes.map((n: any) => ({
       node_id: n.node_id,
       revision: n.revision,
-      members: n.members.map((m: any) => ({
-        member_id: m.member_id,
+      members: Object.keys(n.access_owners).map(member_id => ({
+        member_id,
         active_ips: 0,
       })),
     })),

@@ -131,10 +131,15 @@ test("public managed source sharing drives member-specific subscription download
         await f.request("/subscriptions/" + sub.id + "/link", name)
       ).json();
     paths[name] = new URL(link.url).pathname.replace("/api/v1", "");
+    const config=await new AgentConfigService(f.env).read("Bearer "+token);
+    await seedHeartbeat(f.db,machine,JSON.stringify({
+      boot_id:crypto.randomUUID(),sequence:1,sampled_at:new Date().toISOString(),agent_version:"test",
+      core_state:"running",applied_revision:config.revision,
+    }),new Date().toISOString());
     const download = await f.request(paths[name], "unknown");
     assert.equal(download.status, 200, await download.clone().text());
     const text = await download.text(),
-      own = config.nodes[0].members.find((m) => m.member_id === f.ids[name])!;
+      own = config.nodes[0].members.find((m) => m.member_id === config.nodes[0].access_owners![f.ids[name]][0])!;
     assert(text.includes(own.password));
     assert(text.includes("Managed " + name));
     assert(

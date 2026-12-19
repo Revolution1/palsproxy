@@ -21,6 +21,8 @@
 
 ### 上游生产分支
 
+涉及自建节点从成员共用凭证切换到逐订阅凭证时，先执行[专用预检和迁移流程](subscription-access-migration.md)。在维护窗口中完成下面的发布步骤，核验新旧连接和用量后再恢复对外服务。
+
 上游仓库默认分支为 `main`，外部 PR 仅运行 GitHub Actions。Workers Builds 的生产分支与生产构建变量 `INSTANCE_BRANCH` 均设为 `production`，关闭预览分支构建。生产凭据留在 Cloudflare。自托管副本可按[自托管指南](../self-hosting.md)独立选择分支。
 
 1. 确认已获上游生产部署授权，选定正式 GitHub Release。核对目标提交已通过 `verify` 并合入 `main`。确认原流量版本、备份、旧 Worker 与目标数据库的兼容性和回退方案。涉及数据库时，先按[升级与恢复](../self-hosting.md#升级与恢复)完成已授权的迁移与 RPC 更新。Workers Builds 不会代做数据库迁移。

@@ -25,8 +25,8 @@ test("combined Trojan telemetry binds observations, stores a single receipt and 
     nodes: config.nodes.map((n: any) => ({
       node_id: n.node_id,
       revision: n.revision,
-      members: n.members.map((m: any) => ({
-        member_id: m.member_id,
+      members: Object.keys(n.access_owners).map(member_id => ({
+        member_id,
         active_ips: 0,
       })),
     })),

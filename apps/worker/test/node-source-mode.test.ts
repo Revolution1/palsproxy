@@ -68,7 +68,7 @@ test("existing explicit nodes migrate to source sharing and remove grants outsid
     .run();
   const config = await new AgentConfigService(f.env).read("Bearer " + token);
   assert.deepEqual(
-    config.nodes[0].members.map((m) => m.member_id),
+    Object.keys(config.nodes[0].access_owners!),
     [p.id],
   );
   assert.equal(config.revision, 3);

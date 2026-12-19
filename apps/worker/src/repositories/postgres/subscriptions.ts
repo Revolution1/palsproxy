@@ -76,7 +76,6 @@ export type SubscriptionAction =
   | "subscription_links_create"
   | "subscription_links_rename"
   | "subscription_links_status"
-  | "subscription_links_rotate"
   | "subscription_links_receipt"
   | "subscription_links_clean"
   | "subscription_history_read"
@@ -153,6 +152,7 @@ export class PgSubscriptions implements SubscriptionStore {
           "database_feature_unavailable",
           "usage_resource_limit",
           "usage_content_limit",
+          "subscription_node_full",
         ]),
       })
       .safeParse(raw);
@@ -271,10 +271,11 @@ export class PgSubscriptions implements SubscriptionStore {
     revision,
     hash,
     sealed,
+    links = [],
   ) => {
     await this.call(
       "subscription_rotate",
-      { id, revision, hash, sealed, audit_id: crypto.randomUUID() },
+      { id, revision, hash, sealed, links, receipt: this.receipt, audit_id: crypto.randomUUID() },
       z.null(),
       p,
     );

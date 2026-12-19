@@ -17,11 +17,11 @@ import {createServer} from 'node:net';
 import {setTimeout as pause} from 'node:timers/promises';
 import {circleFixture} from '../fixtures/circle.ts';
 import {digest} from '../../src/services/setup.ts';
-import {startMihomo,startSingBox} from './mihomo-client.ts';
+import {startMihomo,startSingBox,proxyTestEcho} from './mihomo-client.ts';
 
 describe('managed native protocol matrix',{concurrency:3},()=>{
 for(const cipher of ['aes-128-gcm','aes-256-gcm','chacha20-ietf-poly1305','vmess','vless','vmess-plain','vless-plain','vmess-plain-ws','vless-plain-ws','vmess-plain-grpc','vless-plain-grpc','vmess-plain-httpupgrade','vless-plain-httpupgrade','vmess-plain-h2','vless-plain-h2','vless-plain-xhttp','vless-vision','vless-reality','vless-reality-plain','trojan-reality','trojan-ws','vmess-ws','vless-ws','trojan-grpc','vmess-grpc','vless-grpc','trojan-httpupgrade','vmess-httpupgrade','vless-httpupgrade','trojan-xhttp','vmess-xhttp','vless-xhttp','trojan-h2','vmess-h2','vless-h2','http','http-tls','socks','socks-tls','mieru-tcp','mieru-udp','mieru-tcp-pattern','mieru-udp-pattern','mieru-tcp-range','mieru-udp-range','naive','naive-quic','naive-uot','naive-quic-uot','hysteria','hysteria-obfs','hysteria-hop','hysteria2','hysteria2-obfs','hysteria2-hop','tuic','tuic-native','tuic-quic','anytls','2022-blake3-aes-128-gcm','2022-blake3-aes-256-gcm','2022-blake3-chacha20-poly1305'].filter(value=>!process.env.PALSPROXY_NATIVE_CASES||process.env.PALSPROXY_NATIVE_CASES.split(',').includes(value)))
-test(cipher+' native subscriptions, supported transports, revocation and pause',{timeout:240000},async(t)=>{
+test(cipher+' native subscriptions, supported transports, revocation and pause',{timeout:360000},async(t)=>{
  const singBox=cipher.startsWith('naive')||process.env.PALSPROXY_NATIVE_CLIENT==='sing-box';
  const startClient=singBox?startSingBox:startMihomo;
  const executable=singBox?process.env.PALSPROXY_SING_BOX_BIN:process.env.PALSPROXY_MIHOMO_BIN;
@@ -71,7 +71,7 @@ test(cipher+' native subscriptions, supported transports, revocation and pause',
  const token='pm_'+'e'.repeat(64);
  await f.db.prepare('INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)').bind(crypto.randomUUID(),machine.id,await digest(token)).run();
  await writeFile(join(dir,'identity/identity.json'),JSON.stringify({panel_origin:f.runtimeURL,machine_token:token}),{mode:0o600});
- const config=join(dir,'managed.json');await writeFile(config,JSON.stringify({machine_id:machine.id,identity_dir:join(dir,'identity'),usage_dir:join(dir,'usage'),certificate_dir:join(dir,'certs'),certificates:tls?{main:{certificate:"cert.pem",private_key:"key.pem",ca:"cert.pem"}}:{}}),{mode:0o600});
+ const config=join(dir,'managed.json');await writeFile(config,JSON.stringify({reporting:{sync_seconds:30,certificate_poll_seconds:30,usage_flush_seconds:30},machine_id:machine.id,identity_dir:join(dir,'identity'),usage_dir:join(dir,'usage'),certificate_dir:join(dir,'certs'),certificates:tls?{main:{certificate:"cert.pem",private_key:"key.pem",ca:"cert.pem"}}:{}}),{mode:0o600});
  const env:NodeJS.ProcessEnv={...process.env,PALSPROXY_PANEL_ORIGIN:f.runtimeURL!};delete env.PALSPROXY_MACHINE_TOKEN;
  const child=spawn(binary,['managed','--config',config,'--allow-local-http'],{env,stdio:['ignore','pipe','pipe']});
  let agentOutput='';for(const stream of [child.stdout,child.stderr])stream?.on('data',chunk=>{agentOutput=(agentOutput+chunk.toString()).slice(-2000)});
@@ -79,15 +79,17 @@ test(cipher+' native subscriptions, supported transports, revocation and pause',
  t.after(async()=>{if(child.exitCode===null&&child.signalCode===null){child.kill('SIGTERM');await exited;}});
  async function applied(revision:number,state='running'){
   const deadline=Date.now()+45000;
-  while(Date.now()<deadline){assert.equal(child.exitCode,null,'Agent exited: '+agentOutput.replaceAll(token,'[redacted]'));const row=await f.db.prepare("SELECT json_extract(heartbeat,'$.applied_revision') AS revision,json_extract(heartbeat,'$.core_state') AS state FROM machines WHERE id=?").bind(machine.id).first<{revision:number;state:string}>();if(row?.revision===revision&&row.state===state)return;await pause(200);}assert.fail('Agent did not apply desired state');
+  while(Date.now()<deadline){assert.equal(child.exitCode,null,'Agent exited: '+agentOutput.replaceAll(token,'[redacted]'));const row=await f.db.prepare("SELECT json_extract(heartbeat,'$.applied_revision') AS revision,json_extract(heartbeat,'$.core_state') AS state FROM machine_runtime WHERE id=?").bind(machine.id).first<{revision:number;state:string}>();if(row?.revision===revision&&row.state===state)return;await pause(200);}assert.fail('Agent did not apply desired state');
  }
- await applied(2);
+ const idle=['naive','http','socks','hysteria','hysteria2','tuic','mieru','anytls'].includes(protocol)||cipher.startsWith("2022-");
+ await applied(2,idle?'stopped':'running');
  const paths:Record<string,string>={},clients:Record<string,Awaited<ReturnType<typeof startMihomo>>>={};
  for(const who of ['alice','bob']){
   const created=await f.request('/subscriptions',who,'POST',{name:'SS native',target:singBox?'sing-box':'clash-meta',inputs:[{source_id:machine.id,required:true,selector:{mode:'all'}}]});if(unsupportedGRPC||(encryption&&singBox)||(xhttp&&(protocol!=='vless'||singBox))||(h2&&((protocol==='trojan'&&!singBox)||(protocol==='vless'&&!singBox)||(plain&&singBox)))){assert.equal(created.status,409);return;}assert.equal(created.status,201);
   const subscription=await created.json(),link=await(await f.request(`/subscriptions/${subscription.id}/link`,who)).json();paths[who]=new URL(link.url).pathname.replace('/api/v1','');
+  await applied(who==='alice'?3:4);
   const download=await f.request(paths[who],'unknown');assert.equal(download.status,200);
-  const text=await download.text();clients[who]=await startClient(executable,join(dir,who),text);t.after(()=>clients[who].close());
+  const text=proxyTestEcho(await download.text(),singBox);clients[who]=await startClient(executable,join(dir,who),text);t.after(()=>clients[who].close());
   if(tls&&!reality){await assert.rejects(clients[who].transfer(echoPort,Buffer.from('untrusted TLS')));if(['http','socks','hysteria','hysteria2','tuic'].includes(protocol)){await clients[who].close();clients[who]=await startClient(executable,join(dir,who+'-trusted'),text,ca);}else await clients[who].reload(text,ca);}
   if(ech&&who==='alice'&&process.env.PALSPROXY_ECH_VERIFY_REJECTION==='1'){
    const wrong=await echNodeKeys(ech);let wrongText:string;
@@ -101,7 +103,7 @@ test(cipher+' native subscriptions, supported transports, revocation and pause',
  }
  if(xhttpExtra)t.diagnostic('advanced XHTTP initial member TCP/UDP transfers completed');
  if(downloadForward)assert(downloadForward.observed()>0,'independent download address must receive actual connections');
- await share('private');assert.equal((await f.request(paths.bob,'unknown')).status,409);await applied(3);
+ await share('private');assert.equal((await f.request(paths.bob,'unknown')).status,409);await applied(6);
  // Read the same authorized endpoint as the panel after the outgoing epoch is flushed.
  const usageDeadline=Date.now()+45000;let accounted=false;
  while(Date.now()<usageDeadline){
@@ -134,8 +136,8 @@ test(cipher+' native subscriptions, supported transports, revocation and pause',
   t.diagnostic('0-RTT ticket expired across server reload: rejected resume forwarded no payload; next handshake succeeded');
  }
  if(protocol!=='http'&&(protocol!=='naive'||cipher.endsWith('-uot')))assert.deepEqual(await clients.alice.transferUDP(udpPort,retained),retained);
- await share('circle');await applied(4);await assert.rejects(clients.bob.transfer(echoPort,Buffer.from('stale credential')));
- const refreshed=await f.request(paths.bob,'unknown');assert.equal(refreshed.status,200);await clients.bob.reload(await refreshed.text(),ca);assert.deepEqual(await clients.bob.transfer(echoPort,retained),retained);
+ await share('circle');await applied(7);await assert.rejects(clients.bob.transfer(echoPort,Buffer.from('stale credential')));
+ const refreshed=await f.request(paths.bob,'unknown');assert.equal(refreshed.status,200);await clients.bob.reload(proxyTestEcho(await refreshed.text(),singBox),ca);assert.deepEqual(await clients.bob.transfer(echoPort,retained),retained);
  if(protocol!=='http'&&(protocol!=='naive'||cipher.endsWith('-uot')))assert.deepEqual(await clients.bob.transferUDP(udpPort,retained),retained);
  const snapshot=await(await f.request(`/machines/${machine.id}/nodes`,'alice')).json();const current=snapshot.items.find((v:any)=>v.node_id===node.node_id);
  const stopped=await f.request(`/machines/${machine.id}/nodes/${node.node_id}/state`,'alice','PUT',{paused:true,node_revision:current.revision},{'If-Match':`"${snapshot.machine_revision}"`});assert.equal(stopped.status,200);await applied(snapshot.desired_revision+1,'stopped');

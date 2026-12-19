@@ -12,7 +12,10 @@ export class PgManagedSources {
     this.env = env;
   }
   private async call<T>(
-    action: "managed_source_snapshot" | "managed_source_assert",
+    action:
+      | "managed_source_snapshot"
+      | "managed_source_assert"
+      | "managed_source_follow",
     principal: ReadPrincipal,
     input: Record<string, unknown>,
     schema: z.ZodType<T>,
@@ -26,8 +29,12 @@ export class PgManagedSources {
         async (tx) =>
           (
             await tx.first<{ result: unknown }>(
-              "SELECT managed_source_v1($1,$2::jsonb) AS result",
-              [action, JSON.stringify(payload)],
+              action === "managed_source_follow"
+                ? "SELECT managed_source_follow_v1($1::jsonb) AS result"
+                : "SELECT managed_source_v1($1,$2::jsonb) AS result",
+              action === "managed_source_follow"
+                ? [JSON.stringify(payload)]
+                : [action, JSON.stringify(payload)],
             )
           )?.result,
       );
@@ -56,13 +63,20 @@ export class PgManagedSources {
       );
     return parsed.data.data;
   }
-  managedSnapshot: ManagedSourceRepository["managedSnapshot"] = (p, id, accessMode) => {
+  managedSnapshot: ManagedSourceRepository["managedSnapshot"] = (
+    p,
+    id,
+    accessMode,
+  ) => {
     if (!z.uuid().safeParse(id).success)
       throw new AppError("invalid_input", 400, "来源 ID 无效。");
     return this.call(
       "managed_source_snapshot",
       p,
-      { id, ...(accessMode === "member_catalog" ? { member_catalog: true } : {}) },
+      {
+        id,
+        ...(accessMode === "member_catalog" ? { member_catalog: true } : {}),
+      },
       z.object({
         source: z.object({ id: z.string(), revision: z.number().int() }),
         nodes: z
@@ -81,6 +95,14 @@ export class PgManagedSources {
           )
           .max(100),
       }),
+    );
+  };
+  follow: ManagedSourceRepository["follow"] = async (principal, expected) => {
+    await this.call(
+      "managed_source_follow",
+      principal,
+      { expected: managedGuardSchema.parse(expected) },
+      z.null(),
     );
   };
   assertCurrent: ManagedSourceRepository["assertCurrent"] = async (

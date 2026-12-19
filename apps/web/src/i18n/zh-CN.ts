@@ -1471,9 +1471,9 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     cloneHint:
       "基于“{{name}}”创建新的私有、已启用订阅，保留 {{count}} 个来源、节点选择、客户端和固定代码版本，并重新验证依赖。新订阅有独立默认链接，成本记录为空。额外命名链接不复制。",
     deleteHint:
-      "永久删除“{{name}}”，全部 {{count}} 条链接将失效，来源选择和成本记录将被移除。来源及此前已占用的 IP 名额继续保留。请停止在客户端使用旧地址。",
+      "永久删除“{{name}}”，全部 {{count}} 条链接将失效，来源选择和成本记录将被移除。来源及此前已占用的 IP 名额继续保留。自建节点同步后关闭连接，已下载的第三方节点仍可能可用。",
     pauseHint:
-      "暂停“{{name}}”后，全部 {{count}} 条订阅链接停止分发配置。客户端可能仍保留之前下载的配置。来源继续保留。",
+      "暂停“{{name}}”后，全部 {{count}} 条订阅链接停止分发配置。自建节点同步后断开连接。已下载的第三方节点仍可能可用。",
     resumeHint:
       "恢复“{{name}}”及其已启用的链接，独立停用的链接继续停用。每次下载会重新检查当前来源、权限和 IP 名额。",
   },
@@ -1503,7 +1503,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   },
   subscriptionLinks: {
     limitReached:
-      "链接数量已达上限，默认链接和已停用链接也计入数量。可以重命名或重置已有链接继续使用，重置会使原地址失效。",
+      "链接数量已达上限，默认链接和已停用链接也计入数量。可以重用或重命名已有链接。重置访问凭证会替换全部链接。",
     manage: "管理订阅链接",
     add: "添加链接",
     rename: "重命名",
@@ -1534,7 +1534,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "使用客户端扫码导入。二维码包含完整订阅链接，请仅在可信设备上使用。",
     linkHint: "复制到客户端使用；修改订阅配置后，继续使用同一链接。",
     linkHelp:
-      "重置会立即替换默认链接。暂停订阅会停止整份订阅的分发；已经下载到客户端的节点凭证无法远程撤回。",
+      "重置会同时替换所有链接和自建节点凭证。暂停订阅会停止全部链接分发。节点同步后断开连接。",
     candidatesHint:
       "这里展示当前来源中的候选节点。每次获取订阅时，系统会重新检查权限和分发名额。",
     processing: "配置方式",
@@ -1873,7 +1873,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     archiveHint:
       "归档后，此来源不再向订阅分发节点。引用此来源的订阅会受到影响，其他来源保持可用。",
     pauseHint:
-      "暂停后，此订阅的所有链接停止分发。已下载到客户端的节点凭证无法通过暂停收回。",
+      "暂停后所有链接停止分发。自建节点同步后断开连接，离线时无法确认。第三方节点需要在上游撤销。",
     resumeHint:
       "恢复后，此订阅的链接可再次请求配置，来源权限和分发名额仍会重新检查。",
     deleteKeyHint: "从列表中永久移除此密钥，保留审计记录。",
@@ -2868,16 +2868,29 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       "这里显示候选节点。实际下载会按当前权限和来源名额生成；分享链接的人可以使用其中的节点，请妥善保管。",
     edit: "编辑订阅",
     cancelEdit: "收起编辑",
+    actual: "自建节点累计实传",
+    actualHint: "仅统计启用独立凭证后收到的自建节点上报。外部线路和服务器套餐用量另计。",
+    managedNode: "自建节点",
+    unreported: "尚未上报",
+    execution: {
+      synced: "已同步",
+      pending: "等待节点同步，旧配置可能仍可连接",
+      unconfirmed: "节点离线或执行未确认",
+      removed: "已移除",
+      unavailable: "当前不可用",
+    },
+    byAccess: "按订阅查看实传",
+    accessHint: "跟随上方时间、入口和成员筛选。其他成员的订阅仅显示本节点内的编号。",
+    accessLabel: "订阅",
     pausedHint:
-      "暂停后客户端不能再获取配置；已经保存到客户端的节点不会被远程删除。",
+      "暂停后所有链接停止分发，自建节点同步后断开连接。已下载的第三方节点仍可能可用。",
     copyLink: "复制订阅链接",
     copied: "已复制",
     pause: "暂停订阅",
     resume: "恢复订阅",
-    reset: "重置链接",
+    reset: "重置访问凭证",
     confirmReset: "确认重置",
-    resetHint:
-      "旧链接会立即失效，需要在客户端换成新链接。此操作不会清空来源 IP 记录，也不会撤回已下载的节点。",
+    resetHint: "所有旧链接和二维码立即失效，自建节点收到更新后会撤销旧凭证并断开连接。请让所有设备重新导入。保留用量和暂停状态。已下载的第三方凭证需在上游撤销。",
     copyFallback: "浏览器未允许复制，请从下方手动复制链接。",
     link: "私密订阅链接",
   },
@@ -3224,7 +3237,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       subscription_deleted: "删除订阅",
       subscription_link_created: "创建订阅链接",
       subscription_link_renamed: "重命名订阅链接",
-      subscription_link_rotated: "重置订阅链接",
+      subscription_link_rotated: "重置访问凭证",
       subscription_link_status_changed: "修改订阅链接状态",
       subscription_record_updated: "更新订阅成本与流量记录",
       subscription_status_changed: "修改订阅状态",
@@ -3677,7 +3690,7 @@ reauthenticateGithub: "使用 GitHub 重新验证",
     inviteExpires: "邀请有效期至 {{date}}",
   },
   errors: {
-    subscription_link_reset_required: "此订阅链接已撤销。重置链接后可获取新地址。",
+    subscription_link_reset_required: "此订阅链接已撤销。重置整份订阅的访问凭证后可获取新地址。",
  agent_capacity_exceeded:"Agent 配对名额已满，请检查部署预算。",
     probe_not_configured: "站点尚未配置连接检查执行器。",
     probe_protocol_unsupported: "此协议尚未支持临时探测身份。",
@@ -3694,6 +3707,7 @@ reauthenticateGithub: "使用 GitHub 重新验证",
     recipe_script_failed:
       "脚本未能生成有效结果，请检查代码、节点引用或执行预算。",
     usage_content_limit: "站点内容存储预算已耗尽。请联系管理员调整预算，或删除不再需要的历史内容。",
+    subscription_node_full: "自建节点没有空闲凭证或端口，请减少选线或请节点所有者扩容。",
     usage_resource_limit: "已达到成员资源数量上限。请删除不再需要的资源，或联系管理员调整限制。归档或暂停不会释放数量。",
     database_write_budget_exceeded: "面板的写入预算保护已阻止此次请求。请在管理后台查看各项预算，Cloudflare 实际用量以其控制台为准。",
     database_budget_unavailable: "数据库写入保护暂时不可用，请稍后重试。",

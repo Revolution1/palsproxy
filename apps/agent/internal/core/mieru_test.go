@@ -152,18 +152,7 @@ func TestMieruMembersAndRevocation(t *testing.T) {
 					t.Fatal("UDP transfer", err)
 				}
 			}
-			before, err := sample()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(before.Members) != 2 {
-				t.Fatal("missing per-member usage")
-			}
-			for _, member := range before.Members {
-				if member.UploadBytes != 20+8*1024 || member.DownloadBytes != 20+8*1024 {
-					t.Fatal("incorrect member counters", member)
-				}
-			}
+			before := awaitEchoUsage(t, sample, func(string) int64 { return 20 + 8*1024 })
 			wrong := accounts[0]
 			wrong.Password = "wrong-password"
 			if err := transfer(wrong); err == nil {

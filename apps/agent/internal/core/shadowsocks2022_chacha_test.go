@@ -102,7 +102,8 @@ func TestShadowsocks2022ChaChaIndependentPortMembers(t *testing.T) {
 		return conn
 	}
 	held := open(alice, true)
-	open(bob, true)
+	other := open(bob, true)
+	defer other.Close()
 	before := reached.Load()
 	cross := alice
 	cross.Port = bob.Port
@@ -146,21 +147,16 @@ func TestShadowsocks2022ChaChaIndependentPortMembers(t *testing.T) {
 	if _, err = io.ReadFull(held, alive); err != nil || string(alive) != "alive" {
 		t.Fatal("stream unavailable before revocation", err)
 	}
-	first, err := runtime.Usage()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, member := range first.Members {
+	first := awaitEchoUsage(t, runtime.Usage, func(id string) int64 {
 		expected := int64(5 + len(payload))
-		if member.MemberID == "alice" {
+		if id == "alice" {
 			expected += 5
 		}
-		if member.UploadBytes != expected || member.DownloadBytes != expected {
-			t.Fatal("incorrect isolated payload counters", member)
-		}
-	}
-	input.Members = []Shadowsocks2022PortMember{bob}
-	if err = runtime.ApplyShadowsocks2022ChaCha(2, input); err != nil {
+		return expected
+	})
+	zero, one := uint16(0), uint16(1)
+	ids := []nodeconfig.Member{{ID: alice.ID, Password: alice.Password, PortOffset: &zero}, {ID: bob.ID, Password: bob.Password, PortOffset: &one}}
+	if err = runtime.changeAccess(2, ids, ids[1:], nil); err != nil {
 		t.Fatal(err)
 	}
 	revoked := make(chan error, 1)
@@ -173,12 +169,23 @@ func TestShadowsocks2022ChaChaIndependentPortMembers(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("revocation did not terminate held connection promptly")
 	}
+	other.SetDeadline(time.Now().Add(3 * time.Second))
+	if _, err = other.Write([]byte("alive")); err != nil {
+		t.Fatal("unrelated stream closed", err)
+	}
+	if _, err = io.ReadFull(other, alive); err != nil {
+		t.Fatal(err)
+	}
 	open(alice, false)
 	open(bob, true)
 	after, err := runtime.Usage()
 	if err != nil || after.Epoch == first.Epoch || len(after.Members) != 1 || after.Members[0].MemberID != "bob" {
 		t.Fatal("replacement identity/epoch failed", err)
 	}
+	if err = runtime.changeAccess(3, ids[1:], ids, nil); err != nil {
+		t.Fatal(err)
+	}
+	open(alice, true)
 	runtime.Close()
 	for _, p := range []uint16{port, port + 1} {
 		address := net.JoinHostPort("127.0.0.1", strconv.Itoa(int(p)))

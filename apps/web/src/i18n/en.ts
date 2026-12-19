@@ -1534,9 +1534,9 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     cloneHint:
       "Create a new private, active subscription from “{{name}}” with the same sources ({{count}} in total), node selection, client and pinned code version. Dependencies are checked again. It gets a new default link and empty cost records. Additional links are not copied.",
     deleteHint:
-      "Permanently delete “{{name}}” and disable its subscription links ({{count}} in total). Saved source selections and cost records will be removed. Sources and previous IP reservations remain. Clients must stop using the old addresses.",
+      "Permanently delete “{{name}}” and disable its subscription links ({{count}} in total). Saved source selections and cost records will be removed. Sources and previous IP reservations remain. Managed connections close on sync. Downloaded third-party credentials may still work.",
     pauseHint:
-      "Pause “{{name}}”. Its subscription links ({{count}} in total) stop delivering configurations. Existing client configurations may remain cached. Sources are kept.",
+      "Pause “{{name}}”. Its subscription links ({{count}} in total) stop delivering configurations. Managed nodes disconnect on sync. Downloaded third-party credentials may still work.",
     resumeHint:
       "Resume “{{name}}” and its enabled links. Individually disabled links stay disabled. Each download rechecks current sources, access and IP capacity.",
   },
@@ -1566,7 +1566,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   },
   subscriptionLinks: {
     limitReached:
-      "Link limit reached, including the default and disabled links. Reuse an existing link by renaming or resetting it. Resetting invalidates its previous address.",
+      "Link limit reached, including the default and disabled links. Reuse or rename an existing link. Resetting credentials replaces all addresses.",
     manage: "Manage links",
     add: "Add link",
     rename: "Rename",
@@ -1601,7 +1601,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     linkHint:
       "Import this link into your client. Keep using it after changing the subscription configuration.",
     linkHelp:
-      "Reset immediately replaces the default link. Pausing stops all distribution for this subscription. Node credentials already downloaded to a client cannot be remotely removed.",
+      "Reset replaces all links and managed credentials. Pausing stops all downloads. Managed nodes close connections on sync.",
     candidatesHint:
       "These are candidates from the current sources. Each download rechecks access and distribution capacity.",
     processing: "Configuration",
@@ -1965,7 +1965,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     archiveHint:
       "Archiving stops this source from distributing nodes. Subscriptions using it are affected; other sources remain available.",
     pauseHint:
-      "Pausing stops distribution through every link of this subscription. Credentials already downloaded by clients cannot be recalled by pausing.",
+      "All links stop delivering configurations. Managed nodes disconnect clients on sync. Offline nodes cannot confirm this. Revoke third-party credentials upstream.",
     resumeHint:
       "Resuming lets the links request configurations again. Source access and distribution capacity are checked on each request.",
     deleteKeyHint: "Permanently remove this key from the list. Audit records will be retained.",
@@ -3003,16 +3003,29 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       "These are candidate nodes. Downloads use current access and source budgets. Anyone with the link can use its nodes, so keep it private.",
     edit: "Edit subscription",
     cancelEdit: "Close editor",
+    actual: "Managed traffic to date",
+    actualHint: "Includes reported traffic since individual credentials were issued. External routes and server allowances are separate.",
+    managedNode: "Managed node",
+    unreported: "No reports yet",
+    execution: {
+      synced: "Synced",
+      pending: "Waiting for node sync. Old configurations may still work.",
+      unconfirmed: "Offline or not confirmed",
+      removed: "Removed",
+      unavailable: "Currently unavailable",
+    },
+    byAccess: "Traffic by subscription",
+    accessHint: "Uses the time, node and member filters above. Other members’ subscriptions have node-specific references.",
+    accessLabel: "Subscription",
     pausedHint:
-      "Paused subscriptions cannot be downloaded. Nodes already saved on a client cannot be remotely removed.",
+      "Pausing stops all downloads. Managed nodes close connections when they sync. Downloaded third-party nodes may still work.",
     copyLink: "Copy subscription link",
     copied: "Copied",
     pause: "Pause subscription",
     resume: "Resume subscription",
-    reset: "Reset link",
+    reset: "Reset access credentials",
     confirmReset: "Confirm reset",
-    resetHint:
-      "The old link stops working immediately. Update your clients with the new link. This does not clear source IP history or revoke nodes already downloaded.",
+    resetHint: "All old links and QR codes expire immediately. Managed nodes revoke old credentials and close connections when they sync. Reimport on every device. Usage and pause settings are preserved. Revoke downloaded third-party credentials upstream.",
     copyFallback: "Clipboard access was denied. Copy the link below manually.",
     link: "Private subscription link",
   },
@@ -3377,7 +3390,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       subscription_deleted: "Subscription deleted",
       subscription_link_created: "Subscription link created",
       subscription_link_renamed: "Subscription link renamed",
-      subscription_link_rotated: "Subscription link reset",
+      subscription_link_rotated: "Subscription credentials reset",
       subscription_link_status_changed: "Subscription link status changed",
       subscription_record_updated:
         "Subscription cost and traffic record updated",
@@ -3843,7 +3856,7 @@ reauthenticateGithub: "Verify again with GitHub",
     inviteExpires: "Invitation expires {{date}}",
   },
   errors: {
-    subscription_link_reset_required: "This subscription link was revoked. Reset the link to get a new address.",
+    subscription_link_reset_required: "This subscription link was revoked. Reset the subscription’s access credentials to get new addresses.",
  agent_capacity_exceeded:"Agent pairing capacity is full. Check the deployment budget.",
     probe_not_configured: "The operator has not configured connection checks.",
     probe_protocol_unsupported: "This protocol does not yet support a temporary probe identity.",
@@ -3862,6 +3875,7 @@ reauthenticateGithub: "Verify again with GitHub",
     recipe_script_failed:
       "The script could not produce a valid result. Check its code, node references and execution budget.",
     usage_content_limit: "The site content storage budget is exhausted. Ask an administrator to adjust it or remove unused historical content.",
+    subscription_node_full: "A managed node has no free credentials or ports. Remove it or ask the owner for more capacity.",
     usage_resource_limit: "Your resource limit has been reached. Delete unused resources or ask an administrator to adjust it. Archiving or pausing does not release capacity.",
     database_write_budget_exceeded: "The panel’s write budget protection blocked this request. Check the budget pools in administration and actual usage in Cloudflare.",
     database_budget_unavailable: "Database write protection is temporarily unavailable. Try again later.",

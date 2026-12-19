@@ -18,7 +18,7 @@ func (p *Panel) SendUsage(ctx context.Context, batch usage.Batch) (string, error
 	if err != nil {
 		return "", err
 	}
-	if len(data) > 256*1024 {
+	if len(data) > 384*1024 {
 		return "", errors.New("usage payload exceeds limit")
 	}
 	data, err = p.agentRequest(ctx, http.MethodPost, "/usage", data, 4096)

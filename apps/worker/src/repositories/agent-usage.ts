@@ -157,6 +157,20 @@ export function prepareUsageBatch(
       a.member_id < b.member_id ? -1 : a.member_id > b.member_id ? 1 : 0,
     ),
   };
+  if (batch.accesses) {
+    const totals=new Map(batch.members.map(m=>[m.member_id,{up:BigInt(m.upload_bytes),down:BigInt(m.download_bytes)}]));
+    const seen=new Set<string>();
+    batch.accesses.sort((a,b)=>a.access_id.localeCompare(b.access_id));
+    for(const entry of batch.accesses){
+      const sum=totals.get(entry.member_id);
+      if(!sum || seen.has(entry.access_id))throw new AppError("usage_batch_conflict",409,"订阅计量身份不一致。");
+      seen.add(entry.access_id);
+      sum.up-=BigInt(entry.upload_bytes);
+      sum.down-=BigInt(entry.download_bytes);
+    }
+    if([...totals.values()].some(s=>s.up!==0n||s.down!==0n))
+      throw new AppError("usage_batch_conflict",409,"订阅用量与成员合计不一致。");
+  }
   const sampled = Date.parse(batch.sampled_at);
   const sampleOrder = usageSampleOrder(batch.sampled_at);
   if (sampled > now + 300_000 || sampled < now - 7 * 86400_000)

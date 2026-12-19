@@ -64,12 +64,6 @@ export const subscriptionLinkOperations = [
     authentication: "session_or_key",
   },
   {
-    id: "resetSubscriptionNamedLink",
-    method: "POST",
-    path: "/api/v1/subscriptions/{id}/links/{linkId}/reset",
-    authentication: "session_or_key",
-  },
-  {
     id: "getSubscriptionLinkSecret",
     method: "GET",
     path: "/api/v1/subscriptions/{id}/links/{linkId}/secret",
@@ -80,7 +74,6 @@ export const subscriptionLinkRequests = {
   createSubscriptionLink: subscriptionLinkLabelSchema,
   renameSubscriptionLink: subscriptionLinkLabelSchema,
   setSubscriptionLinkStatus: subscriptionLinkStatusInputSchema,
-  resetSubscriptionNamedLink: z.object({}).strict(),
 };
 export const subscriptionLinkResponses = {
   SubscriptionLinks: subscriptionLinksSchema,
@@ -91,6 +84,5 @@ export const subscriptionLinkResponseNames = {
   createSubscriptionLink: "SubscriptionLinkCreated",
   renameSubscriptionLink: "Ok",
   setSubscriptionLinkStatus: "Ok",
-  resetSubscriptionNamedLink: "Ok",
   getSubscriptionLinkSecret: "SubscriptionLink",
 };

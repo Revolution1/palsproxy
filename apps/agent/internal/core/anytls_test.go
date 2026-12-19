@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"palsproxy/agent/internal/nodeconfig"
 	"strings"
 	"testing"
 	"time"
@@ -120,22 +121,32 @@ func TestAnyTLSMemberTrafficAndRevocation(t *testing.T) {
 			}
 		}
 	}
-	sample, err := runtime.Usage()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, member := range sample.Members {
-		expected := int64(len(member.MemberID) * 1600)
-		if member.UploadBytes != expected || member.DownloadBytes != expected {
-			t.Fatalf("incorrect member accounting: %+v", member)
-		}
-	}
+	sample := awaitEchoUsage(t, runtime.Usage, func(id string) int64 { return int64(len(id) * 800 * 2) })
 	if err := transfer(clientFor(strings.Repeat("x", 64)), false, "denied"); err == nil {
 		t.Fatal("invalid password accepted")
 	}
 	removed := input.Transport.Members[0]
+	idle := clientFor(removed.Password)
+	if err := transfer(idle, false, "initial"); err != nil {
+		t.Fatal(err)
+	}
+	var before []nodeconfig.Member
+	for _, m := range input.Transport.Members {
+		before = append(before, nodeconfig.Member{ID: m.ID, Password: m.Password})
+	}
+	after := append([]nodeconfig.Member(nil), before...)
+	after[0].Password = strings.Repeat("r", 64)
+	if err := runtime.changeAccess(2, before, after, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := transfer(idle, false, "stale"); err == nil {
+		t.Fatal("idle AnyTLS session survived rotation")
+	}
+	if err := transfer(clientFor(after[0].Password), false, "new"); err != nil {
+		t.Fatal(err)
+	}
 	input.Transport.Members = input.Transport.Members[1:]
-	if err := runtime.ApplyAnyTLS(2, input); err != nil {
+	if err := runtime.ApplyAnyTLS(3, input); err != nil {
 		t.Fatal(err)
 	}
 	if err := transfer(clientFor(removed.Password), true, "revoked"); err == nil {
@@ -149,7 +160,7 @@ func TestAnyTLSMemberTrafficAndRevocation(t *testing.T) {
 		t.Fatal("incorrect accounting epoch")
 	}
 	input.Transport.Members = nil
-	if err := runtime.ApplyAnyTLS(3, input); err == nil {
+	if err := runtime.ApplyAnyTLS(4, input); err == nil {
 		t.Fatal("empty audience accepted")
 	}
 	if _, err := runtime.Usage(); err == nil {

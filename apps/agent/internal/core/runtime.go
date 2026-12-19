@@ -19,6 +19,7 @@ type Runtime struct {
 	epoch            string
 	members          []string
 	counterNames     map[string]string
+	baseline         map[string]MemberUsage
 }
 
 type State struct {
@@ -83,6 +84,7 @@ func (r *Runtime) apply(revision uint64, members []Member, counterNames map[stri
 	}
 	r.instance, r.applied, r.state = instance, revision, "running"
 	r.epoch = hex.EncodeToString(epochBytes[:])
+	r.baseline = nil
 	r.counterNames = counterNames
 	r.members = make([]string, len(members))
 	for i, member := range members {

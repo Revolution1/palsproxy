@@ -1,3 +1,4 @@
+import { reconciledSeeds } from "./fixtures/managed-seeds.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { circleFixture } from "./fixtures/circle.ts";
@@ -45,7 +46,7 @@ test("sharing reconciliation publishes independent identities, retains passwords
     )
     .bind(crypto.randomUUID(), machine, await digest(token))
     .run();
-  const read = () => new AgentConfigService(f.env).read("Bearer " + token);
+  const read = () => reconciledSeeds(f.env,token);
   const original = await read(),
     alicePassword = original.nodes[0].members[0].password;
   const share = async (excluded: string[]) =>

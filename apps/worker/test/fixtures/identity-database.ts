@@ -16,7 +16,10 @@ import { migratePostgres } from "../../src/database/postgres-migrations.ts";
 export async function identityDatabase(
   t: TestContext,
   provider: "d1" | "postgres" | "supabase_rpc",
-  lifecycleOptions: { preserve?: () => boolean } = {},
+  lifecycleOptions: {
+    preserve?: () => boolean;
+    fromRelease?: "0.1.1";
+  } = {},
 ) {
   const env: Bindings = {
     DATABASE_PROVIDER: provider === "supabase_rpc" ? "postgres" : provider,
@@ -41,16 +44,22 @@ export async function identityDatabase(
       "../../../../packages/database/migrations/",
       import.meta.url,
     );
-    for (const name of (await readdir(directory))
-      .filter((n) => n.endsWith(".sql"))
-      .sort()) {
+    const install = async (name: string) => {
       const sql = migrationStatements(
         await readFile(new URL(name, directory), "utf8"),
       );
       if (sql.length) await db.batch(sql.map((s) => db.prepare(s)));
-    }
+    };
+    const all = (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort();
+    const deferred = lifecycleOptions.fromRelease
+      ? all.filter((n) => Number(n.slice(0, 4)) > 145)
+      : [];
+    for (const name of all) if (!deferred.includes(name)) await install(name);
     return {
       env,
+      upgrade: async () => {
+        for (const name of deferred) await install(name);
+      },
       scoped: async <T>(work: (env: Bindings) => Promise<T>) => work(env),
       count: async (table: "members" | "sessions" | "password_credentials") =>
         Number(await db.prepare(`SELECT COUNT(*) n FROM ${table}`).first("n")),
@@ -173,7 +182,10 @@ export async function identityDatabase(
       await db.dispose();
     }
   });
-  await migratePostgres(db, migrations);
+  await migratePostgres(
+    db,
+    lifecycleOptions.fromRelease ? migrations.slice(0, 103) : migrations,
+  );
   created = true;
   if (provider === "supabase_rpc") {
     const project = decodeURIComponent(new URL(url).username).split(".")[1];
@@ -229,6 +241,7 @@ export async function identityDatabase(
   }
   return {
     env,
+    upgrade: () => migratePostgres(db, migrations),
     scoped: async <T>(work: (env: Bindings) => Promise<T>) => {
       const connection = connect();
       try {

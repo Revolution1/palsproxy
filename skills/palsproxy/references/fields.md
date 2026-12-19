@@ -102,11 +102,13 @@ getSourceUsage 仅来源所有者可查看。summary 是分页前全量汇总，
 
 ### 管理订阅链接
 
-先发现 listSubscriptionLinks/createSubscriptionLink/renameSubscriptionLink/setSubscriptionLinkStatus/resetSubscriptionNamedLink/getSubscriptionLinkSecret 能力。读取 /subscriptions/{id}/links 得到安全元数据和父订阅 revision。所有操作均检查父订阅属于当前成员。linkId 为 default 或返回的 UUID。
+独立计量使用不同订阅，同一订阅的链接共用自建节点身份。重置访问凭证使用 resetSubscriptionCredentials，POST /subscriptions/{id}/credentials/reset，正文 {}，当前父版本 If-Match。重试使用原 Idempotency-Key。操作同时替换所有地址和自建节点凭证，保留用量和暂停状态。GET /subscriptions/{id} 的 managed_usage 返回节点内短编号、累计上下行、最后采样时间和执行状态。pending 或 unconfirmed 时不可宣称旧连接已断开。第三方节点需在上游撤销。
 
-创建提交 label、当前父订阅 If-Match 和 Idempotency-Key。丢响应时保留原正文、版本与键重试，得到回执后再读列表，不能把旧回执状态当成当前状态。其他写动作使用当前父订阅 If-Match，冲突或丢响应先读当前列表再决定下一步，不自动再次重置地址。最多 50 条链接含默认，满额时重用、重命名或重置已有链接。
+先发现 listSubscriptionLinks/createSubscriptionLink/renameSubscriptionLink/setSubscriptionLinkStatus/resetSubscriptionCredentials/getSubscriptionLinkSecret 能力。读取 /subscriptions/{id}/links 得到安全元数据和父订阅 revision。所有操作均检查父订阅属于当前成员。linkId 为 default 或返回的 UUID。
 
-仅在用户明确需要地址时领取 secret，响应含父订阅 revision 与有效 status。禁止在日志、公开文档或共享输出中打印地址。独立停用只影响对应链接；整份订阅暂停影响全部链接，恢复不会重新启用单独停用的链接。重置后更新使用该链接的客户端。last_download_at 只代表服务端最近成功分发记录，null 保持未知，不能推断在线或流量。所有链接共用来源名额，禁止把新增链接描述为增加设备额度。
+创建提交 label、当前父订阅 If-Match 和 Idempotency-Key。丢响应时保留原正文、版本与键重试，得到回执后再读列表，不能把旧回执状态当成当前状态。其他写动作使用当前父订阅 If-Match，冲突或丢响应先读当前列表再决定下一步，不自动再次重置地址。最多 50 条链接含默认，满额时重用或重命名已有链接。
+
+仅在用户明确需要地址时领取 secret，响应含父订阅 revision 与有效 status。禁止在日志、公开文档或共享输出中打印地址。独立停用只影响对应链接；整份订阅暂停影响全部链接，恢复不会重新启用单独停用的链接。重置后所有客户端都需重新导入。last_download_at 只代表服务端最近成功分发记录，null 保持未知，不能推断在线或流量。所有链接共用来源名额，禁止把新增链接描述为增加设备额度。
 
 listSubscriptions 使用 q/status/target 组合查询，先根据当前发现的目标填写 target，目前仅 clash-meta。q 为最多 80 字符的字面包含，% 和 _ 不作为通配符。分页时保持相同筛选并使用 next_cursor，修改筛选须清除 cursor。total 是授权范围内全部匹配数，不能把各页 total 相加或当作圈内总量。没有结果时检查筛选与当前资源归属。
 

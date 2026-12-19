@@ -47,30 +47,30 @@ func StartAnyTLS(input AnyTLS) (*Instance, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	server := &accountProxyServer{ctx: ctx, cancel: cancel, accounts: make(map[string]*memberProxyCounter)}
-	users := make([]anytls.User, len(transport.Members))
-	for index, member := range transport.Members {
-		users[index] = anytls.User{Name: member.ID, Password: member.Password}
+	for _, member := range transport.Members {
 		server.accounts[member.ID] = &memberProxyCounter{id: member.ID, peers: make(map[string]int)}
 	}
+	users := func(values []auth.User) []anytls.User {
+		names, _ := splitProbeUsers(values)
+		ids := server.transportNames(names)
+		next := make([]anytls.User, len(values))
+		for i, u := range values {
+			next[i] = anytls.User{Name: ids[i], Password: u.Password}
+		}
+		return next
+	}
+	base := memberProbeUsers(transport.Members)
 	scheme := padding.DefaultPaddingScheme
 	if input.PaddingScheme != "" {
 		scheme = []byte(input.PaddingScheme)
 	}
-	service, err := anytls.NewService(anytls.ServiceConfig{Users: users, PaddingScheme: scheme, Handler: &anyTLSForwarder{server: server}, Logger: logger.NOP()})
+	service, err := anytls.NewService(anytls.ServiceConfig{Users: users(base), PaddingScheme: scheme, Handler: &anyTLSForwarder{server: server}, Logger: logger.NOP()})
 	if err != nil {
 		cancel()
 		return nil, errors.New("invalid AnyTLS service settings")
 	}
-	base := make([]auth.User, len(users))
-	for i, u := range users {
-		base[i] = auth.User{Username: u.Name, Password: u.Password}
-	}
 	server.configureProbeUsers(base, func(values []auth.User) error {
-		next := make([]anytls.User, len(values))
-		for i, u := range values {
-			next[i] = anytls.User{Name: u.Username, Password: u.Password}
-		}
-		service.UpdateUsers(next)
+		service.UpdateUsers(users(values))
 		return nil
 	})
 	listener, err := tls.Listen("tcp", net.JoinHostPort(transport.Listen, strconv.Itoa(int(transport.Port))), &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{certificate}})
@@ -84,7 +84,7 @@ func StartAnyTLS(input AnyTLS) (*Instance, error) {
 		connectionContext := context.WithValue(ctx, anyTLSControlKey{}, conn)
 		_ = service.NewConnection(connectionContext, conn, M.SocksaddrFromNet(conn.RemoteAddr()), nil)
 	})
-	return &Instance{cancel: cancel, accountProxy: server}, nil
+	return server.instance(cancel), nil
 }
 
 type anyTLSForwarder struct{ server *accountProxyServer }

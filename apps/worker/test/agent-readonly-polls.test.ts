@@ -45,7 +45,7 @@ test("unchanged Agent config and certificate polls use readonly transactions and
       snapshot.revision,
       config.nodes.map((n) => ({
         node_id: n.node_id,
-        members: n.members.map((m) => m.member_id),
+        members: Object.keys(n.access_owners!),
       })),
       config.nodes.map((n) => ({
         node_id: n.node_id,

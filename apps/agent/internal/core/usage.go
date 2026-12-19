@@ -16,6 +16,41 @@ type MemberUsage = usage.Member
 func (r *Runtime) Usage() (Usage, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	raw, err := r.rawUsage()
+	if err != nil {
+		return Usage{}, err
+	}
+	return r.sinceBaseline(raw)
+}
+
+func (r *Runtime) sinceBaseline(raw Usage) (Usage, error) {
+	if r.baseline == nil {
+		return raw, nil
+	}
+	raw.Members = append([]MemberUsage(nil), raw.Members...)
+	for i, m := range raw.Members {
+		base := r.baseline[m.MemberID]
+		if base.UploadBytes > m.UploadBytes || base.DownloadBytes > m.DownloadBytes {
+			return Usage{}, errors.New("proxy counters regressed")
+		}
+		raw.Members[i].UploadBytes -= base.UploadBytes
+		raw.Members[i].DownloadBytes -= base.DownloadBytes
+	}
+	return raw, nil
+}
+
+func (r *Runtime) xrayBaseline(id string) MemberUsage {
+	manager := r.instance.GetFeature(stats.ManagerType()).(stats.Manager)
+	value := func(direction string) int64 {
+		if c := manager.GetCounter("user>>>" + id + ">>>traffic>>>" + direction); c != nil {
+			return c.Value()
+		}
+		return 0
+	}
+	return MemberUsage{MemberID: id, UploadBytes: value("uplink"), DownloadBytes: value("downlink")}
+}
+
+func (r *Runtime) rawUsage() (Usage, error) {
 	if r.instance == nil || r.state != "running" {
 		return Usage{}, errors.New("proxy usage is unavailable")
 	}

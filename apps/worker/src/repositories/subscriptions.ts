@@ -219,6 +219,9 @@ export class SubscriptionRepository extends CircleRepository {
       ),
     );
   }
+  private syncAccess(id: string, checks: SubscriptionChecks | undefined) {
+    return checks ? new ManagedSourceRepository(this.db).syncAccess(id, checks.managed) : [];
+  }
   async create(
     p: Principal,
     row: SubscriptionRow,
@@ -253,6 +256,7 @@ export class SubscriptionRepository extends CircleRepository {
         row.template_params ?? null,
         row.script_params ?? null,
       ),
+      ...this.syncAccess(row.id, checks),
       ...this.historyStatements(history),
     ]);
   }
@@ -296,6 +300,7 @@ export class SubscriptionRepository extends CircleRepository {
         id,
         p.id,
       ),
+      ...this.syncAccess(id, checks),
       ...this.historyStatements(history),
     ];
   }
@@ -376,17 +381,34 @@ export class SubscriptionRepository extends CircleRepository {
     revision: number,
     hash: string,
     sealed: string,
+    links: { id: string; hash: string; sealed: string }[] = [],
   ) {
+    const now = new Date().toISOString();
     await this.write(p, "subscription.link_rotated", id, [
       ...this.subscriptionGuard(p.id, id, revision),
       this.statement(
         "UPDATE subscriptions SET token_hash=?,sealed_token=?,revision=revision+1,updated_at=? WHERE id=? AND owner_id=?",
         hash,
         sealed,
-        new Date().toISOString(),
+        now,
         id,
         p.id,
       ),
+      this.statement(
+        "UPDATE subscription_links SET token_hash=j.value->>'hash',sealed_token=j.value->>'sealed',updated_at=? FROM json_each(?) j WHERE subscription_id=? AND subscription_links.id=j.value->>'id'",
+        now, JSON.stringify(links), id,
+      ),
+      this.statement(
+        "INSERT INTO auth_transaction_guards(id,ok) SELECT ?,0 WHERE changes()<>? OR (SELECT COUNT(*) FROM subscription_links WHERE subscription_id=?)<>?",
+        crypto.randomUUID(), links.length, id, links.length,
+      ),
+      // 2 only exists within this transaction. Preserve the assigned slot and
+      // pause state, while keeping prior identity mappings for late samples.
+      this.statement("UPDATE subscription_node_access SET retired=2 WHERE subscription_id=? AND retired=0",id),
+      this.statement(`INSERT INTO subscription_node_access(access_id,node_id,source_id,subscription_id,member_id,slot,enabled)
+       SELECT lower(hex(randomblob(4))||'-'||hex(randomblob(2))||'-4'||substr(hex(randomblob(2)),2)||'-8'||substr(hex(randomblob(2)),2)||'-'||hex(randomblob(6))),
+        node_id,source_id,subscription_id,member_id,slot,enabled FROM subscription_node_access WHERE subscription_id=? AND retired=2`,id),
+      this.statement("UPDATE subscription_node_access SET retired=1,enabled=0 WHERE subscription_id=? AND retired=2",id),
     ]);
   }
   /** Preliminary lookup only. Delivery must recheck this identity inside admission. */

@@ -143,6 +143,14 @@ export const subscriptionSummarySchema = subscriptionFields
     updated_at: z.iso.datetime(),
   });
 export const subscriptionSchema = subscriptionSummarySchema.extend({
+  managed_usage: z.array(z.object({
+    reference: z.string(),
+    node: z.string().nullable(),
+    up: z.string().regex(/^\d+$/),
+    down: z.string().regex(/^\d+$/),
+    sampled_at: z.string().nullable(),
+    state: z.enum(["synced","pending","unconfirmed","removed","unavailable"]),
+  })).optional().meta({readOnly:true}),
   inputs: outputInputsSchema,
 });
 export const subscriptionListFiltersSchema = z
@@ -296,9 +304,9 @@ export const subscriptionOperations = [
     authentication: "session_or_key",
   },
   {
-    id: "rotateSubscriptionLink",
+    id: "resetSubscriptionCredentials",
     method: "POST",
-    path: "/api/v1/subscriptions/{id}/link/reset",
+    path: "/api/v1/subscriptions/{id}/credentials/reset",
     authentication: "session_or_key",
   },
 ] as const;
@@ -316,7 +324,7 @@ export const subscriptionRequestSchemas = {
   createSubscription: subscriptionInputSchema,
   updateSubscription: subscriptionInputSchema,
   setSubscriptionStatus: subscriptionStatusSchema,
-  rotateSubscriptionLink: z.object({}).strict(),
+  resetSubscriptionCredentials: z.object({}).strict(),
 };
 export const subscriptionLinkSchema = z
   .object({
@@ -361,7 +369,7 @@ export const subscriptionResponseNames = {
   createSubscription: "Subscription",
   updateSubscription: "Ok",
   setSubscriptionStatus: "Ok",
-  rotateSubscriptionLink: "Ok",
+  resetSubscriptionCredentials: "Ok",
 };
 
 /** A subscription name is a label, never a filesystem path. */

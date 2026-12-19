@@ -105,7 +105,7 @@ test("local D1 backup restores encrypted templates, plugin credentials and Surge
   assert.equal(
     (
       await f.request(
-        `/subscriptions/${subscription.id}/link/reset`,
+        `/subscriptions/${subscription.id}/credentials/reset`,
         "alice",
         "POST",
         {},

@@ -21,6 +21,7 @@ export class AppError extends Error {
 
 /** Normalize only known database budget constraints; never expose raw SQL details. */
 export function usageConstraintError(error: unknown): AppError | undefined {
+  if(String(error).includes("subscription_node_full"))return new AppError("subscription_node_full",409,"自建节点的独立凭证或端口已用完。");
   for (const code of ["usage_content_limit", "usage_resource_limit"] as const)
     if (String(error).includes(code)) return new AppError(code,409,
       code === "usage_content_limit" ? "站点内容存储预算已达到上限。" : "已达到当前成员的资源数量上限。");

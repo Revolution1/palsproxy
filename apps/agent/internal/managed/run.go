@@ -62,15 +62,15 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 		return stop(err)
 	}
 	previous, _ := fleet.Samples()
-	boundaryRecorded := false
-	if fleet.State().CoreState == "running" && fleet.State().AppliedRevision != snapshot.Revision {
-		if err = queue.RecordGap("configuration_tail"); err != nil {
-			return stop(err)
+	sealed := make(map[string]bool)
+	if err = fleet.ApplyWithTail(snapshot, func(id string, u core.Usage) error {
+		if err := captureNode(queue, id, u); err != nil {
+			return err
 		}
-		boundaryRecorded = true
-	}
-	if err = fleet.Apply(snapshot); err != nil {
-		if len(previous) > 0 && !boundaryRecorded {
+		sealed[id] = true
+		return nil
+	}); err != nil {
+		if len(previous) > 0 {
 			if gapErr := queue.RecordGap("configuration_tail"); gapErr != nil {
 				return stop(gapErr)
 			}
@@ -102,10 +102,10 @@ func syncOnce(ctx context.Context, panel *control.Panel, reporter *control.Repor
 	panel.CertificateRecovery(false)
 	runtimeChanged := false
 	current, _ := fleet.Samples()
-	if !boundaryRecorded {
-		for id, before := range previous {
-			if after, ok := current[id]; !ok || after.Epoch != before.Epoch {
-				runtimeChanged = true
+	for id, before := range previous {
+		if after, ok := current[id]; !ok || after.Epoch != before.Epoch {
+			runtimeChanged = true
+			if !sealed[id] {
 				if err := queue.RecordGap("configuration_tail"); err != nil {
 					return stop(err)
 				}

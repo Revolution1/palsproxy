@@ -177,7 +177,7 @@ export function SubscriptionLinkPanel({
             command.mutateAsync(
               action === "reset"
                 ? {
-                    path: path + "/link/reset",
+                    path: path + "/credentials/reset",
                     revision: subscription.revision,
                   }
                 : {
