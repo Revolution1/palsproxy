@@ -5,11 +5,54 @@
   </picture>
 </h1>
 
-PalsProxy 是一款自托管的代理订阅管理工具。你可以和朋友共享节点，每个人都有自己的订阅。
+PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可以在自己的服务器上配置节点、查看运行状态和统计成员流量。
 
 比如，你有一份机场订阅，朋友有一台自建服务器。把两边的节点加到 PalsProxy 后，你们就能各自挑选节点、设置分流规则，再把生成的订阅导入 Clash/Mihomo、sing-box 或 Surge。
 
 新添加的来源默认仅自己可见。你可以选择分享给指定分组或整个朋友圈。
+
+[收到邀请](#已经收到朋友的邀请) · [首次部署](#首次部署) · [接入自建服务器](#接入自建服务器) · [升级已有站点](#升级已有站点)
+
+![在来源库选中朋友分享的香港订阅和自己的东京、大阪服务器](assets/screenshots/source-library.png)
+
+*截图中的成员、服务器、运行状态和流量均为本地演示数据。*
+
+## 功能对比
+
+| 使用场景 | PalsProxy | Sub-Store | Xboard |
+| --- | --- | --- | --- |
+| 订阅来源 | [合并上游订阅、朋友分享的线路和自建节点](docs/source-library.md) | 将多个订阅合并成[组合订阅](https://github.com/sub-store-org/Sub-Store/blob/master/backend/src/restful/download.js) | 按用户所在分组提供可用节点 |
+| 筛选与分流 | [按服务选择出口地区](docs/subscriptions.md)，也可自定义策略组和规则 | 使用处理器或脚本筛选、改写节点 | 下载时可[按协议和关键词筛选节点](https://github.com/cedar2025/Xboard/blob/master/app/Http/Controllers/V1/Client/ClientController.php) |
+| 分享与授权 | 来源默认私有，可分享给指定分组或整个朋友圈，也可排除个人 | 单个订阅和组合订阅均可[设置分享有效期](https://github.com/sub-store-org/Sub-Store/blob/master/backend/src/restful/token.js) | 管理员通过用户分组分配节点 |
+| 自建节点 | 通过 [Agent](#接入自建服务器) 配置多个代理入口，查看证书状态、CPU 和内存曲线 | — | [管理服务器和节点](https://github.com/cedar2025/Xboard/blob/master/app/Services/ServerService.php)，接收节点状态和在线数据 |
+| 流量统计 | 自建节点[按成员和订阅统计上传、下载量](docs/subscriptions.md#自建节点的订阅凭证和用量) | 读取上游订阅的流量和到期信息 | 按用户统计节点上报的流量，显示套餐余量 |
+| 套餐与收款 | 不提供套餐销售、订单或支付 | — | 支持套餐、[订单](https://github.com/cedar2025/Xboard/blob/master/app/Services/OrderService.php)和[支付](https://github.com/cedar2025/Xboard/blob/master/app/Services/PaymentService.php) |
+
+对比仅涵盖各项目的内置功能。「—」表示在所查公开资料中未确认对应功能。
+
+## 自建服务器管理
+
+同一台服务器可以配置多个代理入口。每个入口分别显示协议、授权人数和证书状态。
+
+![东京服务器上的 Trojan、TUIC 和 Hysteria 2 入口](assets/screenshots/proxy-endpoints.png)
+
+在「运行监控」选择时间范围，查看 Agent 上报的 CPU 和内存使用率。
+
+![东京服务器最近一小时的 CPU 和内存使用率曲线](assets/screenshots/server-resources.png)
+
+在「成员用量」按时间、入口和成员筛选上传与下载量。服务器所有者可以按订阅核对用量，其他成员的订阅只显示编号。
+
+![成员流量汇总和按订阅统计的用量明细](assets/screenshots/member-traffic.png)
+
+## 个人订阅
+
+可以为不同服务选择出口地区。图中 Netflix 走日本节点，YouTube 走香港节点，右侧显示符合条件的节点数。
+
+![分流方案中的服务、出口策略和候选节点数](assets/screenshots/service-routing.png)
+
+同一份订阅可以输出多种客户端格式。更换客户端时，选择对应格式并重新复制链接即可。
+
+![我的订阅中的客户端格式选择菜单](assets/screenshots/client-formats.png)
 
 ## 已经收到朋友的邀请？
 
