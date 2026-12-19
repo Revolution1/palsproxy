@@ -147,19 +147,13 @@ func TestShadowsocks2022ChaChaIndependentPortMembers(t *testing.T) {
 	if _, err = io.ReadFull(held, alive); err != nil || string(alive) != "alive" {
 		t.Fatal("stream unavailable before revocation", err)
 	}
-	first, err := runtime.Usage()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, member := range first.Members {
+	first := awaitEchoUsage(t, runtime.Usage, func(id string) int64 {
 		expected := int64(5 + len(payload))
-		if member.MemberID == "alice" {
+		if id == "alice" {
 			expected += 5
 		}
-		if member.UploadBytes != expected || member.DownloadBytes != expected {
-			t.Fatal("incorrect isolated payload counters", member)
-		}
-	}
+		return expected
+	})
 	zero, one := uint16(0), uint16(1)
 	ids := []nodeconfig.Member{{ID: alice.ID, Password: alice.Password, PortOffset: &zero}, {ID: bob.ID, Password: bob.Password, PortOffset: &one}}
 	if err = runtime.changeAccess(2, ids, ids[1:], nil); err != nil {

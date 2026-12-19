@@ -254,22 +254,16 @@ func TestNaiveTLSMembersAndRevocation(t *testing.T) {
 					t.Fatal("invalid request admission", status, err)
 				}
 			}
-			before, err := sample()
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, member := range before.Members {
+			before := awaitEchoUsage(t, sample, func(id string) int64 {
 				expected := int64(5120)
-				if member.MemberID == accounts[1].ID {
+				if id == accounts[1].ID {
 					expected = 10240
 				}
 				if input.UDPOverTCP {
 					expected += 8192
 				}
-				if member.UploadBytes != expected || member.DownloadBytes != expected || member.ActiveIPs != 0 {
-					t.Fatal("incorrect payload accounting or forwarded IP trusted", member)
-				}
-			}
+				return expected
+			})
 			held, status, closeHeld, err := dial(accounts[0], true)
 			if err != nil || status != 200 {
 				t.Fatal(err)

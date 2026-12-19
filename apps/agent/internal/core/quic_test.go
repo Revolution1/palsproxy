@@ -187,7 +187,7 @@ func TestQUICMemberTrafficAndRevocation(t *testing.T) {
 					}
 				}
 			}
-			sample := awaitEchoUsage(t, &runtime, 800)
+			sample := awaitEchoUsage(t, runtime.Usage, func(id string) int64 { return int64(len(id) * 800 * 2) })
 			wrong := accounts[0]
 			wrong.Password = strings.Repeat("x", 64)
 			if err := transfer(clientFor(wrong), false, "denied"); err == nil {

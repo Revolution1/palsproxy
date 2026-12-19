@@ -121,7 +121,7 @@ func TestAnyTLSMemberTrafficAndRevocation(t *testing.T) {
 			}
 		}
 	}
-	sample := awaitEchoUsage(t, &runtime, 800)
+	sample := awaitEchoUsage(t, runtime.Usage, func(id string) int64 { return int64(len(id) * 800 * 2) })
 	if err := transfer(clientFor(strings.Repeat("x", 64)), false, "denied"); err == nil {
 		t.Fatal("invalid password accepted")
 	}
@@ -165,36 +165,5 @@ func TestAnyTLSMemberTrafficAndRevocation(t *testing.T) {
 	}
 	if _, err := runtime.Usage(); err == nil {
 		t.Fatal("failed replacement retained usage")
-	}
-}
-
-// A client can read the echo before the server's WritePacket returns and
-// records the successful download. Require both directions to settle to the
-// exact two payloads (TCP and UDP), without delaying successful samples.
-func awaitEchoUsage(t *testing.T, runtime *Runtime, repeats int) Usage {
-	t.Helper()
-	deadline := time.Now().Add(time.Second)
-	for {
-		sample, err := runtime.Usage()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(sample.Members) != 2 {
-			t.Fatal("missing member counters")
-		}
-		complete := true
-		for _, m := range sample.Members {
-			expected := int64(len(m.MemberID) * repeats * 2)
-			if m.UploadBytes != expected || m.DownloadBytes != expected || m.ActiveIPs != 0 {
-				if m.UploadBytes > expected || m.DownloadBytes > expected || m.ActiveIPs != 0 || time.Now().After(deadline) {
-					t.Fatalf("expected %d bytes each way and no active IPs, got %+v", expected, m)
-				}
-				complete = false
-			}
-		}
-		if complete {
-			return sample
-		}
-		time.Sleep(time.Millisecond)
 	}
 }
