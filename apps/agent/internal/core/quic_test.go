@@ -210,16 +210,21 @@ func TestQUICMemberTrafficAndRevocation(t *testing.T) {
 			if err := transfer(clientFor(rotated), false, "new"); err != nil {
 				t.Fatal(err)
 			}
-			if err := transfer(clients[accounts[1].ID], false, "retained"); err != nil {
-				t.Fatal(err)
+			// A hot credential change preserves the other authenticated transport.
+			for _, packet := range []bool{false, true} {
+				if err := transfer(clients[accounts[1].ID], packet, "retained"); err != nil {
+					t.Fatal("unrelated session failed during hot update", err)
+				}
 			}
+			// A full listener replacement closes every transport. Check credentials
+			// with fresh clients instead of racing asynchronous QUIC close delivery.
 			if err := apply(3, accounts[1:]); err != nil {
 				t.Fatal(err)
 			}
-			if err := transfer(clients[accounts[0].ID], true, "revoked"); err == nil {
+			if err := transfer(clientFor(rotated), true, "revoked"); err == nil {
 				t.Fatal("revoked member accepted")
 			}
-			if err := transfer(clients[accounts[1].ID], true, "retained"); err != nil {
+			if err := transfer(clientFor(accounts[1]), true, "retained"); err != nil {
 				t.Fatal("retained member rejected", err)
 			}
 			next, err := runtime.Usage()
