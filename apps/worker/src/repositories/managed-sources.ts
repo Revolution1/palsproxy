@@ -1,5 +1,8 @@
 import { authorizedAccessSQL } from "./subscription-access.ts";
-import type { ReadPrincipal } from "../services/principal.ts";
+import type {
+  ReadPrincipal,
+  SubscriptionPrincipal,
+} from "../services/principal.ts";
 import { sourceReadAccess } from "./source-access.ts";
 import { SourceRepository } from "./sources.ts";
 import { AppError } from "../services/errors.ts";
@@ -43,12 +46,17 @@ export const managedGuardSchema = z
   );
 export type ManagedGuard = z.infer<typeof managedGuardSchema>;
 
-/** Internal read only. Returning this snapshot does not authorize serving bytes:
+/** Internal only. Returning a snapshot does not authorize serving bytes:
  * the eventual distribution transaction must recheck source and node revisions.
  */
 export class ManagedSourceRepository extends SourceRepository {
   /** Statements must execute in the same batch as the final distribution write. */
-  currentGuard(p: ReadPrincipal, expected: ManagedGuard, now = Date.now(), _accessMode?: "member_catalog") {
+  currentGuard(
+    p: ReadPrincipal,
+    expected: ManagedGuard,
+    now = Date.now(),
+    _accessMode?: "member_catalog" | "follow",
+  ) {
     const parsed = managedGuardSchema.safeParse(expected);
     if (
       !parsed.success ||
@@ -81,7 +89,7 @@ export class ManagedSourceRepository extends SourceRepository {
       AND v.revision=(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)
       AND EXISTS(SELECT 1 FROM node_version_members g WHERE g.node_id=n.id AND g.revision=v.revision AND g.member_id=?)
       AND m.last_received_at>=? AND m.last_received_at<=? AND (json_extract(m.heartbeat,'$.core_state')='running'
-       ${_accessMode!=="member_catalog"||p.kind==="subscription"||p.kind==="subscription_generation" ? "" : `OR (json_extract(m.heartbeat,'$.core_state')='stopped' AND NOT EXISTS (SELECT 1 FROM (${authorizedAccessSQL}) a WHERE a.node_id=n.id))`})
+       ${_accessMode !== "follow" && (_accessMode !== "member_catalog" || p.kind === "subscription" || p.kind === "subscription_generation") ? "" : `OR (json_extract(m.heartbeat,'$.core_state')='stopped' AND NOT EXISTS (SELECT 1 FROM (${authorizedAccessSQL}) a WHERE a.node_id=n.id))`})
       AND json_extract(m.heartbeat,'$.applied_revision')=m.desired_revision
      )) THEN 1 ELSE 0 END`,
         guard,
@@ -94,6 +102,77 @@ export class ManagedSourceRepository extends SourceRepository {
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
     ];
   }
+  syncAccess(id: string, managed: ManagedGuard[], appendOnly = false) {
+    const bindings = new Map<string, { source: string; capacity: number }>();
+    for (const source of managed)
+      for (const node of source.nodes) {
+        const existing = bindings.get(node.node_id);
+        if (!existing || existing.source > source.source_id)
+          bindings.set(node.node_id, {
+            source: source.source_id,
+            capacity: node.access_capacity ?? 1000,
+          });
+      }
+    const selection = JSON.stringify(
+      [...bindings].map(([node, binding]) => ({
+        node,
+        ...binding,
+        id: crypto.randomUUID(),
+      })),
+    );
+    return [
+      ...(appendOnly
+        ? []
+        : [
+            this.statement(
+              `UPDATE subscription_node_access SET retired=1,enabled=0
+        WHERE subscription_id=? AND retired=0 AND NOT EXISTS(
+          SELECT 1 FROM json_each(?) j WHERE j.value->>'node'=node_id AND j.value->>'source'=source_id)`,
+              id,
+              selection,
+            ),
+          ]),
+      this.statement(
+        `INSERT INTO subscription_node_access(access_id,node_id,source_id,subscription_id,member_id,slot,enabled)
+        SELECT j.value->>'id', j.value->>'node',j.value->>'source',s.id,s.owner_id,
+         COALESCE((SELECT MIN(a.slot+1) FROM subscription_node_access a
+            WHERE a.node_id=j.value->>'node' AND a.retired=0 AND NOT EXISTS(
+             SELECT 1 FROM subscription_node_access b WHERE b.node_id=a.node_id AND b.retired=0 AND b.slot=a.slot+1)
+             AND EXISTS(SELECT 1 FROM subscription_node_access z WHERE z.node_id=a.node_id AND z.retired=0 AND z.slot=0)),0),
+         s.status='active' FROM subscriptions s,json_each(?) j WHERE s.id=? AND NOT EXISTS(
+          SELECT 1 FROM subscription_node_access a WHERE a.subscription_id=s.id AND a.node_id=j.value->>'node' AND a.retired=0)`,
+        selection,
+        id,
+      ),
+      this.statement(
+        `INSERT INTO subscription_capacity_guard(ok)
+       SELECT 0 FROM json_each(?) j JOIN subscription_node_access a ON a.node_id=j.value->>'node'
+       WHERE a.subscription_id=? AND a.retired=0 AND a.slot>=j.value->>'capacity' LIMIT 1`,
+        selection,
+        id,
+      ),
+    ];
+  }
+
+  // Only add newly selected nodes. A refresh of one source must never retire
+  // grants on other sources or rotate credentials already in use.
+  async follow(p: SubscriptionPrincipal, expected: ManagedGuard) {
+    try {
+      await this.db.batch([
+        ...this.currentGuard(p, expected, Date.now(), "follow"),
+        ...this.syncAccess(p.subscription_id, [expected], true),
+      ]);
+    } catch (error) {
+      if (String(error).includes("CHECK constraint failed"))
+        throw new AppError(
+          "managed_source_changed",
+          409,
+          "自建节点容量或授权已变化，请刷新。",
+        );
+      throw error;
+    }
+  }
+
   async assertCurrent(
     p: ReadPrincipal,
     expected: ManagedGuard,
@@ -111,7 +190,11 @@ export class ManagedSourceRepository extends SourceRepository {
       throw error;
     }
   }
-  async managedSnapshot(p: ReadPrincipal, sourceId: string, _accessMode?: "member_catalog") {
+  async managedSnapshot(
+    p: ReadPrincipal,
+    sourceId: string,
+    _accessMode?: "member_catalog",
+  ) {
     if (!z.uuid().safeParse(sourceId).success)
       throw new AppError("invalid_input", 400, "来源 ID 无效。");
     const access = sourceReadAccess(p),

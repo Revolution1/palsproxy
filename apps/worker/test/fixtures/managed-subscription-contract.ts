@@ -737,4 +737,38 @@ export async function managedSubscriptionContract(
     0,
   );
   await assert.rejects(() => download.generate(secret.token, "192.0.2.4"));
+  // A replacement selected by "all" must not require saving the subscription
+  // again. Its member seed must never be returned while waiting for Agent ACK.
+  const replacementNode = await nodes.provisionIdempotent(
+    machine.id,
+    (await machines.get(machine.id)).revision,
+    {
+      name: "Replacement",
+      settings: {
+        protocol: "trojan",
+        listen: "127.0.0.1",
+        port: 8444,
+        server: "replacement.example.invalid",
+        server_port: 443,
+        server_name: "replacement.example.invalid",
+        certificate_ref: "main",
+      },
+    },
+    "managed-replacement",
+  );
+  const idle = await reconcile();
+  assert.equal(idle.nodes[0]?.node_id, replacementNode.node_id);
+  assert.deepEqual(idle.nodes[0]?.members, []);
+  await assert.rejects(() => download.generate(secret.token, "192.0.2.4"), {
+    code: "managed_source_changed",
+  });
+  const followed = await reconcile();
+  const ids = followed.nodes[0]!.access_owners![alice.id];
+  assert.equal(ids.length, 1);
+  assert.notEqual(ids[0], accessA);
+  const credential = followed.nodes[0]!.members.find(m => m.member_id === ids[0])!;
+  const refreshed = await download.generate(secret.token, "192.0.2.4");
+  assert.equal(refreshed.node_count, 1);
+  assert.ok(refreshed.text.includes(credential.password));
+  assert.equal((await reconcile()).revision, followed.revision);
 }

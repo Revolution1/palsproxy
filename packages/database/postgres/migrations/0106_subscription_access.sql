@@ -104,10 +104,10 @@ BEGIN
 END $fn$;
 CREATE TRIGGER subscription_access_account AFTER INSERT ON node_usage_batches FOR EACH ROW WHEN (NEW.payload ? 'accesses') EXECUTE FUNCTION account_subscription_usage_v1();
 
-CREATE FUNCTION sync_subscription_access_v1(s subscriptions, managed JSONB) RETURNS VOID LANGUAGE plpgsql SET search_path FROM CURRENT AS $fn$
+CREATE FUNCTION sync_subscription_access_v1(s subscriptions, managed JSONB, append_only BOOLEAN DEFAULT FALSE) RETURNS VOID LANGUAGE plpgsql SET search_path FROM CURRENT AS $fn$
 DECLARE target RECORD;
 BEGIN
- UPDATE subscription_node_access a SET enabled=0,retired=1 WHERE a.subscription_id=s.id AND a.retired=0 AND NOT EXISTS(
+ UPDATE subscription_node_access a SET enabled=0,retired=1 WHERE NOT append_only AND a.subscription_id=s.id AND a.retired=0 AND NOT EXISTS(
   SELECT 1 FROM jsonb_array_elements(managed) g CROSS JOIN LATERAL jsonb_array_elements(g->'nodes') n
    WHERE n->>'node_id'=a.node_id AND g->>'source_id'=a.source_id);
  FOR target IN SELECT n->>'node_id' AS node_id,min(g->>'source_id') AS source_id,min(coalesce((n->>'access_capacity')::int,1000)) AS capacity
@@ -288,12 +288,12 @@ BEGIN
 END $fn$;
 
 REVOKE ALL ON subscription_node_access,authorized_subscription_access,subscription_access_counters FROM PUBLIC;
-REVOKE ALL ON FUNCTION mark_subscription_access_v1(),subscription_access_lifecycle_v1(),account_subscription_usage_v1(),sync_subscription_access_v1(subscriptions,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION mark_subscription_access_v1(),subscription_access_lifecycle_v1(),account_subscription_usage_v1(),sync_subscription_access_v1(subscriptions,jsonb,boolean) FROM PUBLIC;
 DO $roles$ BEGIN
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
  GRANT SELECT,INSERT,UPDATE ON subscription_node_access,subscription_access_counters TO service_role;
  GRANT SELECT ON authorized_subscription_access TO service_role;
- GRANT EXECUTE ON FUNCTION sync_subscription_access_v1(subscriptions,jsonb) TO service_role;
+ GRANT EXECUTE ON FUNCTION sync_subscription_access_v1(subscriptions,jsonb,boolean) TO service_role;
  END IF;
 END $roles$;
 
@@ -411,16 +411,34 @@ BEGIN
  AND m.revision=(j->>'machine_revision')::BIGINT AND m.desired_revision=(j->>'desired_revision')::BIGINT AND v.revision=(SELECT max(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)
  AND EXISTS(SELECT 1 FROM node_version_members WHERE node_id=n.id AND revision=v.revision AND member_id=actor.id)
  AND m.last_received_at>=v_low AND m.last_received_at<=v_high AND (m.heartbeat::JSONB->>'core_state'='running'
-  OR (p_member_preview AND p->>'kind' NOT IN ('subscription','subscription_generation') AND m.heartbeat::JSONB->>'core_state'='stopped'
+  OR (p_member_preview AND p->>'kind'<>'subscription_generation' AND m.heartbeat::JSONB->>'core_state'='stopped'
   AND NOT EXISTS(SELECT 1 FROM authorized_subscription_access a WHERE a.node_id=n.id))) AND (m.heartbeat::JSONB->>'applied_revision')::BIGINT=m.desired_revision));
 END $fn$;
-REVOKE ALL ON FUNCTION sync_subscription_access_v1(subscriptions,jsonb) FROM PUBLIC;
+-- A download may append grants only for its own live subscription. The
+-- distribution guard still requires a running listener with the new revision.
+CREATE FUNCTION managed_source_follow_v1(x JSONB) RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path FROM CURRENT AS $fn$
+DECLARE p JSONB:=x->'principal'; g JSONB:=x->'expected'; sub subscriptions%ROWTYPE;
+BEGIN
+ SELECT * INTO sub FROM subscriptions WHERE id=p->>'subscription_id' AND owner_id=p->>'id'
+  AND revision=(p->>'subscription_revision')::bigint AND status='active' FOR UPDATE;
+ IF NOT FOUND OR p->>'kind' IS DISTINCT FROM 'subscription' OR NOT managed_source_current_v1(p,g,NULL,TRUE) THEN
+  RETURN jsonb_build_object('error','managed_source_changed');
+ END IF;
+ PERFORM sync_subscription_access_v1(sub,jsonb_build_array(g),TRUE);
+ RETURN jsonb_build_object('data',NULL);
+EXCEPTION WHEN raise_exception THEN
+ IF SQLERRM='subscription_node_full' THEN RETURN jsonb_build_object('error','managed_source_changed'); END IF;
+ RAISE;
+END $fn$;
+REVOKE ALL ON FUNCTION managed_source_follow_v1(jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION sync_subscription_access_v1(subscriptions,jsonb,boolean) FROM PUBLIC;
 REVOKE ALL ON subscription_node_access,subscription_access_counters,authorized_subscription_access FROM PUBLIC;
 DO $grants$ BEGIN
  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='service_role') THEN
+  GRANT EXECUTE ON FUNCTION managed_source_follow_v1(jsonb) TO service_role;
   GRANT SELECT,INSERT,UPDATE ON subscription_node_access,subscription_access_counters TO service_role;
   GRANT SELECT ON authorized_subscription_access TO service_role;
-  GRANT EXECUTE ON FUNCTION sync_subscription_access_v1(subscriptions,jsonb) TO service_role;
+  GRANT EXECUTE ON FUNCTION sync_subscription_access_v1(subscriptions,jsonb,boolean) TO service_role;
  END IF;
 END $grants$;
 CREATE OR REPLACE FUNCTION agent_usage_receive_v1(p_input JSONB) RETURNS JSONB LANGUAGE plpgsql VOLATILE SECURITY INVOKER SET search_path FROM CURRENT SET statement_timeout TO '8s' AS $fn$

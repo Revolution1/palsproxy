@@ -1,5 +1,8 @@
 import { managedSourceStore } from "../repositories/managed-source-store.ts";
-import { managedMemberCapacity, privateNodeConfigSchema } from "@palsproxy/contracts";
+import {
+  managedMemberCapacity,
+  privateNodeConfigSchema,
+} from "@palsproxy/contracts";
 import { projectManagedNode } from "@palsproxy/subscriptions/managed";
 import type { RenderNode } from "@palsproxy/subscriptions/render";
 import type { ReadPrincipal } from "./principal.ts";
@@ -22,10 +25,28 @@ export class ManagedSourceReader {
     this.p = p;
     this.repo = managedSourceStore(env);
   }
-  async prepare(sourceId: string, accessMode?: "member_catalog") {
-    const snapshot = await this.repo.managedSnapshot(this.p, sourceId, accessMode);
-    const grants=this.p.kind==="subscription"?await readAccess(this.env,this.p):null;
+  async prepare(
+    sourceId: string,
+    accessMode?: "member_catalog",
+    follow?: { sourceRevision: number; matches: (node: RenderNode) => boolean },
+  ) {
+    const snapshot = await this.repo.managedSnapshot(
+      this.p,
+      sourceId,
+      accessMode,
+    );
+    if (follow && snapshot.source.revision !== follow.sourceRevision)
+      throw new AppError(
+        "revision_conflict",
+        409,
+        "来源标注或配置已改变，请重试。",
+      );
+    const grants =
+      this.p.kind === "subscription"
+        ? await readAccess(this.env, this.p)
+        : null;
     const nodes: RenderNode[] = [],
+      pending: ManagedGuard["nodes"] = [],
       versions: ManagedGuard["nodes"] = [];
     for (const row of snapshot.nodes) {
       try {
@@ -44,10 +65,16 @@ export class ManagedSourceReader {
           config.members.some((m) => !members.includes(m.member_id))
         )
           throw new Error("mismatch");
-        const grant=grants?.find(item=>item.node_id===row.node_id&&item.member_id===this.p.id);
-        if(grants && (!grant || grant.desired_revision!==row.desired_revision))continue;
-        const projected=grant?await projectAccess(this.env,config,[grant]):config;
-        if(grant && !projected.members.length)continue;
+        const grant = grants?.find(
+          (item) =>
+            item.node_id === row.node_id && item.member_id === this.p.id,
+        );
+        if (grants && !grant && !follow) continue;
+        if (grant && grant.desired_revision !== row.desired_revision) continue;
+        const projected = grant
+          ? await projectAccess(this.env, config, [grant])
+          : config;
+        if (grant && !projected.members.length) continue;
         const node = projectManagedNode(
           {
             source_id: sourceId,
@@ -55,20 +82,29 @@ export class ManagedSourceReader {
             machine_id: row.machine_id,
             revision: row.revision,
             name: row.name,
-            config:projected,
+            config: projected,
           },
-          grant?.access_id??this.p.id,
+          grant?.access_id ?? this.p.id,
         );
         if (!node) throw new Error("missing grant");
-        nodes.push(row.observed_region ? { ...node, region: row.observed_region, region_source: "agent" } : node);
-        versions.push({
+        const candidate: RenderNode = row.observed_region
+          ? { ...node, region: row.observed_region, region_source: "agent" }
+          : node;
+        const version = {
           node_id: row.node_id,
-          access_capacity: managedMemberCapacity(config.settings)??1000,
+          access_capacity: managedMemberCapacity(config.settings) ?? 1000,
           machine_id: row.machine_id,
           node_revision: row.revision,
           machine_revision: row.machine_revision,
           desired_revision: row.desired_revision,
-        });
+        };
+        if (grants && !grant) {
+          // The catalog projection is only for matching, never for delivery.
+          if (follow?.matches(candidate)) pending.push(version);
+          continue;
+        }
+        nodes.push(candidate);
+        versions.push(version);
       } catch {
         throw new AppError(
           "node_configuration_unavailable",
@@ -76,6 +112,20 @@ export class ManagedSourceReader {
           "节点配置无法安全读取。",
         );
       }
+    }
+    if (pending.length && this.p.kind === "subscription") {
+      await this.repo.follow(this.p, {
+        source_id: sourceId,
+        source_revision: snapshot.source.revision,
+        nodes: pending,
+      });
+      // Adding grants advances the machine revision. Wait for Agent ACK
+      // instead of delivering credentials against the prior snapshot.
+      throw new AppError(
+        "managed_source_changed",
+        409,
+        "节点配置正在同步，请稍后刷新。",
+      );
     }
     if (!nodes.length)
       throw new AppError("subscription_empty", 409, "当前没有可用节点。");

@@ -220,30 +220,7 @@ export class SubscriptionRepository extends CircleRepository {
     );
   }
   private syncAccess(id: string, checks: SubscriptionChecks | undefined) {
-    if (!checks) return [];
-    const bindings = new Map<string, {source:string;capacity:number}>();
-    for (const source of checks.managed)
-      for (const node of source.nodes) {
-        const existing = bindings.get(node.node_id);
-        if (!existing || existing.source > source.source_id) bindings.set(node.node_id, {source:source.source_id,capacity:node.access_capacity??1000});
-      }
-    const selection = JSON.stringify([...bindings].map(([node, binding]) => ({ node, ...binding, id: crypto.randomUUID() })));
-    return [
-      this.statement(`UPDATE subscription_node_access SET retired=1,enabled=0
-        WHERE subscription_id=? AND retired=0 AND NOT EXISTS(
-          SELECT 1 FROM json_each(?) j WHERE j.value->>'node'=node_id AND j.value->>'source'=source_id)`, id, selection),
-      this.statement(`INSERT INTO subscription_node_access(access_id,node_id,source_id,subscription_id,member_id,slot,enabled)
-        SELECT j.value->>'id', j.value->>'node',j.value->>'source',s.id,s.owner_id,
-         COALESCE((SELECT MIN(a.slot+1) FROM subscription_node_access a
-            WHERE a.node_id=j.value->>'node' AND a.retired=0 AND NOT EXISTS(
-             SELECT 1 FROM subscription_node_access b WHERE b.node_id=a.node_id AND b.retired=0 AND b.slot=a.slot+1)
-             AND EXISTS(SELECT 1 FROM subscription_node_access z WHERE z.node_id=a.node_id AND z.retired=0 AND z.slot=0)),0),
-         s.status='active' FROM subscriptions s,json_each(?) j WHERE s.id=? AND NOT EXISTS(
-          SELECT 1 FROM subscription_node_access a WHERE a.subscription_id=s.id AND a.node_id=j.value->>'node' AND a.retired=0)`, selection,id),
-      this.statement(`INSERT INTO subscription_capacity_guard(ok)
-       SELECT 0 FROM json_each(?) j JOIN subscription_node_access a ON a.node_id=j.value->>'node'
-       WHERE a.subscription_id=? AND a.retired=0 AND a.slot>=j.value->>'capacity' LIMIT 1`, selection,id),
-    ];
+    return checks ? new ManagedSourceRepository(this.db).syncAccess(id, checks.managed) : [];
   }
   async create(
     p: Principal,

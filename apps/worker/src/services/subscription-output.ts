@@ -119,24 +119,26 @@ export class SubscriptionOutput {
       const facts = new Map(source.nodes.map((node) => [node.id, node]));
       if (source.kind === "managed") {
         try {
+          const matches = (n: RenderNode) =>
+            matchesNodeSelector(input.selector, {
+              id: n.node_id,
+              ...n.node,
+              metadata: facts.get(n.node_id)?.metadata,
+              observed_region: n.region ?? undefined,
+            });
           const prepared = await new ManagedSourceReader(
             this.env,
             this.p,
-          ).prepare(source.id, accessMode);
+          ).prepare(source.id, accessMode,
+            input.selector.mode === "fixed" ? undefined : { sourceRevision: source.revision, matches },
+          );
           if (prepared.guard.source_revision !== source.revision)
             throw new AppError(
               "revision_conflict",
               409,
               "来源标注或配置已改变，请重试。",
             );
-          const selected = prepared.nodes.filter((n) =>
-            matchesNodeSelector(input.selector, {
-              id: n.node_id,
-              ...n.node,
-              metadata: facts.get(n.node_id)?.metadata,
-              observed_region: n.region ?? undefined,
-            }),
-          );
+          const selected = prepared.nodes.filter(matches);
           if (
             requireAllFixed && input.selector.mode === "fixed" &&
             selected.length !== input.selector.node_ids.length
