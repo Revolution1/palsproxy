@@ -67,10 +67,10 @@ func attachXrayProbes(ctx context.Context, instance *Instance, config map[string
 	if !ok {
 		return errors.New("inbound users unavailable")
 	}
-	normal := map[string]bool{}
+	registry := &accountProxyServer{ctx: ctx, accounts: map[string]*memberProxyCounter{}}
 	var template proto.Message
 	for _, user := range users.GetUsers(ctx) {
-		normal[user.Email] = true
+		registry.accounts[user.Email] = &memberProxyCounter{id: user.Email, xrayUser: user}
 		if template == nil {
 			template = user.Account.ToProto()
 		}
@@ -87,10 +87,6 @@ func attachXrayProbes(ctx context.Context, instance *Instance, config map[string
 		default:
 			return nil
 		}
-	}
-	registry := &accountProxyServer{ctx: ctx, accounts: map[string]*memberProxyCounter{}}
-	for email := range normal {
-		registry.accounts[email] = &memberProxyCounter{id: email}
 	}
 	registry.installProbeUser = func(profile probeidentity.Profile) error {
 		if registry.accounts[profile.Username] != nil || users.GetUser(ctx, profile.Username) != nil {
@@ -157,6 +153,7 @@ func attachXrayProbes(ctx context.Context, instance *Instance, config map[string
 				if err != nil || users.AddUser(ctx, user) != nil {
 					return errors.New("unable to register access")
 				}
+				registry.accounts[m.ID].xrayUser = user
 			}
 			return nil
 		})
@@ -170,13 +167,28 @@ type probeOutbound struct {
 	registry *accountProxyServer
 }
 
+// Native mux copies the authenticated inbound context into each new stream.
+// Its email remains the stable stats key, even when the account was replaced.
+// Check the original user object, or the unique inbound tag on single-user
+// ChaCha ports where Xray creates a fresh MemoryUser for each connection.
+func (h *probeOutbound) authenticatedCounter(in *session.Inbound) *memberProxyCounter {
+	c := h.registry.account(in.User.Email)
+	if c == nil || c.probe != nil {
+		return c
+	}
+	if c.xrayUser != nil && c.xrayUser == in.User || c.xrayTag != "" && c.xrayTag == in.Tag {
+		return c
+	}
+	return nil
+}
+
 func (h *probeOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 	inbound := session.InboundFromContext(ctx)
 	if inbound == nil || inbound.User == nil {
 		h.Handler.Dispatch(ctx, link)
 		return
 	}
-	counter := h.registry.account(inbound.User.Email)
+	counter := h.authenticatedCounter(inbound)
 	if counter != nil && counter.probe == nil {
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()

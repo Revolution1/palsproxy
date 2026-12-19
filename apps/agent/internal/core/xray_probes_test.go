@@ -257,6 +257,27 @@ func TestXrayDiagnosticIdentityLifecycle(t *testing.T) {
 			if err != nil || latest.Epoch == tail.Epoch || len(latest.Members) != 1 || latest.Members[0].UploadBytes != 5 {
 				t.Fatalf("surviving access recounted old bytes: %+v %v", latest, err)
 			}
+			// Simulate an idle native mux parent keeping its original user
+			// across a password change with no intermediate removal poll.
+			idle := &session.Inbound{User: gateway.registry.account(a.ID).xrayUser}
+			if gateway.authenticatedCounter(idle) == nil {
+				t.Fatal("current parent rejected")
+			}
+			rotated := a
+			secret := strings.Repeat("f", 64)
+			rotated.Password = secret
+			if protocol == "vmess" || protocol == "vless" {
+				rotated.Password = probeidentity.UUID(secret)
+			}
+			if err := runtime.changeAccess(4, []nodeconfig.Member{a}, []nodeconfig.Member{rotated}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if gateway.authenticatedCounter(idle) != nil {
+				t.Fatal("old mux parent retained access")
+			}
+			fresh := connect(makeClient(secret), target)
+			defer fresh.Close()
+			exchange(fresh)
 
 		})
 	}
