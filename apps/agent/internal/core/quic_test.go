@@ -187,19 +187,7 @@ func TestQUICMemberTrafficAndRevocation(t *testing.T) {
 					}
 				}
 			}
-			sample, err := runtime.Usage()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(sample.Members) != 2 {
-				t.Fatal("missing member counters")
-			}
-			for _, member := range sample.Members {
-				expected := int64(len(member.MemberID) * 1600)
-				if member.UploadBytes != expected || member.DownloadBytes != expected || member.ActiveIPs != 0 {
-					t.Fatalf("incorrect member counters: %+v", member)
-				}
-			}
+			sample := awaitEchoUsage(t, &runtime, 800)
 			wrong := accounts[0]
 			wrong.Password = strings.Repeat("x", 64)
 			if err := transfer(clientFor(wrong), false, "denied"); err == nil {
