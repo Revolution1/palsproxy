@@ -7,6 +7,8 @@
 
 PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可以在自己的服务器上配置节点、查看运行状态和统计成员流量。
 
+**在 Cloudflare Workers 和 Supabase 的免费额度内，面板托管费为 0。** 使用默认的 `workers.dev` 地址，无需为面板单独租 VPS 或购买域名。上游订阅和自建节点的费用另计。
+
 比如，你有一份机场订阅，朋友有一台自建服务器。把两边的节点加到 PalsProxy 后，你们就能各自挑选节点、设置分流规则，再把生成的订阅导入 Clash/Mihomo、sing-box 或 Surge。
 
 新添加的来源默认仅自己可见。你可以选择分享给指定分组或整个朋友圈。
@@ -50,6 +52,7 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 
 | 使用场景 | PalsProxy | Sub-Store | Xboard |
 | --- | --- | --- | --- |
+| **部署与费用** | [Cloudflare + Supabase](#首次部署)，免费额度内无需支付面板托管费 | 可在[代理客户端内运行](https://sub-store-org.github.io/doc/guide/getting-started)，也可自托管后端 | 可在自己的服务器上用 [Docker Compose](https://github.com/cedar2025/Xboard#readme) 部署 |
 | 订阅来源 | [合并上游订阅、朋友分享的线路和自建节点](docs/source-library.md) | 将多个订阅合并成[组合订阅](https://github.com/sub-store-org/Sub-Store/blob/master/backend/src/restful/download.js) | 按用户所在分组提供可用节点 |
 | 筛选与分流 | [按服务选择出口地区](docs/subscriptions.md)，也可自定义策略组和规则 | 使用处理器或脚本筛选、改写节点 | 下载时可[按协议和关键词筛选节点](https://github.com/cedar2025/Xboard/blob/master/app/Http/Controllers/V1/Client/ClientController.php) |
 | 分享与授权 | 来源默认私有，可分享给指定分组或整个朋友圈，也可排除个人 | 单个订阅和组合订阅均可[设置分享有效期](https://github.com/sub-store-org/Sub-Store/blob/master/backend/src/restful/token.js) | 管理员通过用户分组分配节点 |
@@ -58,6 +61,8 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 | 套餐与收款 | 不提供套餐销售、订单或支付 | — | 支持套餐、[订单](https://github.com/cedar2025/Xboard/blob/master/app/Services/OrderService.php)和[支付](https://github.com/cedar2025/Xboard/blob/master/app/Services/PaymentService.php) |
 
 对比仅涵盖各项目的内置功能。「—」表示在所查公开资料中未确认对应功能。
+
+上游订阅刷新失败时，PalsProxy 会[保留上次成功同步的节点](docs/source-library.md#url-导入和刷新)。自建节点启用 [Agent 自动更新](docs/self-hosting.md#agent-自动更新与回退)后，当前服务器通过运行检查才会升级下一台。
 
 ## 已经收到朋友的邀请？
 
@@ -74,7 +79,9 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 
 一个朋友圈只需一人搭建站点。站点运行在 Cloudflare Workers 上，后台任务使用 Durable Objects，数据保存在 Supabase。其他成员通过邀请加入，无需注册这些云服务。只有自建节点需要在服务器上安装 PalsProxy Agent。
 
-推荐按[自托管指南](docs/supabase-self-hosting.md)从 [最新正式版](https://github.com/Revolution1/palsproxy/releases/latest) 部署。先初始化 Supabase 数据库，再发布 Worker，最后绑定首位所有者。默认使用 GitHub 登录，可使用 workers.dev 地址。跟进开发分支请先看[渠道说明](docs/versioning.md#选择渠道)。新云账号的完整安装流程和免费额度下的承载能力尚未验证。
+默认配置占用 4 个定时任务名额。部署前请核对 [Workers 的请求、CPU 和定时任务限制](https://developers.cloudflare.com/workers/platform/limits/)、[Durable Objects 额度](https://developers.cloudflare.com/durable-objects/platform/pricing/)以及 [Supabase 的数据库容量和出站流量](https://supabase.com/pricing)。Supabase 免费项目连续一周无活动会暂停。新云账号的完整安装流程和免费额度下的承载能力尚未验证。
+
+推荐按[自托管指南](docs/supabase-self-hosting.md)从 [最新正式版](https://github.com/Revolution1/palsproxy/releases/latest) 部署。先初始化 Supabase 数据库，再发布 Worker，最后绑定首位所有者。默认使用 GitHub 登录。跟进开发分支请先看[渠道说明](docs/versioning.md#选择渠道)。
 
 ### 让 AI 助手帮你部署
 
@@ -94,7 +101,7 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)
 
-**数据库准备完成后再用按钮部署 Worker。** 请先在 Supabase 中创建表并安装 RPC。填写 APP_ORIGIN、SUPABASE_URL 和[五项 Worker Secrets](docs/self-hosting.md#首次安装)。按钮要求上游仓库公开且默认分支包含部署配置。新账号端到端安装和 Free 额度仍待实测。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
+**数据库准备完成后再用按钮部署 Worker。** 请先在 Supabase 中创建表并安装 RPC。填写 APP_ORIGIN、SUPABASE_URL 和[五项 Worker Secrets](docs/self-hosting.md#首次安装)。按钮要求上游仓库公开且默认分支包含部署配置。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
 
 ## 接入自建服务器
 
