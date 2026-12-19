@@ -11,7 +11,9 @@ description: 安装、自托管、升级、验证、排障、备份恢复或卸�
 
 ## 获取版本
 
-使用用户指定的可信源码，默认上游为 https://github.com/Revolution1/palsproxy 。在干净独立目录中检出指定版本或最新非草稿、非预发布的 GitHub Release，记录 tag 和完整 SHA。无稳定版时说明情况，由用户选择是否使用 main 的固定提交。已有本地开发分支按用户要求处理，勿覆盖未提交内容。检查所选版本包含 docs/supabase-self-hosting.md，且 tools/deploy.mjs 支持 --instance 和 INSTANCE_SUPABASE_URL，按该版本的 Skill 和配置操作。不要混用不同版本的脚本和数据库迁移。
+使用用户指定的可信源码，默认上游为 https://github.com/Revolution1/palsproxy 。在干净独立目录中检出指定版本或最新非草稿、非预发布的 PP GitHub Release（`v<版本>`），记录 tag 和完整 SHA。无稳定版时说明情况，由用户选择是否使用 main 的固定提交。已有本地开发分支按用户要求处理，勿覆盖未提交内容。检查所选版本包含 docs/supabase-self-hosting.md，且 tools/deploy.mjs 支持 --instance 和 INSTANCE_SUPABASE_URL，按该版本的 Skill 和配置操作。不要混用不同版本的脚本和数据库迁移。
+
+用户只要求升级 Agent 时，按 docs/versioning.md 的“固定面板滚动升级”执行。使用已发布的稳定 `agent-v<版本>` 标签，在构建和部署前设置 `INSTANCE_PANEL_RELEASE`，保留现网面板提交、数据库和 RPC。检查隔离面板目录的下载包和双提交清单。普通 PP 部署清除该变量。
 
 使用 Node 24、package.json 指定的 pnpm，在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。执行仓库脚本前核对来源。运行 `pnpm exec wrangler whoami` 确认目标账户，缺登录时由用户在浏览器授权 `pnpm exec wrangler login`。使用现有权限，不要求提供全局 API Key，不把 token、密钥、订阅地址、原始日志或备份内容写入对话、Git 或命令行参数。
 

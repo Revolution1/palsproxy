@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { releaseVersionSchema } from "../packages/contracts/src/release.ts";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -15,8 +16,8 @@ export function checkVersion(version: string) {
   return version;
 }
 
-function manifest(file: string) {
-  return JSON.parse(readFileSync(root + file, "utf8"));
+function manifest(file: string, base = root) {
+  return JSON.parse(readFileSync(join(base, file), "utf8"));
 }
 
 export const panelVersion = checkVersion(manifest("package.json").version);
@@ -43,7 +44,74 @@ export function channelFor(
   return "stable";
 }
 
+export const agentTag = "agent-v" + agentVersion;
+export const standaloneDir = join(
+  root,
+  "apps/agent/bin/standalone",
+  agentVersion,
+);
+
+export function panelPin(value?: string) {
+  if (value === undefined) return;
+  const match = /^v([0-9.]+)@([0-9a-f]{40})$/.exec(value);
+  if (!match)
+    throw Error(
+      "Expected INSTANCE_PANEL_RELEASE=v<stable version>@<full commit>",
+    );
+  const [, version, commit] = match;
+  return { version: checkVersion(version), commit, tag: "v" + version };
+}
+
+export function agentBuildInfo() {
+  const commit = git("rev-parse", "HEAD");
+  const dirty = Boolean(
+    git("status", "--porcelain", "--untracked-files=normal"),
+  );
+  const stable =
+    !dirty &&
+    !agentVersion.includes("-") &&
+    process.env.WORKERS_CI_BRANCH !== "main" &&
+    git("tag", "--points-at", "HEAD").split("\n").includes(agentTag);
+  return {
+    version: agentVersion,
+    commit,
+    dirty,
+    channel: stable ? "stable" : "preview",
+  };
+}
+
+// In a staged rollout the Worker, API, UI and DB schema stay on the selected PP
+// revision. The release coordinator and binaries come from the Agent tag.
+export function panelRoot() {
+  const pin = panelPin(process.env.INSTANCE_PANEL_RELEASE);
+  return pin ? join(root, "work", "agent-panel-" + pin.commit) : root;
+}
+
 export function buildInfo(bundled: boolean) {
+  const pin = panelPin(process.env.INSTANCE_PANEL_RELEASE);
+  if (pin) {
+    if (!bundled || process.env.INSTANCE_RELEASE)
+      throw Error(
+        "Agent rollout requires a bundled build without INSTANCE_RELEASE",
+      );
+    const agent = agentBuildInfo();
+    if (agent.channel !== "stable")
+      throw Error("Check out the clean stable " + agentTag + " tag first");
+    if (
+      git("rev-parse", "refs/tags/" + pin.tag + "^{commit}") !== pin.commit ||
+      JSON.parse(git("show", pin.commit + ":package.json")).version !==
+        pin.version
+    )
+      throw Error("Pinned panel tag, commit and version must agree");
+    return {
+      version: pin.version,
+      agent_version: agent.version,
+      commit: pin.commit,
+      agent_commit: agent.commit,
+      dirty: false,
+      channel: agent.channel,
+    };
+  }
   const commit = git("rev-parse", "HEAD");
   const dirty = Boolean(
     git("status", "--porcelain", "--untracked-files=normal"),
@@ -67,51 +135,84 @@ export function buildInfo(bundled: boolean) {
   };
 }
 
-const dir = root + "apps/web/dist/downloads/agent/";
 const archive = (arch: string) => "palsproxy-agent-linux-" + arch + ".tar.gz";
-export const agentAssets = [
+export const agentFiles = [
   "install.sh",
   "SHA256SUMS",
   "release.json",
   "palsproxy-agent-source.tar.gz",
   archive("amd64"),
   archive("arm64"),
-].map((file) => dir + file);
+];
+export const assetDir = (base: string) =>
+  join(base, "apps/web/dist/downloads/agent");
+
+export function verifyAgent(
+  dir: string,
+  expected: { version: string; commit: string; channel: string },
+  distributed = false,
+) {
+  const agent = manifest("release.json", dir);
+  if (
+    agent.version !== expected.version ||
+    agent.commit !== expected.commit ||
+    agent.channel !== expected.channel
+  )
+    throw Error("Agent tag, channel or build revision mismatch");
+  const sums = readFileSync(join(dir, "SHA256SUMS"), "utf8");
+  const installer = readFileSync(join(dir, "install.sh"), "utf8");
+  const template = readFileSync(join(root, "tools/install-agent.sh"), "utf8");
+  if (
+    installer !==
+    template
+      .replaceAll("@AMD64@", agent.sha256.amd64)
+      .replaceAll("@ARM64@", agent.sha256.arm64)
+  )
+    throw Error("Agent installer does not match the build");
+
+  for (const arch of ["amd64", "arm64", "source"]) {
+    const name =
+      arch === "source" ? "palsproxy-agent-source.tar.gz" : archive(arch);
+    const bytes = readFileSync(join(dir, name));
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    if (
+      hash !== agent.sha256[arch] ||
+      !sums.split("\n").includes(hash + "  " + name) ||
+      (distributed &&
+        arch !== "source" &&
+        !readFileSync(join(dir, "sha256", hash, name)).equals(bytes))
+    )
+      throw Error("Agent checksum mismatch for " + arch);
+  }
+  return agent;
+}
 
 export function verifyBuild() {
-  const build = manifest("apps/web/dist/release.json");
+  const base = panelRoot();
+  const build = manifest("apps/web/dist/release.json", base);
   const expected = buildInfo(build.agent_version !== null);
   for (const [key, value] of Object.entries(expected)) {
     if (value !== build[key])
       throw Error("Release mismatch (" + key + "). Run pnpm build again.");
   }
-  if (build.agent_version) {
-    const agent = manifest("apps/web/dist/downloads/agent/release.json");
+  if (build.agent_commit !== expected.agent_commit)
+    throw Error("Unexpected Agent revision");
+  if (expected.agent_commit) {
     if (
-      agent.version !== build.agent_version ||
-      agent.commit !== build.commit ||
-      agent.channel !== build.channel
+      git("-C", base, "rev-parse", "HEAD") !== expected.commit ||
+      git("-C", base, "status", "--porcelain", "--untracked-files=normal")
     )
-      throw Error("The Agent and panel builds do not match");
-    const sums = readFileSync(dir + "SHA256SUMS", "utf8");
-    const installer = readFileSync(dir + "install.sh", "utf8");
-    for (const arch of ["amd64", "arm64", "source"]) {
-      const name =
-        arch === "source" ? "palsproxy-agent-source.tar.gz" : archive(arch);
-      const hash = createHash("sha256")
-        .update(readFileSync(dir + name))
-        .digest("hex");
-      if (
-        hash !== agent.sha256[arch] ||
-        !sums.split("\n").includes(hash + "  " + name) ||
-        (arch !== "source" &&
-          (!installer.includes("arch=" + arch + "; digest=" + hash + " ;;") ||
-            !readFileSync(dir + "sha256/" + hash + "/" + name).equals(
-              readFileSync(dir + name),
-            )))
-      )
-        throw Error("Agent checksum mismatch for " + arch);
-    }
+      throw Error("The pinned panel checkout has changed");
   }
+  if (expected.agent_version)
+    verifyAgent(
+      assetDir(base),
+      {
+        version: expected.agent_version,
+        commit: expected.agent_commit ?? expected.commit,
+        channel: expected.channel,
+      },
+      true,
+    );
   return expected;
 }

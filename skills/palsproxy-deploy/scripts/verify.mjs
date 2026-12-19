@@ -35,7 +35,8 @@ if (release.agent_version !== null) {
   if (
     !agent.version ||
     agent.version !== release.agent_version ||
-    agent.commit !== release.commit ||
+    !/^[a-f0-9]{40}$/.test(agent.commit) ||
+    agent.commit !== (release.agent_commit ?? release.commit) ||
     agent.channel !== release.channel ||
     (agent.channel === "stable" && agent.version.includes("-")) ||
     !["amd64", "arm64", "source"].every((arch) =>
@@ -57,6 +58,7 @@ console.log(
   release.dirty ? "(dirty)" : "",
   "Agent",
   release.agent_version ?? "not bundled",
+  release.agent_commit ?? "",
 );
 const status = await (await get("/api/v1/system/status")).json();
 if (

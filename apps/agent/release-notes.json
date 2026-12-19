@@ -1,0 +1,11 @@
+{
+  "version": "0.1.2",
+  "zh-CN": [
+    "支持按订阅计量自建节点流量，更新凭证时关闭被撤销的会话。",
+    "可先在 v0.1.1 面板逐台更新 Agent。启用按订阅计量仍需迁移数据库并升级面板，随后客户端需刷新原订阅。"
+  ],
+  "en": [
+    "Track managed traffic per subscription and close revoked sessions when credentials change.",
+    "Roll out this Agent on panel v0.1.1 first. Per-subscription accounting requires a separate database migration and panel upgrade. Refresh the existing subscriptions after cutover."
+  ]
+}

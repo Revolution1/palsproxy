@@ -6,9 +6,16 @@ if ! command -v sha256sum >/dev/null; then sha=(shasum -a 256); fi
 cd "$(dirname "$0")/.."
 revision=$(git rev-parse HEAD)
 version=$(node tools/agent-version.mjs)
-channel=$(node --input-type=module -e 'import { buildInfo } from "./tools/release.mts"; console.log(buildInfo(true).channel)')
+case "${1:-}" in
+  --standalone)
+    channel=$(node --input-type=module -e 'import {agentBuildInfo} from "./tools/release.mts"; console.log(agentBuildInfo().channel)')
+    out="$PWD/apps/agent/bin/standalone/$version" ;;
+  "")
+    channel=$(node --input-type=module -e 'import {buildInfo} from "./tools/release.mts"; console.log(buildInfo(true).channel)')
+    out="$PWD/apps/agent/bin/$version" ;;
+  *) echo "Usage: bash tools/package-agent.sh [--standalone]" >&2; exit 2 ;;
+esac
 [[ $version =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || exit 2
-out="$PWD/apps/agent/bin/$version"
 mkdir -p "$out"
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -34,9 +41,13 @@ for arch in amd64 arm64; do
   bash tools/archive.sh "$out/palsproxy-agent-linux-$arch.tar.gz" -C "$stage" \
     palsproxy-agent REVISION LICENSE COPYING NOTICE.md SOURCE.md LOCAL-PATCHES.md third-party
 done
+installer="$PWD/tools/install-agent.sh"
 cd "$out"
 "${sha[@]}" palsproxy-agent-linux-{amd64,arm64}.tar.gz palsproxy-agent-source.tar.gz > SHA256SUMS
 "${sha[@]}" -c SHA256SUMS
 printf '{"version":"%s","channel":"%s","commit":"%s","sha256":{"amd64":"%s","arm64":"%s","source":"%s"}}\n' \
   "$version" "$channel" "$revision" "$(awk '/amd64/{print $1}' SHA256SUMS)" "$(awk '/arm64/{print $1}' SHA256SUMS)" "$(awk '/source/{print $1}' SHA256SUMS)" > release.json
+sed -e "s/@AMD64@/$(awk '/amd64/{print $1}' SHA256SUMS)/" \
+    -e "s/@ARM64@/$(awk '/arm64/{print $1}' SHA256SUMS)/" \
+    "$installer" > install.sh
 printf '%s\n' "$out"

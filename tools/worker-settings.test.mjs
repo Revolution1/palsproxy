@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  checkAgentTarget,
   configureProject,
   inheritWorker,
   configureLogin,
@@ -258,4 +259,49 @@ test("upgrade keeps settings and compares login revision against the connected i
     () => configureLogin(cfg.vars, { INSTANCE_AUTH_REVISION: "1" }, true),
     /Invalid/,
   );
+});
+
+test("an Agent release preserves the running panel and never replaces a newer Agent", async () => {
+  const current = {
+    version: "0.1.1",
+    commit: "a".repeat(40),
+    dirty: false,
+    channel: "stable",
+    agent_version: "0.1.1",
+  };
+  const next = {
+    ...current,
+    agent_version: "0.1.2",
+    agent_commit: "b".repeat(40),
+  };
+  const check = (panel, api = {}) =>
+    checkAgentTarget(
+      "https://panel.example.invalid",
+      next,
+      async (url, init) => {
+        assert.equal(init.redirect, "error");
+        assert.equal(url.origin, "https://panel.example.invalid");
+        if (url.pathname === "/release.json") return Response.json(panel);
+        assert.equal(url.pathname, "/api/v1/capabilities");
+        return Response.json({
+          release: panel.version,
+          bundled_agent_version: panel.agent_version,
+          ...api,
+        });
+      },
+    );
+  await check(current);
+  await check(next);
+  for (const change of [
+    { dirty: true },
+    { channel: "preview" },
+    { commit: "c".repeat(40) },
+    { version: "0.1.2" },
+    { agent_version: "0.1.3" },
+    { agent_version: "0.1.2" },
+    { agent_version: "unknown" },
+  ])
+    await assert.rejects(check({ ...current, ...change }));
+  await assert.rejects(check(current, { release: "0.1.2" }));
+  await assert.rejects(check(current, { bundled_agent_version: "0.1.2" }));
 });
