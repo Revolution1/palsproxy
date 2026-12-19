@@ -90,6 +90,7 @@ export const privateNodeConfigSchema = z.object({
   server_key:z.string().optional(),
   issued_certificate:issuedCertificateBindingSchema.optional(),
   pending_member_ids:z.array(z.uuid()).max(1000).optional(),
+  access_owners:z.record(z.uuid(),z.array(z.uuid()).max(1000)).optional(),
   node_id:z.uuid(), machine_id:z.uuid(), revision:z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
   settings:managedNodeSettingsSchema,
   members:z.array(z.object({member_id:z.uuid(),port_offset:z.number().int().min(0).max(63).optional(),uuid:z.uuid().toLowerCase().optional(),username:z.string().regex(/^[a-zA-Z0-9_-]{16,80}$/).optional(),password:z.string().min(1).max(128)}).strict()).max(1000),

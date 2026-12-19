@@ -79,7 +79,7 @@ export async function idempotent<T>(
         created_at: nowSeconds(),
         expires_at: nowSeconds() + 86400,
       };
-      if (kind === "group" || kind === "source")
+      if (kind === "group" || kind === "source" || (kind === "subscription" && operation.endsWith("/credentials/reset")))
         r.response_json = JSON.stringify(response);
       else
         r.response_sealed = await seal(

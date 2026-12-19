@@ -4,6 +4,7 @@ import {parse} from 'yaml';
 import {circleFixture} from './fixtures/circle.ts';
 import {AgentConfigService} from '../src/services/agent-configs.ts';
 import {digest} from '../src/services/setup.ts';
+import {reconciledSeeds} from "./fixtures/managed-seeds.ts";
 import {projectManagedNode} from '../../../packages/subscriptions/src/managed.ts';
 import {renderMihomo} from '../../../packages/subscriptions/src/render.ts';
 import {renderSingBox} from '../../../packages/subscriptions/src/sing-box.ts';
@@ -19,7 +20,7 @@ for(const transport of ['grpc','grpc-path','httpupgrade','xhttp','h2','h2-hosts'
  assert.equal((await f.request(`/machines/${machine.id}/nodes/${created.node_id}`,'bob')).status,404);
  const token='pm_'+'c'.repeat(64);
  await f.db.prepare('INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)').bind(crypto.randomUUID(),machine.id,await digest(token)).run();
- const read=()=>new AgentConfigService(f.env).read('Bearer '+token);
+ const read=()=>reconciledSeeds(f.env,token);
  const wire=await read(),config=wire.nodes[0];
  assert(config.settings.protocol==='trojan'||config.settings.protocol==='vmess'||config.settings.protocol==='vless');
  assert.equal(config.settings.network,transport==='grpc-path'?'grpc':transport==='h2-hosts'?'h2':transport);if(transport.startsWith('grpc'))assert.equal(config.settings.grpc_service_name,transport==='grpc-path'?'/friends/nested/Stream|MultiStream':'palsproxy.api');else if(transport.startsWith('h2')){assert.equal(config.settings.h2_path,'/h2-api');if(transport==='h2-hosts')assert.deepEqual(config.settings.h2_hosts,['h2.example.invalid','other.example.invalid']);else assert.equal(config.settings.h2_host,'h2.example.invalid');}else if(transport==='xhttp'){assert.equal(config.settings.xhttp_path,'/xhttp-api');assert.equal(config.settings.xhttp_mode,'packet-up');}else {assert.equal(config.settings.httpupgrade_path,'/palsproxy-api');assert.equal(config.settings.httpupgrade_host,'upgrade.example.invalid');}
@@ -52,7 +53,7 @@ for(const protocol of ['vmess','vless'])test(`${protocol} plaintext and TLS swit
  for(const extra of [{certificate_ref:'main'},{server_name:'node.example.invalid'},{flow:'xtls-rprx-vision'}])assert.equal((await f.request(`/machines/${machine.id}/nodes`,'alice','POST',{name:'Plain',settings:{...settings,...extra}},{'If-Match':'"1"'})).status,400);
  const response=await f.request(`/machines/${machine.id}/nodes`,'alice','POST',{name:'Plain',settings},{'If-Match':'"1"'});assert.equal(response.status,201,await response.clone().text());const created=await response.json();
  const token='pm_'+'c'.repeat(64);await f.db.prepare('INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)').bind(crypto.randomUUID(),machine.id,await digest(token)).run();
- const read=()=>new AgentConfigService(f.env).read('Bearer '+token);
+ const read=()=>reconciledSeeds(f.env,token);
  const initial=await read(),config=initial.nodes[0];assert(config.settings.protocol==='vmess'||config.settings.protocol==='vless');assert.equal(config.settings.security,'none');assert.equal(config.issued_certificate,undefined);
  const certs=await(await f.request(`/machines/${machine.id}/certificates`,'alice')).json();assert(!certs.items.some((c:{node_id:string})=>c.node_id===created.node_id));
  const projected=projectManagedNode({source_id:machine.id,node_id:created.node_id,machine_id:machine.id,revision:config.revision,name:'Plain',config},f.ids.alice);assert(projected);

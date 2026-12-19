@@ -79,9 +79,9 @@ func startAccountProxy(input accountProxyConfig, protocol string, serve func(*ac
 	authenticator := auth.NewAuthenticator(users)
 	server.configuredAuthenticator = authenticator
 	go server.accept(func(conn net.Conn) {
-		serve(server, conn, authenticator)
+		serve(server, conn, server.authenticator())
 	})
-	return &Instance{cancel: cancel, accountProxy: server}, nil
+	return server.instance(cancel), nil
 }
 
 func prepareProxyAccounts(provided []ProxyAccount, protocol string) ([]Member, []auth.User, map[string]*memberProxyCounter, error) {

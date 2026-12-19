@@ -5,7 +5,9 @@ import (
 	"errors"
 	"io"
 	"net/netip"
+	"palsproxy/agent/internal/nodeconfig"
 	"palsproxy/agent/internal/probeidentity"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -18,6 +20,7 @@ import (
 	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/proxy"
 	"github.com/xtls/xray-core/proxy/shadowsocks"
+	ss2022 "github.com/xtls/xray-core/proxy/shadowsocks_2022"
 	"github.com/xtls/xray-core/proxy/trojan"
 	"github.com/xtls/xray-core/proxy/vless"
 	"github.com/xtls/xray-core/proxy/vmess"
@@ -29,6 +32,13 @@ import (
 // keep their connections, revision and counter epoch during diagnostic changes.
 func attachXrayProbes(ctx context.Context, instance *Instance, config map[string]any) error {
 	inbounds, ok := config["inbounds"].([]any)
+	if ok && len(inbounds) > 0 {
+		if first, ok := inbounds[0].(map[string]any); ok {
+			if tag, _ := first["tag"].(string); strings.HasPrefix(tag, "managed-ss2022-member-") {
+				return attachPortAccess(ctx, instance, inbounds)
+			}
+		}
+	}
 	if !ok || len(inbounds) != 1 {
 		return nil
 	}
@@ -83,7 +93,7 @@ func attachXrayProbes(ctx context.Context, instance *Instance, config map[string
 		registry.accounts[email] = &memberProxyCounter{id: email}
 	}
 	registry.installProbeUser = func(profile probeidentity.Profile) error {
-		if normal[profile.Username] || users.GetUser(ctx, profile.Username) != nil {
+		if registry.accounts[profile.Username] != nil || users.GetUser(ctx, profile.Username) != nil {
 			return errors.New("diagnostic identity conflict")
 		}
 		account := proto.Clone(template)
@@ -117,22 +127,40 @@ func attachXrayProbes(ctx context.Context, instance *Instance, config map[string
 		}
 		return nil
 	}
-	om, ok := instance.GetFeature(outbound.ManagerType()).(outbound.Manager)
-	if !ok {
-		return errors.New("outbound manager unavailable")
+	if err := registerAccessGate(ctx, instance, registry); err != nil {
+		return err
 	}
-	direct := om.GetHandler("direct")
-	if direct == nil {
-		return nil
+	instance.changeUsers = func(old, next []nodeconfig.Member, cut func() error) error {
+		return registry.updateAccess(old, next, cut, func(removed, added []nodeconfig.Member) error {
+			for _, m := range removed {
+				if err := users.RemoveUser(ctx, m.ID); err != nil {
+					return errors.New("unable to retire access")
+				}
+			}
+			for _, m := range added {
+				account := proto.Clone(template)
+				switch a := account.(type) {
+				case *vmess.Account:
+					a.Id = m.Password
+				case *vless.Account:
+					a.Id = m.Password
+				case *trojan.Account:
+					a.Password = m.Password
+				case *shadowsocks.Account:
+					a.Password = m.Password
+				case *ss2022.Account:
+					a.Key = m.Password
+				default:
+					return errors.New("unsupported access account")
+				}
+				user, err := (&protocol.User{Email: m.ID, Account: serial.ToTypedMessage(account)}).ToMemoryUser()
+				if err != nil || users.AddUser(ctx, user) != nil {
+					return errors.New("unable to register access")
+				}
+			}
+			return nil
+		})
 	}
-	gate := &probeOutbound{Handler: direct, registry: registry, normal: normal}
-	if om.RemoveHandler(ctx, "direct") != nil {
-		return errors.New("unable to register diagnostic gate")
-	}
-	if om.AddHandler(ctx, gate) != nil {
-		return errors.New("unable to register diagnostic gate")
-	}
-	instance.probeServer = registry
 	return nil
 }
 
@@ -140,7 +168,6 @@ type probeOutbound struct {
 	multiplex *multiplexServer
 	outbound.Handler
 	registry *accountProxyServer
-	normal   map[string]bool
 }
 
 func (h *probeOutbound) Dispatch(ctx context.Context, link *transport.Link) {
@@ -149,7 +176,24 @@ func (h *probeOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 		h.Handler.Dispatch(ctx, link)
 		return
 	}
-	if h.normal[inbound.User.Email] {
+	counter := h.registry.account(inbound.User.Email)
+	if counter != nil && counter.probe == nil {
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := func() {
+			cancel()
+			if inbound.Conn != nil {
+				_ = inbound.Conn.Close()
+			}
+			common.Interrupt(link.Reader)
+			common.Interrupt(link.Writer)
+		}
+		leave, ok := counter.sessions.register(stop)
+		if !ok {
+			stop()
+			return
+		}
+		defer leave()
 		if h.multiplex != nil {
 			h.multiplex.dispatch(ctx, link, inbound)
 			return
@@ -157,7 +201,6 @@ func (h *probeOutbound) Dispatch(ctx context.Context, link *transport.Link) {
 		h.Handler.Dispatch(ctx, link)
 		return
 	}
-	counter := h.registry.account(inbound.User.Email)
 	fail := func() { common.Interrupt(link.Reader); common.Interrupt(link.Writer) }
 	if counter == nil || counter.probe == nil {
 		fail()
@@ -244,5 +287,25 @@ func (w *probeBufferWriter) WriteMultiBuffer(data buf.MultiBuffer) error {
 	}
 	w.remaining -= size
 	w.counter.Add(int64(size))
+	return nil
+}
+
+func registerAccessGate(ctx context.Context, instance *Instance, registry *accountProxyServer) error {
+	om, ok := instance.GetFeature(outbound.ManagerType()).(outbound.Manager)
+	if !ok {
+		return errors.New("outbound manager unavailable")
+	}
+	direct := om.GetHandler("direct")
+	if direct == nil {
+		return nil
+	}
+	gate := &probeOutbound{Handler: direct, registry: registry}
+	if om.RemoveHandler(ctx, "direct") != nil {
+		return errors.New("unable to register diagnostic gate")
+	}
+	if om.AddHandler(ctx, gate) != nil {
+		return errors.New("unable to register diagnostic gate")
+	}
+	instance.probeServer = registry
 	return nil
 }

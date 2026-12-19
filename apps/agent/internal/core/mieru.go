@@ -102,7 +102,7 @@ func StartMieru(input Mieru) (*Instance, error) {
 	})
 	server.workers.Add(1)
 	go server.accept(func(conn net.Conn) { serveMieru(server, conn) })
-	return &Instance{cancel: cancel, accountProxy: server}, nil
+	return server.instance(cancel), nil
 }
 
 func serveMieru(server *accountProxyServer, conn net.Conn) {

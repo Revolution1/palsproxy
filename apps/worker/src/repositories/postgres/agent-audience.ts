@@ -69,10 +69,11 @@ export class PgAgentAudience implements Pick<
     revision,
     audiences,
     metadata = [],
+    desired_revision,
   ) => {
     await this.call(
       "agent_audience_assert",
-      { hash, machine_id, revision, audiences, metadata },
+      { hash, machine_id, revision, audiences, metadata, desired_revision },
       z.null(),
     );
   };

@@ -1,5 +1,5 @@
 import { controlFaultGateway } from "../fixtures/control-fault-gateway.ts";
-import { startMihomo } from "./mihomo-client.ts";
+import { startMihomo, proxyTestEcho } from "./mihomo-client.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile, spawn } from "node:child_process";
@@ -24,7 +24,7 @@ async function until(check:()=>Promise<boolean>, timeout=45000){
  assert.fail("local integration condition timed out");
 }
 
-test("managed CLI applies dynamic group revocation, rotates rejoined credentials, reports traffic and stops on revocation",{timeout:420000},async(t)=>{
+test("managed CLI applies dynamic group revocation, rotates rejoined credentials, reports traffic and stops on revocation",{timeout:520000},async(t)=>{
  const f=await circleFixture(t,{runtime:true,backgroundRuntime:true,databaseBudget:"{}"});
  const gateway=await controlFaultGateway(t,f.runtimeURL!);
  const dir=await mkdtemp(join(tmpdir(),'palsproxy-managed-'));await chmod(dir,0o700);
@@ -48,7 +48,7 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  await f.db.prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?").bind(machine).run();
  const created=await f.request('/machines/'+machine+'/nodes','alice','POST',{name:'local Trojan',settings:{protocol:'trojan',listen:'127.0.0.1',port,server:'localhost',server_port:port,server_name:'localhost',certificate_ref:'main'}},{'If-Match':'"1"'});
  assert.equal(created.status,201);const node=await created.json() as {node_id:string};
- const groupResponse=await f.request('/groups','owner','POST',{name:'Managed node friends'});
+ const groupResponse=await f.request('/groups','alice','POST',{name:'Managed node friends'});
  assert.equal(groupResponse.status,201);
  const group=await groupResponse.json() as {id:string;revision:number};
  let groupRevision=group.revision;
@@ -61,7 +61,7 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  await share(sharing);
  assert.equal((await f.request('/sources/'+machine,'bob')).status,404);
  async function members(memberIds:string[]){
-  const response=await f.request('/groups/'+group.id+'/members','owner','PUT',{member_ids:memberIds},{'If-Match':'"'+groupRevision+'"'});
+  const response=await f.request('/groups/'+group.id+'/members','alice','PUT',{member_ids:memberIds},{'If-Match':'"'+groupRevision+'"'});
   assert.equal(response.status,200);
   groupRevision++;
  }
@@ -70,8 +70,8 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  assert.equal((await f.request('/sources/'+machine,'bob')).status,200);
  await f.db.prepare('INSERT INTO machine_credentials(id,machine_id,token_hash,created_at) VALUES(?,?,?,100)').bind(crypto.randomUUID(),machine,await digest(token)).run();
  const applied=async(revision:number,state="running")=>{
-  const row=await f.db.prepare("SELECT json_extract(heartbeat,'$.applied_revision') AS revision,json_extract(heartbeat,'$.core_state') AS state FROM machine_runtime WHERE id=?").bind(machine).first<{revision:number;state:string}>();
-  return row?.revision===revision&&row.state===state;
+  const row=await f.db.prepare("SELECT json_extract(heartbeat,'$.applied_revision') AS revision,json_extract(heartbeat,'$.core_state') AS state FROM machine_runtime WHERE id=? AND desired_revision=json_extract(heartbeat,'$.applied_revision')").bind(machine).first<{revision:number;state:string}>();
+  return !!row && row.revision>=revision && row.state===state;
  };
  const paths:Record<string,string>={};
  async function download(who:string){
@@ -119,11 +119,16 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
   return true;
  },10000);
  await new Promise<void>((resolve,reject)=>{const socket=connect({host:'127.0.0.1',port,servername:'localhost',ca});socket.setTimeout(2000,()=>socket.destroy(new Error('TLS observation timeout')));socket.once('error',reject);socket.once('secureConnect',()=>{try{assert.equal(createHash('sha256').update(socket.getPeerCertificate().raw).digest('hex'),expectedFingerprint);resolve();}catch(error){reject(error);}finally{socket.destroy();}});});
+ const subscriptionIds:Record<string,string>={};
  for(const who of ['alice','bob']){
   const response=await f.request('/subscriptions',who,'POST',{name:'Live managed',inputs:[{source_id:machine,required:true,selector:{mode:'all'}}]});
   assert.equal(response.status,201);const subscription=await response.json() as {id:string};
   const link=await(await f.request('/subscriptions/'+subscription.id+'/link',who)).json() as {url:string};
   paths[who]=new URL(link.url).pathname.replace('/api/v1','');
+  subscriptionIds[who]=subscription.id;
+  const desired=await f.db.prepare("SELECT desired_revision FROM machines WHERE id=?").bind(machine).first<number>("desired_revision");
+  assert.ok(desired);
+  await until(()=>applied(desired),45000);
  }
  const alicePassword=await download('alice'),bobPassword=await download('bob');assert.notEqual(alicePassword,bobPassword);
  for(const [password,size] of [[alicePassword,4096],[bobPassword,8192]] as const){const payload=Buffer.alloc(size,65);assert.deepEqual(await transfer(password,payload),payload);}
@@ -139,12 +144,13 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  assert.equal(connectionLogs.status,200,connectionLogs.status===200?'':await connectionLogs.text());
  t.diagnostic('First socket query '+Math.round(performance.now()-start)+'ms');
 
+ const events=(await connectionLogs.json()).items as {id:number;code:string;node_id:string;count:number}[];
  const mihomo=process.env.PALSPROXY_MIHOMO_BIN;
- const client=mihomo?await startMihomo(mihomo,join(dir,'mihomo'),await(await f.request(paths.bob,'unknown')).text()):null;
+ const client=mihomo?await startMihomo(mihomo,join(dir,'mihomo'),proxyTestEcho(await(await f.request(paths.bob,'unknown')).text())):null;
  if(client){
   t.after(()=>client.close());
   await assert.rejects(client.transfer(echoPort,Buffer.from('untrusted certificate')));
-  await client.reload(await(await f.request(paths.bob,'unknown')).text(),ca);
+  await client.reload(proxyTestEcho(await(await f.request(paths.bob,'unknown')).text()),ca);
   const payload=Buffer.alloc(16384,66);assert.deepEqual(await client.transfer(echoPort,payload),payload);
   t.diagnostic('Native Mihomo imported the subscription and forwarded traffic with explicit test CA trust.');
  }
@@ -153,9 +159,12 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
   const totals=await f.db.prepare('SELECT d.member_id,CAST(SUM(CAST(d.upload_bytes AS INTEGER)) AS TEXT) AS upload,CAST(SUM(CAST(d.download_bytes AS INTEGER)) AS TEXT) AS download FROM node_usage_delta_observations d JOIN node_usage_batches b ON b.machine_id=d.machine_id AND b.batch_id=d.batch_id WHERE b.node_id=? GROUP BY d.member_id').bind(node.node_id).all<{member_id:string;upload:string;download:string}>();
   return totals.results.length===2&&totals.results.every(row=>BigInt(row.upload)>=BigInt(row.member_id===f.ids.alice?4096:(client?24576:8192))&&BigInt(row.download)>=BigInt(row.member_id===f.ids.alice?4096:8192));
  });
- const page=connectionLogs;
- assert.equal(page.status,200);
- const events=(await page.json()).items as {id:number;code:string;node_id:string;count:number}[];
+ for (const who of ["alice","bob"]) {
+    const detail=await(await f.request("/subscriptions/"+subscriptionIds[who],who)).json();
+    const expected=who==="alice"?4096n:8192n;
+    assert.equal(detail.managed_usage.length,1);
+    assert.ok(BigInt(detail.managed_usage[0].up)>=expected && BigInt(detail.managed_usage[0].down)>=expected);
+ }
  assert.ok(events.some(e=>e.node_id===node.node_id&&e.code==='handshake_failed'));
  assert.ok(events.some(e=>e.node_id===node.node_id&&e.code==='outbound_connected'));
  const raw=JSON.stringify(events);
@@ -170,20 +179,21 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  await members([]);
  assert.equal((await f.request('/sources/'+machine,'bob')).status,404);
  assert.equal((await f.request(paths.bob,'unknown')).status,409);
- await until(()=>applied(3),45000);
+ // The withdrawal is persisted immediately; reconciliation removes the member seed.
+ await until(()=>applied(6),45000);
  await assert.rejects(transfer(bobPassword,Buffer.from('removed member')));
  if(client)await assert.rejects(client.transfer(echoPort,Buffer.from('revoked native client')));
  const retainedPayload=Buffer.from('retained member still works');
  assert.deepEqual(await transfer(alicePassword,retainedPayload),retainedPayload);
  await members([f.ids.bob]);
- await until(()=>applied(4),45000);
+ await until(()=>applied(7),45000);
  const newBobPassword=await download('bob');
  assert.notEqual(newBobPassword,bobPassword);
  assert.equal(await download('alice'),alicePassword);
  await assert.rejects(transfer(bobPassword,Buffer.from('old password after rejoin')));
  const rejoinedPayload=Buffer.from('new password works');
  assert.deepEqual(await transfer(newBobPassword,rejoinedPayload),rejoinedPayload);
- if(client){await assert.rejects(client.transfer(echoPort,Buffer.from('stale native credential')));await client.reload(await(await f.request(paths.bob,'unknown')).text(),ca);assert.deepEqual(await client.transfer(echoPort,rejoinedPayload),rejoinedPayload);t.diagnostic('Native Mihomo reloaded refreshed credentials after revocation and rejoin.');}
+ if(client){await assert.rejects(client.transfer(echoPort,Buffer.from('stale native credential')));await client.reload(proxyTestEcho(await(await f.request(paths.bob,'unknown')).text()),ca);assert.deepEqual(await client.transfer(echoPort,rejoinedPayload),rejoinedPayload);t.diagnostic('Native Mihomo reloaded refreshed credentials after revocation and rejoin.');}
  async function setPaused(paused:boolean) {
   const current=await(await f.request('/machines/'+machine+'/nodes','alice')).json();
   const item=current.items.find((n:{node_id:string})=>n.node_id===node.node_id);
@@ -228,8 +238,7 @@ test("managed CLI applies dynamic group revocation, rotates rejoined credentials
  gateway.faults.offline=false;
  child=spawn(binary,['managed','--config',config,'--allow-local-http'],{env,stdio:'ignore'});
  exited=new Promise<number|null>((resolve,reject)=>{child.once('error',reject);child.once('exit',resolve)});
- const latest=await(await f.request('/machines/'+machine+'/nodes','alice')).json();
- await until(()=>applied(latest.desired_revision),15000);
+ await until(()=>applied(resumeRevision+1),15000);
  await until(async()=>gateway.faults.replayed,15000);
  assert.equal(gateway.faults.replayBodyMatches,true);
  assert.deepEqual(await batchRows(),committed,'replaying a committed batch cannot add usage');

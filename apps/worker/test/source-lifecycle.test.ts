@@ -581,9 +581,9 @@ test("managed source pause removes desired identities on Agent pull and cannot d
     .bind(crypto.randomUUID(), machine, await digest(token))
     .run();
   const read = () => new AgentConfigService(f.env).read("Bearer " + token);
-  assert.equal((await read()).nodes[0].members.length, 1);
+  assert.equal(Object.keys((await read()).nodes[0].access_owners!).length, 1);
   await change(f, machine, "pause_distribution");
-  assert.equal((await read()).nodes[0].members.length, 0);
+  assert.equal(Object.keys((await read()).nodes[0].access_owners!).length, 0);
   const preview = await impact(f, machine);
   const del = await f.request(
     "/sources/" + machine + "/lifecycle",
@@ -595,5 +595,5 @@ test("managed source pause removes desired identities on Agent pull and cannot d
   assert.equal(del.status, 409);
   assert.equal((await del.json()).error.code, "source_managed_lifecycle");
   await change(f, machine, "resume_distribution");
-  assert.equal((await read()).nodes[0].members.length, 1);
+  assert.equal(Object.keys((await read()).nodes[0].access_owners!).length, 1);
 });

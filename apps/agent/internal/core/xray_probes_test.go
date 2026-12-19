@@ -199,6 +199,65 @@ func TestXrayDiagnosticIdentityLifecycle(t *testing.T) {
 			if before.Epoch != after.Epoch || after.Revision != 1 || len(after.Members) != 1 || after.Members[0].MemberID != "alice" {
 				t.Fatal("diagnostic task changed member epoch or roster")
 			}
+			// Exercise real authenticated traffic on two independent accesses.
+			// The same ordinary socket must survive both addition and revocation.
+			a := nodeconfig.Member{ID: "alice", Password: password}
+			secretB := strings.Repeat("d", 64)
+			b := nodeconfig.Member{ID: "second", Password: secretB}
+			if protocol == "vmess" || protocol == "vless" {
+				b.Password = probeidentity.UUID(secretB)
+			}
+			both := []nodeconfig.Member{a, b}
+			if err := runtime.changeAccess(2, []nodeconfig.Member{a}, both, nil); err != nil {
+				t.Fatal(err)
+			}
+			clientB := makeClient(secretB)
+			second := connect(clientB, target)
+			defer second.Close()
+			exchange(ordinary)
+			exchange(second)
+			var tail Usage
+			if err := runtime.changeAccess(3, both, []nodeconfig.Member{a}, func(sample Usage) error { tail = sample; return nil }); err != nil {
+				t.Fatal(err)
+			}
+			if tail.Revision != 2 || len(tail.Members) != 2 || tail.Members[0].UploadBytes != 5 || tail.Members[1].UploadBytes != 5 {
+				t.Fatalf("incorrect change boundary: %+v", tail)
+			}
+			combined, err := accountUsage(tail, map[string][]string{"owner": {"alice", "second"}, "unused": {}})
+			if err != nil || len(combined.Accesses) != 2 || combined.Members[0].UploadBytes != 10 || combined.Members[1].DownloadBytes != 0 || combined.Accesses[1].MemberID != "owner" || combined.Accesses[1].DownloadBytes != 5 {
+				t.Fatal("incorrect per-subscription or owner total", err)
+			}
+			assertClosed := func(conn net.Conn) {
+				t.Helper()
+				conn.SetDeadline(time.Now().Add(time.Second))
+				if _, err := conn.Write([]byte("alive")); err != nil {
+					return
+				}
+				if n, err := conn.Read(make([]byte, 5)); n != 0 || err == nil {
+					t.Fatal("revoked identity still forwarded data")
+				}
+			}
+			assertClosed(second)
+			// Some encrypted transports silently discard an invalid handshake.
+			// Verify that a retry cannot reach the target even in that case.
+			beforeRetry := calls.Load()
+			attempt, cancelAttempt := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			retry, err := xray.Dial(attempt, clientB.Instance, target)
+			if err == nil {
+				_, _ = retry.Write([]byte("alive"))
+				<-attempt.Done()
+				retry.Close()
+			}
+			cancelAttempt()
+			if calls.Load() != beforeRetry {
+				t.Fatal("revoked access reached outbound on reconnect")
+			}
+			exchange(ordinary)
+			latest, err := runtime.Usage()
+			if err != nil || latest.Epoch == tail.Epoch || len(latest.Members) != 1 || latest.Members[0].UploadBytes != 5 {
+				t.Fatalf("surviving access recounted old bytes: %+v %v", latest, err)
+			}
+
 		})
 	}
 }

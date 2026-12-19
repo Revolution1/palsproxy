@@ -97,7 +97,7 @@ func (q *Queue) put(batch Batch, latest bool) error {
 		seen[m.MemberID] = true
 	}
 	data, err := json.Marshal(batch)
-	if err != nil || len(data) > 256*1024 {
+	if err != nil || len(data) > 384*1024 {
 		return errors.New("usage batch too large or invalid")
 	}
 	return q.db.Update(func(tx *bolt.Tx) error {
@@ -203,6 +203,15 @@ func (q *Queue) claimNext() (*Batch, error) {
 func covers(next, old Batch) bool {
 	if next.NodeID != old.NodeID || next.Usage.Epoch != old.Usage.Epoch || next.Usage.Revision != old.Usage.Revision || next.Usage.SampledAt.Before(old.Usage.SampledAt) || len(next.Usage.Members) != len(old.Usage.Members) {
 		return false
+	}
+	if len(next.Usage.Accesses) != len(old.Usage.Accesses) {
+		return false
+	}
+	for i, a := range old.Usage.Accesses {
+		b := next.Usage.Accesses[i]
+		if a.AccessID != b.AccessID || a.MemberID != b.MemberID || a.UploadBytes > b.UploadBytes || a.DownloadBytes > b.DownloadBytes || (next.Usage.SampledAt.Equal(old.Usage.SampledAt) && a != b) {
+			return false
+		}
 	}
 	for _, a := range old.Usage.Members {
 		found := false

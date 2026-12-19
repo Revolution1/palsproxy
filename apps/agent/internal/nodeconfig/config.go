@@ -42,6 +42,7 @@ type IssuedCertificateBinding struct {
 	Fingerprint string `json:"fingerprint_sha256"`
 }
 type Node struct {
+	AccessOwners      map[string][]string       `json:"access_owners,omitempty"`
 	ECHServerKeys     string                    `json:"ech_server_keys,omitempty"`
 	ECHConfigList     string                    `json:"ech_config_list,omitempty"`
 	VlessEncryption   string                    `json:"vless_encryption,omitempty"`
@@ -429,6 +430,31 @@ func Parse(data []byte, expectedMachine string) (Snapshot, error) {
 		identities := map[string]bool{}
 		usernames := map[string]bool{}
 		members, passwords := map[string]bool{}, map[string]bool{}
+		if node.AccessOwners != nil {
+			if len(node.AccessOwners) > 1000 {
+				return Snapshot{}, fail
+			}
+			assigned := make(map[string]bool)
+			for owner, ids := range node.AccessOwners {
+				if !uuid.MatchString(owner) || ids == nil {
+					return Snapshot{}, fail
+				}
+				for _, id := range ids {
+					if assigned[id] || id == owner {
+						return Snapshot{}, fail
+					}
+					assigned[id] = true
+				}
+			}
+			if len(assigned) != len(node.Members) {
+				return Snapshot{}, fail
+			}
+			for _, m := range node.Members {
+				if !assigned[m.ID] {
+					return Snapshot{}, fail
+				}
+			}
+		}
 		var wireMembers []map[string]json.RawMessage
 		if json.Unmarshal(wireNodes[index]["members"], &wireMembers) != nil {
 			return Snapshot{}, fail

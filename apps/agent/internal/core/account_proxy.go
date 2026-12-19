@@ -5,11 +5,13 @@ import (
 	"errors"
 	"net"
 	"net/netip"
+	"palsproxy/agent/internal/nodeconfig"
 	"palsproxy/agent/internal/probeidentity"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/sagernet/sing/common/auth"
 	"github.com/sagernet/sing/common/buf"
 	"github.com/sagernet/sing/common/bufio"
@@ -18,6 +20,7 @@ import (
 )
 
 type memberProxyCounter struct {
+	sessions     accessSessions
 	probeRevoked atomic.Bool
 	probeCancel  context.CancelFunc
 	probe        *probeidentity.Profile
@@ -34,6 +37,8 @@ type accountProxyServer struct {
 	installProbeUser        func(probeidentity.Profile) error
 	removeProbeUser         func(string) error
 	configuredAuthenticator *auth.Authenticator
+	refreshUsers            func([]auth.User) error
+	identities              map[string][16]byte
 	probeMu                 sync.RWMutex
 	probes                  map[string]*memberProxyCounter
 	retiredProbes           map[string]time.Time
@@ -85,6 +90,8 @@ func (s *accountProxyServer) Close() error {
 }
 
 func (s *accountProxyServer) sample() []MemberUsage {
+	s.probeMu.RLock()
+	defer s.probeMu.RUnlock()
 	result := make([]MemberUsage, 0, len(s.accounts))
 	for _, counter := range s.accounts {
 		if counter.probe != nil {
@@ -142,6 +149,19 @@ func (h *accountProxyForwarder) NewConnection(ctx context.Context, conn net.Conn
 		return err
 	}
 	defer leave()
+	ctx, cancelConn := context.WithCancel(ctx)
+	defer cancelConn()
+	done, ok := counter.sessions.register(func() {
+		cancelConn()
+		_ = conn.Close()
+		if h.control != nil {
+			_ = h.control.Close()
+		}
+	})
+	if !ok {
+		return errors.New("access retired")
+	}
+	defer done()
 	if counter.probe != nil {
 		destination := metadata.Destination.Unwrap()
 		if counter.probeRevoked.Load() || destination.Fqdn != "" || !counter.probe.Allows(netip.AddrPortFrom(destination.Addr, destination.Port), time.Now()) || !counter.probeUsed.CompareAndSwap(false, true) {
@@ -219,6 +239,17 @@ func (h *accountProxyForwarder) forwardPackets(ctx context.Context, bound N.Pack
 		return errors.New("proxy packet transport unavailable")
 	}
 	defer upstream.Close()
+	done, ok := counter.sessions.register(func() {
+		_ = upstream.Close()
+		_ = bound.Close()
+		if h.control != nil {
+			_ = h.control.Close()
+		}
+	})
+	if !ok {
+		return errors.New("access retired")
+	}
+	defer done()
 	client := &socksPacketBuffer{PacketConn: &accountCountedPackets{PacketConn: bound, counter: counter}}
 	remote := &socksPacketBuffer{PacketConn: bufio.NewPacketConn(upstream)}
 	return bufio.CopyPacketConn(ctx, client, remote)
@@ -271,4 +302,38 @@ func (s *accountProxyServer) beginStream() bool {
 	}
 	s.workers.Add(1)
 	return true
+}
+
+func (s *accountProxyServer) authenticator() *auth.Authenticator {
+	s.probeMu.RLock()
+	defer s.probeMu.RUnlock()
+	return s.configuredAuthenticator
+}
+
+func (s *accountProxyServer) instance(cancel context.CancelFunc) *Instance {
+	instance := &Instance{cancel: cancel, accountProxy: s}
+	instance.changeUsers = func(old, next []nodeconfig.Member, cut func() error) error {
+		return s.updateAccess(old, next, cut, func(_, _ []nodeconfig.Member) error {
+			users := make([]auth.User, 0, len(next))
+			if s.identities != nil {
+				clear(s.identities)
+			}
+			for _, m := range next {
+				users = append(users, auth.User{Username: accessKey(m), Password: m.Password})
+				if s.identities != nil {
+					value, err := uuid.Parse(m.UUID)
+					if err != nil {
+						return errors.New("invalid access identity")
+					}
+					s.identities[m.ID] = value
+				}
+			}
+			s.configuredAuthenticator = auth.NewAuthenticator(users)
+			if s.refreshUsers != nil {
+				return s.refreshUsers(users)
+			}
+			return nil
+		})
+	}
+	return instance
 }

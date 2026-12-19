@@ -84,7 +84,7 @@ func StartAnyTLS(input AnyTLS) (*Instance, error) {
 		connectionContext := context.WithValue(ctx, anyTLSControlKey{}, conn)
 		_ = service.NewConnection(connectionContext, conn, M.SocksaddrFromNet(conn.RemoteAddr()), nil)
 	})
-	return &Instance{cancel: cancel, accountProxy: server}, nil
+	return server.instance(cancel), nil
 }
 
 type anyTLSForwarder struct{ server *accountProxyServer }

@@ -12,6 +12,7 @@
 | 登录失败、订阅异常、后台不运行、CPU/网络故障 | [线上调试](production-debugging.md) | 有受控对照支撑根因，修复与副作用已验证 |
 | Linux Agent、80/443、Mihomo/sing-box/Surge 联调 | [Agent 与客户端](agent-and-clients.md) | 真实传输、权限变化、在线与流量分别有证据 |
 | 限时真实节点连接检查、执行器与公网隧道 | [探测执行器](probe-executor.md) | 正式任务终态且临时身份清理已确认 |
+| 从共用凭证升级自建订阅 | [存量订阅迁移](subscription-access-migration.md) | 保留链接，旧凭证拒绝，已确认独立计量 |
 | D1、机器身份、用量队列恢复或登录策略恢复 | [备份与恢复](backup-and-recovery.md) | 新目标恢复验证通过，撤销记录没有复活 |
 | 临时 API Key、秘密轮换、验收结束清理 | [凭证与清理](credentials-and-cleanup.md) | 服务端撤销和本地/远端残留均核对 |
 | 发布材料、线上产物、依赖告知与验收交付 | [发布验收](release-verification.md) | 实际分发范围可追溯，缺口明确保留 |

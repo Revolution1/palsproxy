@@ -20,17 +20,23 @@ func Capture(fleet *core.Fleet, queue *usagequeue.Queue) error {
 		return errors.Join(err, queue.RecordGap("sampling_failed"))
 	}
 	for id, sample := range samples {
-		var entropy [16]byte
-		if _, err := rand.Read(entropy[:]); err != nil {
-			return errors.Join(err, queue.RecordGap("sampling_failed"))
+		if err := captureNode(queue, id, sample); err != nil {
+			return err
 		}
-		if err := queue.PutLatest(usagequeue.Batch{ID: hex.EncodeToString(entropy[:]), NodeID: id, Usage: sample}); err != nil {
-			reason := "sampling_failed"
-			if errors.Is(err, usagequeue.ErrFull) {
-				reason = "queue_full"
-			}
-			return errors.Join(err, queue.RecordGap(reason))
+	}
+	return nil
+}
+func captureNode(queue *usagequeue.Queue, id string, sample core.Usage) error {
+	var entropy [16]byte
+	if _, err := rand.Read(entropy[:]); err != nil {
+		return errors.Join(err, queue.RecordGap("sampling_failed"))
+	}
+	if err := queue.PutLatest(usagequeue.Batch{ID: hex.EncodeToString(entropy[:]), NodeID: id, Usage: sample}); err != nil {
+		reason := "sampling_failed"
+		if errors.Is(err, usagequeue.ErrFull) {
+			reason = "queue_full"
 		}
+		return errors.Join(err, queue.RecordGap(reason))
 	}
 	return nil
 }

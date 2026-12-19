@@ -31,6 +31,17 @@ func Encode(batch Batch) ([]byte, error) {
 		seen[m.MemberID] = true
 		members = append(members, member{m.MemberID, strconv.FormatInt(m.UploadBytes, 10), strconv.FormatInt(m.DownloadBytes, 10)})
 	}
+	type access struct {
+		ID string `json:"access_id"`
+		member
+	}
+	accesses := make([]access, 0, len(batch.Usage.Accesses))
+	for _, entry := range batch.Usage.Accesses {
+		if !seen[entry.MemberID] || !idPattern.MatchString(entry.AccessID) || entry.UploadBytes < 0 || entry.DownloadBytes < 0 {
+			return nil, errors.New("invalid usage access")
+		}
+		accesses = append(accesses, access{entry.AccessID, member{entry.MemberID, strconv.FormatInt(entry.UploadBytes, 10), strconv.FormatInt(entry.DownloadBytes, 10)}})
+	}
 	return json.Marshal(struct {
 		ID       string   `json:"batch_id"`
 		Node     string   `json:"node_id"`
@@ -38,5 +49,6 @@ func Encode(batch Batch) ([]byte, error) {
 		Revision uint64   `json:"revision"`
 		At       string   `json:"sampled_at"`
 		Members  []member `json:"members"`
-	}{batch.ID, batch.NodeID, batch.Usage.Epoch, batch.Usage.Revision, batch.Usage.SampledAt.UTC().Format(time.RFC3339Nano), members})
+		Accesses []access `json:"accesses,omitempty"`
+	}{batch.ID, batch.NodeID, batch.Usage.Epoch, batch.Usage.Revision, batch.Usage.SampledAt.UTC().Format(time.RFC3339Nano), members, accesses})
 }

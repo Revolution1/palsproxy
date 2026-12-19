@@ -206,7 +206,7 @@ export async function subscriptionDeliveryContract(
   });
   await assert.rejects(download.generate(secret.token, "192.0.2.2"));
   assert.equal(await usageCount(), 1);
-  await interrupted(() => links.rotate(sub.id, "default", 1));
+  await interrupted(() => svc.rotate(sub.id, 1));
   await assert.rejects(download.generate(secret.token, "192.0.2.1"));
   const named = await links.create(
       sub.id,

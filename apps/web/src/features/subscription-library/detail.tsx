@@ -1,6 +1,7 @@
 import { BaseNodeCount } from "./base-node-count";
 import { formatDate } from "../../i18n";
 import { useEffect, useState } from "react";
+import { formatBytes } from "../../lib/format-bytes";
 import { History } from "lucide-react";
 import { subscriptionTab } from "./navigation";
 import { SubscriptionHistory } from "./history";
@@ -20,8 +21,15 @@ import { SubscriptionStatusBadge } from "./status-badge";
 import { ConfigurationDrawer } from "./configuration-drawer";
 
 export function SubscriptionDetail({ id }: { id: string }) {
-  const { t } = useTranslation();
-  const query = useCircleQuery("/subscriptions/" + id, subscriptionSchema);
+  const { t, i18n } = useTranslation();
+  const query = useCircleQuery(
+    "/subscriptions/" + id,
+    subscriptionSchema,
+    "",
+    (data) =>
+      data?.managed_usage?.some((r) => r.state === "pending") ? 5000 : false,
+  );
+  const bytes = (value: string) => formatBytes(value, i18n.language);
   const data = queryAccessDenied(query) ? undefined : query.data;
   const [search, setSearch] = useSearchParams();
   const location = useLocation();
@@ -88,11 +96,7 @@ export function SubscriptionDetail({ id }: { id: string }) {
     <ResourcePage
       backTo={backTo}
       title={data?.name ?? t("shell.subscriptionDetail")}
-      titleMeta={
-        data && (
-          <SubscriptionStatusBadge status={data.status} />
-        )
-      }
+      titleMeta={data && <SubscriptionStatusBadge status={data.status} />}
       description={data ? "" : t("subscriptions.detailHint")}
     >
       <QueryView query={query} layout="detail">
@@ -108,6 +112,65 @@ export function SubscriptionDetail({ id }: { id: string }) {
               subscription={data}
               rename={() => setRename(true)}
             />
+            {!!data.managed_usage?.length && (
+              <section
+                className="grid gap-3 rounded-lg border bg-card p-4 sm:p-5"
+                aria-label={t("subscriptions.actual")}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold">{t("subscriptions.actual")}</h3>
+                  <strong className="tabular-nums">
+                    {data.managed_usage.some((r) => r.sampled_at)
+                      ? bytes(
+                          String(
+                            data.managed_usage.reduce(
+                              (n, r) => n + BigInt(r.up) + BigInt(r.down),
+                              0n,
+                            ),
+                          ),
+                        )
+                      : t("subscriptions.unreported")}
+                  </strong>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("subscriptions.actualHint")}
+                </p>
+                {data.managed_usage.map((row) => (
+                  <div
+                    key={row.reference}
+                    className="flex flex-wrap justify-between gap-2 border-t pt-3 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-medium break-all">
+                        {row.node ?? t("subscriptions.managedNode")}
+                      </span>
+                      <span className="ml-2 font-mono text-xs text-muted-foreground">
+                        #{row.reference}
+                      </span>
+                      <p
+                        role="status"
+                        className="mt-1 text-xs text-muted-foreground"
+                      >
+                        {t("subscriptions.execution." + row.state)}
+                      </p>
+                    </div>
+                    {row.sampled_at ? (
+                      <div className="tabular-nums sm:text-right">
+                        {t("traffic.upload")} {bytes(row.up)} ·{" "}
+                        {t("traffic.download")} {bytes(row.down)}
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {formatDate(Date.parse(row.sampled_at) / 1000)}
+                        </p>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        {t("subscriptions.unreported")}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
             <SubscriptionEditor
               key={id + ":" + reset + ":" + selection.ids.join(",")}
               id={id}

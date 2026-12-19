@@ -194,7 +194,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     await disclosure.waitFor({ state: "hidden" });
     assert.equal(await page.locator("input[readonly]").count(), 0);
     const reset = page.getByRole("menuitem", {
-      name: en ? "Reset link" : "重置链接",
+      name: en ? "Reset access credentials" : "重置访问凭证",
       exact: true,
     });
     await expand();
@@ -203,10 +203,11 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     await confirmation
       .getByRole("button", { name: en ? "Cancel" : "取消", exact: true })
       .click();
+    await confirmation.waitFor({state:"hidden"});
     assert.equal(await readLink(), original);
     let failReset = true;
     await page.route(
-      origin + "/api/v1" + path + "/link/reset",
+      origin + "/api/v1" + path + "/credentials/reset",
       async (route: any) => {
         if (failReset) {
           failReset = false;
@@ -223,7 +224,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     await expand();
     await reset.click();
     const confirm = confirmation.getByRole("button", {
-      name: en ? "Reset link" : "重置链接",
+      name: en ? "Reset access credentials" : "重置访问凭证",
       exact: true,
     });
     await confirm.click();
@@ -299,7 +300,7 @@ test("created subscriptions open overview; link disclosure, QR, reset and pause 
     assert.equal(
       (
         await f.request(
-          path + "/link/reset",
+          path + "/credentials/reset",
           "alice",
           "POST",
           {},

@@ -99,6 +99,7 @@ func StartTUIC(input TUIC) (*Instance, error) {
 		for i, id := range ids {
 			baseUUIDs[id] = identities[i]
 		}
+		handler.server.identities = baseUUIDs
 		handler.server.configureProbeUsers(memberProbeUsers(transport.Members), func(values []auth.User) error {
 			names, secrets := splitProbeUsers(values)
 			next := make([][16]byte, len(values))
@@ -160,7 +161,7 @@ func startQUICProxy(transport TLSNode, create func(context.Context, *quicForward
 		server.Close()
 		return nil, errors.New("unable to start QUIC protocol")
 	}
-	return &Instance{cancel: cancel, accountProxy: server}, nil
+	return server.instance(cancel), nil
 }
 
 type quicForwarder struct{ server *accountProxyServer }

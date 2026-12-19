@@ -79,28 +79,21 @@ test("Agent pulls reconcile source-managed identities once per change without gr
   assert.equal(shared.revision, before.revision + 1); // both nodes publish atomically in a single machine revision
   assert.equal((await read()).revision, shared.revision);
   for (const node of shared.nodes) {
-    assert(node.members.some((m) => m.member_id === f.ids.bob));
-    assert.equal(
-      node.members.find((m) => m.member_id === p.id)!.password,
-      before.nodes.find((n) => n.node_id === node.node_id)!.members[0].password,
-    );
+    assert.deepEqual(node.access_owners?.[f.ids.bob],[]);
+    assert.deepEqual(node.access_owners?.[p.id],[]);
+    assert.deepEqual(node.members,[],"sharing alone must never issue usable credentials");
   }
-  const bobPassword = shared.nodes[0].members.find(
-    (m) => m.member_id === f.ids.bob,
-  )!.password;
   await share([f.ids.owner, f.ids.bob]);
   const removed = await read();
   assert(
     removed.nodes.every(
-      (n) => !n.members.some((m) => m.member_id === f.ids.bob),
+      (n) => !n.access_owners?.[f.ids.bob],
     ),
   );
   await share([f.ids.owner]);
   const restored = await read();
-  assert.notEqual(
-    restored.nodes[0].members.find((m) => m.member_id === f.ids.bob)!.password,
-    bobPassword,
-  );
+  assert.deepEqual(restored.nodes[0].access_owners?.[f.ids.bob],[]);
+  assert.deepEqual(restored.nodes[0].members,[]);
   assert.equal(
     await f.db
       .prepare(

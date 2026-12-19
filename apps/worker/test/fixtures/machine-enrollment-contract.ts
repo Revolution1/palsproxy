@@ -1,5 +1,5 @@
 import { agentConfigStores } from "../../src/repositories/agent-config-store.ts";
-import { seal } from "../../src/crypto/secrets.ts";
+import { seal, unseal } from "../../src/crypto/secrets.ts";
 import { OperationsService } from "../../src/services/operations.ts";
 import { MachineTrafficService } from "../../src/services/machine-traffic.ts";
 import { ResourceHistoryService } from "../../src/services/resource-history.ts";
@@ -289,7 +289,7 @@ export async function machineEnrollmentContract(
   );
   assert.equal(configuration.nodes[0]?.node_id, node.node_id);
   assert.equal(configuration.nodes[0]?.settings.protocol, "trojan");
-  assert.equal(configuration.nodes[0]?.members[0]?.member_id, owner.id);
+  assert.deepEqual(configuration.nodes[0]?.access_owners?.[owner.id], []);
   const dns = new NodeDNSService(env, principal, { resolve: async () => [] });
   assert.equal((await dns.check(created.id, node.node_id)).node_revision, 2);
   assert.equal(
@@ -1116,9 +1116,7 @@ export async function machineEnrollmentContract(
         {
           node_id: automatic.node_id,
           revision: 1,
-          members: deployedConfig.nodes
-            .find((n) => n.node_id === automatic.node_id)!
-            .members.map((m) => ({ member_id: m.member_id, active_ips: 0 })),
+          members: Object.keys(deployedConfig.nodes.find((n) => n.node_id === automatic.node_id)!.access_owners!).map(member_id => ({ member_id, active_ips: 0 })),
           certificate: {
             fingerprint_sha256: received.fingerprint_sha256,
             issued_request: {
@@ -1142,7 +1140,7 @@ export async function machineEnrollmentContract(
   assert.equal(online.state, "current");
   assert.equal(
     online.items.length,
-    deployedConfig.nodes.find((n) => n.node_id === automatic.node_id)!.members
+    Object.keys(deployedConfig.nodes.find((n) => n.node_id === automatic.node_id)!.access_owners!)
       .length,
   );
   assert.ok(
@@ -1178,10 +1176,8 @@ export async function machineEnrollmentContract(
     epoch: "boot-usage",
     revision: 1,
     sampled_at: loadedAt,
-    members: deployedConfig.nodes
-      .find((n) => n.node_id === automatic.node_id)!
-      .members.map((m) => ({
-        member_id: m.member_id,
+    members: Object.keys(deployedConfig.nodes.find((n) => n.node_id === automatic.node_id)!.access_owners!).map(member_id => ({
+        member_id,
         upload_bytes: "9007199254740993",
         download_bytes: "11",
       })),
@@ -1365,12 +1361,14 @@ export async function machineEnrollmentContract(
   const stores = agentConfigStores(env);
   const beforeMembers = await stores.repo.snapshot(credentialHash);
   const originalNode = (await new AgentConfigService(env).readForExchange("Bearer " + lifecycleToken)).nodes.find(n=>n.node_id===automatic.node_id)!;
-  const { issued_certificate: selectedCertificate, ...privateNode } = originalNode;
+  const selectedCertificate=originalNode.issued_certificate;
+  const stored=beforeMembers.nodes.find(n=>n.node_id===automatic.node_id)!;
+  const privateNode=JSON.parse(await unseal(env.DATA_ENCRYPTION_KEY,stored.config_ciphertext,`node:${stored.node_id}:${stored.revision}`));
   const memberRevision = originalNode.revision + 1;
   await stores.publication.apply(credentialHash, created.id, beforeMembers.revision, [{
     node_id: automatic.node_id, revision: originalNode.revision,
     ciphertext: await seal(env.DATA_ENCRYPTION_KEY, JSON.stringify({...privateNode,revision:memberRevision}), `node:${automatic.node_id}:${memberRevision}`),
-    members: originalNode.members.map(m=>m.member_id),
+    members: Object.keys(originalNode.access_owners!),
     desired_members: await stores.audience.desiredMembers(automatic.node_id),
   }]);
   const carried = await new AgentConfigService(env).readForExchange("Bearer " + lifecycleToken);
@@ -1395,9 +1393,7 @@ export async function machineEnrollmentContract(
         {
           node_id: automatic.node_id,
           revision: memberRevision,
-          members: carried.nodes
-            .find((n) => n.node_id === automatic.node_id)!
-            .members.map((m) => ({ member_id: m.member_id, active_ips: 0 })),
+          members: Object.keys(carried.nodes.find((n) => n.node_id === automatic.node_id)!.access_owners!).map(member_id => ({ member_id, active_ips: 0 })),
           certificate: {
             fingerprint_sha256: received.fingerprint_sha256,
             issued_request: {
@@ -1553,7 +1549,7 @@ export async function machineEnrollmentContract(
   assert.equal(blocked.last_error, "authorization_changed");
   await nodes.update(created.id,automatic.node_id,11,{
     node_revision:2,name:automatic.name,settings:{...originalNode.settings,port:59499},
-    member_ids:originalNode.members.map(m=>m.member_id),
+    member_ids:Object.keys(originalNode.access_owners!),
   });
   const edited = await new AgentConfigService(env).readForExchange("Bearer " + lifecycleToken);
   assert.equal(edited.nodes.find(n=>n.node_id===automatic.node_id)?.issued_certificate,undefined,

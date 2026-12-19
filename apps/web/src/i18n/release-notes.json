@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.1.2",
+    "zh-CN": [
+      "自建节点按订阅分开认证、统计上传和下载。给不同的人分别创建或复制订阅，即可单独查看用量、暂停和恢复访问。",
+      "重置访问凭证会同时更换整份订阅的所有链接和自建凭证，保留历史用量。原来的单链接重置 API 已移除。",
+      "分组由创建者管理，定向公告和来源分享使用自己的分组。面板也改进了后台列表和 Agent 升级提示。",
+      "使用自建节点的站点请在维护窗口按存量订阅迁移手册升级数据库、面板和 Agent。原订阅地址保留，切换后请在每台设备上刷新订阅。"
+    ],
+    "en": [
+      "Each subscription now has separate credentials and upload and download totals on managed nodes. Create or copy one subscription per person to track, pause and resume their access independently.",
+      "Resetting access credentials replaces all links and managed credentials for a subscription and preserves usage history. This replaces the individual link reset APIs.",
+      "Groups belong to their creators. Use your own groups for announcements and sharing. The panel also improves admin lists and Agent update hints.",
+      "If you host nodes, follow the subscription access migration playbook during a maintenance window to upgrade the database, panel and Agent together. Existing subscription URLs stay valid. Refresh each device after the switch."
+    ]
+  },
+  {
     "version": "0.1.1",
     "zh-CN": [
       "面板发布后预留两分钟再开始逐台升级。新版 Agent 和安装脚本按 SHA-256 下载安装包，避免混用不同版本。",

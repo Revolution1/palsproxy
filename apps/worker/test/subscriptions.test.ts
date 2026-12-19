@@ -137,7 +137,7 @@ test("real Worker subscription lifecycle is private, idempotent and does not iss
   assert.equal(
     (
       await f.request(
-        path + "/link/reset",
+        path + "/credentials/reset",
         "alice",
         "POST",
         {},
@@ -185,7 +185,7 @@ test("an existing owner key can manage a personal subscription without snapshot 
     f.request(path + suffix, key.token, method, body, { "If-Match": '"' + revision + '"' });
   assert.equal((await write("", "PUT", { ...f.input, name: "Updated" }, 1)).status, 200);
   assert.equal((await write("/status", "PUT", { status: "paused" }, 2)).status, 200);
-  assert.equal((await write("/link/reset", "POST", {}, 3)).status, 200);
+  assert.equal((await write("/credentials/reset", "POST", {}, 3)).status, 200);
   assert.equal((await write("", "DELETE", {}, 4)).status, 200);
   assert.equal((await f.request(path, key.token)).status, 404);
 });
@@ -347,7 +347,7 @@ test("personal subscriptions cannot add duplicate costs and preserve private his
     paths["/api/v1/subscriptions/{id}"].delete,
     paths["/api/v1/subscriptions/{id}/status"].put,
     paths["/api/v1/subscriptions/{id}/link"].get,
-    paths["/api/v1/subscriptions/{id}/link/reset"].post,
+    paths["/api/v1/subscriptions/{id}/credentials/reset"].post,
   ]) assert.equal(op["x-required-scope"], undefined, op.operationId);
 });
 

@@ -151,9 +151,11 @@ export async function subscriptionLinksContract(
   await links.status(sub.id, named, 3, "paused");
   assert.equal((await links.secret(sub.id, named)).status, "paused");
   assert.equal((await links.secret(sub.id, "default")).status, "active");
-  await links.rotate(sub.id, named, 4);
+  await svc.rotate(sub.id, 4, "reset-all-access-creds");
+  await svc.rotate(sub.id, 4, "reset-all-access-creds");
+  assert.equal((await links.secret(sub.id, named)).status,"paused");
   assert.notEqual((await links.secret(sub.id, named)).token, original.token);
-  assert.equal(
+  assert.notEqual(
     (await links.secret(sub.id, "default")).token,
     defaultSecret.token,
   );
@@ -161,7 +163,7 @@ export async function subscriptionLinksContract(
   await links.rename(sub.id, "default", 6, { label: "Default renamed" });
   await links.status(sub.id, "default", 7, "paused");
   assert.equal((await links.secret(sub.id, "default")).status, "paused");
-  await links.rotate(sub.id, "default", 8);
+  await svc.rotate(sub.id, 8);
   assert.notEqual(
     (await links.secret(sub.id, "default")).token,
     defaultSecret.token,

@@ -1,3 +1,4 @@
+import { authorizedAccessSQL } from "./subscription-access.ts";
 import type { ReadPrincipal } from "../services/principal.ts";
 import { sourceReadAccess } from "./source-access.ts";
 import { SourceRepository } from "./sources.ts";
@@ -13,6 +14,7 @@ export const managedGuardSchema = z
         z
           .object({
             node_id: z.uuid(),
+            access_capacity: z.number().int().min(1).max(1000).optional(),
             machine_id: z.uuid(),
             node_revision: z
               .number()
@@ -78,7 +80,8 @@ export class ManagedSourceRepository extends SourceRepository {
       AND m.revision=json_extract(j.value,'$.machine_revision') AND m.desired_revision=json_extract(j.value,'$.desired_revision')
       AND v.revision=(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)
       AND EXISTS(SELECT 1 FROM node_version_members g WHERE g.node_id=n.id AND g.revision=v.revision AND g.member_id=?)
-      AND m.last_received_at>=? AND m.last_received_at<=? AND json_extract(m.heartbeat,'$.core_state')='running'
+      AND m.last_received_at>=? AND m.last_received_at<=? AND (json_extract(m.heartbeat,'$.core_state')='running'
+       ${_accessMode!=="member_catalog"||p.kind==="subscription"||p.kind==="subscription_generation" ? "" : `OR (json_extract(m.heartbeat,'$.core_state')='stopped' AND NOT EXISTS (SELECT 1 FROM (${authorizedAccessSQL}) a WHERE a.node_id=n.id))`})
       AND json_extract(m.heartbeat,'$.applied_revision')=m.desired_revision
      )) THEN 1 ELSE 0 END`,
         guard,

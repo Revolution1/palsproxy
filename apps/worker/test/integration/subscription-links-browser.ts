@@ -1,217 +1,160 @@
-import { activateWithKeyboard, assertAuditSurface, launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
+import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { circleFixture } from "../fixtures/circle.ts";
+import { fixture } from "../fixtures/certificate-task.ts";
+import { AgentConfigService } from "../../src/services/agent-configs.ts";
+import { seedHeartbeat } from "../fixtures/observation.ts";
+import { AgentUsageService } from "../../src/services/agent-usage.ts";
 
-
-test("named links are managed independently through the real overview in both languages", async (t) => {
+test("subscription traffic, owner privacy and whole subscription reset across named links", async (t) => {
   const origin = "http://127.0.0.1:18817";
-  const f = await circleFixture(t, { runtime: true, origin, ipMode: "local" });
-  const source = await (
-    await f.request("/sources", "alice", "POST", {
-      name: "Link source",
-      kind: "manual",
-      nodes: [
-        {
-          name: "Test node",
-          protocol: "ss",
-          server: "example.invalid",
-          port: 443,
-          cipher: "aes-128-gcm",
-          password: "synthetic",
-        },
-      ],
-    })
-  ).json();
+  const { f, machine, token } = await fixture(t, true, {
+    origin,
+    ipMode: "local",
+  });
+  const agent = new AgentConfigService(f.env);
+  const sync = async () => {
+    const config = await agent.readForExchange("Bearer " + token);
+    const now = new Date().toISOString();
+    await seedHeartbeat(
+      f.db,
+      machine,
+      {
+        boot_id: crypto.randomUUID(),
+        sequence: 1,
+        applied_revision: config.revision,
+        sampled_at: now,
+        core_state: "running",
+        agent_version: "local",
+      },
+      now,
+    );
+    return config.nodes[0];
+  };
+  await sync();
   const browser = await launchBrowser();
   t.after(() => browser.close());
   for (const language of ["zh-CN", "en"]) {
     const en = language === "en";
-    const result = await f.request("/subscriptions", "alice", "POST", {
-      name: "Links " + language,
+    const name = "Private family " + language;
+    const result = await f.request("/subscriptions", "bob", "POST", {
+      name,
       target: "clash-meta",
       inputs: [
-        { source_id: source.id, required: true, selector: { mode: "all" } },
+        { source_id: machine, required: true, selector: { mode: "all" } },
       ],
     });
     assert.equal(result.status, 201);
     const sub = await result.json();
-    const path = `/subscriptions/${sub.id}`;
-    const context = await spaContext(browser, f, origin, language);
-    const page = await context.newPage();
-    page.setDefaultTimeout(10000);
-    let secrets = 0;
-    page.on("request", (r: any) => {
-      if (/\/(link|secret)$/.test(r.url())) secrets++;
-    });
-    await page.goto(origin + "/#/subscriptions/" + sub.id);
-    await activateWithKeyboard(
-      page.getByRole("button", {
-        name: en ? "Manage links" : "管理订阅链接",
-        exact: true,
-      }),
+    const path = "/subscriptions/" + sub.id;
+    const links = await f.request(
+      path + "/links",
+      "bob",
+      "POST",
+      { label: "Laptop" },
+      { "If-Match": '"1"', "Idempotency-Key": crypto.randomUUID() },
     );
-    const add = page.getByRole("button", {
-      name: en ? "Add link" : "添加链接",
-      exact: true,
-    });
-    await activateWithKeyboard(add);
-    const dialog = page.getByRole("dialog");
-    await dialog.getByRole("textbox").fill("Phone");
-    await activateWithKeyboard(
-      dialog.getByRole("button", { name: en ? "Save" : "保存", exact: true }),
-    );
-    await dialog.waitFor({ state: "hidden" });
-    const phone = page.getByRole("listitem", { name: "Phone", exact: true });
-    await phone.waitFor();
-    await page.waitForLoadState("networkidle");
-    assert.equal(secrets, 0);
-    const links = await (await f.request(path + "/links", "alice")).json();
-    assert.equal(links.items.length, 2);
-    const link = links.items.find((item: any) => item.label === "Phone");
+    assert.equal(links.status, 201);
+    const { link } = await links.json();
     const secret = async (suffix: string) =>
-      (await (await f.request(path + suffix, "alice")).json()).url;
-    const original = await secret("/link");
-    const named = await secret(`/links/${link.id}/secret`);
+      (await (await f.request(path + suffix, "bob")).json()).url;
     const download = async (url: string) =>
       (await f.request(new URL(url).pathname.replace("/api/v1", ""), "unknown"))
         .status;
-    assert.equal(await download(named), 200);
-    await activateWithKeyboard(
-      phone.getByRole("button", {
-        name: en ? "Disable link" : "停用链接",
-        exact: true,
-      }),
-    );
-    const confirm = page.getByRole("alertdialog");
-    await activateWithKeyboard(
-      confirm.getByRole("button", {
-        name: en ? "Disable link" : "停用链接",
-        exact: true,
-      }),
-    );
-    await confirm.waitFor({ state: "hidden" });
-    await phone
-      .getByRole("button", {
-        name: en ? "Enable link" : "启用链接",
-        exact: true,
-      })
-      .waitFor();
-    assert.equal(
-      await phone
-        .getByRole("button", {
-          name: en ? "Copy subscription link" : "复制订阅链接",
-          exact: true,
-        })
-        .isDisabled(),
-      true,
-    );
-    assert.equal(await download(named), 404);
-    assert.equal(await download(original), 200);
-    await activateWithKeyboard(
-      phone.getByRole("button", {
-        name: en ? "Rename" : "重命名",
-        exact: true,
-      }),
-    );
-    await dialog.getByRole("textbox").fill("Travel phone");
-    await activateWithKeyboard(
-      dialog.getByRole("button", { name: en ? "Save" : "保存", exact: true }),
-    );
-    await dialog.waitFor({ state: "hidden" });
-    await page
-      .getByRole("listitem", { name: "Travel phone", exact: true })
-      .waitFor();
-    await page.waitForLoadState("networkidle");
-    assert.equal(secrets, 0);
-    assert.ok(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    );
-    await page.evaluate(() => window.scrollTo(0, 0));
-    if (process.env.PALSPROXY_SCREENSHOT_DIR)
-      await page.screenshot({
-        path: resolve(
-          process.env.PALSPROXY_SCREENSHOT_DIR,
-          `subscription-links-${language}.png`,
+    const original = await secret("/link"),
+      secondary = await secret("/links/" + link.id + "/secret");
+    const node = await sync();
+    assert.equal(await download(secondary), 200);
+    const owners = node.access_owners!;
+    const access_id = owners[f.ids.bob].at(-1)!;
+    const upload_bytes = "1073741824",
+      download_bytes = "2147483648";
+    await new AgentUsageService(f.env).receive("Bearer " + token, {
+      batch_id: crypto.randomUUID(),
+      node_id: node.node_id,
+      revision: node.revision,
+      epoch: crypto.randomUUID(),
+      sampled_at: new Date().toISOString(),
+      members: Object.keys(owners).map((member_id) => ({
+        member_id,
+        upload_bytes: member_id === f.ids.bob ? upload_bytes : "0",
+        download_bytes: member_id === f.ids.bob ? download_bytes : "0",
+      })),
+      accesses: owners[f.ids.bob].map((id) => ({
+        access_id: id,
+        member_id: f.ids.bob,
+        upload_bytes: id === access_id ? upload_bytes : "0",
+        download_bytes: id === access_id ? download_bytes : "0",
+      })),
+    });
+    const {
+      managed_usage: [usage],
+    } = await (await f.request(path, "bob")).json();
+    const context = await spaContext(browser, f, origin, language, "bob");
+    const page = await context.newPage();
+    page.setDefaultTimeout(9000);
+    const screenshot = async (target: any, label: string) => {
+      await target.waitForLoadState("networkidle");
+      assert.ok(
+        await target.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
-        fullPage: true,
-      });
-    // Cancel a dirty label change without writing and return focus to its opener.
-    const renamed = page.getByRole("listitem", {
-      name: "Travel phone",
-      exact: true,
+      );
+      if (process.env.PALSPROXY_SCREENSHOT_DIR)
+        await target.screenshot({
+          path: resolve(
+            process.env.PALSPROXY_SCREENSHOT_DIR,
+            label + "-" + language + ".png",
+          ),
+        });
+    };
+    await page.goto(origin + "/#/subscriptions/" + sub.id);
+    const panel = page.getByRole("region", {
+      name: en ? "Managed traffic to date" : "自建节点累计实传",
     });
-    const rename = renamed.getByRole("button", {
-      name: en ? "Rename" : "重命名",
-      exact: true,
-    });
-    await activateWithKeyboard(rename);
-    await dialog.getByRole("textbox").fill("Discarded name");
-    await activateWithKeyboard(
-      dialog.getByRole("button", { name: en ? "Cancel" : "取消", exact: true }),
-    );
-    await activateWithKeyboard(
-      page
-        .getByRole("alertdialog")
-        .getByRole("button", {
-          name: en ? "Discard and leave" : "放弃修改并离开",
-          exact: true,
-        }),
-    );
-    await dialog.waitFor({ state: "hidden" });
-    await page.waitForFunction(
-      (element: HTMLElement) => document.activeElement === element,
-      await rename.elementHandle(),
-    );
-    assert.equal(
-      (await (await f.request(path + "/links", "alice")).json()).items.find(
-        (item: any) => item.id === link.id,
-      ).label,
-      "Travel phone",
-    );
-    await activateWithKeyboard(
-      renamed.getByRole("button", {
-        name: en ? "Enable link" : "启用链接",
-        exact: true,
-      }),
-    );
-    await activateWithKeyboard(
-      confirm.getByRole("button", {
-        name: en ? "Enable link" : "启用链接",
-        exact: true,
-      }),
-    );
-    await confirm.waitFor({ state: "hidden" });
-    await renamed
+    await panel.getByText("#" + usage.reference, { exact: true }).waitFor();
+    await panel.scrollIntoViewIfNeeded();
+    await screenshot(page, "access");
+    const owner = await spaContext(browser, f, origin, language);
+    const dashboard = await owner.newPage();
+    dashboard.setDefaultTimeout(9000);
+    await dashboard.goto(origin + "/#/machines/" + machine + "?tab=usage");
+    const row = dashboard.getByText("#" + usage.reference, { exact: true });
+    await row.waitFor();
+    await row.scrollIntoViewIfNeeded();
+    assert.equal(await dashboard.getByText(name, { exact: true }).count(), 0);
+    await screenshot(dashboard, "machine");
+    const label = en ? "Reset access credentials" : "重置访问凭证";
+    await page
       .getByRole("button", {
-        name: en ? "Disable link" : "停用链接",
+        name: en ? "More actions" : "更多操作",
         exact: true,
       })
-      .waitFor();
-    assert.equal(await download(named), 200);
-    await activateWithKeyboard(
-      renamed.getByRole("button", {
-        name: en ? "Reset link" : "重置链接",
-        exact: true,
-      }),
-    );
-    await activateWithKeyboard(
-      confirm.getByRole("button", {
-        name: en ? "Reset link" : "重置链接",
-        exact: true,
-      }),
-    );
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: label, exact: true }).click();
+    const confirm = page.getByRole("alertdialog");
+    await confirm.getByRole("button", { name: label, exact: true }).click();
     await confirm.waitFor({ state: "hidden" });
-    assert.equal(await download(named), 404);
-    assert.equal(await download(original), 200);
-    const current = await secret("/links/" + link.id + "/secret");
-    assert.notEqual(current, named);
-    assert.equal(await download(current), 200);
-    await page.waitForLoadState("networkidle");
-    await assertAuditSurface(page);
+    await panel
+      .getByText(en ? /Waiting for node sync/ : /等待节点同步/)
+      .waitFor();
+    for (const url of [original, secondary])
+      assert.notEqual(await download(url), 200);
+    const next = await sync();
+    assert.ok(next.members.every((m) => m.member_id !== access_id));
+    await page.reload();
+    await panel.getByText(en ? "Synced" : "已同步", { exact: true }).waitFor();
+    assert.equal(
+      (await (await f.request(path, "bob")).json()).managed_usage[0].down,
+      download_bytes,
+    );
+    assert.equal(
+      await download(await secret("/links/" + link.id + "/secret")),
+      200,
+    );
     await context.close();
+    await owner.close();
   }
 });

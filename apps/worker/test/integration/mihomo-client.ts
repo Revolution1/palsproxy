@@ -7,6 +7,24 @@ import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { parse, stringify } from "yaml";
 import assert from "node:assert/strict";
+// The built-in LAN rule would bypass the proxy for the local echo server.
+// Keep these loopback fixtures offline. No external GeoIP or rule downloads.
+export function proxyTestEcho(text: string, singBox=false) {
+  if (singBox) {
+    const config = JSON.parse(text);
+    const target = config.outbounds.find((entry: { server?:string }) => entry.server);
+    assert(target?.tag);
+    config.route.rules.unshift({ip_cidr:["127.0.0.1/32"],action:"route",outbound:target.tag});
+    return JSON.stringify(config);
+  }
+  const config = parse(text);
+  assert.equal(config.proxies.length,1);
+  config.rules = ["MATCH," + config.proxies[0].name];
+  delete config["rule-providers"];
+  delete config.dns;
+  return stringify(config);
+}
+
 async function freePort() {
   const server = createServer();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

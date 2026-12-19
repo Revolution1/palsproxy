@@ -15,16 +15,28 @@ import { QueryView } from "./circle/common";
 import { useCircleQuery } from "./circle/hooks";
 
 const total = (x: Traffic["day"]) => BigInt(x.up) + BigInt(x.down);
-export function TrafficSummary({ item, compact = false }: { item: Traffic; compact?: boolean }) {
+export function TrafficSummary({
+  item,
+  compact = false,
+}: {
+  item: Traffic;
+  compact?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const bytes = (n: bigint) => formatBytes(String(n), i18n.language);
   const allowance = (n: bigint) =>
-    (Number(n) / 1e9).toLocaleString(i18n.language, { maximumFractionDigits: 2 }) + " GB";
+    (Number(n) / 1e9).toLocaleString(i18n.language, {
+      maximumFractionDigits: 2,
+    }) + " GB";
   const q = item.quota;
   const remaining = q ? BigInt(q.limit) - BigInt(q.used) : 0n;
   return (
     <div className={compact ? "grid gap-1 text-xs" : "grid gap-2 text-sm"}>
-      <div className={compact ? "flex flex-wrap gap-x-3" : "flex flex-wrap gap-x-5 gap-y-1"}>
+      <div
+        className={
+          compact ? "flex flex-wrap gap-x-3" : "flex flex-wrap gap-x-5 gap-y-1"
+        }
+      >
         {(["day", "month"] as const).map((key) => (
           <span key={key} className="text-muted-foreground">
             {t("traffic." + key)}{" "}
@@ -33,15 +45,19 @@ export function TrafficSummary({ item, compact = false }: { item: Traffic; compa
             </strong>
           </span>
         ))}
-        {!compact && <span className="text-muted-foreground">
-          {item.owner
-            ? t("traffic.active", {
-                value: item.active.toLocaleString(i18n.language),
-              })
-            : t("traffic.mine")}
-        </span>}
+        {!compact && (
+          <span className="text-muted-foreground">
+            {item.owner
+              ? t("traffic.active", {
+                  value: item.active.toLocaleString(i18n.language),
+                })
+              : t("traffic.mine")}
+          </span>
+        )}
       </div>
-      {!item.reported && <p className={compact ? "m-0!" : "hint"}>{t("traffic.noReports")}</p>}
+      {!item.reported && (
+        <p className={compact ? "m-0!" : "hint"}>{t("traffic.noReports")}</p>
+      )}
       {q && (
         <div className="grid gap-1 text-xs text-muted-foreground">
           <span>
@@ -78,7 +94,13 @@ export function TrafficPanel({ target }: { target: string }) {
   const item = query.data?.items[0];
   return (
     <QueryView query={query}>
-      {!query.isError && item && <Breakdown key={item.id} item={item} server={target.startsWith("machine_id=")} />}
+      {!query.isError && item && (
+        <Breakdown
+          key={item.id}
+          item={item}
+          server={target.startsWith("machine_id=")}
+        />
+      )}
     </QueryView>
   );
 }
@@ -87,6 +109,12 @@ function Breakdown({ item, server }: { item: Traffic; server: boolean }) {
   const [node, setNode] = useState("all"),
     [member, setMember] = useState("all"),
     [period, setPeriod] = useState<(typeof periods)[number]>("month");
+  const subscriptions = item.subscriptions?.filter(
+    (r) =>
+      (node === "all" || node === r.node) &&
+      (member === "all" || member === r.member) &&
+      total(r[period]) > 0n,
+  );
   const groups = new Map<string, { name: string; up: bigint; down: bigint }>();
   let sum = 0n;
   for (const r of item.rows) {
@@ -124,11 +152,15 @@ function Breakdown({ item, server }: { item: Traffic; server: boolean }) {
           ))}
         </SelectField>
         <SelectField
-          aria-label={t(server ? "machineUsage.node" : "machineUsage.sourceNode")}
+          aria-label={t(
+            server ? "machineUsage.node" : "machineUsage.sourceNode",
+          )}
           value={node}
           onChange={(e) => setNode(e.target.value)}
         >
-          <option value="all">{t(server ? "machineUsage.allEndpoints" : "traffic.nodes")}</option>
+          <option value="all">
+            {t(server ? "machineUsage.allEndpoints" : "traffic.nodes")}
+          </option>
           {[...new Map(item.rows.map((r) => [r.node, r.name]))].map(
             ([id, name]) => (
               <option key={id} value={id}>
@@ -189,6 +221,47 @@ function Breakdown({ item, server }: { item: Traffic; server: boolean }) {
             ))}
           </TableBody>
         </Table>
+      )}
+      {!!subscriptions?.length && (
+        <>
+          <h3>{t("subscriptions.byAccess")}</h3>
+          <p className="hint">{t("subscriptions.accessHint")}</p>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {[
+                  "machineUsage.node",
+                  "machineUsage.member",
+                  "subscriptions.accessLabel",
+                  "traffic.upload",
+                  "traffic.download",
+                  "traffic.total",
+                ].map((k) => (
+                  <TableHead key={k}>{t(k)}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {subscriptions.map((r) => (
+                <TableRow key={r.reference}>
+                  <TableCell>{r.node_name}</TableCell>
+                  <TableCell>{r.display}</TableCell>
+                  <TableCell>
+                    {r.name}{" "}
+                    <span className="font-mono text-xs">#{r.reference}</span>
+                  </TableCell>
+                  {[r[period].up, r[period].down, String(total(r[period]))].map(
+                    (n, i) => (
+                      <TableCell key={i}>
+                        {formatBytes(n, i18n.language)}
+                      </TableCell>
+                    ),
+                  )}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
       )}
     </section>
   );

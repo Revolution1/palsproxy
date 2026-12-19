@@ -3,7 +3,6 @@ import {
   subscriptionLinkIdSchema,
   subscriptionLinkLabelSchema,
   subscriptionLinkStatusInputSchema,
-  z,
 } from "@palsproxy/contracts";
 import type { AppEnv } from "../types.ts";
 import { SubscriptionLinksService } from "../services/subscription-links.ts";
@@ -65,18 +64,6 @@ subscriptionLinkRoutes.put(
       revision(c),
       (await body(c, subscriptionLinkStatusInputSchema)).status,
     );
-    return c.json({ ok: true });
-  },
-);
-subscriptionLinkRoutes.post(
-  "/subscriptions/:id/links/:linkId/reset",
-  async (c) => {
-    const service = new SubscriptionLinksService(
-      c.env,
-      await businessPrincipal(c, "authenticated"),
-    );
-    await body(c, z.object({}).strict());
-    await service.rotate(id(c), linkId(c), revision(c));
     return c.json({ ok: true });
   },
 );

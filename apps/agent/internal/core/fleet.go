@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/netip"
 	"palsproxy/agent/internal/certrequest"
+	"reflect"
 	"strings"
 	"sync"
 	"time"
@@ -26,8 +27,6 @@ var ErrCertificateUnavailable = errors.New("managed certificate material is unav
 var ErrCertificateLoad = errors.New("certificate could not be loaded")
 var ErrListenerStart = errors.New("listener could not be started")
 
-// Fleet replaces a machine's complete node set. This conservative first adapter
-// restarts the set on changes; callers must persist final usage before applying.
 type retainedCertificate struct {
 	requestID string
 	alias     string
@@ -35,6 +34,7 @@ type retainedCertificate struct {
 }
 
 type Fleet struct {
+	appliedNodes             map[string]nodeconfig.Node
 	Diagnostics              *diagnostics.Store
 	issued                   *certrequest.Store
 	issuedRoots              *x509.CertPool
@@ -75,7 +75,10 @@ func (f *Fleet) Samples() (map[string]Usage, error) {
 		if err != nil {
 			return nil, err
 		}
-		result[id] = sample
+		result[id], err = accountUsage(sample, f.appliedNodes[id].AccessOwners)
+		if err != nil {
+			return nil, err
+		}
 	}
 	return result, nil
 }
@@ -95,6 +98,7 @@ func (f *Fleet) AppliedCertificates() map[string]control.CertificateMetadata {
 }
 
 func (f *Fleet) stop() error {
+	f.appliedNodes = nil
 	f.appliedCertificates = nil
 	f.certificateMaterials = nil
 	var failed bool
@@ -115,6 +119,12 @@ func (f *Fleet) stop() error {
 func (f *Fleet) Close() error { f.mu.Lock(); defer f.mu.Unlock(); return f.stop() }
 
 func (f *Fleet) Apply(snapshot nodeconfig.Snapshot) error {
+	return f.ApplyWithTail(snapshot, nil)
+}
+
+// ApplyWithTail keeps unmodified listeners live. For identity-only changes the
+// old epoch must be durably sealed before the new roster can be acknowledged.
+func (f *Fleet) ApplyWithTail(snapshot nodeconfig.Snapshot, persist func(string, Usage) error) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	fail := func() error {
@@ -311,21 +321,60 @@ func (f *Fleet) Apply(snapshot nodeconfig.Snapshot) error {
 		f.certificateMaterials = materials
 		return nil
 	}
-	if err := f.stop(); err != nil {
-		return err
+	wanted := make(map[string]nodeconfig.Node, len(checked.Nodes))
+	for _, n := range checked.Nodes {
+		wanted[n.ID] = n
+	}
+	for id, current := range f.nodes {
+		next, ok := wanted[id]
+		old := f.appliedNodes[id]
+		if ok && reflect.DeepEqual(materials[id].material.Metadata, f.certificateMaterials[id].material.Metadata) {
+			if reflect.DeepEqual(old, next) {
+				continue
+			}
+			oldMembers, nextMembers := old.Members, next.Members
+			old.Members, next.Members = nil, nil
+			old.AccessOwners, next.AccessOwners = nil, nil
+			old.Revision = next.Revision
+			// The first user establishes the protocol account template (including
+			// VLESS flow). An empty listener has no ordinary streams to preserve.
+			if len(oldMembers) > 0 && reflect.DeepEqual(old, next) && current.instance.changeUsers != nil {
+				if err := current.changeAccess(next.Revision, oldMembers, nextMembers, func(u Usage) error {
+					if persist != nil {
+						tail, err := accountUsage(u, f.appliedNodes[id].AccessOwners)
+						if err != nil {
+							return err
+						}
+						return persist(id, tail)
+					}
+					return nil
+				}); err != nil {
+					return errors.Join(fail(), err)
+				}
+				continue
+			}
+		}
+		if err := current.Close(); err != nil {
+			return fail()
+		}
+		delete(f.nodes, id)
 	}
 	f.state.CoreState = "starting"
 	for i, input := range inputs {
-		node := &Runtime{}
-		if err := input.apply(node, checked.Nodes[i].Revision); err != nil {
-			return errors.Join(fail(), ErrListenerStart)
-		}
 		n := checked.Nodes[i]
+		node := f.nodes[n.ID]
+		if node == nil {
+			node = &Runtime{}
+			if err := input.apply(node, n.Revision); err != nil {
+				return errors.Join(fail(), ErrListenerStart)
+			}
+		}
 		if f.Diagnostics != nil {
 			node.instance.observe(&nodeObserver{f.Diagnostics, n.ID, n.Settings.Protocol, n.Revision})
 		}
 		f.nodes[n.ID] = node
 	}
+	f.appliedNodes = wanted
 	f.appliedCertificates = certificates
 	f.certificateMaterials = materials
 	f.state.AppliedRevision = checked.Revision

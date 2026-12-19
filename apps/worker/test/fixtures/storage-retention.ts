@@ -21,8 +21,8 @@ export async function retainedFixture(
     epoch,
     revision: node.revision,
     sampled_at: new Date(old + i * 300000).toISOString(),
-    members: node.members.map((m, index) => ({
-      member_id: m.member_id,
+    members: Object.keys(node.access_owners!).map((member_id, index) => ({
+      member_id,
       upload_bytes:
         index === 0 ? (9007199254740993n + BigInt(i) * 10n).toString() : "0",
       download_bytes: "0",

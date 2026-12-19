@@ -195,7 +195,7 @@ test("real Worker link delivery needs no session and never uses conditional, ran
   );
   assert.equal((await f.request(f.downloadPath, "unknown")).status, 404);
   await f.request(
-    f.path + "/link/reset",
+    f.path + "/credentials/reset",
     "alice",
     "POST",
     {},
@@ -240,7 +240,7 @@ test("download key is restricted to current inputs and cannot mutate resources; 
     reserve = output.admission.reserve.bind(output.admission);
   output.admission.reserve = async (...args) => {
     await f.request(
-      f.path + "/link/reset",
+      f.path + "/credentials/reset",
       "alice",
       "POST",
       {},

@@ -21,6 +21,7 @@ import {
 } from "../repositories/subscription-store.ts";
 import { compatibleSubscriptionNodes, SubscriptionOutput } from "./subscription-output.ts";
 import { type Principal } from "./principal.ts";
+import { subscriptionLinksStore } from "../repositories/subscription-links-store.ts";
 import type { SubscriptionChecks } from "../repositories/subscription-checks.ts";
 
 import type { PrepareReceipt } from "./idempotency.ts";
@@ -56,6 +57,7 @@ const view = (row: SubscriptionRow) => ({
   created_at: row.created_at,
   updated_at: row.updated_at,
 });
+import { managedUsage } from "./subscription-access.ts";
 export class SubscriptionService {
   readonly repo: SubscriptionStore;
   readonly output: SubscriptionOutput;
@@ -74,6 +76,11 @@ export class SubscriptionService {
   }
   async get(id: string) {
     return view(await this.owned(id));
+  }
+  async detail(id:string) {
+    const sub=await this.get(id);
+    const managed_usage=await managedUsage(this.env,this.p,id);
+    return {...sub,...(managed_usage.length?{managed_usage}:{})};
   }
   async list(cursor: string, filters: SubscriptionListFilters = {}) {
     const { rows, total } = await this.repo.listFiltered(
@@ -408,10 +415,21 @@ export class SubscriptionService {
     await this.owned(id);
     await this.repo.setStatus(this.p, id, revision, status);
   }
-  async rotate(id: string, revision: number) {
+  async rotate(id: string, revision: number, key?: string) {
     await this.owned(id);
-    const token = await this.token(id);
-    await this.repo.rotate(this.p, id, revision, token.hash, token.sealed);
+    const execute = async (prepare?: PrepareReceipt) => {
+      const links = await subscriptionLinksStore(this.env, this.p).readLinks(this.p, id, revision);
+      const token = await this.token(id);
+      const named = await Promise.all(links.map(async ({id: linkId}) => ({
+        id: linkId, ...await createSubscriptionToken(this.env, id, linkId),
+      })));
+      const result = { ok: true as const };
+      await prepare?.(result, "subscription", id);
+      await this.repo.rotate(this.p, id, revision, token.hash, token.sealed, named);
+      return result;
+    };
+    return key ? idempotent(this.env, this.repo, this.p, "POST /subscriptions/" + id + "/credentials/reset",
+      key, { revision }, execute) : execute();
   }
   async link(id: string) {
     const row = await this.owned(id);

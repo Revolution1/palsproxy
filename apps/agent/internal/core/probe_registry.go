@@ -69,11 +69,11 @@ func (s *accountProxyServer) installProbe(profile probeidentity.Profile) error {
 	return nil
 }
 func (s *accountProxyServer) account(username string) *memberProxyCounter {
+	s.probeMu.RLock()
+	defer s.probeMu.RUnlock()
 	if counter := s.accounts[username]; counter != nil {
 		return counter
 	}
-	s.probeMu.RLock()
-	defer s.probeMu.RUnlock()
 	return s.probes[username]
 }
 func (h *accountProxyForwarder) verifyProbe(username, password string) bool {
