@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"palsproxy/agent/internal/nodeconfig"
 	"strings"
 	"testing"
 	"time"
@@ -204,7 +205,27 @@ func TestQUICMemberTrafficAndRevocation(t *testing.T) {
 			if err := transfer(clientFor(wrong), false, "denied"); err == nil {
 				t.Fatal("wrong credential accepted")
 			}
-			if err := apply(2, accounts[1:]); err != nil {
+			var before []nodeconfig.Member
+			for _, a := range accounts {
+				before = append(before, nodeconfig.Member{ID: a.ID, Password: a.Password, UUID: a.UUID})
+			}
+			after := append([]nodeconfig.Member(nil), before...)
+			rotated := accounts[0]
+			rotated.Password = strings.Repeat("r", 64)
+			after[0].Password = rotated.Password
+			if err := runtime.changeAccess(2, before, after, nil); err != nil {
+				t.Fatal(err)
+			}
+			if err := transfer(clients[rotated.ID], false, "stale"); err == nil {
+				t.Fatal("idle QUIC connection survived rotation")
+			}
+			if err := transfer(clientFor(rotated), false, "new"); err != nil {
+				t.Fatal(err)
+			}
+			if err := transfer(clients[accounts[1].ID], false, "retained"); err != nil {
+				t.Fatal(err)
+			}
+			if err := apply(3, accounts[1:]); err != nil {
 				t.Fatal(err)
 			}
 			if err := transfer(clients[accounts[0].ID], true, "revoked"); err == nil {
@@ -217,7 +238,7 @@ func TestQUICMemberTrafficAndRevocation(t *testing.T) {
 			if err != nil || next.Epoch == sample.Epoch || len(next.Members) != 1 {
 				t.Fatal("invalid replacement epoch")
 			}
-			if err := apply(3, nil); err == nil {
+			if err := apply(4, nil); err == nil {
 				t.Fatal("empty audience accepted")
 			}
 			if _, err := runtime.Usage(); err == nil {

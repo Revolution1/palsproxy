@@ -1,6 +1,7 @@
 package core
 
 import (
+	"crypto/rand"
 	"errors"
 	"github.com/sagernet/sing/common/auth"
 	"palsproxy/agent/internal/probeidentity"
@@ -68,9 +69,39 @@ func (s *accountProxyServer) installProbe(profile probeidentity.Profile) error {
 	}
 	return nil
 }
+
+// Multiplexed transports authenticate once, then open streams long after the
+// handshake. Give the library a local name tied to this exact counter. An
+// unchanged user keeps that name across refreshes. Rotating the password or
+// re-admitting the same access ID creates a new counter and invalidates even
+// idle connections. Called before listening or while holding probeMu.
+func (s *accountProxyServer) transportNames(names []string) []string {
+	users := make(map[string]*memberProxyCounter, len(names))
+	result := make([]string, len(names))
+	for i, name := range names {
+		counter := s.accounts[name]
+		if counter == nil {
+			counter = s.probes[name]
+		}
+		if counter == nil {
+			continue
+		}
+		if counter.transportID == "" {
+			counter.transportID = "transport:" + rand.Text()
+		}
+		result[i] = counter.transportID
+		users[counter.transportID] = counter
+	}
+	s.transportUsers = users
+	return result
+}
+
 func (s *accountProxyServer) account(username string) *memberProxyCounter {
 	s.probeMu.RLock()
 	defer s.probeMu.RUnlock()
+	if counter := s.transportUsers[username]; counter != nil {
+		return counter
+	}
 	if counter := s.accounts[username]; counter != nil {
 		return counter
 	}

@@ -54,10 +54,10 @@ func StartHysteria2(input Hysteria2) (*Instance, error) {
 			ids[index] = member.ID
 			passwords[index] = member.Password
 		}
-		service.UpdateUsers(ids, passwords)
+		service.UpdateUsers(handler.server.transportNames(ids), passwords)
 		handler.server.configureProbeUsers(memberProbeUsers(input.Transport.Members), func(values []auth.User) error {
 			ids, passwords := splitProbeUsers(values)
-			service.UpdateUsers(ids, passwords)
+			service.UpdateUsers(handler.server.transportNames(ids), passwords)
 			return nil
 		})
 		return service, nil
@@ -94,7 +94,7 @@ func StartTUIC(input TUIC) (*Instance, error) {
 		if err != nil {
 			return nil, err
 		}
-		service.UpdateUsers(ids, identities, passwords)
+		service.UpdateUsers(handler.server.transportNames(ids), identities, passwords)
 		baseUUIDs := map[string][16]byte{}
 		for i, id := range ids {
 			baseUUIDs[id] = identities[i]
@@ -114,7 +114,7 @@ func StartTUIC(input TUIC) (*Instance, error) {
 				}
 				next[i] = id
 			}
-			service.UpdateUsers(names, next, secrets)
+			service.UpdateUsers(handler.server.transportNames(names), next, secrets)
 			return nil
 		})
 		return service, nil

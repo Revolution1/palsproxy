@@ -20,6 +20,7 @@ import (
 )
 
 type memberProxyCounter struct {
+	transportID  string
 	sessions     accessSessions
 	probeRevoked atomic.Bool
 	probeCancel  context.CancelFunc
@@ -33,6 +34,7 @@ type memberProxyCounter struct {
 }
 
 type accountProxyServer struct {
+	transportUsers          map[string]*memberProxyCounter
 	observer                observerSlot
 	installProbeUser        func(probeidentity.Profile) error
 	removeProbeUser         func(string) error

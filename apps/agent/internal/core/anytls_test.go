@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"palsproxy/agent/internal/nodeconfig"
 	"strings"
 	"testing"
 	"time"
@@ -134,8 +135,27 @@ func TestAnyTLSMemberTrafficAndRevocation(t *testing.T) {
 		t.Fatal("invalid password accepted")
 	}
 	removed := input.Transport.Members[0]
+	idle := clientFor(removed.Password)
+	if err := transfer(idle, false, "initial"); err != nil {
+		t.Fatal(err)
+	}
+	var before []nodeconfig.Member
+	for _, m := range input.Transport.Members {
+		before = append(before, nodeconfig.Member{ID: m.ID, Password: m.Password})
+	}
+	after := append([]nodeconfig.Member(nil), before...)
+	after[0].Password = strings.Repeat("r", 64)
+	if err := runtime.changeAccess(2, before, after, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := transfer(idle, false, "stale"); err == nil {
+		t.Fatal("idle AnyTLS session survived rotation")
+	}
+	if err := transfer(clientFor(after[0].Password), false, "new"); err != nil {
+		t.Fatal(err)
+	}
 	input.Transport.Members = input.Transport.Members[1:]
-	if err := runtime.ApplyAnyTLS(2, input); err != nil {
+	if err := runtime.ApplyAnyTLS(3, input); err != nil {
 		t.Fatal(err)
 	}
 	if err := transfer(clientFor(removed.Password), true, "revoked"); err == nil {
@@ -149,7 +169,7 @@ func TestAnyTLSMemberTrafficAndRevocation(t *testing.T) {
 		t.Fatal("incorrect accounting epoch")
 	}
 	input.Transport.Members = nil
-	if err := runtime.ApplyAnyTLS(3, input); err == nil {
+	if err := runtime.ApplyAnyTLS(4, input); err == nil {
 		t.Fatal("empty audience accepted")
 	}
 	if _, err := runtime.Usage(); err == nil {
