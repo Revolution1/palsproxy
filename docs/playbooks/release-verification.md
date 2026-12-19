@@ -15,7 +15,7 @@
 
 同时核对下载页的 licenses.txt、业务 Skill 中的 LICENSE 与 NOTICE.md、Agent 源码归档和 SHA256SUMS。将源码解压到新目录，用指定 Go 工具链、GOPROXY=off 和 tools/build-agent.sh 重建两个架构，逐个与二进制包内可执行文件比较。历史版本使用其原始构建模式，见开源预检。推送新版本时保留旧版对应源码。
 
-先读[版本与发布](../versioning.md)。核对 Preview 或 Stable、PP 版本、Agent 版本和构建提交。用 `pnpm release:github` 做本地校验。发布后比较站点 `/release.json`、API 的 `release`、Worker 的 `BUNDLED_AGENT_VERSION` 与 Agent 清单，见独立版本验证。
+先读[版本与发布](../versioning.md)。核对 Preview 或 Stable、PP 版本、Agent 版本和构建提交。完整发布用 `pnpm release:github`，独立 Agent 用 `pnpm release:agent` 做本地校验。固定面板部署时，对照原面板和新 Agent 的两个提交号，确认前端、API 和下载包各自对应正确标签。发布后比较站点 `/release.json`、API 的 `release`、Worker 的 `BUNDLED_AGENT_VERSION` 与 Agent 清单，见独立版本验证。
 
 Agent 版本有变化时，按[日志查询和逐台升级](agent-and-clients.md#日志查询和逐台升级)记录每台的自动更新状态、试运行与确认时间、配置修订和真实代理请求。分开报告 Worker 流量切换和 Agent 灰度结果。暂停时保留原因，失败回退在隔离环境验证。可参考生产验收记录。
 

@@ -46,14 +46,37 @@ Workers Builds 的构建分支和 `INSTANCE_BRANCH` 同为 `production` 且未�
 - `pnpm run deploy` 将本次构建校验通过的 `agent_version` 写入 Worker 的 `BUNDLED_AGENT_VERSION`。该值是本站分批升级的上限。仅向本次获准的机器发送 `PalsProxy-Agent-Version`。自定义部署应与同批安装包保持一致，保留机器控制请求和响应中的 `PalsProxy-*` 头及通知接口的 WebSocket Upgrade。详见[开关和升级顺序](self-hosting.md#发布开关)。
 - `pnpm build:web` 仅构建面板，`agent_version` 为 `null`。部署时该绑定置空，心跳不提示更新。已开启自动更新的站点应持续使用完整构建，避免中断更新清单供应。
 
+## 独立发布 Agent
+
+面板和 Agent 可以分开发版。仅修复节点程序、或要先让现有面板带新版 Agent 运行时，选独立发行。需要同时升级控制面、前端和数据库时，使用[完整 PP 发行](#准备一次发布)。两条流程都把 GitHub 发布与站点上线分开。
+
+| 交付内容 | 版本与双语说明 | 标签 | 本地构建和预览 |
+| --- | --- | --- | --- |
+| Agent | `apps/agent/release.json`、`apps/agent/release-notes.json` | `agent-v<版本>` | `pnpm build:agent` → `pnpm release:agent` |
+| 完整 PP | 根 `package.json`、`apps/web/src/i18n/release-notes.json` | `v<版本>` | `pnpm build` → `pnpm release:github` |
+
+1. Agent 实现、依赖或嵌入资源变化时，提高 Agent 版本，用 `node tools/agent-version.mjs --digest` 更新源码摘要，写明可搭配的面板、升级影响和必要操作。一个版本对应一套程序，禁止使用同一 Agent 版本分发不同的可执行文件。已经随 PP 发布的相同程序首次拆分时，核对两个架构的可执行文件。
+2. 通过 PR 合入主线、核实目标提交的 verify 和[发布验收](playbooks/release-verification.md)。取得发版授权后创建并推送独立 Agent 标签，检出该标签的干净工作区。用表中命令复核，独立构建只生成 `apps/agent/bin/standalone/<版本>/` 下的六个附件，包含匹配的源码、Linux amd64 和 arm64 包、安装脚本、清单和校验文件。
+3. `pnpm release:agent --publish` 核对本地和远端标签后创建 GitHub Release。预发布后缀按 Agent 自身版本判断，独立发布保留 PP 的 Latest 指向。核实附件、标签和发布状态。**止于发版时，站点和机器都保持原样。**
+
+### 固定面板滚动升级
+
+先用目标面板及原有数据库验证新 Agent 可解析现行配置、持续转发、补报用量及回退。标签和摘要只能证明来源，无法证明协议兼容。上线需单独授权。
+
+1. 核实现网 `/release.json` 的稳定渠道、面板版本和完整提交，确认 `/api/v1/capabilities` 与站点清单一致，自动升级已启用。使用已发布的稳定 Agent 标签作为构建提交。将 **构建和部署环境** 的 `INSTANCE_PANEL_RELEASE` 设为现网 `v<面板版本>@<40位提交>`，移除互斥的 `INSTANCE_RELEASE`。不要将这些变量设为 Worker 运行时变量。上游按[生产分支流程](playbooks/deployment.md#上游生产分支)执行。
+2. `pnpm build` 按两个标签校验来源，在 `work/agent-panel-<面板提交>/` 隔离检出面板，按原锁文件安装依赖。Vite 生成的版本信息记录两个提交。前端、Worker 和协议来自固定面板，下载目录来自 Agent 标签的构建。两个构建环境生成的归档摘要可能因打包时间不同，按各自清单验收。此阶段不执行新面板的数据库迁移或 RPC 更新。
+3. 部署命令不变。仍需发布一版带有新静态资源和升级目标的 Worker。部署前校验现网面板、目标版本和站点配置，拒绝切错面板、降级、相同版本替换程序或同时改登录等设置。下载和升级授权始终由原配对站点提供，无需新增服务器、定时任务或节点入站端口。
+4. 核对站点 `/release.json` 的 `commit` 等于原面板提交、`agent_commit` 等于 Agent 标签提交。下载清单的 `commit` 对应 `agent_commit`，常规整包构建则对应面板提交。检查 [逐台升级进度](#查看逐台升级进度)、旧连接断开范围、每台重连和计量。任一台失败时先保留暂停状态，按对应原因处理。
+5. 如需再升级 PP，确认所有相关机器已安装并上报目标版本后，移除 `INSTANCE_PANEL_RELEASE`，选择包含该 Agent 或更新版本且可快进的正式 PP 发行。先完成该版本要求的备份、数据库迁移与验收。生产分支已经前进时，早于 Agent 发布提交的 PP 标签无法再用于快进。使用后续的 PP 稳定版，禁止回拨分支或移动标签。
+
 ## 准备一次发布
 
 上游按开发、发版、上线分开执行。先核对[授权范围](../AGENTS.md#上游分支与发布)。候选版、草稿和未发版的 `main` 提交均不能推进 `production`。
 
-PP 和 Agent 均使用三段版本号。小修复增加补丁号，新增功能增加次版本号，不兼容变更增加主版本号。预览和候选后缀只接受 `-preview.N` 和 `-rc.N`。Git 标签使用 `v` 前缀，版本字段不带该前缀。示例顺序为 `0.1.0-preview.9 < 0.1.0-rc.2 < 0.1.0-rc.10 < 0.1.0 < 0.1.1`。
+PP 和 Agent 均使用三段版本号。小修复增加补丁号，新增功能增加次版本号，不兼容变更增加主版本号。预览和候选后缀只接受 `-preview.N` 和 `-rc.N`。PP 标签使用 `v` 前缀，独立 Agent 标签使用 `agent-v` 前缀，版本字段不带该前缀。示例顺序为 `0.1.0-preview.9 < 0.1.0-rc.2 < 0.1.0-rc.10 < 0.1.0 < 0.1.1`。
 
 1. 在根 `package.json` 确定这次 PP 版本，在 `apps/web/src/i18n/release-notes.json` 首项维护对应中英文说明。站点和 GitHub 共用说明。发布过的版本不复用，不移动已有标签。
-2. 只改面板时保留 Agent 版本。Agent 代码、嵌入资源或依赖发生变化时，单独提高 `apps/agent/release.json` 的版本并用 `node tools/agent-version.mjs --digest` 的完整输出更新 `source_sha256`。打包会核对源码摘要，避免遗漏变更。它不会代替维护者审核新版本号。测试文件与文档不参与摘要。Agent 有修复时即使 PP 功能没变，也用一个新的 PP 发布版本分发它。
+2. 只改面板时保留 Agent 版本。Agent 代码、嵌入资源或依赖发生变化时，单独提高 `apps/agent/release.json` 的版本并用 `node tools/agent-version.mjs --digest` 的完整输出更新 `source_sha256`。打包会核对源码摘要，避免遗漏变更。它不会代替维护者审核新版本号。测试文件与文档不参与摘要。同步维护 Agent 双语说明。只需分发 Agent 时走[独立发布](#独立发布-agent)，保留 PP 版本。
 3. 按[发布验收](playbooks/release-verification.md)核对依赖告知、迁移与真实运行结果。先在预览实例确认更新及失败回退。非稳定版本只进入 GitHub 预发布。
 4. 版本及说明通过 PR 合入 `main` 后，核对选定提交的完整 SHA 和 `verify` 结果。获得发布授权后，为该提交创建并推送 `v<PP版本>` 标签。检出干净的标签提交，执行 `pnpm build` 和 `pnpm release:github`。后者默认仅在本地显示发布说明并校验产物，未创建标签或发布。
 5. 获得发布授权后执行 `pnpm release:github --publish`。该命令要求已登录的 GitHub CLI，本地和 origin 的标签都必须指向构建提交。上传双架构 Agent、对应源码归档、校验清单、安装脚本与 Agent 版本清单。候选版会标为预发布。核对 Release 已发布、标签提交与构建一致，检查附件及校验清单。只获准发版时到此结束。

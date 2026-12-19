@@ -1,10 +1,11 @@
-import { verifyBuild } from "./release.mts";
+import { verifyBuild, panelRoot } from "./release.mts";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { experimental_readRawConfig } from "wrangler";
 
 import {
+  checkAgentTarget,
   configureProject,
   inheritWorker,
   configureLogin,
@@ -48,6 +49,11 @@ if (
   );
 const settings = local ? readJson(args.instance) : process.env;
 const { INSTANCE_NAME } = settings;
+const release = verifyBuild();
+if (release.agent_commit) {
+  if (secrets) throw Error("Agent rollout cannot install a site");
+  process.chdir(panelRoot());
+}
 const { rawConfig: config } = experimental_readRawConfig({
   config: "wrangler.jsonc",
 });
@@ -170,13 +176,27 @@ if (!origin.hostname.endsWith(".workers.dev")) {
   throw new Error("Worker name does not match workers.dev origin");
 }
 
-const release = verifyBuild();
 // Use this deployment's verified assets, never a binding from a prior release.
 config.vars.BUNDLED_AGENT_VERSION = release.agent_version ?? "";
 for (const name of ["AGENT_NOTIFICATIONS_ENABLED", "AGENT_ROLLOUT_ENABLED"]) {
   const value = settings["INSTANCE_" + name] ?? config.vars[name] ?? "true";
   if (value !== "true" && value !== "false") throw new Error("Invalid " + name);
   config.vars[name] = value;
+}
+if (release.agent_commit && (local || WORKERS_CI_BRANCH)) {
+  if (
+    activeRevision === undefined ||
+    config.vars.AGENT_ROLLOUT_ENABLED !== "true" ||
+    Object.keys(config.vars).some(
+      (name) =>
+        name !== "BUNDLED_AGENT_VERSION" &&
+        config.vars[name] !== previous[name],
+    )
+  )
+    throw Error(
+      "Agent rollout needs an existing site with automatic updates enabled and unchanged settings",
+    );
+  await checkAgentTarget(origin, release);
 }
 const changed = Object.keys(config.vars).filter(
   (key) => previous[key] !== config.vars[key],
@@ -189,7 +209,9 @@ console.log(
     loginRevision: config.vars.AUTH_CONFIG_REVISION,
     changed,
     keepOtherVars: !!config.keep_vars,
+    panel: release.version,
     agent: release.agent_version,
+    agentCommit: release.agent_commit,
     rollout: config.vars.AGENT_ROLLOUT_ENABLED,
     dryRun: !!dry,
     existingLoginRevision: activeRevision,
@@ -200,6 +222,9 @@ const message = [
   release.channel,
   "v" + release.version,
   release.commit,
+  ...(release.agent_commit
+    ? ["Agent", "v" + release.agent_version, release.agent_commit]
+    : []),
   release.dirty ? "(dirty)" : "",
 ]
   .join(" ")

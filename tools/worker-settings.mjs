@@ -1,3 +1,5 @@
+import { newer } from "../apps/worker/src/adapters/agent-rollout.ts";
+import { releaseVersionSchema } from "../packages/contracts/src/release.ts";
 import { isSupabaseProject } from "../apps/worker/src/adapters/supabase-project.ts";
 // Workers Builds supplies the connected name or script tag to Wrangler.
 // Never infer a production target from the repository name or an unrelated project.
@@ -207,4 +209,43 @@ export function configureLogin(vars, settings, existing) {
     vars.AUTH_EMAIL_PASSWORD_ENABLED = password;
   }
   vars.AUTH_CONFIG_REVISION = String(revision);
+}
+
+// An Agent-only promotion may refresh the current site, never roll its panel
+// back or forward. Check both the public assets and the serving Worker.
+export async function checkAgentTarget(origin, release, request = fetch) {
+  async function read(path) {
+    const res = await request(new URL(path, origin), {
+      redirect: "error",
+      headers: { "cache-control": "no-cache" },
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok)
+      throw Error("Cannot verify the live panel before the Agent rollout");
+    return res.json();
+  }
+  const [panel, api] = await Promise.all([
+    read("/release.json"),
+    read("/api/v1/capabilities"),
+  ]);
+  if (
+    !release.agent_commit ||
+    panel.dirty !== false ||
+    panel.channel !== "stable" ||
+    panel.version !== release.version ||
+    panel.commit !== release.commit ||
+    api.release !== release.version ||
+    api.bundled_agent_version !== panel.agent_version
+  )
+    throw Error("Live panel differs from INSTANCE_PANEL_RELEASE or its Worker");
+  if (
+    !releaseVersionSchema.safeParse(panel.agent_version).success ||
+    !releaseVersionSchema.safeParse(release.agent_version).success ||
+    newer(panel.agent_version, release.agent_version) ||
+    (panel.agent_version === release.agent_version &&
+      panel.agent_commit !== release.agent_commit)
+  )
+    throw Error(
+      "Agent promotion requires a newer version or the same confirmed build",
+    );
 }

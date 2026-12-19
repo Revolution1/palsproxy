@@ -21,6 +21,8 @@
 
 ### 上游生产分支
 
+仅分发新版 Agent 时按[固定面板滚动升级](../versioning.md#固定面板滚动升级)核对兼容性。把相同的 `INSTANCE_PANEL_RELEASE` 设置到 Workers Builds 的生产构建、部署环境及下方本地核验环境，选择稳定 Agent 标签，沿用现网面板和库。完整 PP 上线时清除该变量。
+
 涉及自建节点从成员共用凭证切换到逐订阅凭证时，先执行[专用预检和迁移流程](subscription-access-migration.md)。在维护窗口中完成下面的发布步骤，核验新旧连接和用量后再恢复对外服务。
 
 上游仓库默认分支为 `main`，外部 PR 仅运行 GitHub Actions。Workers Builds 的生产分支与生产构建变量 `INSTANCE_BRANCH` 均设为 `production`，关闭预览分支构建。生产凭据留在 Cloudflare。自托管副本可按[自托管指南](../self-hosting.md)独立选择分支。
@@ -39,8 +41,17 @@
     esac
   done
   git fetch origin main production --tags
-  tag="v$(node -p 'require("./package.json").version')"
-  printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'
+  if [ -n "${INSTANCE_PANEL_RELEASE:-}" ]; then
+    test -z "${INSTANCE_RELEASE:-}"
+    panel_tag=${INSTANCE_PANEL_RELEASE%@*}
+    printf '%s\n' "$INSTANCE_PANEL_RELEASE" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+@[0-9a-f]{40}$'
+    test "$(git rev-parse "refs/tags/$panel_tag^{commit}")" = "${INSTANCE_PANEL_RELEASE#*@}"
+    test "$(gh release view "$panel_tag" -R "$repo" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft == false and .isPrerelease == false) | .tagName')" = "$panel_tag"
+    tag="agent-v$(node -p 'require("./apps/agent/release.json").version')"
+  else
+    tag="v$(node -p 'require("./package.json").version')"
+  fi
+  printf '%s\n' "$tag" | grep -Eq '^(agent-)?v[0-9]+\.[0-9]+\.[0-9]+$'
   test "$(gh release view "$tag" -R "$repo" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft == false and .isPrerelease == false) | .tagName')" = "$tag"
   commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
   remote=$(git ls-remote --exit-code --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
@@ -54,7 +65,7 @@
 )
 ```
 
-3. 核对 Workers Builds 的分支、提交与结果，按[线上验收](#线上验收)确认真实流量、`/release.json` 的 `stable` 渠道、版本和提交，以及 API 和 Agent 清单。构建失败时先查原因。推送相同提交不会触发新构建。需补发时在 Workers Builds 重试已核对的同一生产提交。代码修复重新走 PR 和新版本发布，禁止移动标签、强推或改用本地直传。
+3. 独立 Agent 上线时，Workers Builds 的提交应等于站点清单的 `agent_commit`，面板 `commit` 保持不变。核对 Workers Builds 的分支、提交与结果，按[线上验收](#线上验收)确认真实流量、`/release.json` 的 `stable` 渠道、版本和提交，以及 API 和 Agent 清单。构建失败时先查原因。推送相同提交不会触发新构建。需补发时在 Workers Builds 重试已核对的同一生产提交。代码修复重新走 PR 和新版本发布，禁止移动标签、强推或改用本地直传。
 
 ### 自托管部署
 
