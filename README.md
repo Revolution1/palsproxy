@@ -13,9 +13,38 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 
 [收到邀请](#已经收到朋友的邀请) · [首次部署](#首次部署) · [接入自建服务器](#接入自建服务器) · [升级已有站点](#升级已有站点)
 
-![在来源库选中朋友分享的香港订阅和自己的东京、大阪服务器](assets/screenshots/source-library.png)
+<table>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      订阅聚合<br>
+      <a href="assets/screenshots/source-library.png"><img src="assets/screenshots/source-library.png" alt="在来源库选择朋友分享的香港订阅和自己的东京、大阪服务器" width="100%"></a>
+    </td>
+    <td align="center" valign="top" width="33%">
+      服务分流<br>
+      <a href="assets/screenshots/service-routing.png"><img src="assets/screenshots/service-routing.png" alt="为 Netflix 选择日本节点，为 YouTube 选择香港节点" width="100%"></a>
+    </td>
+    <td align="center" valign="top" width="33%">
+      客户端格式<br>
+      <a href="assets/screenshots/client-formats.png"><img src="assets/screenshots/client-formats.png" alt="在我的订阅中切换客户端格式" width="100%"></a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" valign="top" width="33%">
+      代理入口<br>
+      <a href="assets/screenshots/proxy-endpoints.png"><img src="assets/screenshots/proxy-endpoints.png" alt="东京服务器上的 Trojan、TUIC 和 Hysteria 2 入口" width="100%"></a>
+    </td>
+    <td align="center" valign="top" width="33%">
+      运行监控<br>
+      <a href="assets/screenshots/server-resources.png"><img src="assets/screenshots/server-resources.png" alt="东京服务器最近一小时的 CPU 和内存使用率" width="100%"></a>
+    </td>
+    <td align="center" valign="top" width="33%">
+      成员流量<br>
+      <a href="assets/screenshots/member-traffic.png"><img src="assets/screenshots/member-traffic.png" alt="按时间、入口和成员筛选上传与下载量" width="100%"></a>
+    </td>
+  </tr>
+</table>
 
-*截图中的成员、服务器、运行状态和流量均为本地演示数据。*
+*点击截图可查看原图。成员、服务器、运行状态和流量均为本地演示数据。*
 
 ## 功能对比
 
@@ -29,30 +58,6 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 | 套餐与收款 | 不提供套餐销售、订单或支付 | — | 支持套餐、[订单](https://github.com/cedar2025/Xboard/blob/master/app/Services/OrderService.php)和[支付](https://github.com/cedar2025/Xboard/blob/master/app/Services/PaymentService.php) |
 
 对比仅涵盖各项目的内置功能。「—」表示在所查公开资料中未确认对应功能。
-
-## 自建服务器管理
-
-同一台服务器可以配置多个代理入口。每个入口分别显示协议、授权人数和证书状态。
-
-![东京服务器上的 Trojan、TUIC 和 Hysteria 2 入口](assets/screenshots/proxy-endpoints.png)
-
-在「运行监控」选择时间范围，查看 Agent 上报的 CPU 和内存使用率。
-
-![东京服务器最近一小时的 CPU 和内存使用率曲线](assets/screenshots/server-resources.png)
-
-在「成员用量」按时间、入口和成员筛选上传与下载量。服务器所有者可以按订阅核对用量，其他成员的订阅只显示编号。
-
-![成员流量汇总和按订阅统计的用量明细](assets/screenshots/member-traffic.png)
-
-## 个人订阅
-
-可以为不同服务选择出口地区。图中 Netflix 走日本节点，YouTube 走香港节点，右侧显示符合条件的节点数。
-
-![分流方案中的服务、出口策略和候选节点数](assets/screenshots/service-routing.png)
-
-同一份订阅可以输出多种客户端格式。更换客户端时，选择对应格式并重新复制链接即可。
-
-![我的订阅中的客户端格式选择菜单](assets/screenshots/client-formats.png)
 
 ## 已经收到朋友的邀请？
 
