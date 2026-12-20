@@ -2,8 +2,8 @@
   "schema": 1,
   "from": {
     "panel": {
-      "version": "0.1.1",
-      "commit": "6e1d341ae51a6559f676706986f269828d928fc8"
+      "version": "0.1.2",
+      "commit": "c7183b50a3acdfa12353b744730c5bad32c61d91"
     },
     "agent": {
       "version": "0.1.2",
@@ -15,15 +15,15 @@
     "commit": "c7183b50a3acdfa12353b744730c5bad32c61d91"
   },
   "agent": {
-    "version": "0.1.2",
-    "commit": "4a4181c861dbf93f1ed40991efd8a07333b2ab8d"
+    "version": "0.1.3",
+    "commit": "9aaf635cfb138f52adf07578a584b32bc2e5cfbf"
   },
   "sha256": {
-    "install.sh": "3097cfa97df9fdb01e2bc82769ceb48c4d68ce8fe665f1f23b7387d9b3298ca9",
-    "SHA256SUMS": "1a8f472e3c35cb708e280760193f6ef610fc5134c1f892f1a07b696c25bd341e",
-    "release.json": "e54a201048fa50e67c8ef494efde9e4fb37e13bb791f3fd262ba9cebba5f4e71",
-    "palsproxy-agent-source.tar.gz": "f76225d05cabab98877d44678fdabad3ffec6f828f166941eb8bf279a082b76d",
-    "palsproxy-agent-linux-amd64.tar.gz": "1e4bdd9be20a297651ef52b6da711962487df7ec6938a6417a3d5269546e3366",
-    "palsproxy-agent-linux-arm64.tar.gz": "f9b0a8d6aee2c41a12c820e33a611713a055db0757c4285b6caffeebb8558ece"
+    "install.sh": "0082ad7b1759d1c45d030a066d50baa618fa5afa0c8a43892ab3482ca2db0248",
+    "SHA256SUMS": "56437bde90c4549810f3db36862c20d58c13cbca8e55600ece964d873801c40f",
+    "release.json": "14ac132aa51d8783c46187eecab23a8b459ad9a60ea2b70fb539b0cb97112b9f",
+    "palsproxy-agent-source.tar.gz": "0a59e499e5384650523440cd9ebb1737aa3edaf009864776044fc12dba4888b6",
+    "palsproxy-agent-linux-amd64.tar.gz": "e58a8ab9eb7826c4873c4ecd19461cf150fe84e6edb3d5eabeee3e389d07cf2e",
+    "palsproxy-agent-linux-arm64.tar.gz": "02cdefd44a49c8ab35b79c5d93a7aea02a85931aad13ee43376d666af47d8be3"
   }
 }
