@@ -15,12 +15,19 @@ import { execFileSync } from "node:child_process";
 import {
   agentVersion,
   agentTag,
-  panelPin,
+  agentFiles,
   verifyAgent,
   panelVersion,
   checkVersion,
   channelFor,
 } from "./release.mts";
+import {
+  deployment,
+  lockPath,
+  parseLock,
+  productionLock,
+  sitePath,
+} from "./deployment.mjs";
 import notes from "../apps/web/src/i18n/release-notes.json" with { type: "json" };
 
 test("release versions and notes agree with the checked-out inputs", () => {
@@ -48,44 +55,69 @@ test("release versions and notes agree with the checked-out inputs", () => {
     assert.throws(() => checkVersion(invalid));
 });
 
-test("only a clean final release with a matching tag or exact pin is stable", () => {
-  const sha = "d".repeat(40);
+test("only a clean final component release with its tag is stable", () => {
   const tagged = ["v0.2.0"];
-  const channel = (tags, pin, branch, dirty = false) =>
-    channelFor("0.2.0", "0.1.0", sha, dirty, tags, pin, branch);
-  assert.equal(channel([], undefined, "main"), "preview");
-  assert.equal(channel(tagged, undefined, "main"), "preview");
+  const channel = (tags, branch, dirty = false) =>
+    channelFor("0.2.0", "0.1.0", dirty, tags, branch);
+  assert.equal(channel([], "main"), "preview");
+  assert.equal(channel(tagged, "main"), "preview");
   assert.equal(channel(["v0.1.9"]), "preview");
-  assert.equal(channel(tagged, undefined, undefined, true), "preview");
+  assert.equal(channel(tagged, undefined, true), "preview");
   assert.equal(channel(tagged), "stable");
-  assert.equal(channel([], "v0.2.0@" + sha, "production"), "stable");
-  assert.throws(() => channel([], "v0.2.0@" + "1".repeat(40)));
-  assert.throws(() => channel([], "v0.2.0@" + sha, undefined, true));
-  assert.throws(() => channelFor("0.2.0", "0.1.1-rc.1", sha, false, tagged));
+  assert.throws(() => channelFor("0.2.0", "0.1.1-rc.1", false, tagged));
   assert.equal(
-    channelFor("0.2.0-rc.1", "0.1.0", sha, false, ["v0.2.0-rc.1"]),
+    channelFor("0.2.0-rc.1", "0.1.0", false, ["v0.2.0-rc.1"]),
     "preview",
   );
 });
 
-test("Agent staging pins one final PP tag and its complete commit", () => {
-  const commit = "a".repeat(40);
-  assert.equal(panelPin(undefined), undefined);
-  assert.deepEqual(panelPin("v1.0.0@" + commit), {
-    tag: "v1.0.0",
-    version: "1.0.0",
-    commit,
-  });
-  for (const value of [
-    "",
-    "main",
-    "v1.0.0",
-    "v1.0.0@abc",
-    "agent-v1.0.0@" + commit,
-    "v01.0.0@" + commit,
-    "v1.0.0-rc.1@" + commit,
+test("a deployment advances exactly one stable component and locks all six assets", () => {
+  const first = { version: "0.1.1", commit: "a".repeat(40) };
+  const second = { version: "0.1.2", commit: "b".repeat(40) };
+  const lock = {
+    schema: 1,
+    from: { panel: first, agent: first },
+    panel: first,
+    agent: second,
+    sha256: Object.fromEntries(agentFiles.map((key) => [key, "d".repeat(64)])),
+  };
+  const read = (change) => parseLock(JSON.stringify({ ...lock, ...change }));
+  assert.deepEqual(read({}), lock);
+  assert.deepEqual(read({ panel: second, agent: first }).agent, first);
+  for (const change of [
+    { schema: 2 },
+    { release: "latest" },
+    { agent: first },
+    { panel: second },
+    { agent: { ...second, version: "0.1.2-rc.1" } },
+    { agent: { ...second, version: "0.1.0" } },
+    { agent: { ...second, version: first.version } },
+    { agent: { ...second, commit: "abc" } },
+    { sha256: { ...lock.sha256, "install.sh": undefined } },
+    { sha256: { ...lock.sha256, "release.json": "bad" } },
+    { INSTANCE_NAME: "example" },
   ])
-    assert.throws(() => panelPin(value));
+    assert.throws(() => read(change));
+});
+
+test("locked builds identify the Git checkout and the exact manifest without a deployment tag", () => {
+  const target = deployment(true);
+  const bytes = readFileSync(target.custom ? sitePath : lockPath);
+  const lock = parseLock(bytes);
+  assert.equal(
+    target.info.deployment_commit,
+    execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
+  );
+  assert.equal(
+    target.info.deployment_sha256,
+    createHash("sha256").update(bytes).digest("hex"),
+  );
+  assert.equal(target.info.commit, lock.panel.commit);
+  assert.equal(target.info.agent_commit, lock.agent.commit);
+  assert.equal("deployment" in target.info, false);
+  assert.equal("release" in lock, false);
+  for (const ref of ["main", "latest", "HEAD", "origin/production", "abc1234"])
+    assert.throws(() => productionLock(ref), /full production commit/);
 });
 
 test("standalone and site copies verify the Agent revision and all delivered assets", (t) => {
@@ -116,6 +148,20 @@ test("standalone and site copies verify the Agent revision and all delivered ass
   writeFileSync(join(dir, "install.sh"), installer);
   writeFileSync(join(dir, "release.json"), JSON.stringify({ ...meta, sha256 }));
   verifyAgent(dir, meta, true);
+  const hashes = Object.fromEntries(
+    agentFiles.map((name) => [
+      name,
+      createHash("sha256")
+        .update(readFileSync(join(dir, name)))
+        .digest("hex"),
+    ]),
+  );
+  verifyAgent(dir, meta, true, hashes);
+  assert.throws(
+    () =>
+      verifyAgent(dir, meta, true, { ...hashes, "install.sh": "a".repeat(64) }),
+    /digest/,
+  );
   for (const wrong of [
     { version: "1.1.1" },
     { channel: "preview" },

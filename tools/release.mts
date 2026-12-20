@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+export const root = fileURLToPath(new URL("../", import.meta.url));
 export function git(...args: string[]) {
   return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 }
@@ -24,21 +24,15 @@ export const panelVersion = checkVersion(manifest("package.json").version);
 export const agentRelease = manifest("apps/agent/release.json");
 export const agentVersion = checkVersion(agentRelease.version);
 
-// A shallow fork may not have upstream tags. Pin the exact release commit there.
 export function channelFor(
   version: string,
   agent: string | null,
-  commit: string,
   dirty: boolean,
   tags: string[],
-  pin?: string,
   branch?: string,
 ) {
-  if (pin && pin !== "v" + version + "@" + commit)
-    throw Error("INSTANCE_RELEASE must match v<version>@<full commit>");
-  const tagged = tags.includes("v" + version);
-  if (!pin && (!tagged || branch === "main" || dirty)) return "preview";
-  if (dirty) throw Error("A pinned release requires a clean checkout");
+  if (!tags.includes("v" + version) || branch === "main" || dirty)
+    return "preview";
   if (version.includes("-")) return "preview";
   if (agent?.includes("-")) throw Error("Stable builds require a stable Agent");
   return "stable";
@@ -50,17 +44,6 @@ export const standaloneDir = join(
   "apps/agent/bin/standalone",
   agentVersion,
 );
-
-export function panelPin(value?: string) {
-  if (value === undefined) return;
-  const match = /^v([0-9.]+)@([0-9a-f]{40})$/.exec(value);
-  if (!match)
-    throw Error(
-      "Expected INSTANCE_PANEL_RELEASE=v<stable version>@<full commit>",
-    );
-  const [, version, commit] = match;
-  return { version: checkVersion(version), commit, tag: "v" + version };
-}
 
 export function agentBuildInfo() {
   const commit = git("rev-parse", "HEAD");
@@ -80,38 +63,7 @@ export function agentBuildInfo() {
   };
 }
 
-// In a staged rollout the Worker, API, UI and DB schema stay on the selected PP
-// revision. The release coordinator and binaries come from the Agent tag.
-export function panelRoot() {
-  const pin = panelPin(process.env.INSTANCE_PANEL_RELEASE);
-  return pin ? join(root, "work", "agent-panel-" + pin.commit) : root;
-}
-
 export function buildInfo(bundled: boolean) {
-  const pin = panelPin(process.env.INSTANCE_PANEL_RELEASE);
-  if (pin) {
-    if (!bundled || process.env.INSTANCE_RELEASE)
-      throw Error(
-        "Agent rollout requires a bundled build without INSTANCE_RELEASE",
-      );
-    const agent = agentBuildInfo();
-    if (agent.channel !== "stable")
-      throw Error("Check out the clean stable " + agentTag + " tag first");
-    if (
-      git("rev-parse", "refs/tags/" + pin.tag + "^{commit}") !== pin.commit ||
-      JSON.parse(git("show", pin.commit + ":package.json")).version !==
-        pin.version
-    )
-      throw Error("Pinned panel tag, commit and version must agree");
-    return {
-      version: pin.version,
-      agent_version: agent.version,
-      commit: pin.commit,
-      agent_commit: agent.commit,
-      dirty: false,
-      channel: agent.channel,
-    };
-  }
   const commit = git("rev-parse", "HEAD");
   const dirty = Boolean(
     git("status", "--porcelain", "--untracked-files=normal"),
@@ -120,10 +72,8 @@ export function buildInfo(bundled: boolean) {
   const channel = channelFor(
     panelVersion,
     agent,
-    commit,
     dirty,
     git("tag", "--points-at", "HEAD").split("\n"),
-    process.env.INSTANCE_RELEASE,
     process.env.WORKERS_CI_BRANCH,
   );
   return {
@@ -151,7 +101,17 @@ export function verifyAgent(
   dir: string,
   expected: { version: string; commit: string; channel: string },
   distributed = false,
+  hashes?: Record<string, string>,
 ) {
+  if (hashes) {
+    for (const name of agentFiles) {
+      const hash = createHash("sha256")
+        .update(readFileSync(join(dir, name)))
+        .digest("hex");
+      if (hash !== hashes[name])
+        throw Error("Locked Agent digest mismatch for " + name);
+    }
+  }
   const agent = manifest("release.json", dir);
   if (
     agent.version !== expected.version ||
@@ -161,10 +121,16 @@ export function verifyAgent(
     throw Error("Agent tag, channel or build revision mismatch");
   const sums = readFileSync(join(dir, "SHA256SUMS"), "utf8");
   const installer = readFileSync(join(dir, "install.sh"), "utf8");
-  const template = readFileSync(join(root, "tools/install-agent.sh"), "utf8");
-  if (
+  // A locked installer belongs to the selected Agent, not this checkout.
+  if (hashes) {
+    if (
+      !installer.includes(agent.sha256.amd64) ||
+      !installer.includes(agent.sha256.arm64)
+    )
+      throw Error("Installer missing the locked Agent digests");
+  } else if (
     installer !==
-    template
+    readFileSync(join(root, "tools/install-agent.sh"), "utf8")
       .replaceAll("@AMD64@", agent.sha256.amd64)
       .replaceAll("@ARM64@", agent.sha256.arm64)
   )
@@ -187,32 +153,46 @@ export function verifyAgent(
   return agent;
 }
 
-export function verifyBuild() {
-  const base = panelRoot();
+export function verifyBuild(target?: {
+  base: string;
+  info: ReturnType<typeof buildInfo> & {
+    agent_commit: string;
+    deployment_commit: string;
+    deployment_sha256: string;
+  };
+  lock: { sha256: Record<string, string> };
+}) {
+  const base = target?.base ?? root;
   const build = manifest("apps/web/dist/release.json", base);
-  const expected = buildInfo(build.agent_version !== null);
+  const expected = target?.info ?? buildInfo(build.agent_version !== null);
   for (const [key, value] of Object.entries(expected)) {
     if (value !== build[key])
-      throw Error("Release mismatch (" + key + "). Run pnpm build again.");
+      throw Error(
+        "Release mismatch (" + key + "). Run the matching build again.",
+      );
   }
-  if (build.agent_commit !== expected.agent_commit)
-    throw Error("Unexpected Agent revision");
-  if (expected.agent_commit) {
-    if (
-      git("-C", base, "rev-parse", "HEAD") !== expected.commit ||
-      git("-C", base, "status", "--porcelain", "--untracked-files=normal")
-    )
-      throw Error("The pinned panel checkout has changed");
-  }
+  if (
+    build.agent_commit !== target?.info.agent_commit ||
+    build.deployment_commit !== target?.info.deployment_commit ||
+    build.deployment_sha256 !== target?.info.deployment_sha256
+  )
+    throw Error("Unexpected deployment or Agent revision");
+  if (
+    target &&
+    (git("-C", base, "rev-parse", "HEAD") !== expected.commit ||
+      git("-C", base, "status", "--porcelain", "--untracked-files=normal"))
+  )
+    throw Error("The pinned panel checkout has changed");
   if (expected.agent_version)
     verifyAgent(
       assetDir(base),
       {
         version: expected.agent_version,
-        commit: expected.agent_commit ?? expected.commit,
+        commit: target?.info.agent_commit ?? expected.commit,
         channel: expected.channel,
       },
       true,
+      target?.lock.sha256,
     );
   return expected;
 }

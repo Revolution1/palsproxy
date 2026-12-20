@@ -40,6 +40,8 @@
     "build:agent": "bash tools/package-agent.sh --standalone",
     "build:web": "pnpm --filter @palsproxy/web build",
     "deploy": "node tools/deploy.mjs",
+    "deployment:prepare": "node tools/prepare-deployment.mjs",
+    "release:panel": "node tools/github-release.mjs --panel",
     "release:github": "node tools/github-release.mjs",
     "release:agent": "node tools/github-release.mjs --agent",
     "check:worker": "node tools/deploy.mjs --dry-run",

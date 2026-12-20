@@ -1,5 +1,6 @@
 // Invoked manually on a prepared checkout. Never creates or pushes a tag.
 import { execFileSync } from "node:child_process";
+import { parseArgs } from "node:util";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import {
@@ -11,18 +12,21 @@ import {
   standaloneDir,
   agentTag,
   assetDir,
-  panelRoot,
+  root,
 } from "./release.mts";
 
-const args = process.argv.slice(2);
-const standalone = args[0] === "--agent";
-if (standalone) args.shift();
-if (args.length && (args.length !== 1 || args[0] !== "--publish"))
-  throw Error("Usage: pnpm release:github|release:agent [--publish]");
-if (!standalone && process.env.INSTANCE_PANEL_RELEASE)
-  throw Error("A staged Agent rollout cannot be published as a panel release");
+const {
+  values: { agent: standalone, panel, publish },
+} = parseArgs({
+  options: {
+    agent: { type: "boolean" },
+    panel: { type: "boolean" },
+    publish: { type: "boolean" },
+  },
+});
+if (standalone && panel) throw Error("Select one release type");
 const build = standalone ? agentBuildInfo() : verifyBuild();
-const dir = standalone ? standaloneDir : assetDir(panelRoot());
+const dir = standalone ? standaloneDir : assetDir(root);
 if (standalone) verifyAgent(dir, build);
 const tag = standalone ? agentTag : "v" + build.version;
 const prerelease = build.version.includes("-");
@@ -47,17 +51,21 @@ if (
   entry.en.length !== entry["zh-CN"].length
 )
   throw Error("Add bilingual release notes for " + tag);
-if (!standalone && !build.agent_version)
+if (panel && build.agent_version !== null)
+  throw Error("Use pnpm build:web for an independent panel release");
+if (!standalone && !panel && !build.agent_version)
   throw Error("Run pnpm build with the Agent included");
 const body = [
-  standalone ? title : title + " · Agent v" + build.agent_version,
+  standalone || panel ? title : title + " · Agent v" + build.agent_version,
   build.commit,
-  "Agent 源码与构建说明 / Corresponding source and build instructions — palsproxy-agent-source.tar.gz (SHA256SUMS)",
+  panel
+    ? "仅面板，升级请使用配套部署清单。 / Panel only. Use the matching Git manifest to upgrade."
+    : "Agent 源码与构建说明 / Corresponding source and build instructions — palsproxy-agent-source.tar.gz (SHA256SUMS)",
   ...["zh-CN", "en"].map((lang) =>
     entry[lang].map((note) => "- " + note).join("\n"),
   ),
 ].join("\n\n");
-if (!args.length) {
+if (!publish) {
   console.log(
     "Local preview only" +
       (build.dirty ? " (uncommitted changes)" : "") +
@@ -95,7 +103,7 @@ if (!args.length) {
       body,
       ...(prerelease ? ["--prerelease"] : []),
       ...(standalone ? ["--latest=false"] : []),
-      ...agentFiles.map((file) => join(dir, file)),
+      ...(panel ? [] : agentFiles.map((file) => join(dir, file))),
     ],
     { stdio: "inherit" },
   );

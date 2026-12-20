@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  checkAgentTarget,
+  applySite,
+  checkDeploymentTarget,
   configureProject,
   inheritWorker,
   configureLogin,
@@ -261,37 +262,70 @@ test("upgrade keeps settings and compares login revision against the connected i
   );
 });
 
-test("an Agent release preserves the running panel and never replaces a newer Agent", async () => {
+test("a button copy retains its identity but uses the locked panel code and assets", () => {
+  const site = template(),
+    panel = template();
+  site.name = "circle";
+  site.vars.APP_ORIGIN = origin.text;
+  site.vars.SUPABASE_URL = "https://abcdefghijklmnopqrst.supabase.co";
+  site.main = "other.ts";
+  site.vars.AUTH_CONFIG_REVISION = "99";
+  applySite(panel, site);
+  assert.equal(panel.name, site.name);
+  assert.equal(panel.vars.APP_ORIGIN, origin.text);
+  assert.equal(panel.vars.SUPABASE_URL, site.vars.SUPABASE_URL);
+  assert.equal(panel.main, template().main);
+  assert.equal(
+    panel.vars.AUTH_CONFIG_REVISION,
+    template().vars.AUTH_CONFIG_REVISION,
+  );
+  applySite(panel, template());
+  assert.equal(panel.name, site.name);
+});
+
+test("live checks allow only the reviewed starting pair or an exact retry", async () => {
+  const v1 = { version: "0.1.1", commit: "a".repeat(40) };
+  const agent = { version: "0.1.2", commit: "b".repeat(40) };
+  const panel = { version: "0.1.2", commit: "c".repeat(40) };
+  const first = { from: { panel: v1, agent: v1 }, panel: v1, agent };
+  const second = { from: { panel: v1, agent }, panel, agent };
   const current = {
-    version: "0.1.1",
-    commit: "a".repeat(40),
+    ...v1,
     dirty: false,
     channel: "stable",
-    agent_version: "0.1.1",
+    agent_version: v1.version,
   };
-  const next = {
+  const rolled = {
     ...current,
-    agent_version: "0.1.2",
-    agent_commit: "b".repeat(40),
+    agent_version: agent.version,
+    agent_commit: agent.commit,
   };
-  const check = (panel, api = {}) =>
-    checkAgentTarget(
-      "https://panel.example.invalid",
-      next,
-      async (url, init) => {
-        assert.equal(init.redirect, "error");
-        assert.equal(url.origin, "https://panel.example.invalid");
-        if (url.pathname === "/release.json") return Response.json(panel);
-        assert.equal(url.pathname, "/api/v1/capabilities");
+  const check = (lock, site, api = {}, file = {}) =>
+    checkDeploymentTarget(lockOrigin, lock, async (url, init) => {
+      assert.equal(init.redirect, "error");
+      assert.equal(url.origin, lockOrigin);
+      if (url.pathname === "/release.json") return Response.json(site);
+      if (url.pathname === "/downloads/agent/release.json")
         return Response.json({
-          release: panel.version,
-          bundled_agent_version: panel.agent_version,
-          ...api,
+          channel: "stable",
+          version: site.agent_version,
+          commit: site.agent_commit ?? site.commit,
+          ...file,
         });
-      },
-    );
-  await check(current);
-  await check(next);
+      assert.equal(url.pathname, "/api/v1/capabilities");
+      return Response.json({
+        release: site.version,
+        bundled_agent_version: site.agent_version,
+        ...api,
+      });
+    });
+  const lockOrigin = "https://panel.example.invalid";
+  await check(first, current);
+  await check(first, rolled);
+  await check(second, rolled);
+  await check(second, { ...rolled, ...panel });
+  await assert.rejects(check(second, current));
+  await assert.rejects(check(first, { ...rolled, ...panel }));
   for (const change of [
     { dirty: true },
     { channel: "preview" },
@@ -301,7 +335,10 @@ test("an Agent release preserves the running panel and never replaces a newer Ag
     { agent_version: "0.1.2" },
     { agent_version: "unknown" },
   ])
-    await assert.rejects(check({ ...current, ...change }));
-  await assert.rejects(check(current, { release: "0.1.2" }));
-  await assert.rejects(check(current, { bundled_agent_version: "0.1.2" }));
+    await assert.rejects(check(first, { ...current, ...change }));
+  await assert.rejects(check(first, current, { release: "0.1.2" }));
+  await assert.rejects(
+    check(first, current, { bundled_agent_version: "0.1.2" }),
+  );
+  await assert.rejects(check(first, rolled, {}, { commit: panel.commit }));
 });

@@ -16,6 +16,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Keep instance choices out of upstream releases
+        if: github.repository == 'Revolution1/palsproxy'
+        run: test ! -e pp.site.lock.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -29,6 +32,10 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       - run: pnpm check:worker
+      - name: Verify the pinned panel and published Agent together
+        run: |
+          pnpm build --locked
+          pnpm run deploy --locked --dry-run
       - run: pnpm test
       - run: go test ./...
         working-directory: apps/agent
