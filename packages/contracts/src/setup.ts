@@ -122,6 +122,7 @@ export const implementedOperations = [
   {id:"reportAgentUsage",method:"POST",path:"/api/v1/agent/usage",authentication:"machine"},
   {id:"getAgentControlSnapshot",method:"GET",path:"/api/v1/agent/control-snapshot",authentication:"machine"},
   {id:"getAgentConfiguration",method:"GET",path:"/api/v1/agent/configuration",authentication:"machine"},
+  {id:"calibrateMachineTraffic",method:"PUT",path:"/api/v1/machines/{id}/traffic-calibration",authentication:"session_or_key"},
   {id:"updateMachineRecord",method:"PUT",path:"/api/v1/machines/{id}/record",authentication:"session_or_key"},
   {id:"getMachineDeleteImpact",method:"GET",path:"/api/v1/machines/{id}/delete-impact",authentication:"session_or_key"},
   {id:"resetMachinePairing",method:"POST",path:"/api/v1/machines/{id}/reset-pairing",authentication:"session_or_key"},

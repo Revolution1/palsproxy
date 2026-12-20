@@ -25,7 +25,6 @@ export function MachineUsageSummary({ machineId }: { machineId: string }) {
   const date = siteDateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: "UTC",
   });
   return (
     <section

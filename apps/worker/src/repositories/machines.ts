@@ -2,7 +2,7 @@ import {agentSlotsSQL} from "../domain/agent-capacity.ts";
 import {machineCertificateSummary} from "./machine-certificate-summary.ts";
 import { CircleRepository } from "./circle.ts";
 import type { Principal } from "../services/principal.ts";
-import { machineDeleteImpactSchema, type MachineDeleteImpact, machineRecordSchema, machineInputSchema, machineSchema, type MachineInput } from "@palsproxy/contracts";
+import { machineDeleteImpactSchema, type MachineDeleteImpact, type MachineCalibration, machineRecordSchema, machineInputSchema, machineSchema, type MachineInput } from "@palsproxy/contracts";
 import { AppError } from "../services/errors.ts";
 
 const deleteImpactSQL = `SELECT m.id,m.owner_id,m.revision AS machine_revision,
@@ -210,6 +210,19 @@ export class MachineRepository extends CircleRepository {
       this.statement("INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machine_runtime WHERE id=? AND owner_id=? AND revision=?) THEN 1 ELSE 0 END", guard, id, p.id, revision),
       this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
       this.statement("UPDATE machines SET name=?,revision=revision+1 WHERE id=? AND owner_id=?", data.name, id, p.id),
+    ]);
+  }
+  async calibrate(p: Principal, id: string, revision: number, input: MachineCalibration, at: string) {
+    const guard = crypto.randomUUID();
+    await this.write(p, "machine.traffic_calibrated", id, [
+      this.statement("INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(SELECT 1 FROM machines WHERE id=? AND owner_id=? AND revision=? AND deleted_at IS NULL) THEN 1 ELSE 0 END", guard, id, p.id, revision),
+      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
+      this.statement("UPDATE machines SET revision=revision+1 WHERE id=?", id),
+      input.used_bytes === null
+        ? this.statement("DELETE FROM machine_traffic_calibrations WHERE machine_id=?", id)
+        : this.statement(`INSERT INTO machine_traffic_calibrations(machine_id,period_start,calibrated_at,used_bytes)
+          VALUES(?,?,?,?) ON CONFLICT(machine_id) DO UPDATE SET period_start=excluded.period_start,
+          calibrated_at=excluded.calibrated_at,used_bytes=excluded.used_bytes`, id, input.period_start, at, input.used_bytes),
     ]);
   }
   async setRecord(p:Principal,id:string,revision:number,input:unknown) {

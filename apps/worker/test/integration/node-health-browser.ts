@@ -45,7 +45,7 @@ test("node evidence exposes unverified layers, recovers failed reads and expires
     });
     const partial = en
       ? "Local operation reported; public proxy availability remains unverified."
-      : "已收到本机运行报告，公网代理可用性仍未验证。";
+      : "Agent 已上报运行状态，尚未验证公网连接。";
     await health.getByText(partial, { exact: true }).waitFor();
     assert.equal(
       await health
@@ -105,14 +105,8 @@ test("node evidence exposes unverified layers, recovers failed reads and expires
         ),
         fullPage: true,
       });
-    assert.match(
-      await badge(en ? "Reported" : "已上报").getAttribute("class"),
-      /text-success/,
-    );
-    assert.match(
-      await badge(en ? "Unknown" : "未知").getAttribute("class"),
-      /text-warning/,
-    );
+    assert.equal(await badge(en ? "Reported" : "已上报").getAttribute("data-variant"), "success");
+    assert.equal(await badge(en ? "Unknown" : "未知").getAttribute("data-variant"), "warning");
     assert.equal(await health.locator('li [data-slot="badge"] svg').count(), 8);
     await capture("partial");
     await health
@@ -136,13 +130,10 @@ test("node evidence exposes unverified layers, recovers failed reads and expires
       .click();
     const failed = badge(en ? "Failed" : "失败");
     await failed.waitFor();
-    assert.match(await failed.getAttribute("class"), /text-error/);
+    assert.equal(await failed.getAttribute("data-variant"), "error");
     const actions = health.getByRole("link");
-    assert.match(await actions.first().getAttribute("class"), /text-info/);
-    assert.doesNotMatch(
-      await actions.last().getAttribute("class"),
-      /text-info/,
-    );
+    assert.equal(await actions.first().getAttribute("data-variant"), "recovery");
+    assert.equal(await actions.last().getAttribute("data-variant"), "outline");
     await capture("failed");
     await page.clock.setFixedTime(new Date(Date.now() + 120000));
     await health
@@ -160,10 +151,7 @@ test("node evidence exposes unverified layers, recovers failed reads and expires
       0,
     );
     assert.equal(await failed.count(), 0);
-    assert.match(
-      await badge(en ? "Expired" : "已过期").getAttribute("class"),
-      /text-warning/,
-    );
+    assert.equal(await badge(en ? "Expired" : "已过期").getAttribute("data-variant"), "warning");
     await capture("expired");
     await context.close();
   }

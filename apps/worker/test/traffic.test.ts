@@ -71,6 +71,79 @@ test("managed traffic follows source access, hides other members and server quot
     404,
   );
   await f.db
+    .prepare(
+      "UPDATE machines SET record=json_set(record,'$.billing_direction','both','$.reset_day',1) WHERE id=?",
+    )
+    .bind(id)
+    .run();
+  const plan = async () => (await read("machine_ids", "alice")).quota;
+  const before = await plan();
+  assert.equal(BigInt(before.used), BigInt(owner.quota.used) * 2n);
+  const calibrate = (
+    revision: number,
+    used_bytes: string | null,
+    user = "alice",
+    period_start = before.period_start,
+  ) =>
+    f.request(
+      "/machines/" + id + "/traffic-calibration",
+      user,
+      "PUT",
+      { period_start, used_bytes },
+      { "If-Match": '"' + revision + '"' },
+    );
+  assert.equal(await read("machine_ids", "bob"), undefined);
+  assert.equal((await calibrate(before.revision, "1", "bob")).status, 404);
+  assert.equal((await calibrate(before.revision, "-1")).status, 400);
+  assert.equal(
+    (await calibrate(before.revision, "0", "alice", "2020-01-01T00:00:00.000Z"))
+      .status,
+    409,
+  );
+  assert.equal((await calibrate(before.revision, "3750000000")).status, 200);
+  assert.equal((await calibrate(before.revision, "0")).status, 409);
+  assert.equal((await read("source_ids", "bob")).quota, null);
+  const calibrated = await read("source_id", "alice");
+  assert.equal(calibrated.quota.used, "3750000000");
+  assert.deepEqual(calibrated.month, owner.month);
+  const next = {
+    batch_id: "traffic-after-calibration",
+    node_id: node.node_id,
+    revision: node.revision,
+    epoch: "traffic",
+    sampled_at: new Date().toISOString(),
+    members: node.member_ids.map((member_id: string) => ({
+      member_id,
+      upload_bytes: member_id === f.ids.alice ? "1000000100" : "30",
+      download_bytes: "5",
+    })),
+  };
+  for (let i = 0; i < 2; i++) {
+    const res = await f.request("/agent/usage", "unknown", "POST", next, {
+      Authorization: "Bearer " + token,
+    });
+    assert.equal(res.status, 200);
+  }
+  const increased = await plan();
+  assert.equal(increased.used, "5750000000");
+  assert.equal((await calibrate(increased.revision, "0")).status, 200);
+  const zero = await plan();
+  assert.equal(zero.used, "0");
+  assert.equal((await calibrate(zero.revision, "12000000000")).status, 200);
+  const over = await plan();
+  assert.equal(over.used, "12000000000");
+  // Simulate a boundary crossing without changing receipt timestamps.
+  await f.db
+    .prepare(
+      "UPDATE machine_traffic_calibrations SET period_start='2020-01-01T00:00:00.000Z' WHERE machine_id=?",
+    )
+    .bind(id)
+    .run();
+  assert.equal((await plan()).calibrated_at, null);
+  assert.equal((await calibrate(over.revision, "1")).status, 200);
+  assert.equal((await calibrate((await plan()).revision, null)).status, 200);
+  assert.equal(BigInt((await plan()).used), BigInt(before.used) + 2000000000n);
+  await f.db
     .prepare("UPDATE sources SET visibility='private' WHERE id=?")
     .bind(id)
     .run();

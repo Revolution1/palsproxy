@@ -65,6 +65,14 @@ export function ResourceRecordPanel({
             </strong>
           </span>
         </div>
+        {record && path.startsWith("/machines/") && (
+          <p className="text-sm text-muted-foreground">
+            {t("plan.reset", {
+              day: record.reset_day ?? 1,
+              factor: record.billing_direction === "both" ? 2 : 1,
+            })}
+          </p>
+        )}
         {record?.notes && <p className="break-words">{record.notes}</p>}
       </section>
     );

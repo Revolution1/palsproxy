@@ -6,6 +6,7 @@ import { agentSlotLimit } from "../domain/agent-capacity.ts";
 import { MachineFleetRepository } from "../repositories/machine-fleet.ts";
 import {
   machineListQuerySchema,
+  type MachineCalibration,
   type MachineDeleteImpact,
   machineInputSchema,
   machineSchema,
@@ -18,6 +19,7 @@ import { MachineRepository } from "../repositories/machines.ts";
 import { AppError } from "./errors.ts";
 import { idempotent } from "./idempotency.ts";
 import { randomToken, nowSeconds } from "./auth.ts";
+import { cycleStart } from "./traffic.ts";
 import { digest } from "./setup.ts";
 
 export class MachineService {
@@ -196,6 +198,17 @@ export class MachineService {
       revision,
       nowSeconds(),
     );
+    return { ok: true as const };
+  }
+  async calibrate(id: string, revision: number, input: MachineCalibration) {
+    const machine = await this.get(id);
+    const now = new Date();
+    if (machine.revision !== revision ||
+        cycleStart(now, machine.record.reset_day ?? 1) !== input.period_start)
+      throw new AppError("revision_conflict", 409, "套餐或账期已变更，请刷新后重新校准。");
+    if (Math.round((machine.record.monthly_traffic_gb ?? 0) * 1e9) <= 0)
+      throw new AppError("invalid_input", 400, "请先设置服务器的月流量额度。");
+    await this.writes.calibrate(this.p, id, revision, input, now.toISOString());
     return { ok: true as const };
   }
   async setRecord(id: string, revision: number, input: unknown) {

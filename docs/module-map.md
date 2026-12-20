@@ -208,6 +208,8 @@ subscription-library/base-node-count 统一列表与概览的基础配置节点�
 
 自建节点健康：`contracts/node-health.ts` 定义分层证据契约与共享判断；`worker/repositories/node-health.ts` 在授权批次读取当前机器、节点版本与上报快照，`services/node-health.ts` 负责输入边界，网页 `features/machine-library/node-health.tsx` 仅呈现和刷新。独立外部探测尚未接入，不在页面推测监听或出口成功。
 
+服务器套餐与校准见 [Agent 计量](agent-usage.md#服务器套餐与校准)。`contracts/machine-usage.ts` 定义接口，`services/traffic.ts` 按账期估算，`services/machines.ts` 校验所有权、账期和版本，`features/plan-traffic.tsx` 供列表和详情共用。
+
 服务器总览：`contracts/machine-fleet.ts`、`worker/repositories/machine-fleet.ts` 和 `features/machine-library/fleet-summary.tsx` 分别承担契约、跨授权目录聚合及展示；复用 presenceState 与整数分段求和。列表选择监控由 list-monitor/picker 组合共享 monitoring 组件，不另写一套曲线或截断为首页数据。
 
 DNS 观测：`contracts/node-dns.ts` 统一版本/TTL 状态；`services/node-dns.ts` 执行已有地址解析、限流与提交，`repositories/node-dns.ts` 负责授权读取和最终版本 guard。0065 按节点保存最后结果；健康仓库在自己的授权快照中读取同一观察，网页 node-dns 复用查询/错误组件，不能另存一份“当前”结果。

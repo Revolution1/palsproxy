@@ -23,7 +23,7 @@ import { nodeStateSchema, nodeProvisionUpdateSchema, nodeProvisionSchema, nodeAr
 import { apiRelease } from "@palsproxy/contracts";
 import { agentUsageBatchSchema } from "@palsproxy/contracts";
 import { machineDeleteSchema, machineRevokeSchema } from "@palsproxy/contracts";
-import { machineRecordSchema } from "@palsproxy/contracts";
+import { machineCalibrationSchema, machineRecordSchema } from "@palsproxy/contracts";
 import { machineEnrollmentIssueSchema, machineInputSchema, machineHeartbeatSchema, machineEnrollmentInputSchema } from "@palsproxy/contracts";
 import {
   subscriptionRequestSchemas,
@@ -84,6 +84,7 @@ const responseNames: Record<string, string> = {
   reportAgentUsage:"AgentUsageAcknowledgement",
   getAgentControlSnapshot: "AgentControlSnapshot",
   getAgentConfiguration: "AgentConfiguration",
+  calibrateMachineTraffic: "Ok",
   updateMachineRecord: "Ok",
   getMachineDeleteImpact: "MachineDeleteImpact",
   resetMachinePairing: "Ok",
@@ -163,6 +164,7 @@ const requests: Record<string, unknown> = Object.fromEntries(
     setNodeDNSExpectation:nodeDNSExpectationInputSchema,
     checkNodeDNS:nodeDNSCheckInputSchema,
     reportAgentUsage:agentUsageBatchSchema,
+    calibrateMachineTraffic: machineCalibrationSchema,
     updateMachineRecord: machineRecordSchema,
     resetMachinePairing: machineRevokeSchema,
     deleteMachine: machineDeleteSchema,
@@ -318,7 +320,7 @@ export const openapi = {
           description:
             "私密订阅凭证，仅用于下载。不得记录完整 URL 或将链接当作 API Key。",
         });
-      if(op.id==="getTraffic") for(const name of ["machine_id","source_id","source_ids"]) parameters.push({name,in:"query",description:"Specify exactly one target. source_ids accepts up to 50 comma-separated UUIDs for summaries.",schema:{type:"string"}});
+      if(op.id==="getTraffic") for(const name of ["machine_id","machine_ids","source_id","source_ids"]) parameters.push({name,in:"query",description:"Specify exactly one target. machine_ids (owner only) and source_ids accept up to 50 comma-separated UUIDs for summaries.",schema:{type:"string"}});
       if (op.id === "getMachineUsage" || op.id === "getMachinePresence") parameters.push({name:"node_id",in:"query",required:false,schema:{type:"string",format:"uuid"},description:"Restrict rows to one node within this authorized server, before pagination."});
       if (op.id === "getManagedSources" || op.id === "previewGroupChange" || (op.id.startsWith("list") && op.id !== "listSubscriptionLinks") || op.id === "getSourceUsage" || (op.id === "getMachineUsage" || op.id === "getMachinePresence"))
         parameters.push({
@@ -338,6 +340,7 @@ export const openapi = {
           "recoverNodeDNSOperation", "retryNodeDNSOperation", "cancelNodeDNSOperation", "setNodeState", "setNodeDNSExpectation", "rotateDNSConnection", "revokeDNSConnection",
           "updateMachine",
           "createNode",
+          "calibrateMachineTraffic",
           "updateMachineRecord",
           "resetMachinePairing",
           "deleteMachine",
@@ -495,6 +498,7 @@ export const openapi = {
           ...(op.id === "revokeOtherSessions" ? {description: "退出本人除当前会话外的其他登录会话。需10分钟内认证的浏览器会话和幂等键，正文为空对象。同一当前会话和请求键重试返回原计数，保留首次执行后新建的会话。API Key 不可调用；不撤销 API Key 或订阅链接。"} : {}),
           ...(op.id === "listActivity" ? {description: "本人活动按时间降序分页。target 为当前授权下的对象元数据，失权/移除时为 null；按当前成员对目标资源的实际访问权显示。parent_id 指向节点的服务器或命名链接的订阅；version 为当前可读资产版本，不代表历史版本。结果按记录事件解释，recorded 不证明后台任务完成。同步终态的事件 id 等于任务 UUID，resource_id 为来源 ID。error_code 仅在当前有权读取来源时返回，否则为 null；历史事件不表示当前任务状态。"} : {}),
           ...(op.id === "listMySessions" ? {description: "本人有效登录会话，按登录时间降序分页。只返回独立公开 ID、登录方式、登录/到期时间和当前会话标记；不是在线设备。需浏览器会话，API Key 不可读。"} : {}),
+          ...(op.id === "calibrateMachineTraffic" ? {description: "Set the provider’s used bytes for the current server cycle, or send null to clear. Use quota.period_start and quota.revision (If-Match) from getTraffic. Does not change subscription counters."} : {}),
           ...(op.id === "updateSourceRecord" ? {description: "仅手动/URL 来源可写记录；自建来源只读服务器同一份记录，通过 updateMachineRecord 与机器权限维护。"} : {}),
           ...(op.id === "updateSource" ? {description: "purposes 包含名称、可选节点标签和一个目标：hostname（完整域名）、suffix（本域及子域）或 cidr（IPv4/IPv6 网络起始地址与前缀长度），省略保留，空数组清除。record 省略时保留。自建来源不能改变记录，名称等编辑应省略 record；显式改变记录返回 source_kind_mismatch。"} : {}),
           ...(["listSources", "getSource"].includes(op.id) ? {description: "会话和有效 API Key 均以所属成员当前权限读取来源目录和详情。分享、排除及撤回在下次读取时生效，响应不包含上游地址或节点凭据。接收者读取他人来源时，sharing.groups 和 sharing.excluded_member_ids 均返回空数组。"} : {}),

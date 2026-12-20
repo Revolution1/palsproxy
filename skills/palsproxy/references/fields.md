@@ -42,7 +42,7 @@ Persisted subscription defaults are clash-meta, sing-box or surge. For live outp
 
 订阅 `quota.mode` 可选 `unlimited`、`once`、`monthly`。有限额时仅允许纯自建来源，`bytes` 为正十进制整数字节字符串，可附显示单位 `unit` 为 GB、GiB 或 B。每月另传 `reset_day`（1–31）和 `timezone`（IANA）。`expires_at` 为访问到期 Unix 秒或 null。`disclose_usage` 默认 false，仅控制向客户端披露自有机场套餐，不关闭订阅自身计量。
 
-返回的 `usage` 包含 `period`、`reset_at`、`extra`、`limit`、`remaining`、实传 `up/down`、扣量 `charged_up/charged_down` 和采样时间。关注 `partial`、`expired`、`exhausted`。服务器记录 `billing_direction` 为 unknown、in、out、both，只有 both 按 2×。机场记录 `traffic_account` 是合并同一账户读数的私有标识，勿填凭证。
+返回的 `usage` 包含 `period`、`reset_at`、`extra`、`limit`、`remaining`、实际流量 `up/down`、已用额度 `charged_up/charged_down` 和采样时间。关注 `partial`、`expired`、`exhausted`。服务器记录 `billing_direction` 为 unknown、in、out、both，只有 both 按 2×。机场记录 `traffic_account` 是合并同一账户读数的私有标识，勿填凭证。
 
 `adjustSubscriptionQuota` 调用 POST /subscriptions/{id}/quota-adjustments，带当前 If-Match、稳定的 Idempotency-Key 和正文 `{period, bytes}`。按月追加下期清零，一次性永久增加。失败后先读取最新状态，不能将上期操作自动转入新周期。
 

@@ -14,7 +14,7 @@ export function MachineRecord({
       record={machine.record}
       path={"/machines/" + machine.id + "/record"}
       revision={machine.revision}
-      hint={t("sources.recordHint")}
+      hint={t("plan.recordHint")}
       compact={compact}
     />
   );

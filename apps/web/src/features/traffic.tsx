@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { trafficSchema, type Traffic } from "@palsproxy/contracts";
+import { PlanTraffic } from "./plan-traffic";
 import { SelectField } from "../components/fields";
 import {
   Table,
@@ -18,72 +19,59 @@ const total = (x: Traffic["day"]) => BigInt(x.up) + BigInt(x.down);
 export function TrafficSummary({
   item,
   compact = false,
+  serverName,
 }: {
   item: Traffic;
   compact?: boolean;
+  serverName?: string;
 }) {
   const { t, i18n } = useTranslation();
   const bytes = (n: bigint) => formatBytes(String(n), i18n.language);
-  const allowance = (n: bigint) =>
-    (Number(n) / 1e9).toLocaleString(i18n.language, {
-      maximumFractionDigits: 2,
-    }) + " GB";
-  const q = item.quota;
-  const remaining = q ? BigInt(q.limit) - BigInt(q.used) : 0n;
   return (
     <div className={compact ? "grid gap-1 text-xs" : "grid gap-2 text-sm"}>
-      <div
-        className={
-          compact ? "flex flex-wrap gap-x-3" : "flex flex-wrap gap-x-5 gap-y-1"
-        }
-      >
-        {(["day", "month"] as const).map((key) => (
-          <span key={key} className="text-muted-foreground">
-            {t("traffic." + key)}{" "}
-            <strong className="text-foreground">
-              {bytes(total(item[key]))}
-            </strong>
-          </span>
-        ))}
-        {!compact && (
-          <span className="text-muted-foreground">
-            {item.owner
-              ? t("traffic.active", {
-                  value: item.active.toLocaleString(i18n.language),
-                })
-              : t("traffic.mine")}
-          </span>
-        )}
-      </div>
-      {!item.reported && (
-        <p className={compact ? "m-0!" : "hint"}>{t("traffic.noReports")}</p>
-      )}
-      {q && (
-        <div className="grid gap-1 text-xs text-muted-foreground">
-          <span>
-            {q.partial
-              ? t("traffic.partial")
-              : t(remaining < 0n ? "traffic.over" : "traffic.left", {
-                  value: allowance(remaining < 0n ? -remaining : remaining),
-                  limit: allowance(BigInt(q.limit)),
-                  day: q.reset_day,
-                })}
-          </span>
-          {!q.partial && (
-            <progress
-              aria-label={t("traffic.quota")}
-              className="h-2 w-full appearance-none overflow-hidden rounded-full [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:bg-foreground [&::-moz-progress-bar]:bg-foreground"
-              value={Number(q.used)}
-              max={Number(q.limit)}
-            />
+      {item.reported ? (
+        <div
+          className={
+            compact
+              ? "flex flex-wrap gap-x-3"
+              : "flex flex-wrap gap-x-5 gap-y-1"
+          }
+        >
+          {(["day", "month"] as const).map((key) => (
+            <span key={key} className="text-muted-foreground">
+              {t("traffic." + key)}{" "}
+              <strong className="text-foreground">
+                {bytes(total(item[key]))}
+              </strong>
+            </span>
+          ))}
+          {!compact && (
+            <span className="text-muted-foreground">
+              {item.owner
+                ? t("traffic.active", {
+                    value: item.active.toLocaleString(i18n.language),
+                  })
+                : t("traffic.mine")}
+            </span>
           )}
         </div>
+      ) : (
+        <p className={compact ? "m-0!" : "hint"}>{t("traffic.noReports")}</p>
+      )}
+      {item.quota && (
+        <PlanTraffic id={item.id} quota={item.quota} serverName={serverName} />
       )}
     </div>
   );
 }
 const periods = ["day", "month", "lifetime"] as const;
-export function TrafficPanel({ target }: { target: string }) {
+export function TrafficPanel({
+  target,
+  serverName,
+}: {
+  target: string;
+  serverName?: string;
+}) {
   const query = useCircleQuery(
     "/traffic?" + target,
     trafficSchema,
@@ -95,16 +83,19 @@ export function TrafficPanel({ target }: { target: string }) {
   return (
     <QueryView query={query}>
       {!query.isError && item && (
-        <Breakdown
-          key={item.id}
-          item={item}
-          server={target.startsWith("machine_id=")}
-        />
+        <Breakdown key={item.id} item={item} serverName={serverName} />
       )}
     </QueryView>
   );
 }
-function Breakdown({ item, server }: { item: Traffic; server: boolean }) {
+function Breakdown({
+  item,
+  serverName,
+}: {
+  item: Traffic;
+  serverName?: string;
+}) {
+  const server = !!serverName;
   const { t, i18n } = useTranslation();
   const [node, setNode] = useState("all"),
     [member, setMember] = useState("all"),
@@ -137,7 +128,7 @@ function Breakdown({ item, server }: { item: Traffic; server: boolean }) {
   return (
     <section className="min-w-0 space-y-4">
       <h3>{t(item.owner ? "traffic.title" : "traffic.mine")}</h3>
-      <TrafficSummary item={item} />
+      <TrafficSummary item={item} serverName={serverName} />
       <p className="hint">{t("traffic.hint")}</p>
       <div className="grid gap-2 sm:grid-cols-3">
         <SelectField

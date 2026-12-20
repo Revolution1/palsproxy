@@ -1,4 +1,14 @@
 import { z } from "zod";
+import { byteCounterSchema } from "./agent-usage.ts";
+
+export const machineCalibrationSchema = z
+  .object({
+    period_start: z.iso.datetime(),
+    used_bytes: byteCounterSchema.nullable(),
+  })
+  .strict();
+export type MachineCalibration = z.infer<typeof machineCalibrationSchema>;
+
 const bytes = z.string().regex(/^(0|[1-9][0-9]*)$/);
 export const machineUsageCursorSchema = z.string().refine((value) => {
   const [node, member, ...rest] = value.split("/");
@@ -69,6 +79,12 @@ export const trafficSchema = z.object({
         .object({
           limit: bytes,
           used: bytes,
+          revision: z.number().int().positive(),
+          period_start: z.iso.datetime(),
+          calibrated_at: z.iso.datetime().nullable(),
+          calibrated_bytes: byteCounterSchema.nullable(),
+          multiplier: z.union([z.literal(1), z.literal(2)]),
+          reported: z.boolean(),
           partial: z.boolean(),
           reset_day: z.number(),
         })

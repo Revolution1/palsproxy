@@ -1,6 +1,7 @@
 import { trafficSchema, z, type Traffic } from "@palsproxy/contracts";
 import type { TrafficRepository } from "../repositories/traffic.ts";
 import type { Principal } from "./principal.ts";
+import { usageSampleOrder } from "../domain/usage-sample-time.ts";
 import { AppError } from "./errors.ts";
 
 export function cycleStart(now: Date, day: number) {
@@ -21,8 +22,9 @@ export async function readTraffic(
   p: Principal,
   q: Record<string, string | undefined>,
 ) {
-  const compact = q.source_ids !== undefined;
-  const ids = q.source_ids?.split(",") ?? [q.machine_id ?? q.source_id ?? ""];
+  const batch = q.machine_ids ?? q.source_ids;
+  const compact = batch !== undefined;
+  const ids = batch?.split(",") ?? [q.machine_id ?? q.source_id ?? ""];
   if (
     Object.keys(q).length !== 1 ||
     !z.array(z.uuid()).min(1).max(50).safeParse(ids).success
@@ -31,7 +33,7 @@ export async function readTraffic(
   const now = new Date(),
     observed = now.toISOString();
   const rows = await repo.read(p, {
-    machine: q.machine_id ?? "",
+    machine: q.machine_id ?? q.machine_ids ?? "",
     ids,
     compact,
     observed,
@@ -51,6 +53,7 @@ export async function readTraffic(
   for (const r of rows) {
     let item = items.get(r.id);
     if (!item) {
+      const start = cycleStart(now, r.reset);
       item = {
         id: r.id,
         owner: !!r.owner,
@@ -62,11 +65,18 @@ export async function readTraffic(
           r.owner && r.quota && Math.round(r.quota * 1e9) > 0
             ? {
                 limit: String(Math.round(r.quota * 1e9)),
-                used: "0",
+                used: r.calibrated_bytes ?? "0",
+                revision: r.revision,
+                period_start: start,
+                calibrated_at: r.calibrated_at,
+                calibrated_bytes: r.calibrated_bytes,
+                multiplier: r.multiplier,
+                reported: false,
                 partial:
                   !!r.removed &&
-                  r.removed.slice(0, 10) >=
-                    cycleStart(now, r.reset).slice(0, 10),
+                  (r.calibrated_at
+                    ? r.removed > usageSampleOrder(r.calibrated_at)
+                    : r.removed >= usageSampleOrder(start)),
                 reset_day: r.reset,
               }
             : null,
@@ -77,9 +87,16 @@ export async function readTraffic(
     if (!r.member || !r.period) continue;
     const amount = BigInt(r.up) + BigInt(r.down);
     if (r.period === "month") item.reported = true;
-    if (r.period === "cycle" || (r.period === "month" && r.reset === 1)) {
-      if (item.quota)
-        item.quota.used = String(BigInt(item.quota.used) + amount);
+    if (
+      r.period === "cycle" ||
+      (r.period === "month" && r.reset === 1 && !r.calibrated_at)
+    ) {
+      if (item.quota) {
+        item.quota.reported = true;
+        item.quota.used = String(
+          BigInt(item.quota.used) + amount * BigInt(r.multiplier),
+        );
+      }
       if (r.period === "cycle") continue;
     }
     if (r.period === "month" && amount > 0)
