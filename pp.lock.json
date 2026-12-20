@@ -6,13 +6,13 @@
       "commit": "6e1d341ae51a6559f676706986f269828d928fc8"
     },
     "agent": {
-      "version": "0.1.1",
-      "commit": "6e1d341ae51a6559f676706986f269828d928fc8"
+      "version": "0.1.2",
+      "commit": "4a4181c861dbf93f1ed40991efd8a07333b2ab8d"
     }
   },
   "panel": {
-    "version": "0.1.1",
-    "commit": "6e1d341ae51a6559f676706986f269828d928fc8"
+    "version": "0.1.2",
+    "commit": "c7183b50a3acdfa12353b744730c5bad32c61d91"
   },
   "agent": {
     "version": "0.1.2",
