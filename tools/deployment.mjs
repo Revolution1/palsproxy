@@ -137,17 +137,39 @@ export function checkTags(lock) {
     throw Error("Component tag does not match pp.lock.json");
 }
 
-async function download(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(120000) });
-  if (!response.ok || new URL(response.url).protocol !== "https:")
-    throw Error("Cannot fetch " + url + " (HTTP " + response.status + ")");
+async function download(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    signal: AbortSignal.timeout(120000),
+  });
+  if (!response.ok || new URL(response.url).protocol !== "https:") {
+    const limited = response.headers.get("x-ratelimit-remaining") === "0";
+    throw Error(
+      "Cannot fetch " +
+        url +
+        " (HTTP " +
+        response.status +
+        ")" +
+        (limited ? " GitHub API rate limit exhausted" : ""),
+    );
+  }
   return Buffer.from(await response.arrayBuffer());
 }
 
 export async function published(tag) {
+  // Only the GitHub API needs the Actions job's read-only token. Asset
+  // downloads follow public redirects without credentials.
+  const token = process.env.GITHUB_ACTIONS === "true" && process.env.GH_TOKEN;
   const release = JSON.parse(
     await download(
-      "https://api.github.com/repos/" + repository + "/releases/tags/" + tag,
+      "https://api.github.com/repos/" +
+        repository +
+        "/releases/tags/" +
+        encodeURIComponent(tag),
+      {
+        redirect: "error",
+        headers: token ? { Authorization: "Bearer " + token } : {},
+      },
     ),
   );
   if (

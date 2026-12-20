@@ -26,9 +26,45 @@ import {
   lockPath,
   parseLock,
   productionLock,
+  published,
   sitePath,
 } from "./deployment.mjs";
 import notes from "../apps/web/src/i18n/release-notes.json" with { type: "json" };
+
+test("release metadata uses the Actions token only in CI and rejects redirects", async (t) => {
+  const env = {
+    GITHUB_ACTIONS: process.env.GITHUB_ACTIONS,
+    GH_TOKEN: process.env.GH_TOKEN,
+  };
+  t.after(() => {
+    for (const [k, v] of Object.entries(env)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
+  process.env.GH_TOKEN = "example";
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(
+      url,
+      "https://api.github.com/repos/Revolution1/palsproxy/releases/tags/v0.1.1",
+    );
+    assert.equal(options.redirect, "error");
+    requests.push(options.headers.Authorization);
+    const response = Response.json({
+      tag_name: "v0.1.1",
+      draft: false,
+      prerelease: false,
+      assets: [],
+    });
+    return Object.defineProperty(response, "url", { value: url });
+  });
+  process.env.GITHUB_ACTIONS = "false";
+  await published("v0.1.1");
+  process.env.GITHUB_ACTIONS = "true";
+  await published("v0.1.1");
+  assert.deepEqual(requests, [undefined, "Bearer example"]);
+});
 
 test("release versions and notes agree with the checked-out inputs", () => {
   assert.equal(agentNotes.version, agentVersion);
