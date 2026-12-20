@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   copyFileSync,
   existsSync,
@@ -29,14 +30,17 @@ const { values } = parseArgs({ options: { locked: { type: "boolean" } } });
 const target = deployment(values.locked);
 const info = target?.info ?? buildInfo(true);
 const panel = target?.base ?? root;
-function run(cmd, args, cwd = process.cwd(), env = process.env) {
-  execFileSync(cmd, args, { cwd, env, stdio: "inherit" });
+async function run(cmd, args, cwd = root, env = process.env) {
+  const child = spawn(cmd, args, { cwd, env, stdio: "inherit" });
+  const [code, signal] = await once(child, "close");
+  if (code !== 0)
+    throw Error(cmd + " " + args[0] + " failed: " + (signal ?? code));
 }
 if (target) {
   await checkReleases(target.lock);
   checkTags(target.lock);
   if (!existsSync(panel)) {
-    run("git", [
+    await run("git", [
       "clone",
       "--no-hardlinks",
       "--no-checkout",
@@ -44,39 +48,53 @@ if (target) {
       ".",
       panel,
     ]);
-    run("git", ["checkout", "--quiet", "--detach", info.commit], panel);
+    await run("git", ["checkout", "--quiet", "--detach", info.commit], panel);
   }
   if (
     git("-C", panel, "rev-parse", "HEAD") !== info.commit ||
     git("-C", panel, "status", "--porcelain", "--untracked-files=normal")
   )
     throw Error("Expected a clean isolated checkout of v" + info.version);
-  run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], panel);
 }
-if (!target) run("bash", ["tools/package-agent.sh"]);
-const source = target
-  ? await agentAssets(target.lock)
-  : join("apps/agent/bin", agentVersion);
+async function prepareAgent() {
+  if (target) return agentAssets(target.lock);
+  await run("bash", ["tools/package-agent.sh"]);
+  return join("apps/agent/bin", agentVersion);
+}
 
-// The pinned Vite config imports buildInfo from its own checkout. Supply the
-// verified pair during the web build, then restore the original build helper.
-// No application, Worker, contract or migration file is overlaid.
-const helper = join(panel, "tools/release.mts");
-const original = target ? readFileSync(helper) : null;
-try {
-  if (original)
-    writeFileSync(
-      helper,
-      "export function buildInfo(){return " + JSON.stringify(info) + "}\n",
+async function buildWeb() {
+  if (target)
+    await run(
+      "pnpm",
+      ["install", "--frozen-lockfile", "--prefer-offline"],
+      panel,
     );
-  run("pnpm", ["run", "build:web"], panel, {
-    ...process.env,
-    VITE_BUNDLED_AGENT: "1",
-  });
-} finally {
-  if (original) writeFileSync(helper, original);
+  // The pinned Vite config imports buildInfo from its own checkout. Supply the
+  // verified pair during the web build, then restore the original build helper.
+  // No application, Worker, contract or migration file is overlaid.
+  const helper = join(panel, "tools/release.mts");
+  const original = target ? readFileSync(helper) : null;
+  try {
+    if (original)
+      writeFileSync(
+        helper,
+        "export function buildInfo(){return " + JSON.stringify(info) + "}\n",
+      );
+    await run("pnpm", ["run", "build:web"], panel, {
+      ...process.env,
+      VITE_BUNDLED_AGENT: "1",
+    });
+  } finally {
+    if (original) writeFileSync(helper, original);
+  }
 }
 
+// Neither job writes to the other's output. Wait for both, even on failure,
+// so the pinned helper is restored before the caller can retry the build.
+const [agent, web] = await Promise.allSettled([prepareAgent(), buildWeb()]);
+if (agent.status === "rejected") throw agent.reason;
+if (web.status === "rejected") throw web.reason;
+const source = agent.value;
 const dest = assetDir(panel);
 mkdirSync(dest, { recursive: true });
 for (const file of agentFiles)

@@ -11,7 +11,10 @@ import { AgentPresenceRepository } from "../src/repositories/agent-presence.ts";
 test("fleet aggregates the authorized directory, deduplicates current members and preserves received byte precision", async (t) => {
   const f = await circleFixture(t),
     ids = [await sharedManagedSource(f), await sharedManagedSource(f)],
-    now = Date.now();
+    // Keep both receipts in the same UTC month. Compare principals at the
+    // same instant even when setup finishes before the second receipt.
+    now = new Date().setMilliseconds(0),
+    afterBoth = new Date(now + 750);
   const p = {
     id: f.ids.alice,
     role: "member" as const,
@@ -91,7 +94,7 @@ test("fleet aggregates the authorized directory, deduplicates current members an
   );
   await f.request("/machines", "bob", "POST", { name: "Private" });
   const repo = new MachineFleetRepository(f.db),
-    summary = await repo.read(p, new Date(now + 1000));
+    summary = await repo.read(p, afterBoth);
   assert.equal(summary.servers.total, 55);
   assert.equal(summary.servers.connected, 2);
   assert.equal(summary.servers.pending, 53);
@@ -135,9 +138,10 @@ test("fleet aggregates the authorized directory, deduplicates current members an
 
     policy: policy,
   };
-  assert.equal((await repo.read(kp)).servers.total, 55);
-  assert.equal((await repo.read(kp)).usage.month.total_bytes,'18446744073709551616');
-  assert.equal((await repo.read(kp)).presence.known_members,1);
+  const byKey = await repo.read(kp, afterBoth);
+  assert.equal(byKey.servers.total, 55);
+  assert.equal(byKey.usage.month.total_bytes, '18446744073709551616');
+  assert.equal(byKey.presence.known_members, 1);
   await f.db
     .prepare(
       "UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?",

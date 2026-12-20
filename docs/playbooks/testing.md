@@ -51,6 +51,8 @@
 
 先完成一个相关业务批次再集中验收；同一时间最多一套完整回归。没有新改动或新风险，不重复全套。`pnpm dev:web` 是演示，真实前端使用 `pnpm dev:live` 加独立 Worker；不能把演示数据当实现证据。
 
+`pnpm test` 在每次启动时执行一次完整 D1 迁移。普通用例各用一份独立的临时数据库副本。历史升级、指定迁移、备份恢复和直接执行 `node --test` 的用例仍按文件初始化。要复现 [CI](../development.md#ci-检查范围) 的某组失败，先运行 `node tools/export-skill.mjs` 生成下载包。复现第二组可执行 `NODE_OPTIONS=--test-shard=2/4 pnpm test`。新增直接引用 Web 代码的 Worker 测试时，在 [CI 的前端任务](../../.github/workflows/ci.yml) 中一并列出。
+
 单文件专项设置与预期耗时匹配的 `--test-timeout`；没有进展时检查本轮进程和依赖，不无限等待或叠加新测试。中断记为 cancelled/未完成，不能算通过；只停止已确认属于本轮的进程。
 
 ## 中文工作目录

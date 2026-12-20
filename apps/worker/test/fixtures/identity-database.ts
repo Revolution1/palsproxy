@@ -1,4 +1,4 @@
-import { createTestWorker } from "./miniflare.ts";
+import { testDatabase } from "./d1.ts";
 import type { TestContext } from "node:test";
 import { readFile, readdir, mkdir, writeFile } from "node:fs/promises";
 import { parseEnv } from "node:util";
@@ -10,7 +10,6 @@ import { SupabaseIdentity } from "../../src/adapters/supabase-identity.ts";
 import { installSupabaseIdentity } from "../../src/database/supabase-identity-install.ts";
 import { z } from "@palsproxy/contracts";
 import { createRequire } from "node:module";
-import { migrationStatements } from "./migration-statements.ts";
 import { postgresDatabase } from "../../src/adapters/postgres-driver.ts";
 import { migratePostgres } from "../../src/database/postgres-migrations.ts";
 export async function identityDatabase(
@@ -31,35 +30,13 @@ export async function identityDatabase(
     APP_ORIGIN: "https://palsproxy.example.test",
   };
   if (provider === "d1") {
-    const mf = createTestWorker({
-      modules: true,
-      script: 'export default {fetch(){return new Response("fixture")}}',
-      compatibilityDate: "2026-08-06",
-      d1Databases: { DB: "identity-test" },
+    const { db, upgrade } = await testDatabase(t, {
+      migrationsThrough: lifecycleOptions.fromRelease ? "0145_account_sessions.sql" : undefined,
     });
-    t.after(() => mf.dispose());
-    const db = await mf.getD1Database("DB");
     env.DB = db as unknown as Bindings["DB"];
-    const directory = new URL(
-      "../../../../packages/database/migrations/",
-      import.meta.url,
-    );
-    const install = async (name: string) => {
-      const sql = migrationStatements(
-        await readFile(new URL(name, directory), "utf8"),
-      );
-      if (sql.length) await db.batch(sql.map((s) => db.prepare(s)));
-    };
-    const all = (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort();
-    const deferred = lifecycleOptions.fromRelease
-      ? all.filter((n) => Number(n.slice(0, 4)) > 145)
-      : [];
-    for (const name of all) if (!deferred.includes(name)) await install(name);
     return {
       env,
-      upgrade: async () => {
-        for (const name of deferred) await install(name);
-      },
+      upgrade,
       scoped: async <T>(work: (env: Bindings) => Promise<T>) => work(env),
       count: async (table: "members" | "sessions" | "password_credentials") =>
         Number(await db.prepare(`SELECT COUNT(*) n FROM ${table}`).first("n")),

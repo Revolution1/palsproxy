@@ -6,49 +6,92 @@ on:
 permissions:
   contents: read
 
+# Replace obsolete PR runs, but preserve every main commit as a release candidate.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  WRANGLER_SEND_METRICS: "false"
+
 jobs:
-  verify:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      WRANGLER_SEND_METRICS: "false"
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.changes.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 2
-      - name: Detect an isolated deployment manifest update
-        id: changes
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if [[ -n "$BASE_SHA" && -f pp.lock.json && ! -L pp.lock.json ]] &&
-             [[ "$(git rev-parse --verify --quiet HEAD^1)" == "$BASE_SHA" ]] &&
-             [[ "$(git diff --no-renames --name-status "$BASE_SHA" HEAD)" == $'M\tpp.lock.json' ]]; then
-            echo "manifest=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Keep instance choices out of upstream releases
         if: github.repository == 'Revolution1/palsproxy'
         run: test ! -e pp.site.lock.json
+      - id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node tools/ci-plan.mjs >> "$GITHUB_OUTPUT"
+
+  checks:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: matrix.kind == 'go' || matrix.kind == 'build'
+        with:
+          go-version-file: apps/agent/go.mod
+          cache: ${{ matrix.kind == 'go' }}
+          cache-dependency-path: |
+            apps/agent/go.mod
+            apps/agent/go.sum
+      - run: go test ./...
+        if: matrix.kind == 'go'
+        working-directory: apps/agent
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.kind != 'go'
         with:
           node-version-file: .node-version
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: steps.changes.outputs.manifest != 'true'
-        with:
-          go-version-file: apps/agent/go.mod
-          cache: false
+        if: matrix.kind != 'go'
       - run: pnpm install --frozen-lockfile
+        if: matrix.kind != 'go'
+      - name: Test an independent shard
+        if: matrix.kind == 'test'
+        run: |
+          node tools/export-skill.mjs
+          NODE_OPTIONS="--test-shard=${{ matrix.shard }}" pnpm test
+      - name: Verify documentation and downloaded skill
+        if: matrix.kind == 'docs'
+        run: |
+          node tools/export-skill.mjs
+          node --test tools/*.test.mjs apps/worker/test/skill-artifact.test.ts
       - name: Check source builds
-        if: steps.changes.outputs.manifest != 'true'
+        if: matrix.kind == 'build' || matrix.kind == 'panel' || matrix.kind == 'web'
         run: |
           pnpm check
-          pnpm build
+          if [[ "${{ matrix.kind }}" == build ]]; then
+            pnpm build
+          else
+            pnpm build:web
+          fi
           pnpm check:worker
+      - name: Test the web app and its cross-package consumers
+        if: matrix.kind == 'web'
+        run: |
+          node --test --test-concurrency=4 tools/*.test.mjs apps/web/test/*.test.ts \
+            packages/subscriptions/test/*.test.ts \
+            apps/worker/test/{locales,admin-machine-attention,skill-artifact,site-dns-browser}.test.ts
       - name: Check the deployment transition and release tools
-        if: steps.changes.outputs.manifest == 'true'
+        if: matrix.kind == 'manifest'
         run: |
           node --input-type=module <<'JS'
           import assert from 'node:assert/strict';
@@ -57,16 +100,26 @@ jobs:
           const { panel, agent } = parseLock(execFileSync('git', ['show', 'HEAD^1:pp.lock.json']));
           assert.deepEqual(deployment(true).lock.from, { panel, agent });
           JS
-          node --test tools/release.test.mjs tools/worker-settings.test.mjs
+          node --test tools/*.test.mjs
       - name: Verify the pinned panel and published Agent together
+        if: matrix.kind == 'manifest' || matrix.kind == 'build' || matrix.kind == 'panel' || matrix.kind == 'web'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           pnpm build --locked
           pnpm run deploy --locked --dry-run
-      - run: pnpm test
-        if: steps.changes.outputs.manifest != 'true'
-      - run: go test ./...
-        if: steps.changes.outputs.manifest != 'true'
-        working-directory: apps/agent
       - run: pnpm audit --audit-level high
+        if: matrix.kind != 'go' && matrix.kind != 'test'
+
+  # Branch protection and production promotion both require this exact job.
+  verify:
+    needs: [plan, checks]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every planned check to pass
+        env:
+          PLAN: ${{ needs.plan.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: test "$PLAN" = success && test "$CHECKS" = success

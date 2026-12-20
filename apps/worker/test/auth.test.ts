@@ -1,8 +1,6 @@
-import { createTestWorker } from "./fixtures/miniflare.ts";
-import { migrationStatements } from "./fixtures/migration-statements.ts";
+import { testDatabase } from "./fixtures/d1.ts";
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { readFile, readdir } from "node:fs/promises";
 import type { D1Database } from "@cloudflare/workers-types";
 import app from "../src/index.ts";
 import type { Bindings } from "../src/types.ts";
@@ -15,25 +13,7 @@ const secret = "synthetic-setup-secret-for-isolated-tests-only";
 const email = "owner@example.invalid",
   password = "a-long-synthetic-password-1";
 async function fixture(t: TestContext) {
-  const mf = createTestWorker({
-    modules: true,
-    script: 'export default {fetch(){return new Response("test")}}',
-    compatibilityDate: "2026-08-06",
-    d1Databases: { DB: "auth-test" },
-  });
-  t.after(() => mf.dispose());
-  const db = await mf.getD1Database("DB");
-  const directory = new URL(
-    "../../../packages/database/migrations/",
-    import.meta.url,
-  );
-  for (const name of (await readdir(directory))
-    .filter((n) => n.endsWith(".sql"))
-    .sort())
-    for (const stmt of migrationStatements(
-      await readFile(new URL(name, directory), "utf8"),
-    ))
-      await db.prepare(stmt).run();
+  const { db } = await testDatabase(t);
   const env: Bindings = {
     DB: db as unknown as D1Database,
     APP_ORIGIN: origin,
