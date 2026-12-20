@@ -1,11 +1,19 @@
-import { verifyBuild, panelRoot } from "./release.mts";
+import { verifyBuild } from "./release.mts";
+import {
+  checkCommitted,
+  checkReleases,
+  checkTags,
+  deployment,
+} from "./deployment.mjs";
 import { spawnSync } from "node:child_process";
+import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { experimental_readRawConfig } from "wrangler";
 
 import {
-  checkAgentTarget,
+  applySite,
+  checkDeploymentTarget,
   configureProject,
   inheritWorker,
   configureLogin,
@@ -17,6 +25,7 @@ const { values: args } = parseArgs({
     instance: { type: "string" },
     "install-secrets": { type: "string" },
     "dry-run": { type: "boolean" },
+    locked: { type: "boolean" },
     apply: { type: "boolean" },
   },
 });
@@ -29,7 +38,10 @@ function readJson(path) {
 }
 const { WORKERS_CI_BRANCH, INSTANCE_BRANCH = "main" } = process.env;
 const local = args.instance !== undefined;
-const secrets = args["install-secrets"];
+const secrets =
+  args["install-secrets"] === undefined
+    ? undefined
+    : resolve(args["install-secrets"]);
 if (
   (local && WORKERS_CI_BRANCH !== undefined) ||
   (args.apply && (!local || args["dry-run"])) ||
@@ -49,14 +61,25 @@ if (
   );
 const settings = local ? readJson(args.instance) : process.env;
 const { INSTANCE_NAME } = settings;
-const release = verifyBuild();
-if (release.agent_commit) {
-  if (secrets) throw Error("Agent rollout cannot install a site");
-  process.chdir(panelRoot());
+const target = deployment(args.locked);
+const release = verifyBuild(target);
+const agentOnly = target && target.lock.from.panel.version === release.version;
+function readConfig() {
+  return experimental_readRawConfig({ config: "wrangler.jsonc" }).rawConfig;
 }
-const { rawConfig: config } = experimental_readRawConfig({
-  config: "wrangler.jsonc",
-});
+const site = readConfig();
+let config = site;
+if (target) {
+  if (secrets && agentOnly) throw Error("Agent rollout cannot install a site");
+  checkTags(target.lock);
+  if (!dry) {
+    checkCommitted(target);
+    await checkReleases(target.lock);
+  }
+  process.chdir(target.base);
+  config = readConfig();
+  applySite(config, site);
+}
 if (local) {
   validateInstance(settings);
   if (
@@ -183,7 +206,7 @@ for (const name of ["AGENT_NOTIFICATIONS_ENABLED", "AGENT_ROLLOUT_ENABLED"]) {
   if (value !== "true" && value !== "false") throw new Error("Invalid " + name);
   config.vars[name] = value;
 }
-if (release.agent_commit && (local || WORKERS_CI_BRANCH)) {
+if (agentOnly && (local || WORKERS_CI_BRANCH)) {
   if (
     activeRevision === undefined ||
     config.vars.AGENT_ROLLOUT_ENABLED !== "true" ||
@@ -196,7 +219,9 @@ if (release.agent_commit && (local || WORKERS_CI_BRANCH)) {
     throw Error(
       "Agent rollout needs an existing site with automatic updates enabled and unchanged settings",
     );
-  await checkAgentTarget(origin, release);
+}
+if (target && activeRevision !== undefined) {
+  await checkDeploymentTarget(origin, target.lock);
 }
 const changed = Object.keys(config.vars).filter(
   (key) => previous[key] !== config.vars[key],
@@ -209,6 +234,8 @@ console.log(
     loginRevision: config.vars.AUTH_CONFIG_REVISION,
     changed,
     keepOtherVars: !!config.keep_vars,
+    deploymentCommit: release.deployment_commit,
+    manifestSha256: release.deployment_sha256,
     panel: release.version,
     agent: release.agent_version,
     agentCommit: release.agent_commit,
@@ -219,6 +246,7 @@ console.log(
   }),
 );
 const message = [
+  ...(target ? ["Git", release.deployment_commit] : []),
   release.channel,
   "v" + release.version,
   release.commit,

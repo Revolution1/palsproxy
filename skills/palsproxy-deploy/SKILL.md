@@ -11,15 +11,15 @@ description: 安装、自托管、升级、验证、排障、备份恢复或卸�
 
 ## 获取版本
 
-使用用户指定的可信源码，默认上游为 https://github.com/Revolution1/palsproxy 。在干净独立目录中检出指定版本或最新非草稿、非预发布的 PP GitHub Release（`v<版本>`），记录 tag 和完整 SHA。无稳定版时说明情况，由用户选择是否使用 main 的固定提交。已有本地开发分支按用户要求处理，勿覆盖未提交内容。检查所选版本包含 docs/supabase-self-hosting.md，且 tools/deploy.mjs 支持 --instance 和 INSTANCE_SUPABASE_URL，按该版本的 Skill 和配置操作。不要混用不同版本的脚本和数据库迁移。
+使用用户指定的可信源码，默认上游为 https://github.com/Revolution1/palsproxy 。在干净目录核实选定提交。升级优先从上游 production 的 pp.lock.json 历史选择与本站起点匹配、已通过上线验收的提交。记录完整 SHA、清单摘要以及面板和 Agent 各自的版本与提交。核实两个组件已正式发布。新装可选择完整 PP 发行，或支持新装的面板升级清单。按清单中面板提交核对数据库迁移、RPC 和文档。保留现有工作区及未提交改动。
 
-用户只要求升级 Agent 时，按 docs/versioning.md 的“固定面板滚动升级”执行。使用已发布的稳定 `agent-v<版本>` 标签，在构建和部署前设置 `INSTANCE_PANEL_RELEASE`，保留现网面板提交、数据库和 RPC。检查隔离面板目录的下载包和双提交清单。普通 PP 部署清除该变量。
+用户只要求升级 Agent 时，按 docs/versioning.md 的“固定面板滚动升级”执行。选择只变更 Agent 的清单，保留现网面板提交、数据库和 RPC。自定义仓库按 docs/self-hosting.md 的“跟随稳定部署”更新 pp.site.lock.json，先核对隔离面板目录下的下载包和版本信息。首次跟随找不到清单时停止，禁止切换到 main 代替生产提交。
 
-使用 Node 24、package.json 指定的 pnpm，在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。执行仓库脚本前核对来源。运行 `pnpm exec wrangler whoami` 确认目标账户，缺登录时由用户在浏览器授权 `pnpm exec wrangler login`。使用现有权限，不要求提供全局 API Key，不把 token、密钥、订阅地址、原始日志或备份内容写入对话、Git 或命令行参数。
+使用 Node 24、package.json 指定的 pnpm，在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。分离 HEAD 检出生产提交时，构建命令用 `pnpm build --locked`，部署命令也加 `--locked`。执行仓库脚本前核对来源。运行 `pnpm exec wrangler whoami` 确认目标账户，缺登录时由用户在浏览器授权 `pnpm exec wrangler login`。使用现有权限，不要求提供全局 API Key，不把 token、密钥、订阅地址、原始日志或备份内容写入对话、Git 或命令行参数。
 
 先按所选源码的 docs/versioning.md 核对渠道、完整提交号及 Agent 版本。Worker 发布可能触发配对节点静默升级并短暂中断连接。
 
-默认构建会公开分发 Linux amd64 和 arm64 节点 Agent。检查 Git、Bash、tar、sha256sum 或 shasum 和 apps/agent/go.mod 指定的 Go 工具链。发布前核对依赖告知、源码交付范围及 apps/web/dist/downloads/agent 下的安装脚本、对应源码和两个二进制压缩包的 SHA256SUMS。只有明确不分发安装包时才用 `pnpm run build:web`。构建失败时报告原因，不静默切换。
+默认构建会公开分发 Linux amd64 和 arm64 节点 Agent。锁定构建下载独立发行附件，检查 GitHub 访问与六个摘要。从源码编译时检查 Git、Bash、tar、sha256sum 或 shasum 和 apps/agent/go.mod 指定的 Go 工具链。发布前核对依赖告知、源码交付范围及 apps/web/dist/downloads/agent 下的安装脚本、对应源码和两个二进制压缩包的 SHA256SUMS。只有明确不分发安装包时才用 `pnpm run build:web`。构建失败时报告原因，不静默切换。
 
 ## 选择路径
 

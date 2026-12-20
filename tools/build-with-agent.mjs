@@ -9,66 +9,60 @@ import {
 import { join } from "node:path";
 import {
   agentFiles,
-  agentTag,
   agentVersion,
   assetDir,
   buildInfo,
   git,
-  panelPin,
-  panelRoot,
-  panelVersion,
-  standaloneDir,
+  root,
   verifyBuild,
 } from "./release.mts";
 
-const pin = panelPin(process.env.INSTANCE_PANEL_RELEASE);
-const production =
-  process.env.WORKERS_CI_BRANCH === "production" &&
-  process.env.INSTANCE_BRANCH === "production";
-// Workers Builds may have a shallow checkout without tags. Only fetch the
-// explicitly selected upstream refs, never the latest release.
-function ensureTag(tag, commit) {
-  const ref = "refs/tags/" + tag;
-  if (!git("tag", "--list", tag))
-    git(
-      "fetch",
-      "--no-tags",
-      "--depth=1",
-      "https://github.com/Revolution1/palsproxy.git",
-      ref + ":" + ref,
-    );
-  if (git("rev-parse", ref + "^{commit}") !== commit)
-    throw Error("Release tag does not match the requested revision: " + tag);
-}
-if (production && !process.env.INSTANCE_RELEASE) {
-  ensureTag(pin ? agentTag : "v" + panelVersion, git("rev-parse", "HEAD"));
-  if (pin) ensureTag(pin.tag, pin.commit);
-}
-const info = buildInfo(true);
-const panel = panelRoot();
+import { parseArgs } from "node:util";
+import {
+  agentAssets,
+  checkReleases,
+  checkTags,
+  deployment,
+} from "./deployment.mjs";
+
+const { values } = parseArgs({ options: { locked: { type: "boolean" } } });
+const target = deployment(values.locked);
+const info = target?.info ?? buildInfo(true);
+const panel = target?.base ?? root;
 function run(cmd, args, cwd = process.cwd(), env = process.env) {
   execFileSync(cmd, args, { cwd, env, stdio: "inherit" });
 }
-if (pin) {
+if (target) {
+  await checkReleases(target.lock);
+  checkTags(target.lock);
   if (!existsSync(panel)) {
-    run("git", ["clone", "--local", "--no-checkout", "--quiet", ".", panel]);
-    run("git", ["checkout", "--quiet", "--detach", pin.commit], panel);
+    run("git", [
+      "clone",
+      "--no-hardlinks",
+      "--no-checkout",
+      "--quiet",
+      ".",
+      panel,
+    ]);
+    run("git", ["checkout", "--quiet", "--detach", info.commit], panel);
   }
   if (
-    git("-C", panel, "rev-parse", "HEAD") !== pin.commit ||
+    git("-C", panel, "rev-parse", "HEAD") !== info.commit ||
     git("-C", panel, "status", "--porcelain", "--untracked-files=normal")
   )
-    throw Error("Expected a clean isolated checkout of " + pin.tag);
+    throw Error("Expected a clean isolated checkout of v" + info.version);
   run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], panel);
 }
-run("bash", ["tools/package-agent.sh", ...(pin ? ["--standalone"] : [])]);
-const source = pin ? standaloneDir : join("apps/agent/bin", agentVersion);
+if (!target) run("bash", ["tools/package-agent.sh"]);
+const source = target
+  ? await agentAssets(target.lock)
+  : join("apps/agent/bin", agentVersion);
 
 // The pinned Vite config imports buildInfo from its own checkout. Supply the
 // verified pair during the web build, then restore the original build helper.
 // No application, Worker, contract or migration file is overlaid.
 const helper = join(panel, "tools/release.mts");
-const original = pin ? readFileSync(helper) : null;
+const original = target ? readFileSync(helper) : null;
 try {
   if (original)
     writeFileSync(
@@ -96,4 +90,4 @@ for (const arch of ["amd64", "arm64"]) {
   mkdirSync(path, { recursive: true });
   copyFileSync(join(dest, file), join(path, file));
 }
-verifyBuild();
+verifyBuild(target);

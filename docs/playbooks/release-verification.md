@@ -15,13 +15,13 @@
 
 同时核对下载页的 licenses.txt、业务 Skill 中的 LICENSE 与 NOTICE.md、Agent 源码归档和 SHA256SUMS。将源码解压到新目录，用指定 Go 工具链、GOPROXY=off 和 tools/build-agent.sh 重建两个架构，逐个与二进制包内可执行文件比较。历史版本使用其原始构建模式，见开源预检。推送新版本时保留旧版对应源码。
 
-先读[版本与发布](../versioning.md)。核对 Preview 或 Stable、PP 版本、Agent 版本和构建提交。完整发布用 `pnpm release:github`，独立 Agent 用 `pnpm release:agent` 做本地校验。固定面板部署时，对照原面板和新 Agent 的两个提交号，确认前端、API 和下载包各自对应正确标签。发布后比较站点 `/release.json`、API 的 `release`、Worker 的 `BUNDLED_AGENT_VERSION` 与 Agent 清单，见独立版本验证。
+先读[版本与发布](../versioning.md)。核对 Preview 或 Stable、PP 版本、Agent 版本和构建提交。面板、Agent 和完整发行分别用 `pnpm release:panel`、`pnpm release:agent` 和 `pnpm release:github` 做本地预览。清单随代码进 Git，用 `pnpm build --locked` 和 `pnpm run deploy --locked --dry-run` 验证。上线后核对 `deployment_commit` 与生产分支提交、`deployment_sha256` 与所用清单的 SHA-256。固定面板部署时，对照原面板和新 Agent 的两个提交号，确认前端、API 和下载包各自对应正确标签。发布后比较站点 `/release.json`、API 的 `release`、Worker 的 `BUNDLED_AGENT_VERSION` 与 Agent 清单，见独立版本验证。
 
 Agent 版本有变化时，按[日志查询和逐台升级](agent-and-clients.md#日志查询和逐台升级)记录每台的自动更新状态、试运行与确认时间、配置修订和真实代理请求。分开报告 Worker 流量切换和 Agent 灰度结果。暂停时保留原因，失败回退在隔离环境验证。可参考生产验收记录。
 
 记录代码基线/工作区差异、依赖锁文件、构建命令、运行时与输出摘要。前端包括被入口引用的 chunk、字体、品牌与 skill 下载包；Agent 包括实际二进制、镜像和本地 replace/补丁。不要把无关 work/references 私有目录打包。
 
-Workers Builds 和本地的压缩包摘要有差异时，先校验线上 Agent 包与线上清单、安装脚本中的对应架构摘要，再比对归档内的文件名、内容和二进制版本。分别记录归档与内容的比对结果。见订阅规则发布复核。
+锁定构建的六个附件必须与清单逐字节一致，摘要不同就停止。源码构建的 Workers Builds 和本地压缩包摘要有差异时，先校验线上 Agent 包与线上清单、安装脚本中的对应架构摘要，再比对归档内的文件名、内容和二进制版本。分别记录归档与内容的比对结果。见订阅规则发布复核。
 
 skill 使用 `node tools/export-skill.mjs` 的显式清单。公开包只含 API 操作指南及指定文档/例子，仓库运维 playbook 和部署历史不随公开下载导出；修改后核对包目录及新入口能否独立读取。
 

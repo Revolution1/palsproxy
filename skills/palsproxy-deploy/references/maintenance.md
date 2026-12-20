@@ -20,9 +20,9 @@
 
 以下升级步骤仅适用于独立自托管实例。上游站点使用仓库 docs/playbooks/deployment.md 中的生产分支流程。
 
-升级保留原构建方式。在发布或推送生产分支之前，按目标版本 docs/supabase-self-hosting.md 第 3 步对原 schema 运行迁移并更新原 RPC，检查 rpc_installed。部署命令不会执行数据库迁移。默认 `pnpm run build` 更新站点提供的安装包和清单。核对所选渠道、面板和 Agent 版本。`BUNDLED_AGENT_VERSION` 由发布脚本从同批产物生成，不要复制旧值。
+升级保留原构建方式。采用 Git 清单时先核对现网与清单的起点或目标完全一致。仅更新 Agent 时保留数据库和 RPC，核验逐台升级结果。升级面板时，在发布或推送生产分支之前，按清单中面板提交对应的 docs/supabase-self-hosting.md 第 3 步对原 schema 运行迁移并更新原 RPC，检查 rpc_installed。部署命令不会执行数据库迁移。默认 `pnpm run build` 更新站点提供的安装包和清单。核对所选渠道、面板和 Agent 版本。`BUNDLED_AGENT_VERSION` 由发布脚本从同批产物生成，不要复制旧值。
 
-本地按版本发布先构建，再执行 `pnpm run deploy --instance "$DIR/instance.json"`。核对预检与旧实例一致后追加 `--apply`。升级不带 --install-secrets，避免覆盖现有秘密。Workers Builds 模式只更新选定生产分支，监控构建。迁移成功而发布失败时保留原库，检查已应用的迁移和当前服务版本。确认向后兼容再回滚 Worker。
+本地按版本发布先构建，再执行 `pnpm run deploy --instance "$DIR/instance.json"`。分离 HEAD 使用上游生产清单时，为构建和部署都加 `--locked`。核对预检与旧实例一致后追加 `--apply`。升级不带 --install-secrets，避免覆盖现有秘密。Workers Builds 模式只更新选定生产分支，监控构建。迁移成功而发布失败时保留原库，检查已应用的迁移和当前服务版本。确认向后兼容再回滚 Worker。
 
 ## 核实 Agent 升级
 

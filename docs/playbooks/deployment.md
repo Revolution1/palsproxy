@@ -1,12 +1,12 @@
 # Cloudflare 部署 Playbook
 
-先区分目标。维护上游生产站点时，按[版本与发布](../versioning.md#准备一次发布)发布稳定版，再走[上游生产分支](#上游生产分支)。生产补发和紧急修复也遵循该流程。禁止从本机直接部署上游 Worker。
+先区分目标。维护上游生产站点时，先确认[清单](../versioning.md#更新部署清单)中的两个组件均已正式发布，再走[上游生产分支](#上游生产分支)。生产补发和紧急修复也遵循该流程。禁止从本机直接部署上游 Worker。
 
 独立实例的手动新装和升级按 [Supabase 自托管](../supabase-self-hosting.md)使用 `pnpm run deploy --instance`。首次密钥只传给空目标，升级先读取 Worker 设置。运行 verify.mjs 核对 capabilities、版本元数据、Agent 清单与源码。
 
 正式站点已按生产切换记录使用 Supabase。对已连接的 postgres Worker，先核对项目、schema、RPC 与 Secret 绑定，沿用现有设置，跳过下文 D1 迁移步骤。切换后先比对原订阅链接，再核对新心跳、用量和真实代理请求。不要直接回退到停止同步的旧库。
 
-生产构建使用根目录 `pnpm run build`，包含[双架构 Agent](../self-hosting.md#linux-agent-安装包)。发布前在 apps/web/dist/downloads/agent 下执行 `sha256sum -c SHA256SUMS`（macOS 用 `shasum -a 256 -c SHA256SUMS`）。发布后核对线上文件摘要、HTTPS 配对入口和实际心跳。仅构建页面用 `pnpm run build:web`，不会提供安装命令。
+生产构建使用根目录 `pnpm run build`，包含[双架构 Agent](../self-hosting.md#linux-agent-安装包)。发布前在 `work/agent-panel-<面板提交>/apps/web/dist/downloads/agent` 下执行 `sha256sum -c SHA256SUMS`（macOS 用 `shasum -a 256 -c SHA256SUMS`）。发布后核对线上文件摘要、HTTPS 配对入口和实际心跳。仅构建页面用 `pnpm run build:web`，不会提供安装命令。
 
 用户自托管与本地按版本发布优先走[部署 Skill](../../skills/palsproxy-deploy/SKILL.md)，无需模拟 CI 环境变量。已有站点先核对[接管参数](../../skills/palsproxy-deploy/references/maintenance.md)。
 
@@ -21,14 +21,11 @@
 
 ### 上游生产分支
 
-仅分发新版 Agent 时按[固定面板滚动升级](../versioning.md#固定面板滚动升级)核对兼容性。把相同的 `INSTANCE_PANEL_RELEASE` 设置到 Workers Builds 的生产构建、部署环境及下方本地核验环境，选择稳定 Agent 标签，沿用现网面板和库。完整 PP 上线时清除该变量。
+按[更新部署清单](../versioning.md#更新部署清单)核对 `pp.lock.json`。面板和独立 Agent 都须有对应的正式 GitHub Release。只改清单无需再发版。上游仓库默认分支为 `main`，外部 PR 只运行 GitHub Actions。Workers Builds 的生产分支与 `INSTANCE_BRANCH` 均设为 `production`，关闭预览分支构建。站点凭据留在 Cloudflare。更新版本无需调整构建变量。
 
-涉及自建节点从成员共用凭证切换到逐订阅凭证时，先执行[专用预检和迁移流程](subscription-access-migration.md)。在维护窗口中完成下面的发布步骤，核验新旧连接和用量后再恢复对外服务。
-
-上游仓库默认分支为 `main`，外部 PR 仅运行 GitHub Actions。Workers Builds 的生产分支与生产构建变量 `INSTANCE_BRANCH` 均设为 `production`，关闭预览分支构建。生产凭据留在 Cloudflare。自托管副本可按[自托管指南](../self-hosting.md)独立选择分支。
-
-1. 确认已获上游生产部署授权，选定正式 GitHub Release。核对目标提交已通过 `verify` 并合入 `main`。确认原流量版本、备份、旧 Worker 与目标数据库的兼容性和回退方案。涉及数据库时，先按[升级与恢复](../self-hosting.md#升级与恢复)完成已授权的迁移与 RPC 更新。Workers Builds 不会代做数据库迁移。
-2. 在选定标签的干净检出中，用已登录的 GitHub CLI 核对仓库、版本、远端标签和提交。若显式设置了 `INSTANCE_RELEASE`，按[渠道说明](../versioning.md#选择渠道)同步固定值。以下命令只用于获准上线的稳定版。任一校验失败就停止。
+1. 确认已获上游生产部署授权，核对选定的完整主线提交、现有流量版本及回退方案。检查现网站点清单、API 和 Agent 清单与 `from` 或目标一致。仅变更 Agent 时按[固定面板滚动升级](../versioning.md#固定面板滚动升级)核对兼容性，保留面板、数据库和 RPC。
+2. 更新面板时，核对清单中面板提交的备份、迁移和 RPC 要求。涉及逐订阅凭证时，先确认相关机器已升级，在维护窗口按[专用迁移流程](subscription-access-migration.md)执行并核验。Workers Builds 不会代做数据库迁移。
+3. 在选定主线提交的干净检出中安装锁定依赖。以下步骤使用已登录的 GitHub CLI 核对仓库、祖先关系和这一提交在 `main` 上的 `verify`，校验组件并预检 Worker。最后一条推送会触发部署，仅限获准上线时执行。
 
 ```sh
 (
@@ -40,36 +37,32 @@
       *) exit 1 ;;
     esac
   done
-  git fetch origin main production --tags
-  if [ -n "${INSTANCE_PANEL_RELEASE:-}" ]; then
-    test -z "${INSTANCE_RELEASE:-}"
-    panel_tag=${INSTANCE_PANEL_RELEASE%@*}
-    printf '%s\n' "$INSTANCE_PANEL_RELEASE" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+@[0-9a-f]{40}$'
-    test "$(git rev-parse "refs/tags/$panel_tag^{commit}")" = "${INSTANCE_PANEL_RELEASE#*@}"
-    test "$(gh release view "$panel_tag" -R "$repo" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft == false and .isPrerelease == false) | .tagName')" = "$panel_tag"
-    tag="agent-v$(node -p 'require("./apps/agent/release.json").version')"
-  else
-    tag="v$(node -p 'require("./package.json").version')"
-  fi
-  printf '%s\n' "$tag" | grep -Eq '^(agent-)?v[0-9]+\.[0-9]+\.[0-9]+$'
-  test "$(gh release view "$tag" -R "$repo" --json isDraft,isPrerelease,tagName --jq 'select(.isDraft == false and .isPrerelease == false) | .tagName')" = "$tag"
-  commit=$(git rev-parse --verify "refs/tags/$tag^{commit}")
-  remote=$(git ls-remote --exit-code --tags origin "refs/tags/$tag" "refs/tags/$tag^{}")
-  test "$(printf '%s\n' "$remote" | awk 'END {print $1}')" = "$commit"
+  git fetch origin main production
+  test ! -e pp.site.lock.json
+  git ls-files --error-unmatch pp.lock.json
+  changes=$(git status --porcelain)
+  test -z "$changes"
+  commit=$(git rev-parse --verify HEAD)
+  git merge-base --is-ancestor "$commit" origin/main
+  git merge-base --is-ancestor origin/production "$commit"
+  run=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$commit&per_page=1" --jq '.workflow_runs[0] | select(.conclusion == "success") | .id')
+  test -n "$run"
+  verified=$(gh api "repos/$repo/actions/runs/$run/jobs?filter=latest" --jq '.jobs[] | select(.name == "verify" and .conclusion == "success") | .head_sha')
+  test "$verified" = "$commit"
+  pnpm build --locked
+  pnpm run deploy --locked --dry-run
   changes=$(git status --porcelain)
   test -z "$changes"
   test "$(git rev-parse HEAD)" = "$commit"
-  git merge-base --is-ancestor "$commit" origin/main
-  git merge-base --is-ancestor origin/production "$commit"
   git push origin "${commit}:refs/heads/production"
 )
 ```
 
-3. 独立 Agent 上线时，Workers Builds 的提交应等于站点清单的 `agent_commit`，面板 `commit` 保持不变。核对 Workers Builds 的分支、提交与结果，按[线上验收](#线上验收)确认真实流量、`/release.json` 的 `stable` 渠道、版本和提交，以及 API 和 Agent 清单。构建失败时先查原因。推送相同提交不会触发新构建。需补发时在 Workers Builds 重试已核对的同一生产提交。代码修复重新走 PR 和新版本发布，禁止移动标签、强推或改用本地直传。
+4. Workers Builds 的提交应等于 `/release.json` 中的 `deployment_commit`。将 `deployment_sha256` 与该提交中清单文件的 SHA-256 比对。分别核对 `commit`、`agent_commit` 和两个组件的正式版提交，再做[线上验收](#线上验收)。生产分支指针只说明构建目标，需确认流量实际切换。失败时在 Workers Builds 重试同一生产提交，重复推送相同提交不会触发新构建。修复部署工具或清单走新 PR，只有组件变化时需要相应的新版本。禁止移动标签、强推或本地直传。
 
 ### 自托管部署
 
-[自托管与升级](../self-hosting.md) 覆盖按钮与 Fork。根模板使用 Supabase HTTPS RPC。升级前核对项目 URL、实际 schema、RPC、Worker 名称、域名与 Secret 名称。对目标 schema 先应用 PostgreSQL 迁移并更新分发函数，确认版本与回退边界。按钮安装的副本从仓库读项目 URL，通用 Fork 从连接的 Worker 读取。构建过程不接触数据库密码，不执行 D1 命令。
+[自托管与升级](../self-hosting.md) 覆盖按钮与 Fork。根模板使用 Supabase HTTPS RPC。升级前核对项目 URL、实际 schema、RPC、Worker 名称、域名与 Secret 名称。仅升级 Agent 时保留原库。需要更改数据库的面板升级先对目标 schema 应用 PostgreSQL 迁移并更新分发函数，确认版本与回退边界。按钮安装的副本从仓库读项目 URL，通用 Fork 从连接的 Worker 读取。构建过程不接触数据库密码，不执行 D1 命令。
 
 下方 D1 专用步骤只用于维护历史版本，不适用于当前一键部署。见按钮切换记录。
 

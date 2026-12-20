@@ -73,7 +73,7 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 
 ## 贡献与发布
 
-向上游提交改动请看[贡献指南](CONTRIBUTING.md)。PR 合入 `main` 后，维护者按[版本流程](docs/versioning.md#准备一次发布)发布 GitHub Release。上游站点由 [`production` 分支](docs/playbooks/deployment.md#上游生产分支)单独上线。
+向上游提交改动请看[贡献指南](CONTRIBUTING.md)。面板和 Agent 分别按[版本流程](docs/versioning.md#准备一次发布)发版。维护者通过 PR 更新 [`pp.lock.json`](docs/versioning.md#更新部署清单)，检查通过后单独推进 [`production` 分支](docs/playbooks/deployment.md#上游生产分支)上线。
 
 ## 首次部署
 
@@ -110,6 +110,8 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 安装后，在「自建服务器 → 选择服务器 → Agent 日志」查看运行版本和更新进度。新的一键安装默认开启[逐台自动更新](docs/self-hosting.md#agent-自动更新与回退)。排查断连时，服务器所有者可以按时段[查询本地详细日志](docs/agent-usage.md#查询本地详细日志)。详细记录留在服务器上，面板只在查询时转发一页脱敏结果。
 
 ## 升级已有站点
+
+[跟随上游稳定部署](docs/self-hosting.md#跟随稳定部署)时，检查 `production` 的 `pp.lock.json`。可以按自己的节奏逐步更新，保留站点配置和密钥。
 
 > 请使用 palsproxy-deploy 检查我的 PalsProxy 版本和可用更新。保留原数据库、密钥、域名、登录和脚本设置，先核对可恢复点和预检结果，再按我的授权升级并验证原订阅。
 
