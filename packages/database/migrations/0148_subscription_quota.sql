@@ -26,6 +26,13 @@ BEGIN
  INSERT INTO machine_charge_history SELECT id,desired_revision,CASE WHEN NEW.record->>'billing_direction'='both' THEN 2 ELSE 1 END FROM machines WHERE id=NEW.id;
 END;
 --> statement-breakpoint
+-- Only a preconfigured 2x rate needs a new Agent epoch. Existing counters stay at 1x.
+UPDATE machines SET desired_revision=desired_revision+1
+ WHERE deleted_at IS NULL AND record->>'billing_direction'='both';
+--> statement-breakpoint
+INSERT INTO machine_charge_history(machine_id,revision,factor)
+ SELECT id,desired_revision,2 FROM machines WHERE deleted_at IS NULL AND record->>'billing_direction'='both';
+--> statement-breakpoint
 ALTER TABLE subscription_access_counters ADD COLUMN factor INTEGER NOT NULL DEFAULT 1 CHECK(factor IN (1,2));
 --> statement-breakpoint
 ALTER TABLE subscription_access_counters ADD COLUMN first_at INTEGER NOT NULL DEFAULT 0;

@@ -101,17 +101,8 @@ export class SubscriptionOutput {
       omitted.push({ source_id: input.source_id, reason });
     };
     for (const input of parsed.data) {
-      let source;
-      try {
-        source = await this.sources.get(input.source_id, accessMode);
-      } catch (error) {
-        if (error instanceof AppError && error.code === "not_found") {
-          unavailable(input, "source_unavailable");
-          continue;
-        }
-        throw error;
-      }
-      if (source.status !== "active" || source.distribution_paused) {
+      const source = await this.sources.available(input.source_id, accessMode);
+      if (!source) {
         unavailable(input, "source_unavailable");
         continue;
       }

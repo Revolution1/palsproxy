@@ -794,6 +794,7 @@ export async function managedSubscriptionContract(
   );
   await subscriptions.update(subscription.id, priorQuota.revision, {
     ...input,
+    inputs: input.inputs.map((entry) => ({ ...entry, required: false })),
     quota: { mode: "once", bytes: "100" },
   });
   const signed = await reconcile();
@@ -836,6 +837,11 @@ export async function managedSubscriptionContract(
   assert.match(empty.text, /DOMAIN-SUFFIX,lan,DIRECT/);
   assert.match(empty.text, /IP-CIDR,192.168.0.0\/16,DIRECT/);
   assert.ok(!empty.text.includes(credential.password));
+  await change("pause_distribution");
+  const skipped = await download.generate(secret.token, "192.0.2.4");
+  assert.equal(skipped.node_count, 0);
+  assert.equal(skipped.info.standard, empty.info.standard);
+  await change("resume_distribution");
   const credit = { period: spent.usage!.period, bytes: "10" };
   await subscriptions.adjust(
     subscription.id,

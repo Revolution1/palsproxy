@@ -21,6 +21,11 @@ CREATE TRIGGER machine_charge_change BEFORE UPDATE OF record ON machines FOR EAC
  WHEN (coalesce(NEW.record::jsonb->>'billing_direction','unknown')<>coalesce(OLD.record::jsonb->>'billing_direction','unknown'))
  EXECUTE FUNCTION machine_charge_change_v1();
 
+-- Only a preconfigured 2x rate needs a new Agent epoch. Existing counters stay at 1x.
+UPDATE machines SET desired_revision=desired_revision+1
+ WHERE deleted_at IS NULL AND record::jsonb->>'billing_direction'='both';
+INSERT INTO machine_charge_history(machine_id,revision,factor)
+ SELECT id,desired_revision,2 FROM machines WHERE deleted_at IS NULL AND record::jsonb->>'billing_direction'='both';
 ALTER TABLE subscription_access_counters ADD COLUMN factor integer NOT NULL DEFAULT 1 CHECK(factor IN (1,2)),
  ADD COLUMN first_at bigint NOT NULL DEFAULT 0, ADD COLUMN control_revision bigint NOT NULL DEFAULT 0;
 UPDATE subscription_access_counters SET first_at=floor(extract(epoch from sampled_at::timestamptz));

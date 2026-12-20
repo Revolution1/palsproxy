@@ -63,6 +63,17 @@ export class SourceReader {
       next_cursor: rows.length > 50 ? rows[49].id : null,
     };
   }
+  async available(id: string, accessMode?: "member_catalog") {
+    try {
+      const source = await this.get(id, accessMode);
+      return source.status === "active" && !source.distribution_paused
+        ? source
+        : undefined;
+    } catch (error) {
+      if (error instanceof AppError && error.code === "not_found") return;
+      throw error;
+    }
+  }
   async get(id: string, accessMode?: "member_catalog") {
     const row = (await this.repo.list(this.p, "", id, undefined, undefined, accessMode))[0];
     if (!row) throw new AppError("not_found", 404, "来源不存在或不可访问。");

@@ -120,19 +120,16 @@ export class SubscriptionDownload {
       const reader = new SourceReader(this.env, p);
       const declarations: SourcePurposeDeclaration[] = [];
       for (const input of inputs) {
-        const source = await reader.get(input.source_id);
-        if (source.purposes?.length)
-          declarations.push({ id: source.id, purposes: source.purposes });
-        if (
-          source.kind !== "managed" ||
-          source.status !== "active" ||
-          source.distribution_paused
-        )
+        const source = await reader.available(input.source_id);
+        if (!source && !input.required) continue;
+        if (source?.kind !== "managed")
           throw new AppError(
             "subscription_required_source",
             409,
-            "来源不可用。",
+            "必选来源当前不可用。",
           );
+        if (source.purposes?.length)
+          declarations.push({ id: source.id, purposes: source.purposes });
       }
       if (authorization)
         await subscriptionStore(this.env, authorization.principal).assertLink(
