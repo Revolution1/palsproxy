@@ -227,12 +227,18 @@ func runWithTimings(ctx context.Context, panel *control.Panel, reporter *control
 		} else {
 			backoff = 60 * time.Second
 		}
+		if deadline := fleet.NextBoundary(); !deadline.IsZero() {
+			delay = min(delay, time.Until(deadline))
+		}
 		timer := time.NewTimer(delay)
 		select {
 		case <-ctx.Done():
 			timer.Stop()
 			return context.Cause(ctx)
 		case <-timer.C:
+			if err := fleet.SealDue(time.Now(), func(id string, u core.Usage) error { return captureNode(queue, id, u) }); err != nil {
+				return errors.Join(err, queue.RecordGap("sampling_failed"))
+			}
 		}
 	}
 }

@@ -224,3 +224,70 @@ func accountUsage(raw Usage, owners map[string][]string) (Usage, error) {
 	sort.Slice(raw.Accesses, func(i, j int) bool { return raw.Accesses[i].AccessID < raw.Accesses[j].AccessID })
 	return raw, nil
 }
+
+// Rotate counters at the same cumulative sample that is committed to the
+// queue. No listener or live authentication session needs to change.
+func (f *Fleet) cutNode(id string, r *Runtime, boundary time.Time, persist func(string, Usage) error) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var epoch [16]byte
+	if _, err := rand.Read(epoch[:]); err != nil {
+		return err
+	}
+	raw, err := r.rawUsage()
+	if err != nil {
+		return err
+	}
+	tail, err := r.sinceBaseline(raw)
+	if err != nil {
+		return err
+	}
+	tail, err = accountUsage(tail, f.appliedNodes[id].AccessOwners)
+	if err != nil {
+		return err
+	}
+	tail.ControlRevision = f.meterRevision
+	if !boundary.IsZero() {
+		tail.SampledAt = boundary.Add(-time.Nanosecond)
+	}
+	if persist != nil {
+		if err := persist(id, tail); err != nil {
+			return err
+		}
+	}
+	r.baseline = map[string]MemberUsage{}
+	for _, m := range raw.Members {
+		r.baseline[m.MemberID] = m
+	}
+	r.epoch = hex.EncodeToString(epoch[:])
+	return nil
+}
+
+func (f *Fleet) NextBoundary() time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.boundaries) == 0 {
+		return time.Time{}
+	}
+	return time.Unix(f.boundaries[0], 0)
+}
+
+func (f *Fleet) SealDue(now time.Time, persist func(string, Usage) error) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.boundaries) == 0 || now.Unix() < f.boundaries[0] {
+		return nil
+	}
+	deadline := time.Unix(f.boundaries[0], 0)
+	for id, r := range f.nodes {
+		if len(f.appliedNodes[id].AccessOwners) > 0 {
+			if err := f.cutNode(id, r, deadline, persist); err != nil {
+				return err
+			}
+		}
+	}
+	for len(f.boundaries) > 0 && now.Unix() >= f.boundaries[0] {
+		f.boundaries = f.boundaries[1:]
+	}
+	return nil
+}

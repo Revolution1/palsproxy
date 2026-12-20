@@ -344,6 +344,7 @@ export const openapi = {
           "revokeMachine",
           "issueMachineEnrollment",
           "setSubscriptionStatus",
+          "adjustSubscriptionQuota",
           "resetSubscriptionCredentials",
           "createSubscriptionLink", "renameSubscriptionLink", "setSubscriptionLinkStatus",
           "setSourceDistribution",
@@ -382,7 +383,7 @@ export const openapi = {
           "detachNodeDNSBinding", "confirmNodeDNSMutation", "confirmNodeDNS", "cancelNodeDNSOperation", "revokeOtherSessions", "setNodeDNSExpectation", "createDNSConnection", "rotateDNSConnection", "revokeDNSConnection",
           "deleteRecipeVersion", "deleteRecipe", "createRecipe", "appendRecipeVersion", "copyRecipeShare", "copyBuiltinRecipe",
           "initializeInstance",
-          "createSubscription", "restoreSubscription", "requestSubscriptionGeneration",
+          "adjustSubscriptionQuota", "resetSubscriptionCredentials", "createSubscription", "restoreSubscription", "requestSubscriptionGeneration",
           "cloneSubscription",
           "createSubscriptionLink",
           "createMachine",
@@ -432,7 +433,11 @@ export const openapi = {
           ? {
               "200": {
                 description:
-                  "按目标生成完整配置或节点列表。禁止缓存，HEAD 不分发凭证。",
+                  "按目标生成完整配置或节点列表。有效订阅耗尽时返回零个可用节点。禁止缓存，HEAD 不分发凭证。",
+                headers:{
+                  "Subscription-Userinfo": {description:"折算上传、下载与有效上限，单位为字节。不限额时仅按本人授权展示套餐合计。",schema:{type:"string"}},
+                  "PalsProxy-Usage":{description:"base64url 编码的 v1 JSON，自建用量和获准披露的共享套餐分项。",schema:{type:"string"}}
+                },
                 content: { "text/yaml": { schema: { type: "string" } }, "text/plain": { schema: { type: "string" } }, "application/json": { schema: { type: ["object", "array"] } } },
               },
             }

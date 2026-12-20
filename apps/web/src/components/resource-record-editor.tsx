@@ -23,7 +23,7 @@ const emptyRecord = (): Source["record"] => ({
   notes: "",
 });
 export function ResourceRecordEditor({
-  initial,
+  initial,remote,
   nullable = false,
   path,
   revision,
@@ -31,6 +31,7 @@ export function ResourceRecordEditor({
   onSaved,
   onCancel,
 }: {
+  remote?:boolean;
   initial: Source["record"] | null;
   nullable?: boolean;
   path: string;
@@ -93,7 +94,7 @@ export function ResourceRecordEditor({
         onKeep={state.keepDraft}
         disabled={mutation.isPending}
       />
-      <ResourceRecordFields machine={path.startsWith("/machines/")}
+      <ResourceRecordFields remote={remote} machine={path.startsWith("/machines/")}
         value={value ?? emptyRecord()}
         onChange={setValue}
         disabled={mutation.isPending}

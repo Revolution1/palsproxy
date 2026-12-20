@@ -40,6 +40,13 @@ Persisted subscription defaults are clash-meta, sing-box or surge. For live outp
 
 ## 来源与订阅
 
+订阅 `quota.mode` 可选 `unlimited`、`once`、`monthly`。有限额时仅允许纯自建来源，`bytes` 为正十进制整数字节字符串，可附显示单位 `unit` 为 GB、GiB 或 B。每月另传 `reset_day`（1–31）和 `timezone`（IANA）。`expires_at` 为访问到期 Unix 秒或 null。`disclose_usage` 默认 false，仅控制向客户端披露自有机场套餐，不关闭订阅自身计量。
+
+返回的 `usage` 包含 `period`、`reset_at`、`extra`、`limit`、`remaining`、实传 `up/down`、扣量 `charged_up/charged_down` 和采样时间。关注 `partial`、`expired`、`exhausted`。服务器记录 `billing_direction` 为 unknown、in、out、both，只有 both 按 2×。机场记录 `traffic_account` 是合并同一账户读数的私有标识，勿填凭证。
+
+`adjustSubscriptionQuota` 调用 POST /subscriptions/{id}/quota-adjustments，带当前 If-Match、稳定的 Idempotency-Key 和正文 `{period, bytes}`。按月追加下期清零，一次性永久增加。失败后先读取最新状态，不能将上期操作自动转入新周期。
+
+
 普通 TLS 的 Trojan 来源节点可传 `udp`、`client_fingerprint` 和 `skip_cert_verify`。仅当可信来源明确要求跳过证书校验时才保留 `skip_cert_verify: true`，默认省略并校验证书。Reality 禁止跳过校验。导入 URI 时 `sni` 与 `peer` 同时非空需一致。Surge 使用默认客户端指纹，保留节点。
 
 AnyTLS 来源节点支持可选的 `client_fingerprint`、`idle_session_check_interval`、`idle_session_timeout`（两项时间均为正整数秒）、`min_idle_session`（0–100）与布尔值 `tfo`。Mihomo 和 sing-box 可输出这些选项。Surge 和 Surge (macOS) 保留 TFO，使用默认客户端指纹和空闲会话设置。上述三项会话参数不影响节点导出，也不产生不兼容提示。直接提交 `subscription_text` 或订阅链接时，任何无效节点都会阻止整批导入。仅网页粘贴提供逐项检查和确认跳过。

@@ -43,12 +43,13 @@ func Encode(batch Batch) ([]byte, error) {
 		accesses = append(accesses, access{entry.AccessID, member{entry.MemberID, strconv.FormatInt(entry.UploadBytes, 10), strconv.FormatInt(entry.DownloadBytes, 10)}})
 	}
 	return json.Marshal(struct {
-		ID       string   `json:"batch_id"`
-		Node     string   `json:"node_id"`
-		Epoch    string   `json:"epoch"`
-		Revision uint64   `json:"revision"`
-		At       string   `json:"sampled_at"`
-		Members  []member `json:"members"`
-		Accesses []access `json:"accesses,omitempty"`
-	}{batch.ID, batch.NodeID, batch.Usage.Epoch, batch.Usage.Revision, batch.Usage.SampledAt.UTC().Format(time.RFC3339Nano), members, accesses})
+		ControlRevision uint64   `json:"control_revision,omitempty"`
+		ID              string   `json:"batch_id"`
+		Node            string   `json:"node_id"`
+		Epoch           string   `json:"epoch"`
+		Revision        uint64   `json:"revision"`
+		At              string   `json:"sampled_at"`
+		Members         []member `json:"members"`
+		Accesses        []access `json:"accesses,omitempty"`
+	}{batch.Usage.ControlRevision, batch.ID, batch.NodeID, batch.Usage.Epoch, batch.Usage.Revision, batch.Usage.SampledAt.UTC().Format(time.RFC3339Nano), members, accesses})
 }

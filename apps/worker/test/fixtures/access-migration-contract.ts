@@ -189,7 +189,23 @@ export async function accessMigrationContract(
   assert.equal(before.schema_ready, false);
   assert.equal(before.issues[0]?.reason, "insufficient_capacity");
   await assert.rejects(() => run("apply"));
+  const [prior] = await sql(
+    "SELECT CAST(record AS TEXT) AS record,desired_revision FROM machines WHERE id=?",
+    machine.id,
+  );
+  await sql(
+    "UPDATE machines SET record=? WHERE id=?",
+    JSON.stringify({ ...JSON.parse(String(prior.record)), billing_direction: "both" }),
+    machine.id,
+  );
   await f.upgrade();
+  const [rate] = await sql(
+    "SELECT h.revision,h.factor,m.desired_revision FROM machine_charge_history h JOIN machines m ON m.id=h.machine_id WHERE h.machine_id=?",
+    machine.id,
+  );
+  assert.ok(Number(rate.revision) > Number(prior.desired_revision));
+  assert.equal(Number(rate.revision), Number(rate.desired_revision));
+  assert.equal(Number(rate.factor), 2);
   assert.equal((await run("apply")).applied, 0);
   const rows = () =>
     sql(
@@ -239,6 +255,7 @@ export async function accessMigrationContract(
   const config = await new AgentConfigService(env).readForExchange(
     "Bearer " + agentToken,
   );
+  assert.equal(config.meter_revision, Number(rate.revision));
   assert.equal(config.nodes.length, 2);
   assert.ok(config.nodes.every((n) => n.members.length === 1));
   const target = config.nodes.find((n) => n.node_id === node.node_id)!;

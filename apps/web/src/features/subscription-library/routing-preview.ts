@@ -2,9 +2,11 @@ import { useContext, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   configurationPreviewSchema,
+  type SmartRouting,
   type SubscriptionInput,
   type z,
 } from "@palsproxy/contracts";
+import { usesDefaultGroup } from "@palsproxy/subscriptions/recipe";
 import { ActorContext } from "../circle/hooks";
 import { api } from "../../lib/api";
 
@@ -54,7 +56,7 @@ export function useRoutingPreview(
     retry: query.refetch,
   };
 }
-export function serviceCandidates(plan: RoutingPreview, key: string) {
+export function serviceCandidates(plan: RoutingPreview, key: keyof SmartRouting) {
   const groups = new Map(plan.groups.map((group) => [group.id, group.members]));
   const seen = new Set<string>(),
     refs = new Set<string>();
@@ -66,10 +68,10 @@ export function serviceCandidates(plan: RoutingPreview, key: string) {
       if (member.kind === "node") refs.add(member.ref);
     }
   }
-  visit(
-    ["gaming", "netflix", "disney", "youtube"].includes(key)
-      ? "service-" + key
-      : key,
-  );
-  return plan.nodes.filter((n) => refs.has(n.ref));
+  const id = ["gaming", "netflix", "disney", "youtube"].includes(key)
+    ? "service-" + key
+    : key;
+  const fallback = !groups.has(id) && usesDefaultGroup(plan.rules, key);
+  visit(fallback ? "default" : id);
+  return { fallback, nodes: plan.nodes.filter((n) => refs.has(n.ref)) };
 }

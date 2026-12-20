@@ -29,6 +29,7 @@ export class SourceReader {
     if (row.owner_id === this.p.id) return row;
     return {
       ...row,
+      record:{...row.record,traffic_account:undefined},
       sharing: { visibility: row.sharing.visibility, groups: [], excluded_member_ids: [] },
     };
   }
@@ -61,6 +62,17 @@ export class SourceReader {
       items: rows.slice(0, 50).map(row => this.project(row)),
       next_cursor: rows.length > 50 ? rows[49].id : null,
     };
+  }
+  async available(id: string, accessMode?: "member_catalog") {
+    try {
+      const source = await this.get(id, accessMode);
+      return source.status === "active" && !source.distribution_paused
+        ? source
+        : undefined;
+    } catch (error) {
+      if (error instanceof AppError && error.code === "not_found") return;
+      throw error;
+    }
   }
   async get(id: string, accessMode?: "member_catalog") {
     const row = (await this.repo.list(this.p, "", id, undefined, undefined, accessMode))[0];

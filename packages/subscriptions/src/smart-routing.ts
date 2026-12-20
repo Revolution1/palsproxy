@@ -165,6 +165,21 @@ function serviceKey(domain: string) {
   );
 }
 
+// The preview must follow the generated policy, including after admission
+// filters the preferred region out of the plan.
+export function usesDefaultGroup(
+  rules: RecipePlan["rules"],
+  key: keyof SmartRouting,
+) {
+  return rules.some(
+    (rule) =>
+      rule.type === "DOMAIN-SUFFIX" &&
+      rule.policy.kind === "group" &&
+      rule.policy.id === "default" &&
+      serviceKey(rule.value) === key,
+  );
+}
+
 export function eligibleHint(
   domain: string,
   region: string | undefined,
@@ -241,6 +256,9 @@ export function smartRouting(
     }
   }
   const daily = group("default");
+  // The default group already contains only admitted nodes. An explicit
+  // region remains strict, and a plan with no live candidates stays closed.
+  const fallback = all.length ? daily : reject;
   const known = [...byRegion]
     .filter(([code]) => code !== "unknown")
     .map(([, p]) => p);
@@ -273,7 +291,7 @@ export function smartRouting(
           : target === "sing-box"
             ? [manual]
             : [automaticGroup("stable-" + code, candidates, true), manual];
-      policy = add(key, name, options);
+      policy = !requested && !options.length ? fallback : add(key, name, options);
     } else {
       const hint = groups.find(
         (g) => g.id === (key === "gaming" ? "gaming" : "streaming"),
@@ -296,7 +314,7 @@ export function smartRouting(
           automaticGroup(key + "-auto", candidates),
           ...known,
         ]);
-      else policy = reject;
+      else policy = fallback;
     }
     for (const value of domains) {
       const labels = value.split(".");

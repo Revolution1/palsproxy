@@ -246,7 +246,7 @@ function HistoryPreviewContent({
               ) : (
                 <>
                   <p>
-                    {t(
+                    {data.validation.code==="quota_ineligible"?t("errors.quota_ineligible"):t(
                       "historyPreview." +
                         (
                           {

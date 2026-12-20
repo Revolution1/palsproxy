@@ -34,6 +34,8 @@ type retainedCertificate struct {
 }
 
 type Fleet struct {
+	meterRevision            uint64
+	boundaries               []int64
 	appliedNodes             map[string]nodeconfig.Node
 	Diagnostics              *diagnostics.Store
 	issued                   *certrequest.Store
@@ -74,6 +76,9 @@ func (f *Fleet) Samples() (map[string]Usage, error) {
 		sample, err := node.Usage()
 		if err != nil {
 			return nil, err
+		}
+		if len(f.appliedNodes[id].AccessOwners) > 0 {
+			sample.ControlRevision = f.meterRevision
 		}
 		result[id], err = accountUsage(sample, f.appliedNodes[id].AccessOwners)
 		if err != nil {
@@ -330,6 +335,11 @@ func (f *Fleet) ApplyWithTail(snapshot nodeconfig.Snapshot, persist func(string,
 		old := f.appliedNodes[id]
 		if ok && reflect.DeepEqual(materials[id].material.Metadata, f.certificateMaterials[id].material.Metadata) {
 			if reflect.DeepEqual(old, next) {
+				if (f.meterRevision != checked.MeterRevision || !reflect.DeepEqual(f.boundaries, checked.MeterBoundaries)) && len(old.AccessOwners) > 0 {
+					if err := f.cutNode(id, current, time.Time{}, persist); err != nil {
+						return errors.Join(fail(), err)
+					}
+				}
 				continue
 			}
 			oldMembers, nextMembers := old.Members, next.Members
@@ -341,6 +351,7 @@ func (f *Fleet) ApplyWithTail(snapshot nodeconfig.Snapshot, persist func(string,
 			if len(oldMembers) > 0 && reflect.DeepEqual(old, next) && current.instance.changeUsers != nil {
 				if err := current.changeAccess(next.Revision, oldMembers, nextMembers, func(u Usage) error {
 					if persist != nil {
+						u.ControlRevision = f.meterRevision
 						tail, err := accountUsage(u, f.appliedNodes[id].AccessOwners)
 						if err != nil {
 							return err
@@ -374,6 +385,8 @@ func (f *Fleet) ApplyWithTail(snapshot nodeconfig.Snapshot, persist func(string,
 		}
 		f.nodes[n.ID] = node
 	}
+	f.meterRevision = checked.MeterRevision
+	f.boundaries = checked.MeterBoundaries
 	f.appliedNodes = wanted
 	f.appliedCertificates = certificates
 	f.certificateMaterials = materials

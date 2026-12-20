@@ -1,3 +1,5 @@
+export * from "./subscription-quota.ts";
+import { quotaAdjustmentSchema, quotaSummarySchema, subscriptionQuotaSchema } from "./subscription-quota.ts";
 import { nodeRegionSchema } from "./node-metadata.ts";
 import { z } from "zod";
 import { recipeParameterValuesSchema } from "./recipe-parameters.ts";
@@ -64,7 +66,7 @@ export const subscriptionTemplateSchema = z
   })
   .strict();
 export const officialRouting = {
-  slug: "smart-routing", version: 1,
+  slug: "smart-routing", version: 2,
   services: ["openai","claude","gemini","netflix","disney","youtube","sensitive","gaming"],
   regions: ["US","JP","SG","GB","CA","AU","DE","FR","KR","TW","NL","IN","BR","HK","MO","CN","TH","VN","TR","RU"],
 } as const;
@@ -99,6 +101,10 @@ export const subscriptionRoutingSchema = smartRoutingSchema.extend({
 const subscriptionFields = z
   .object({
     name: z.string().trim().min(1).max(80),
+    quota: subscriptionQuotaSchema.optional(),
+    disclose_usage: z.boolean().optional(),
+    expires_at: z.number().int().positive().max(253402300799).nullable().optional(),
+    confirm_exhaustion: z.object({period:z.string(),charged:z.string().regex(/^\d+$/)}).strict().optional(),
     inputs: outputInputsSchema,
     routing: subscriptionRoutingSchema.optional(),
     target: subscriptionDefaultTargetSchema.optional(),
@@ -125,9 +131,10 @@ export const subscriptionStatusSchema = z
   .object({ status: z.enum(["active", "paused"]) })
   .strict();
 export const subscriptionSummarySchema = subscriptionFields
-  .omit({ inputs: true, target: true })
+  .omit({ inputs: true, target: true, confirm_exhaustion:true })
   .extend({
     target: subscriptionDefaultTargetSchema,
+    usage: quotaSummarySchema.optional().meta({readOnly:true}),
     has_custom_routing: z.boolean().optional(),
     base_node_count: z.number().int().min(1).max(1000).nullable().default(null),
     base_generated_at: z.iso.datetime().nullable().default(null),
@@ -145,6 +152,7 @@ export const subscriptionSummarySchema = subscriptionFields
 export const subscriptionSchema = subscriptionSummarySchema.extend({
   managed_usage: z.array(z.object({
     reference: z.string(),
+    charged_up: z.string().optional(), charged_down:z.string().optional(),
     node: z.string().nullable(),
     up: z.string().regex(/^\d+$/),
     down: z.string().regex(/^\d+$/),
@@ -218,7 +226,7 @@ export const subscriptionRestorePreviewSchema = z.object({
  changes:z.object({added:z.array(z.uuid()),removed:z.array(z.uuid()),changed:z.array(z.uuid()),order:z.boolean(),name:z.boolean(),target:z.boolean(),parameters:z.boolean(),template:z.boolean()}).strict(),
  validation:z.discriminatedUnion("status",[
  z.object({status:z.literal("valid"),node_count:z.number().int().nonnegative()}).strict(),
- z.object({status:z.literal("blocked"),code:z.enum(["subscription_required_source","subscription_inputs_unavailable","subscription_empty","invalid_recipe_template","dependency_unavailable"])}).strict()
+ z.object({status:z.literal("blocked"),code:z.enum(["quota_ineligible","subscription_required_source","subscription_inputs_unavailable","subscription_empty","invalid_recipe_template","dependency_unavailable"])}).strict()
  ]),distribution_checked:z.literal(false),generated_at:z.iso.datetime()
 }).strict();
 export const subscriptionRestoreRequestSchema=z.object({preview_token:z.string().min(1).max(4096)}).strict();
@@ -304,6 +312,12 @@ export const subscriptionOperations = [
     authentication: "session_or_key",
   },
   {
+    id: "adjustSubscriptionQuota",
+    method: "POST",
+    path: "/api/v1/subscriptions/{id}/quota-adjustments",
+    authentication: "session_or_key",
+  },
+  {
     id: "resetSubscriptionCredentials",
     method: "POST",
     path: "/api/v1/subscriptions/{id}/credentials/reset",
@@ -324,6 +338,7 @@ export const subscriptionRequestSchemas = {
   createSubscription: subscriptionInputSchema,
   updateSubscription: subscriptionInputSchema,
   setSubscriptionStatus: subscriptionStatusSchema,
+  adjustSubscriptionQuota: quotaAdjustmentSchema,
   resetSubscriptionCredentials: z.object({}).strict(),
 };
 export const subscriptionLinkSchema = z
@@ -369,6 +384,7 @@ export const subscriptionResponseNames = {
   createSubscription: "Subscription",
   updateSubscription: "Ok",
   setSubscriptionStatus: "Ok",
+  adjustSubscriptionQuota: "Ok",
   resetSubscriptionCredentials: "Ok",
 };
 

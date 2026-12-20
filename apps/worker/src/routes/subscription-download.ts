@@ -59,6 +59,8 @@ subscriptionDownloadRoutes.all("/subscription-download/:token", async (c) => {
     const text = result.target === "surge" || result.target === "surge-mac"
       ? `#!MANAGED-CONFIG ${appOrigin(c.env, c.req.url)}/api/v1/subscription-download/${encodeURIComponent(c.req.param("token"))}${parsedTarget.data ? `?target=${parsedTarget.data}` : ""} interval=43200 strict=true\n${result.text}`
       : result.text;
+    if(result.info.standard)c.header("Subscription-Userinfo",result.info.standard);
+    if(result.info.header)c.header("PalsProxy-Usage",result.info.header);
     return c.body(text);
   } catch (error) {
     if (error instanceof AppError && error.status === 429)

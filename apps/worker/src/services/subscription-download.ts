@@ -1,3 +1,9 @@
+import { clientUsage, exhaustedProfile } from "../domain/client-usage.ts";
+import { policy, usage } from "../domain/subscription-quota.ts";
+import { refreshPeriods } from "../repositories/subscription-period.ts";
+import { SourceReader } from "./source-reader.ts";
+import { subscriptionStore } from "../repositories/subscription-store.ts";
+import type { Source } from "@palsproxy/contracts";
 import { clientCompatibilityError } from "./subscription-errors.ts";
 import { usageBudgetStore } from "../repositories/usage-budgets.ts";
 import type { DeliveryAuthorization } from "../repositories/delivery-authorization.ts";
@@ -5,7 +11,13 @@ import type { DeliveryAuthorization } from "../repositories/delivery-authorizati
 import { subscriptionBinding, readRouting } from "./subscription-binding.ts";
 import { compileStoredRecipe } from "./recipe-compiler.ts";
 import { readSubscriptionTemplate } from "./subscription-template.ts";
-import { RecipeError } from "@palsproxy/subscriptions/recipe";
+import { parseTemplateSource } from "@palsproxy/subscriptions/template-source";
+import { recipeTemplateSchema } from "@palsproxy/contracts";
+import {
+  builtinRecipe,
+  type SourcePurposeDeclaration,
+  RecipeError,
+} from "@palsproxy/subscriptions/recipe";
 import type { Bindings } from "../types.ts";
 import {
   subscriptionDeliveryStore,
@@ -16,7 +28,10 @@ import type { SubscriptionPrincipal } from "./principal.ts";
 import { digest } from "./setup.ts";
 import { nowSeconds } from "./auth.ts";
 import { AppError } from "./errors.ts";
-import { type SubscriptionTarget, outputInputsSchema } from "@palsproxy/contracts";
+import {
+  type SubscriptionTarget,
+  outputInputsSchema,
+} from "@palsproxy/contracts";
 import { RenderError } from "@palsproxy/subscriptions/render";
 
 export class SubscriptionDownload {
@@ -29,9 +44,14 @@ export class SubscriptionDownload {
   async resolve(token: string) {
     if (!/^ps_[a-f0-9]{64}$/.test(token))
       throw new AppError("not_found", 404, "订阅链接不存在或已失效。");
-    const hash = await digest(token),
+    const hash = await digest(token);
+    let row = await this.repo.resolve(hash);
+    if (row && (policy(row).due ?? Infinity) <= nowSeconds()) {
+      await refreshPeriods(this.env, row.id);
       row = await this.repo.resolve(hash);
-    if (!row) throw new AppError("not_found", 404, "订阅链接不存在或已失效。");
+    }
+    if (!row || usage(row).expired)
+      throw new AppError("not_found", 404, "订阅链接不存在或已失效。");
     const p: SubscriptionPrincipal = {
       kind: "subscription",
       id: row.owner_id,
@@ -47,6 +67,7 @@ export class SubscriptionDownload {
       throw new AppError("storage_unavailable", 503, "订阅配置不可用。");
     return {
       p,
+      row,
       name: row.name,
       target: row.target,
       inputs: inputs.data,
@@ -65,6 +86,7 @@ export class SubscriptionDownload {
   ) {
     const {
       p,
+      row,
       name,
       target,
       inputs,
@@ -82,7 +104,76 @@ export class SubscriptionDownload {
       120,
     );
     await usageBudgetStore(this.env).admit("requests");
+    const format = requestedTarget ?? target;
+    const finalRow = async () => {
+      const fresh = await this.repo.resolve(p.hash);
+      if (
+        !fresh ||
+        fresh.id !== row.id ||
+        fresh.revision !== row.revision ||
+        usage(fresh).expired
+      )
+        throw new AppError("not_found", 404, "订阅链接不存在或已失效。");
+      return fresh;
+    };
+    if (usage(row).exhausted) {
+      const reader = new SourceReader(this.env, p);
+      const declarations: SourcePurposeDeclaration[] = [];
+      for (const input of inputs) {
+        const source = await reader.available(input.source_id);
+        if (!source && !input.required) continue;
+        if (source?.kind !== "managed")
+          throw new AppError(
+            "subscription_required_source",
+            409,
+            "必选来源当前不可用。",
+          );
+        if (source.purposes?.length)
+          declarations.push({ id: source.id, purposes: source.purposes });
+      }
+      if (authorization)
+        await subscriptionStore(this.env, authorization.principal).assertLink(
+          authorization.principal,
+          row.id,
+          row.revision,
+        );
+      const live = await finalRow();
+      if (!usage(live).exhausted)
+        throw new AppError("revision_conflict", 409, "额度已改变，请刷新。");
+      const info = clientUsage(live, [], format);
+      let rules = routing?.custom?.rules;
+      if (!rules && !script) {
+        if (!template)
+          rules = builtinRecipe(
+            [],
+            [],
+            undefined,
+            declarations,
+            format,
+            routing,
+          ).rules;
+        else if (template.kind === "template") {
+          const parsed = recipeTemplateSchema.safeParse(
+            parseTemplateSource(template),
+          );
+          if (parsed.success && !parsed.data.parameter_bindings)
+            rules = parsed.data.rules;
+        }
+      }
+      return {
+        name,
+        target: format,
+        node_count: 0,
+        source_ids: [],
+        omitted: [],
+        info,
+        text:
+          (info.comments ?? "") +
+          exhaustedProfile(format, this.env.APP_ORIGIN, rules),
+      };
+    }
     try {
+      let delivered: Source[] = [];
       const output = await new SubscriptionOutput(this.env, p).generate(
         inputs,
         ip,
@@ -103,8 +194,30 @@ export class SubscriptionDownload {
         authorization,
         requestedTarget ?? target,
         routing,
+        (sources) => {
+          delivered = sources;
+        },
       );
-      return { ...output, name };
+      const live = await finalRow();
+      if (
+        usage(live).exhausted ||
+        (policy(live).limit !== null &&
+          delivered.some((s) => s.kind !== "managed"))
+      )
+        throw new AppError(
+          "revision_conflict",
+          409,
+          "订阅状态已改变，请刷新。",
+        );
+      const info = clientUsage(live, delivered, format);
+      const text = (info.comments ?? "") + output.text;
+      return {
+        ...output,
+        name,
+        info,
+        text:
+          new TextEncoder().encode(text).length <= 1048576 ? text : output.text,
+      };
     } catch (error) {
       const compatibility = clientCompatibilityError(error);
       if (compatibility) throw compatibility;

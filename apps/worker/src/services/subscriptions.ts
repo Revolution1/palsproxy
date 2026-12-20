@@ -37,7 +37,10 @@ import { readHistoricalOutput } from "./subscription-history-snapshot.ts";
 import { sealSubscriptionHistory } from "./subscription-history-snapshot.ts";
 import { subscriptionBinding, readRouting } from "./subscription-binding.ts";
 
+import {adjust,configure,quotaView,policy} from "../domain/subscription-quota.ts";
+import {refreshPeriods} from "../repositories/subscription-period.ts";
 const view = (row: SubscriptionRow) => ({
+  ...quotaView(row),
   id: row.id,
   name: row.name,
   record: row.record ? JSON.parse(row.record) : null,
@@ -72,6 +75,13 @@ export class SubscriptionService {
   async owned(id: string) {
     const [row] = await this.repo.readOwned(this.p, "", id);
     if (!row) throw new AppError("not_found", 404, "订阅不存在。");
+    const due=policy(row).due;
+    if(due!==null&&due<=Date.now()/1000){
+      await refreshPeriods(this.env,id);
+      const [fresh]=await this.repo.readOwned(this.p,"",id);
+      if(!fresh)throw new AppError("not_found",404,"订阅不存在。");
+      return fresh;
+    }
     return row;
   }
   async get(id: string) {
@@ -83,11 +93,15 @@ export class SubscriptionService {
     return {...sub,...(managed_usage.length?{managed_usage}:{})};
   }
   async list(cursor: string, filters: SubscriptionListFilters = {}) {
-    const { rows, total } = await this.repo.listFiltered(
+    let { rows, total } = await this.repo.listFiltered(
       this.p,
       cursor,
       filters,
     );
+    if(rows.some(row=>{const due=policy(row).due;return due!==null&&due<=Date.now()/1000;})){
+      await refreshPeriods(this.env);
+      ({rows,total}=await this.repo.listFiltered(this.p,cursor,filters));
+    }
     return {
       items: rows.slice(0, 50).map((raw) => {
         const { inputs, ...summary } = view(raw);
@@ -113,6 +127,9 @@ export class SubscriptionService {
         409,
         "选中的来源或节点已不可用。",
       );
+    if(result.data.quota && result.data.quota.mode!=="unlimited" &&
+       (!prepared.managed.length||prepared.managed.length!==result.data.inputs.length))
+      throw new AppError("quota_ineligible",409,"只有全部使用自建节点的订阅可以设限。");
     const checks: SubscriptionChecks = {
       sources: prepared.checkedSources,
       managed: prepared.managed,
@@ -249,6 +266,10 @@ export class SubscriptionService {
       created_at: now,
       updated_at: now,
     };
+    if(input.quota || input.disclose_usage || input.expires_at){
+      row.quota_policy=JSON.stringify(configure({},input));
+      validated.checks.policy=row.quota_policy;
+    }
     const response = view(row);
     await prepare(response, "subscription", id);
     const history = await sealSubscriptionHistory(
@@ -293,6 +314,7 @@ export class SubscriptionService {
         return this.persistNew(
           {
             name,
+            quota:original.quota,
             inputs: original.inputs,
             routing: original.routing,
             target: original.target,
@@ -319,6 +341,7 @@ export class SubscriptionService {
         throw new AppError("invalid_recipe_template",400,"更换模板时请明确保留或清除订阅内编排。");
       const validated = await this.validate({
         ...input,
+        quota: input.quota??(existing.quota_policy?policy(existing).quota:undefined),
         routing: input.routing ?? previousRouting,
         script:
           input.script === undefined && !input.template
@@ -351,6 +374,18 @@ export class SubscriptionService {
     restoredFrom?: string,
   ) {
     const id = existing.id;
+    const prior=policy(existing);
+    if((validated.input.quota??prior.quota).mode!=="unlimited" &&
+      (!validated.checks.managed.length||validated.checks.managed.length!==validated.input.inputs.length))
+      throw new AppError("quota_ineligible",409,"请先改为不限额，或只保留自建节点。");
+    if(!restoredFrom && (validated.input.quota||validated.input.disclose_usage!==undefined||validated.input.expires_at!==undefined)){
+      const next=JSON.stringify(configure(existing,validated.input));
+      if(next!==existing.quota_policy){
+        validated.checks.policy=next;
+        validated.checks.expectedPolicy=existing.quota_policy??null;
+        validated.checks.expectedMeter=existing.quota_meter??null;
+      }
+    }
     const previousHistory = await this.repo.latestHistory(this.p.id, id);
     let previousOutput;
     try {
@@ -410,6 +445,16 @@ export class SubscriptionService {
         ),
       ],
     };
+  }
+  async adjust(id:string,revision:number,input:{period:string;bytes:string},key?:string){
+    return idempotent(this.env,this.repo,this.p,"POST /subscriptions/"+id+"/quota-adjustments",key,{revision,...input},async prepare=>{
+      const row=await this.owned(id);
+      const next=adjust(row,input);
+      const result={ok:true};
+      await prepare(result,"subscription",id);
+      await this.repo.adjust(this.p,id,revision,row.quota_policy!,JSON.stringify(next));
+      return result;
+    });
   }
   async status(id: string, revision: number, status: "active" | "paused") {
     await this.owned(id);

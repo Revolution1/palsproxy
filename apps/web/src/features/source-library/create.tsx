@@ -336,7 +336,7 @@ export function SourceCreateEditor({
               label={t("sources.record")}
             >
               <p className="hint">{t("sources.recordHint")}</p>
-              <ResourceRecordFields
+              <ResourceRecordFields remote={value.kind==="subscription_url"}
                 value={value.record}
                 onChange={(record) =>
                   state.form.setValue("record", record, setOptions)

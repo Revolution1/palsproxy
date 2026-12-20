@@ -48,7 +48,7 @@ export class SubscriptionRestoreService {
     });
     // Absence in an old snapshot means no binding, not "retain today's binding".
     const historical = {
-      ...history.input,
+      ...history.input, quota:saved.quota,disclose_usage:saved.disclose_usage,expires_at:saved.expires_at,confirm_exhaustion:undefined,
       template: history.input.template ?? null,
       script: history.input.script ?? null,
     };
@@ -155,7 +155,7 @@ export class SubscriptionRestoreService {
             )
           ).detail!;
           const validated = await subscriptions.validate({
-            ...history.input,
+            ...history.input, quota:current.quota,disclose_usage:current.disclose_usage,expires_at:current.expires_at,confirm_exhaustion:undefined,
             template: history.input.template ?? null,
             script: history.input.script ?? null,
           });

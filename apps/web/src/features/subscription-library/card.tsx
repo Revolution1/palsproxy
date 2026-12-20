@@ -1,3 +1,4 @@
+import {QuotaSummaryLine} from "./quota";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { subscriptionSummarySchema, z } from "@palsproxy/contracts";
@@ -53,6 +54,7 @@ export function SubscriptionCard({
             </time>
           </span>
         </div>
+        {item.usage&&<QuotaSummaryLine usage={item.usage} expires={item.expires_at}/>}
       </div>
       <SubscriptionLinkControls
         key={item.revision}

@@ -15,7 +15,7 @@ func TestMultiplexSnapshotBoundaries(t *testing.T) {
 				secret = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 			}
 			node := Node{ID: "22222222-2222-4222-8222-222222222222", MachineID: machine, Revision: 1, Settings: Settings{Protocol: protocol, Listen: "127.0.0.1", Port: 8443, Server: "node.example.invalid", ServerPort: 443, ServerName: "node.example.invalid", CertificateRef: "main"}, Members: []Member{{ID: "33333333-3333-4333-8333-333333333333", Password: secret}}}
-			encoded, err := json.Marshal(Snapshot{machine, 1, []Node{node}})
+			encoded, err := json.Marshal(Snapshot{MachineID: machine, Revision: 1, Nodes: []Node{node}})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -1,3 +1,4 @@
+import {QuotaOverview} from "./quota";
 import { BaseNodeCount } from "./base-node-count";
 import { formatDate } from "../../i18n";
 import { useEffect, useState } from "react";
@@ -112,6 +113,7 @@ export function SubscriptionDetail({ id }: { id: string }) {
               subscription={data}
               rename={() => setRename(true)}
             />
+            {data.usage&&<QuotaOverview key={data.revision} id={id} revision={data.revision} usage={data.usage} expires={data.expires_at}/>}
             {!!data.managed_usage?.length && (
               <section
                 className="grid gap-3 rounded-lg border bg-card p-4 sm:p-5"
@@ -159,6 +161,7 @@ export function SubscriptionDetail({ id }: { id: string }) {
                         {t("traffic.upload")} {bytes(row.up)} ·{" "}
                         {t("traffic.download")} {bytes(row.down)}
                         <p className="mt-1 text-xs text-muted-foreground">
+                          {row.charged_up&&row.charged_down&&t("quota.charged",{amount:bytes(String(BigInt(row.charged_up)+BigInt(row.charged_down)))})+" · "}
                           {formatDate(Date.parse(row.sampled_at) / 1000)}
                         </p>
                       </div>

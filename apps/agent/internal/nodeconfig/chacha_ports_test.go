@@ -14,7 +14,7 @@ func TestChaChaPrivatePortOffsets(t *testing.T) {
 	node := Node{ID: "22222222-2222-4222-8222-222222222222", MachineID: machine, Revision: 1, Settings: Settings{Protocol: "shadowsocks", Cipher: "2022-blake3-chacha20-poly1305", Listen: "127.0.0.1", Port: 30000, ListenPortEnd: 30001, Server: "node.invalid", ServerPort: 40000, ServerPortEnd: 40001}, Members: []Member{{ID: "33333333-3333-4333-8333-333333333333", Password: key("a"), PortOffset: &zero}, {ID: "44444444-4444-4444-8444-444444444444", Password: key("b"), PortOffset: &one}}}
 	encode := func(n Node) []byte {
 		t.Helper()
-		raw, err := json.Marshal(Snapshot{machine, 1, []Node{n}})
+		raw, err := json.Marshal(Snapshot{MachineID: machine, Revision: 1, Nodes: []Node{n}})
 		if err != nil {
 			t.Fatal(err)
 		}

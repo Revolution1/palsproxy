@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"time"
 
 	"palsproxy/agent/internal/core"
 	"palsproxy/agent/internal/usagequeue"
@@ -14,6 +15,10 @@ import (
 func Capture(fleet *core.Fleet, queue *usagequeue.Queue) error {
 	if queue == nil {
 		return errors.New("usage queue is required")
+	}
+	// A control exchange can span a deadline, including on a retry.
+	if err := fleet.SealDue(time.Now(), func(id string, u core.Usage) error { return captureNode(queue, id, u) }); err != nil {
+		return errors.Join(err, queue.RecordGap("sampling_failed"))
 	}
 	samples, err := fleet.Samples()
 	if err != nil {

@@ -11,6 +11,7 @@ import { SubscriptionConfigurationService } from "../services/subscription-confi
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
+  quotaAdjustmentSchema,
   subscriptionInputSchema,
   subscriptionConfigurationRequestSchema,
   subscriptionRestoreRequestSchema,
@@ -132,6 +133,10 @@ subscriptionRoutes.put("/subscriptions/:id", async (c) => {
     await body(c, subscriptionInputSchema),
   );
   return c.json({ ok: true });
+});
+subscriptionRoutes.post("/subscriptions/:id/quota-adjustments",async c=>{
+  const service=new SubscriptionService(c.env,await businessPrincipal(c,"authenticated"));
+  return c.json(await service.adjust(id(c),revision(c),await body(c,quotaAdjustmentSchema),c.req.header("Idempotency-Key")));
 });
 subscriptionRoutes.put("/subscriptions/:id/status", async (c) => {
   const service = new SubscriptionService(

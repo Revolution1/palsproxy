@@ -142,7 +142,7 @@ test("the built-in plan combines recognized upstream candidate groups without in
   const unknown = node("Unknown");
   const nodes = [one, two, unknown];
   const output = parse(renderSubscription("clash-meta", nodes));
-  assert.ok(output.rules.includes("DOMAIN-SUFFIX,openai.com,REJECT"));
+  assert.ok(output.rules.includes("DOMAIN-SUFFIX,openai.com,PalsProxy"));
   assert.deepEqual(output["proxy-groups"].slice(1,3).map((group: { name: string; proxies: string[] }) => [group.name, group.proxies.length]), [
     ["G-ai AI candidates", 2], ["G-streaming Streaming candidates", 1],
   ]);
@@ -337,7 +337,28 @@ test("GEOIP is explicit in custom plans and never an unconditional sing-box rout
   assert.equal(sing.route.final, "G-default PalsProxy");
 });
 
-test("smart routing resolves exit hints, isolates services and fails closed after pruning", () => {
+test("auto routing without a matching region uses the admitted default group in all profiles", () => {
+  const nodes = [node("Unclassified")];
+  const clash = parse(renderSubscription("clash-meta", nodes));
+  const surge = renderSubscription("surge", nodes).split("\n");
+  const sing = JSON.parse(renderSubscription("sing-box", nodes));
+  for (const service of [
+    "openai.com", "claude.ai", "gemini.google.com", "tiktok.com",
+    "netflix.com", "disneyplus.com", "youtube.com", "steampowered.com",
+  ]) {
+    assert.ok(clash.rules.includes("DOMAIN-SUFFIX," + service + ",PalsProxy"));
+    assert.ok(surge.includes("DOMAIN-SUFFIX," + service + ",G-default PalsProxy"));
+    assert.equal(sing.route.rules.find((rule: {domain_suffix?: string[]}) =>
+      rule.domain_suffix?.includes(service))?.outbound, sing.route.final);
+  }
+  const restricted = [{ ...nodes[0], blocked_hostnames: ["chat.openai.com"] }];
+  const rules = parse(renderSubscription("clash-meta", restricted)).rules;
+  assert.ok(rules.indexOf("DOMAIN,chat.openai.com,REJECT") >= 0);
+  assert.ok(rules.indexOf("DOMAIN,chat.openai.com,REJECT") <
+    rules.indexOf("DOMAIN-SUFFIX,openai.com,PalsProxy"));
+});
+
+test("smart routing falls back after pruning but keeps explicit regions and exact restrictions strict", () => {
   const us = node("美国 CN2 GIA");
   const second = node("🇺🇸 Los Angeles");
   const jp = node("日本东京 01");
@@ -357,8 +378,12 @@ test("smart routing resolves exit hints, isolates services and fails closed afte
   assert.deepEqual(refs("service-disney"),[recipeNodeRef(hk)]);
   assert.deepEqual(policyFor(plan,"chat.openai.com"),{kind:"builtin",name:"REJECT"});
   const pruned = builtinRecipe([hk,ambiguous],input,[],[],"clash-meta",prefs);
-  for(const value of ["openai.com","anthropic.com","gemini.google.com","netflix.com"])
+  for(const value of ["openai.com","anthropic.com","gemini.google.com"])
+    assert.deepEqual(policyFor(pruned,value),{kind:"group",id:"default"});
+  for(const value of ["netflix.com","chat.openai.com"])
     assert.deepEqual(policyFor(pruned,value),{kind:"builtin",name:"REJECT"});
+  const pinned = builtinRecipe([hk],input,[],[],"clash-meta",{openai:"US"});
+  assert.deepEqual(policyFor(pinned,"openai.com"),{kind:"builtin",name:"REJECT"});
   assert.equal(pruned.rules.at(-1)?.type,"MATCH");
   const sing=builtinRecipe(input,input,[],[],"sing-box",prefs);
   assert(!sing.groups.some(g=>g.type==="fallback"));

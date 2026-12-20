@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { SubscriptionGenerationService } from "../src/services/subscription-generation.ts";
 import { circleFixture } from "./fixtures/circle.ts";
-import { migrationStatements } from "./fixtures/migration-statements.ts";
+import { beforeSubscriptionTargets, migrationStatements } from "./fixtures/migration-statements.ts";
 import {
   subscriptionSchema,
   subscriptionConfigurationSchema,
@@ -156,7 +156,7 @@ test("subscription target migration preserves populated CASCADE children, tasks 
   ];
   // Rerunning the same rebuild exercises the exact populated-table path used during upgrade.
   // Recreate the schema that preceded the target table rebuild.
-  await f.db.prepare("ALTER TABLE subscriptions DROP COLUMN routing").run();
+  const restoreSchema = await beforeSubscriptionTargets(f.db);
   const before = await Promise.all(
     tables.map((table) => f.db.prepare(`SELECT * FROM ${table}`).all()),
   );
@@ -180,10 +180,7 @@ test("subscription target migration preserves populated CASCADE children, tasks 
     const after = await f.db.prepare(`SELECT * FROM ${tables[index]}`).all();
     assert.deepEqual(after.results, before[index].results, tables[index]);
   }
-  const routingMigration = await readFile(new URL(
-    "../../../packages/database/migrations/0142_smart_routing.sql", import.meta.url,
-  ), "utf8");
-  await f.db.batch(migrationStatements(routingMigration).map(sql => f.db.prepare(sql)));
+  await restoreSchema();
   assert.equal(
     await f.db.prepare("SELECT bytes FROM usage_content_totals").first("bytes"),
     content,

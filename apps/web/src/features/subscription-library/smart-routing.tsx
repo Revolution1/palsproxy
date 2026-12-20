@@ -165,14 +165,16 @@ export function RoutingPreferences({
 
   const rows = officialRouting.services.map((key) => ({
     key,
-    nodes: preview ? serviceCandidates(preview, key) : undefined,
+    ...(preview && serviceCandidates(preview, key)),
     visible: commonServices.includes(key) || !!value[key],
   }));
   const blocked = rows.filter((row) => row.nodes?.length === 0);
   const current = rows.find((row) => row.key === inspecting);
   const count = new Intl.NumberFormat(i18n.language);
-  const title = (key: Service, total: number) =>
-    t("routing.candidateList", { service: t("routing." + key), count: total });
+  const title = (key: Service, total: number, fallback?: boolean) =>
+    t(fallback ? "routing.defaultCandidates" : "routing.candidateList", {
+      service: t("routing." + key), count: total,
+    });
   return (
     <div className="service-routing grid min-w-0 gap-3">
       <Table className="service-table" aria-label={t("routing.regions")}>
@@ -193,7 +195,7 @@ export function RoutingPreferences({
         <TableBody>
           {rows
             .filter((row) => more || row.visible)
-            .map(({ key, nodes }) => (
+            .map(({ key, nodes, fallback }) => (
               <TableRow key={key}>
                 <TableCell>
                   <Label htmlFor={"routing-" + key}>
@@ -215,18 +217,24 @@ export function RoutingPreferences({
                       variant="ghost"
                       size="sm"
                       className="tabular-nums"
-                      aria-label={title(key, nodes.length)}
+                      aria-label={title(key, nodes.length, fallback)}
                       aria-haspopup="dialog"
                       onClick={() => setInspecting(key)}
                     >
-                      {count.format(nodes.length)}
-                      <span className="service-count-label">
-                        {t(
-                          nodes.length === 1
-                            ? "routing.countLabelOne"
-                            : "routing.countLabel",
-                        )}
-                      </span>
+                      {fallback ? (
+                        t("routing.defaultGroup", { total: count.format(nodes.length) })
+                      ) : (
+                        <>
+                          {count.format(nodes.length)}
+                          <span className="service-count-label">
+                            {t(
+                              nodes.length === 1
+                                ? "routing.countLabelOne"
+                                : "routing.countLabel",
+                            )}
+                          </span>
+                        </>
+                      )}
                       <ChevronRight aria-hidden />
                     </Button>
                   ) : (
@@ -267,7 +275,7 @@ export function RoutingPreferences({
       </div>
       {current?.nodes && (
         <CandidateList
-          title={title(current.key, current.nodes.length)}
+          title={title(current.key, current.nodes.length, current.fallback)}
           nodes={current.nodes}
           close={() => setInspecting(undefined)}
         />

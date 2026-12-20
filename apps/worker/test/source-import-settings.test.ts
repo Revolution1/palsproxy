@@ -350,14 +350,16 @@ test("format migration preserves populated and pending source records, defaultin
 
 test("account usage follows the authorized source snapshot and exposes no raw header or URL", async (t) => {
   const f = await circleFixture(t);
+  const expiry=Math.floor(Date.now()/1000)+86400;
   const response = await requestAfterSourceInterval(f, "/sources", "alice", "POST", {
     ...input,
+    record:{monthly_cost:null,currency:"CNY",monthly_traffic_gb:null,notes:"",traffic_account:"owner-only-canary"},
     sharing: { visibility: "circle", groups: [], excluded_member_ids: [] },
   });
   assert.equal(response.status, 201);
   const source = sourceSchema.parse(await response.json());
   const fetcher = new SourceFetcher(f.env, async () => new Response(yaml + "\nproxy-groups:\n - name: AI\n   proxies: [Node]\n", {
-    headers: { "Subscription-Userinfo": "upload=42; download=123; total=9000; expire=1800000000; other=private-canary" },
+    headers: { "Subscription-Userinfo": "upload=42; download=123; total=9000; expire="+expiry+"; other=private-canary" },
   }));
   await runSyncAfterInterval(f.env, source.remote!.sync!.id, fetcher);
   for (const who of ["alice", "bob"]) {
@@ -366,10 +368,35 @@ test("account usage follows the authorized source snapshot and exposes no raw he
     assert(!text.includes("private-canary"));
     assert(!text.includes(input.url));
     const readSource = sourceSchema.parse(JSON.parse(text));
+    assert.equal(readSource.record.traffic_account,who==="alice"?"owner-only-canary":undefined);
     assert.deepEqual(readSource.nodes[0]?.upstream_groups, ["AI"]);
     assert.deepEqual(readSource.remote?.usage, {
-      upload: 42, download: 123, total: 9000, expire: 1800000000,
+      upload: 42, download: 123, total: 9000, expire: expiry,
     });
+    const spec={name:"Private family",inputs:[{source_id:source.id,required:true,selector:{mode:"all"}}]};
+    const invalid=await f.request("/subscriptions",who,"POST",{...spec,quota:{mode:"once",bytes:"3000"}});
+    assert.equal((await invalid.json()).error.code,"quota_ineligible");
+    const created=await f.request("/subscriptions",who,"POST",{...spec,disclose_usage:true});
+    assert.equal(created.status,201);
+    const sub=await created.json(),path="/subscriptions/"+sub.id;
+    const {url}=await (await f.request(path+"/link",who)).json();
+    const download=()=>f.request(new URL(url).pathname.replace("/api/v1",""),"unknown");
+    const enabled=await download();
+    assert.equal(enabled.status,200);
+    assert.equal(enabled.headers.get("Subscription-Userinfo"),who==="alice"?"upload=42; download=123; total=9000":null);
+    assert.equal(enabled.headers.has("PalsProxy-Usage"),who==="alice");
+    const profile=await enabled.text();
+    assert.equal(profile.includes("# PP account"),who==="alice");
+    assert.ok(!profile.includes("owner-only-canary"));
+    const changed=await f.request(path,who,"PUT",{...spec,disclose_usage:false},{"If-Match":'"1"'});
+    assert.equal(changed.status,200);
+    const privateRead=await download();
+    assert.equal(privateRead.status,200);
+    assert.ok(!privateRead.headers.has("Subscription-Userinfo")&&!privateRead.headers.has("PalsProxy-Usage"));
+    assert.ok(!(await privateRead.text()).includes("# PP account"));
+    const exported=await f.request(path+"/configuration",who,"POST",{});
+    assert.equal(exported.status,200);
+    assert.ok(!(await exported.text()).includes("# PP account"));
   }
 });
 

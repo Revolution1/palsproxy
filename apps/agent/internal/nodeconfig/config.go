@@ -30,9 +30,11 @@ var password = regexp.MustCompile(`^[a-f0-9]{64}$`)
 var hostname = regexp.MustCompile(`^(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?$`)
 
 type Snapshot struct {
-	MachineID string `json:"machine_id"`
-	Revision  uint64 `json:"revision"`
-	Nodes     []Node `json:"nodes"`
+	MeterRevision   uint64  `json:"meter_revision,omitempty"`
+	MeterBoundaries []int64 `json:"meter_boundaries,omitempty"`
+	MachineID       string  `json:"machine_id"`
+	Revision        uint64  `json:"revision"`
+	Nodes           []Node  `json:"nodes"`
 }
 
 // IssuedCertificateBinding is a control-plane selection, never a file path.
@@ -165,6 +167,14 @@ func Parse(data []byte, expectedMachine string) (Snapshot, error) {
 	}
 	if snapshot.MachineID != expectedMachine || snapshot.Revision > maxRevision || snapshot.Nodes == nil || len(snapshot.Nodes) > 100 {
 		return Snapshot{}, fail
+	}
+	if snapshot.MeterRevision > snapshot.Revision || len(snapshot.MeterBoundaries) > 1024 {
+		return Snapshot{}, fail
+	}
+	for i, at := range snapshot.MeterBoundaries {
+		if at <= 0 || at > 253402300799 || (i > 0 && snapshot.MeterBoundaries[i-1] >= at) {
+			return Snapshot{}, fail
+		}
 	}
 	var wireNodes []map[string]json.RawMessage
 	if json.Unmarshal(fields["nodes"], &wireNodes) != nil {

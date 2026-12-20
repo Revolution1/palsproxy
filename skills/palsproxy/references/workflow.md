@@ -68,6 +68,11 @@ For combined audience and budget changes discover previewSourceSharing/saveSourc
 
 ## Implemented: subscription metadata and lifecycle
 
+For per-recipient traffic totals create separate subscriptions. All links and devices for one subscription share its allowance. Only a subscription whose entire selection consists of managed sources can have a quota. Keep upstream account disclosure off unless the owner requests it. Check the current usage and measurement coverage before changing a limit. If lowering it would stop access, show the impact first. After explicit confirmation pass `confirm_exhaustion` with the current `period` and exact decimal `charged` sum of charged upload and download. Recheck after conflicts.
+
+Use adjustSubscriptionQuota for an addition in the current period. Reuse the same idempotency key for a retry of the same request. Read back remaining bytes, expiry, pause state and node acknowledgement. Exhaustion leaves active links valid with no usable proxy nodes. After recovery refresh the original link. Reset credentials only when requested.
+
+
 Exported node names keep square brackets. Only collisions and reserved policies need numeric suffixes by default. For stable short IDs on every exported name, set routing.append_node_id to true on the subscription and in built-in previews. Set it to false to turn IDs off. Preserve the rest of routing when editing. Recipe version previews accept append_node_id at the request root. Use full node refs for selection and routing.
 
 Choose an output target from client_targets when previewing or exporting a subscription. Append the same target query to a private download link only for the intended recipient. Use auto for client detection. A node list preserves selected nodes and their names but omits settings, groups and routing rules. Nodes carrying owner destination restrictions cannot be delivered in lists. Check preview exclusions before requesting full content. Keep the link and all exported content private, including Base64.

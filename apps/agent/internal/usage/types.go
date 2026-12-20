@@ -11,12 +11,13 @@ type Access struct {
 	DownloadBytes int64
 }
 type Sample struct {
-	Accesses       []Access `json:"accesses,omitempty"`
-	Epoch          string
-	Revision       uint64
-	SampledAt      time.Time
-	Members        []Member
-	OnlineCoverage string
+	ControlRevision uint64   `json:"control_revision,omitempty"`
+	Accesses        []Access `json:"accesses,omitempty"`
+	Epoch           string
+	Revision        uint64
+	SampledAt       time.Time
+	Members         []Member
+	OnlineCoverage  string
 }
 
 type Member struct {

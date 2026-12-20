@@ -1,5 +1,5 @@
 import { regionHint } from "./smart-routing.ts";
-export { inferRegion, regionHint } from "./smart-routing.ts";
+export { inferRegion, regionHint, usesDefaultGroup } from "./smart-routing.ts";
 import {
   type SmartRouting,
   recipePlanSchema,

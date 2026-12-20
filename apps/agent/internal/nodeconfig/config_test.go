@@ -32,11 +32,11 @@ func TestNodeConfigurationBoundaries(t *testing.T) {
 	} {
 		changed := node
 		mutate(&changed)
-		if _, err := Parse(encode(Snapshot{machine, 1, []Node{changed}}), machine); err == nil {
+		if _, err := Parse(encode(Snapshot{MachineID: machine, Revision: 1, Nodes: []Node{changed}}), machine); err == nil {
 			t.Fatal("accepted invalid node")
 		}
 	}
-	if _, err := Parse(encode(Snapshot{machine, 1, []Node{node, node}}), machine); err == nil {
+	if _, err := Parse(encode(Snapshot{MachineID: machine, Revision: 1, Nodes: []Node{node, node}}), machine); err == nil {
 		t.Fatal("accepted duplicate node")
 	}
 	unknown := strings.Replace(string(encode(valid)), `"certificate_ref":"main"`, `"certificate_ref":"main","allow_insecure":true`, 1)

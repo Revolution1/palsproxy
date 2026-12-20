@@ -18,7 +18,7 @@ func testProxyConfiguration(t *testing.T, protocol string) {
 	node := Node{ID: "22222222-2222-4222-8222-222222222222", MachineID: machine, Revision: 1, Settings: Settings{Protocol: protocol, TLSEnabled: &tls, Listen: "127.0.0.1", Port: 8080, Server: "node.example.invalid", ServerPort: 8080}, Members: []Member{{ID: "33333333-3333-4333-8333-333333333333", Username: "opaque-http-account", Password: strings.Repeat("a", 64)}}}
 	check := func(n Node, want bool) {
 		t.Helper()
-		raw, err := json.Marshal(Snapshot{machine, 1, []Node{n}})
+		raw, err := json.Marshal(Snapshot{MachineID: machine, Revision: 1, Nodes: []Node{n}})
 		if err != nil {
 			t.Fatal(err)
 		}

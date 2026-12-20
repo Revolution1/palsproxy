@@ -19,6 +19,7 @@ export const rowSchema = z.object({
   sealed_token: z.string(),
   created_at: z.string(),
   updated_at: z.string(),
+  quota_meter:z.string().nullish(), quota_policy:z.string().nullish(),
   record: z.string().nullable().optional(),
   template_recipe_id: z.string().nullable().optional(),
   template_version: integer.nullable().optional(),
@@ -87,6 +88,7 @@ export type SubscriptionAction =
   | "subscription_owned"
   | "subscription_history_latest"
   | "subscription_create"
+  | "subscription_adjust"
   | "subscription_update"
   | "subscription_remove"
   | "subscription_status"
@@ -225,6 +227,9 @@ export class PgSubscriptions implements SubscriptionStore {
       z.null(),
       p,
     );
+  };
+  adjust:SubscriptionStore["adjust"]=async(p,id,revision,expected,policy)=>{
+    await this.call("subscription_adjust",{id,revision,expected,policy,receipt:this.receipt,audit_id:crypto.randomUUID()},z.null(),p);
   };
   update: SubscriptionStore["update"] = async (p, id, revision, input, checks, summary, history) => {
     await this.call(

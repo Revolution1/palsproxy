@@ -154,6 +154,94 @@ test("subscription traffic, owner privacy and whole subscription reset across na
       await download(await secret("/links/" + link.id + "/secret")),
       200,
     );
+    const fallback = page.getByRole("button", {
+      name: en ? "OpenAI uses the default proxy group (1)" : "OpenAI 使用默认代理组（1）",
+      exact: true,
+    });
+    await fallback.evaluate((button: HTMLElement) => button.scrollIntoView({ block: "center" }));
+    await screenshot(page, "routing");
+    await fallback.click();
+    await page.getByRole("dialog").getByText("Travel node", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    const toggle = page.getByRole("button", {
+      name: en ? "Traffic limit and client display" : "流量限额与客户端展示",
+      exact: true,
+    });
+    await toggle.click();
+    const mode = page.getByRole("combobox", {
+      name: en ? "Quota type" : "额度模式",
+    });
+    await mode.click();
+    await page
+      .getByRole("option", { name: en ? "One-time" : "一次性", exact: true })
+      .click();
+    const amount = page.getByRole("textbox", {
+      name: en ? "Traffic allowance" : "流量额度",
+      exact: true,
+    });
+    await amount.fill("3");
+    await page
+      .getByRole("checkbox", { name: en ? /The new limit/ : /新上限已达到/ })
+      .check();
+    await amount.scrollIntoViewIfNeeded();
+    await screenshot(page, "limits");
+    await page
+      .getByRole("button", {
+        name: en ? "Save and update" : "保存并更新",
+        exact: true,
+      })
+      .click();
+    const exhausted = page.getByText(en ? "Quota reached" : "额度已用完", {
+      exact: true,
+    });
+    await exhausted.waitFor();
+    const afterReset = await secret("/link");
+    const refresh = () =>
+      f.request(new URL(afterReset).pathname.replace("/api/v1", ""), "unknown");
+    const depleted = await refresh();
+    assert.equal(depleted.status, 200);
+    assert.equal(
+      depleted.headers.get("Subscription-Userinfo"),
+      "upload=1073741824; download=2147483648; total=3000000000",
+    );
+    assert.ok(depleted.headers.has("PalsProxy-Usage"));
+    const blocked = await depleted.text();
+    assert.ok(blocked.includes("MATCH,REJECT"));
+    assert.ok(blocked.includes("DOMAIN-SUFFIX,openai.com,REJECT"));
+    assert.ok(
+      !(await sync()).access_owners?.[f.ids.bob]?.includes(
+        next.access_owners![f.ids.bob].at(-1)!,
+      ),
+    );
+    await page
+      .getByRole("button", {
+        name: en ? "Add traffic" : "追加流量",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("textbox", {
+        name: en ? "Traffic allowance" : "流量额度",
+        exact: true,
+      })
+      .first()
+      .fill("1");
+    await page
+      .getByRole("button", {
+        name: en ? "Confirm addition" : "确认追加",
+        exact: true,
+      })
+      .click();
+    await exhausted.waitFor({ state: "hidden" });
+    await sync();
+    const recovered = await refresh();
+    assert.ok((await recovered.text()).includes("DOMAIN-SUFFIX,openai.com,PalsProxy"));
+    assert.equal(
+      recovered.headers.get("Subscription-Userinfo"),
+      "upload=1073741824; download=2147483648; total=4000000000",
+    );
+    await screenshot(page, "recovered");
     await context.close();
     await owner.close();
   }
