@@ -16,7 +16,7 @@ func TestQUICConfigurationBoundaries(t *testing.T) {
 			}
 			check := func(n Node, want bool) {
 				t.Helper()
-				raw, err := json.Marshal(Snapshot{machine, 1, []Node{n}})
+				raw, err := json.Marshal(Snapshot{MachineID: machine, Revision: 1, Nodes: []Node{n}})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -62,7 +62,7 @@ func TestHysteriaObfuscationPrivateKeyBinding(t *testing.T) {
 	secure := Node{ID: "22222222-2222-4222-8222-222222222222", MachineID: machine, Revision: 1, ObfsPassword: strings.Repeat("a", 64), Settings: Settings{Protocol: "hysteria2", Listen: "127.0.0.1", Port: 443, Server: "node.example.invalid", ServerPort: 443, ServerName: "node.example.invalid", CertificateRef: "main", ObfsEnabled: true}, Members: []Member{{ID: "33333333-3333-4333-8333-333333333333", Password: strings.Repeat("b", 64)}}}
 	check := func(n Node, valid bool) {
 		t.Helper()
-		data, _ := json.Marshal(Snapshot{machine, 1, []Node{n}})
+		data, _ := json.Marshal(Snapshot{MachineID: machine, Revision: 1, Nodes: []Node{n}})
 		_, err := Parse(data, machine)
 		if (err == nil) != valid {
 			t.Fatal("obfuscation binding validation", valid, err)

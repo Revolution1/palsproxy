@@ -37,7 +37,8 @@ export function SubscriptionChangeSummary({
   const inputsChanged =
     changes.added.length + changes.removed.length + changes.changed.length >
       0 || changes.order;
-  const changed =
+  const quotaChanged = JSON.stringify(saved.quota)!==JSON.stringify(draft.quota)||saved.disclose_usage!==draft.disclose_usage||saved.expires_at!==draft.expires_at;
+  const changed = quotaChanged ||
     JSON.stringify(oldDns) !== JSON.stringify(dns) ||
     namingChanged ||
     inputsChanged ||
@@ -55,6 +56,7 @@ export function SubscriptionChangeSummary({
       </h3>
       {changed ? (
         <ul className="list-disc pl-5 space-y-1 text-sm">
+          {quotaChanged&&<li>{t("quota.title")} · {t("quota."+(draft.quota?.mode??"unlimited"))}{draft.disclose_usage&&" · "+t("quota.shown")}</li>}
           {changes.added.length > 0 && (
             <li>
               {t("subscriptionChanges.added", { count: changes.added.length })}

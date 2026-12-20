@@ -1,3 +1,4 @@
+import {refreshPeriods} from "../repositories/subscription-period.ts";
 import { PgAgentUsage } from "../repositories/postgres/agent-usage.ts";
 import { authStore } from "../repositories/identity.ts";
 import type { Bindings } from "../types.ts";
@@ -27,6 +28,7 @@ export class AgentUsageService {
       60,
       600,
     );
+    await refreshPeriods(this.env);
     return this.repo.receive(hash, input);
   }
 }

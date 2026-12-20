@@ -161,6 +161,7 @@ const operations = [
   "POST /api/v1/subscriptions/preview",
   "PUT /api/v1/subscriptions/{id}",
   "PUT /api/v1/subscriptions/{id}/status",
+  "POST /api/v1/subscriptions/{id}/quota-adjustments",
   "POST /api/v1/subscriptions/{id}/credentials/reset",
   "POST /api/v1/source-usage/summaries",
   "GET /api/v1/sources/{id}/usage",

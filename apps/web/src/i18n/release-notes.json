@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.1.3",
+    "zh-CN": [
+      "纯自建订阅可设置一次性或月度额度、追加流量和设置到期时间。用完后停止该订阅的节点访问，恢复额度后可刷新原链接。",
+      "服务器可按计费方向设置 1× 或 2× 扣量。订阅详情分别显示实际传输和折算用量。",
+      "客户端可读取订阅额度。机场套餐展示默认关闭，开启后仅汇总自己拥有且实际分发的有效套餐读数。",
+      "官方智能分流在自动模式没有匹配节点时使用默认代理组。手动指定地区和来源限制仍然生效。",
+      "从 v0.1.2 升级时，先滚动升级所有 Agent 到 v0.1.3，再备份数据库，应用 D1 0148 或 PostgreSQL 0107，更新 Supabase RPC 后部署面板。原订阅默认不限额，链接保持不变。"
+    ],
+    "en": [
+      "Set a one-time or monthly allowance, add traffic and set an expiry for subscriptions using only managed nodes. After a quota stop, restore the allowance and refresh the original link.",
+      "Set the billing direction on a server to charge 1× or 2×. Subscription details show actual transfers and charged bytes separately.",
+      "Clients can read the subscription allowance. Upstream account disclosure is off by default. Opt in to aggregate valid readings from your own sources included in the delivered profile.",
+      "Automatic smart routing uses the default proxy group when no nodes match. Explicit region choices and source restrictions still apply.",
+      "From v0.1.2, roll out Agent v0.1.3 to all machines first. Back up the database, apply D1 0148 or PostgreSQL 0107, update Supabase RPC where applicable, then deploy the panel. Existing links remain valid and quotas default to unlimited."
+    ]
+  },
+  {
     "version": "0.1.2",
     "zh-CN": [
       "自建节点按订阅分开认证、统计上传和下载。给不同的人分别创建或复制订阅，即可单独查看用量、暂停和恢复访问。",

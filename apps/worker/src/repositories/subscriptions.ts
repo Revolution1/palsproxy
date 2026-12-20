@@ -16,6 +16,7 @@ import type { DatabaseStatement } from "../database/port.ts";
 export type SubscriptionRow = {
   id: string;
   owner_id: string;
+  quota_policy?:string|null; quota_meter?:string|null;
   record?: string | null;
   name: string;
   inputs: string;
@@ -256,8 +257,16 @@ export class SubscriptionRepository extends CircleRepository {
         row.template_params ?? null,
         row.script_params ?? null,
       ),
+      ...(checks?.policy?[this.statement("UPDATE subscriptions SET quota_policy=? WHERE id=?",checks.policy,row.id)]:[]),
       ...this.syncAccess(row.id, checks),
       ...this.historyStatements(history),
+    ]);
+  }
+  async adjust(p:Principal,id:string,revision:number,expected:string,policy:string){
+    await this.write(p,"subscription.quota_adjusted",id,[
+      ...this.subscriptionGuard(p.id,id,revision),
+      this.statement("INSERT INTO auth_transaction_guards(id,ok) SELECT ?,0 FROM subscriptions WHERE id=? AND (quota_policy IS NOT ? OR quota_policy->>'end'<=unixepoch())",crypto.randomUUID(),id,expected),
+      this.statement("UPDATE subscriptions SET quota_policy=?, revision=revision+1,updated_at=? WHERE id=?",policy,new Date().toISOString(),id)
     ]);
   }
   async update(
@@ -300,6 +309,11 @@ export class SubscriptionRepository extends CircleRepository {
         id,
         p.id,
       ),
+      ...(checks?.policy?[
+        this.statement(`INSERT INTO auth_transaction_guards(id,ok) SELECT ?,0 FROM subscriptions WHERE id=? AND
+          (quota_policy IS NOT ? OR quota_meter IS NOT ? OR quota_policy->>'due'<=unixepoch())`,crypto.randomUUID(),id,checks.expectedPolicy??null,checks.expectedMeter??null),
+        this.statement("UPDATE subscriptions SET quota_policy=? WHERE id=?",checks.policy,id),
+      ]:[]),
       ...this.syncAccess(id, checks),
       ...this.historyStatements(history),
     ];

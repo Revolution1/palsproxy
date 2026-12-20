@@ -27,6 +27,7 @@ export const agentUsageBatchSchema = z
     node_id: internalID,
     epoch: internalID,
     revision: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+    control_revision: z.number().int().positive().optional(),
     sampled_at: z.iso
       .datetime()
       .refine(

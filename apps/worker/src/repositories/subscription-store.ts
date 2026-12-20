@@ -9,6 +9,7 @@ export type SubscriptionStore = Pick<
   | "listFiltered"
   | "latestHistory"
   | "create"
+  | "adjust"
   | "update"
   | "applicationTargets"
   | "applyRecipe"

@@ -568,7 +568,7 @@ export function SourceDetail({ id, close }: { id: string; close: () => void }) {
                           forceMount
                           className="pt-4 data-[state=closed]:hidden"
                         >
-                          <ResourceRecordEditor
+                          <ResourceRecordEditor remote={s.kind==="subscription_url"}
                             initial={s.record}
                             path={"/sources/" + s.id + "/record"}
                             revision={s.revision}

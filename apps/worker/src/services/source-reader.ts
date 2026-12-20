@@ -29,6 +29,7 @@ export class SourceReader {
     if (row.owner_id === this.p.id) return row;
     return {
       ...row,
+      record:{...row.record,traffic_account:undefined},
       sharing: { visibility: row.sharing.visibility, groups: [], excluded_member_ids: [] },
     };
   }

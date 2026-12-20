@@ -19,6 +19,8 @@ export const identityActions = [
  "agent_task_hints",
  "managed_audience", "agent_audience_apply", "agent_audience_assert",
  "agent_configuration_snapshot",
+ "subscription_period",
+ "subscription_adjust",
  "subscription_access_read",
  "machine_capacity",
  "machine_identity", "machine_heartbeat",
@@ -278,6 +280,8 @@ export class SupabaseIdentity {
       action === "sources_list"
         ? 8388608
         : [
+              "subscription_period",
+              "subscription_access_read",
               "subscription_source_updates",
               "source_usage_list",
               "generation_current",

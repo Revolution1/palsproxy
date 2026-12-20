@@ -8,13 +8,13 @@ import { SelectField } from "./fields";
 import { FieldError } from "./form-feedback";
 type RecordValue = z.infer<typeof sourceRecordSchema>;
 export function ResourceRecordFields({
-  machine,
+  machine, remote,
   value,
   onChange,
   disabled = false,
   errors = {},
 }: {
-  machine?: boolean;
+  machine?: boolean; remote?:boolean;
   value: RecordValue;
   onChange: (value: RecordValue) => void;
   disabled?: boolean;
@@ -24,6 +24,19 @@ export function ResourceRecordFields({
     prefix = useId();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
+      {machine&&<div className="grid gap-1">
+        <Label htmlFor={prefix+"billing"}>{t("quota.direction")}</Label>
+        <SelectField id={prefix+"billing"} value={value.billing_direction??"unknown"} disabled={disabled}
+          onChange={e=>onChange({...value,billing_direction:e.target.value as RecordValue["billing_direction"]})}>
+          {["unknown","in","out","both"].map(k=><option key={k} value={k}>{t("quota."+k)}</option>)}
+        </SelectField>
+        <p className="hint">{t("quota.directionHint")}</p>
+      </div>}
+      {remote&&<div className="grid gap-1 sm:col-span-2">
+        <Label htmlFor={prefix+"account"}>{t("quota.account")}</Label>
+        <Input id={prefix+"account"} maxLength={64} disabled={disabled} value={value.traffic_account??""} onChange={e=>onChange({...value,traffic_account:e.target.value||undefined})}/>
+        <p className="hint">{t("quota.accountHint")}</p>
+      </div>}
       {machine && (
         <div>
           <Label>{t("traffic.reset")}</Label>

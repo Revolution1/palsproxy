@@ -383,7 +383,7 @@ export async function managedSubscriptionContract(
     node_id: pair.node_id,
     epoch: crypto.randomUUID(),
     revision: pair.revision,
-    sampled_at: new Date().toISOString(),
+    sampled_at: new Date(Date.now() - 20000).toISOString(),
     members: Object.keys(pair.access_owners!).map((member_id) => ({
       member_id,
       upload_bytes: member_id === alice.id ? "12" : "0",
@@ -766,9 +766,187 @@ export async function managedSubscriptionContract(
   const ids = followed.nodes[0]!.access_owners![alice.id];
   assert.equal(ids.length, 1);
   assert.notEqual(ids[0], accessA);
-  const credential = followed.nodes[0]!.members.find(m => m.member_id === ids[0])!;
+  const credential = followed.nodes[0]!.members.find(
+    (m) => m.member_id === ids[0],
+  )!;
   const refreshed = await download.generate(secret.token, "192.0.2.4");
   assert.equal(refreshed.node_count, 1);
   assert.ok(refreshed.text.includes(credential.password));
   assert.equal((await reconcile()).revision, followed.revision);
+
+  // Old debits survive policy changes, and a direction change is effective
+  // only from the exact control revision acknowledged by the Agent.
+  const beforeMeter = await machines.get(machine.id);
+  await machines.setRecord(machine.id, beforeMeter.revision, {
+    ...beforeMeter.record,
+    billing_direction: "both",
+  });
+  const metered = await reconcile();
+  assert.ok(metered.meter_revision);
+  const priorQuota = await subscriptions.get(subscription.id);
+  assert.equal(priorQuota.usage?.charged_down, "20");
+  await assert.rejects(
+    subscriptions.update(subscription.id, priorQuota.revision, {
+      ...input,
+      quota: { mode: "once", bytes: "25" },
+    }),
+    { code: "quota_would_stop" },
+  );
+  await subscriptions.update(subscription.id, priorQuota.revision, {
+    ...input,
+    quota: { mode: "once", bytes: "100" },
+  });
+  const signed = await reconcile();
+  const reading = {
+    batch_id: crypto.randomUUID(),
+    node_id: replacementNode.node_id,
+    epoch: crypto.randomUUID(),
+    control_revision: metered.meter_revision,
+    revision: signed.nodes[0]!.revision,
+    sampled_at: new Date(Date.now() - 15000).toISOString(),
+    members: Object.keys(signed.nodes[0]!.access_owners!).map((member_id) => ({
+      member_id,
+      upload_bytes: member_id === alice.id ? "3" : "0",
+      download_bytes: member_id === alice.id ? "35" : "0",
+    })),
+    accesses: [
+      {
+        access_id: ids[0],
+        member_id: alice.id,
+        upload_bytes: "3",
+        download_bytes: "35",
+      },
+    ],
+  };
+  await meter.receive("Bearer " + agentToken, reading);
+  assert.equal(
+    (await meter.receive("Bearer " + agentToken, reading)).replayed,
+    true,
+  );
+  const spent = await subscriptions.detail(subscription.id);
+  assert.equal(spent.usage?.charged_up, "11");
+  assert.equal(spent.usage?.charged_down, "90");
+  assert.equal(spent.usage?.remaining, "0");
+  assert.equal(spent.usage?.exhausted, true);
+  assert.deepEqual((await reconcile()).nodes[0]!.members, []);
+  const empty = await download.generate(secret.token, "192.0.2.4");
+  assert.equal(empty.node_count, 0);
+  assert.equal(empty.info.standard, "upload=11; download=90; total=100");
+  assert.match(empty.text, /MATCH,REJECT/);
+  assert.match(empty.text, /DOMAIN-SUFFIX,lan,DIRECT/);
+  assert.match(empty.text, /IP-CIDR,192.168.0.0\/16,DIRECT/);
+  assert.ok(!empty.text.includes(credential.password));
+  const credit = { period: spent.usage!.period, bytes: "10" };
+  await subscriptions.adjust(
+    subscription.id,
+    spent.revision,
+    credit,
+    "same-adjustment-key",
+  );
+  await subscriptions.adjust(
+    subscription.id,
+    spent.revision,
+    credit,
+    "same-adjustment-key",
+  );
+  const recovered = await subscriptions.detail(subscription.id);
+  assert.equal(recovered.usage?.remaining, "9");
+  assert.equal(
+    (await reconcile()).nodes[0]!.members[0]?.password,
+    credential.password,
+  );
+  const active = await download.generate(secret.token, "192.0.2.4");
+  assert.match(active.text, /\[2x\]/);
+  assert.equal(active.info.standard, "upload=11; download=90; total=110");
+  await subscriptions.update(subscription.id, recovered.revision, {
+    ...input,
+    quota: {
+      mode: "monthly",
+      bytes: "150",
+      reset_day: 31,
+      timezone: "Asia/Shanghai",
+    },
+  });
+  const monthly = await subscriptions.detail(subscription.id);
+  assert.equal(monthly.usage?.remaining, "49");
+  assert.deepEqual((await reconcile()).meter_boundaries, [
+    monthly.usage?.reset_at,
+  ]);
+  await assert.rejects(
+    subscriptions.adjust(
+      subscription.id,
+      monthly.revision,
+      { period: "old", bytes: "1" },
+      "stale-period-adjust",
+    ),
+    { code: "period_changed" },
+  );
+  await subscriptions.status(subscription.id, monthly.revision, "paused");
+  await subscriptions.adjust(
+    subscription.id,
+    monthly.revision + 1,
+    { period: monthly.usage!.period, bytes: "5" },
+    "paused-quota-extra",
+  );
+  assert.deepEqual((await reconcile()).nodes[0]!.members, []);
+  await assert.rejects(download.generate(secret.token, "192.0.2.4"), {
+    code: "not_found",
+  });
+  // Advance just this subscription past a simulated rollover in the isolated fixture.
+  const stored = await subscriptions.owned(subscription.id);
+  const previous = JSON.parse(stored.quota_policy!);
+  const boundary = Math.floor(Date.now() / 1000) - 5;
+  const due = JSON.stringify({ ...previous, due: boundary, end: boundary });
+  if (provider === "d1")
+    await env
+      .DB!.prepare("UPDATE subscriptions SET quota_policy=? WHERE id=?")
+      .bind(due, subscription.id)
+      .run();
+  else
+    await env.PG!.transaction((tx) =>
+      tx.query("UPDATE subscriptions SET quota_policy=$1 WHERE id=$2", [
+        due,
+        subscription.id,
+      ]),
+    );
+  const renewed = await subscriptions.detail(subscription.id);
+  assert.equal(renewed.usage?.period, String(boundary));
+  assert.equal(renewed.usage?.extra, "0");
+  assert.equal(renewed.usage?.remaining, "150");
+  assert.deepEqual((await reconcile()).nodes[0]!.members, []);
+  const late = {
+    ...reading,
+    batch_id: crypto.randomUUID(),
+    sampled_at: new Date((boundary - 1) * 1000).toISOString(),
+    members: reading.members.map((m) =>
+      m.member_id === alice.id ? { ...m, upload_bytes: "4" } : m,
+    ),
+    accesses: [{ ...reading.accesses[0], upload_bytes: "4" }],
+  };
+  await meter.receive("Bearer " + agentToken, late);
+  assert.equal(
+    (await subscriptions.detail(subscription.id)).usage?.remaining,
+    "150",
+  );
+  await subscriptions.status(subscription.id, renewed.revision, "active");
+  const renewedConfig = await reconcile();
+  assert.equal(
+    renewedConfig.nodes[0]!.members[0]?.password,
+    credential.password,
+  );
+  await meter.receive("Bearer " + agentToken, {
+    ...reading,
+    batch_id: crypto.randomUUID(),
+    epoch: crypto.randomUUID(),
+    revision: renewedConfig.nodes[0]!.revision,
+    sampled_at: new Date().toISOString(),
+  });
+  assert.equal(
+    (await subscriptions.detail(subscription.id)).usage?.remaining,
+    "74",
+  );
+  assert.equal(
+    (await download.generate(secret.token, "192.0.2.4")).info.standard,
+    "upload=6; download=70; total=150",
+  );
 }

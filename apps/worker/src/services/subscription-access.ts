@@ -120,6 +120,7 @@ export async function managedUsage(
       return {
         reference: await reference(row),
         node: row.node_name,
+        charged_up:row.charged_up,charged_down:row.charged_down,
         up: row.up,
         down: row.down,
         sampled_at: row.sampled_at,

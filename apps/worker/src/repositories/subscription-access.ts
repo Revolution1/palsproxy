@@ -17,7 +17,7 @@ export const authorizedAccessSQL = `SELECT a.*,n.machine_id FROM subscription_no
  JOIN source_managed_nodes b ON b.node_id=n.id AND b.source_id=a.source_id
  JOIN sources s ON s.id=b.source_id JOIN members owner ON owner.id=s.owner_id
  JOIN machines m ON m.id=n.machine_id AND m.owner_id=s.owner_id
- WHERE a.retired=0 AND a.enabled=1 AND sub.status='active' AND sub.sealed_token<>'' AND n.archived_at IS NULL AND n.paused=0
+ WHERE a.retired=0 AND a.enabled=1 AND sub.quota_blocked=0 AND coalesce(sub.quota_policy->>'expires_at',253402300800)>unixepoch() AND sub.status='active' AND sub.sealed_token<>'' AND n.archived_at IS NULL AND n.paused=0
  AND s.kind='managed' AND s.status='active' AND s.distribution_paused=0 AND s.deleted_at IS NULL AND owner.status='active'
  AND (u.id=s.owner_id OR (u.id NOT IN (SELECT value FROM json_each(s.sharing,'$.excluded_member_ids'))
  AND (s.visibility='circle' OR (s.visibility='groups' AND EXISTS(
@@ -28,6 +28,8 @@ const access = z.object({
   node_id: z.uuid(),
   member_id: z.uuid(),
   access_id: z.uuid(),
+  meter_revision:z.number().int().nullish(),
+  boundary:z.number().int().nullable(),
   generation: z.number().int().nonnegative(),
   slot: z.number().int().nonnegative(),
   desired_revision: z.number().int().nonnegative(),
@@ -46,6 +48,7 @@ const usage = z.object({
   changed_revision: z.number().int(),
   applied_revision: z.number().int().nullable(),
   last_received_at: z.string().nullable(),
+  charged_up:z.string(), charged_down:z.string(),
   day_up: z.string(),
   day_down: z.string(),
   month_up: z.string(),
@@ -126,7 +129,7 @@ export async function readAccess(
       ((s.token_hash=? AND s.default_link_status='active') OR EXISTS(SELECT 1 FROM subscription_links l WHERE l.subscription_id=s.id AND l.token_hash=? AND l.status='active')))`;
   const result = await env
     .DB!.prepare(
-      `SELECT a.node_id,a.member_id,a.access_id,a.generation,a.slot,m.desired_revision
+      `SELECT a.node_id,a.member_id,a.access_id,a.generation,a.slot,m.desired_revision,(SELECT quota_policy->>'end' FROM subscriptions WHERE id=a.subscription_id) AS boundary,(SELECT MAX(revision) FROM machine_charge_history WHERE machine_id=m.id) AS meter_revision
     FROM (${authorizedAccessSQL}) a JOIN machines m ON m.id=a.machine_id
     WHERE ${where} ORDER BY a.node_id,a.slot`,
     )
@@ -163,6 +166,7 @@ class AccessUsageReader extends CircleRepository {
        ${limbSum("day_down", "CASE WHEN substr(c.received_at,1,10)=date('now') THEN c.day_down ELSE 0 END")},
        ${limbSum("month_up", "CASE WHEN substr(c.received_at,1,7)=strftime('%Y-%m','now') THEN c.month_up ELSE 0 END")},
        ${limbSum("month_down", "CASE WHEN substr(c.received_at,1,7)=strftime('%Y-%m','now') THEN c.month_down ELSE 0 END")},
+       ${limbSum("charged_up","c.upload_bytes*c.factor")},${limbSum("charged_down","c.download_bytes*c.factor")},
        ${limbSum("up", "c.upload_bytes")},${limbSum("down", "c.download_bytes")}
        FROM subscription_node_access a JOIN node_instances n ON n.id=a.node_id JOIN machine_runtime m ON m.id=n.machine_id
        JOIN members u ON u.id=a.member_id LEFT JOIN subscriptions s ON s.id=a.subscription_id
@@ -190,6 +194,7 @@ class AccessUsageReader extends CircleRepository {
           day_down: sum("day_down"),
           month_up: sum("month_up"),
           month_down: sum("month_down"),
+          charged_up:sum("charged_up"),charged_down:sum("charged_down"),
           up: sum("up"),
           down: sum("down"),
         };

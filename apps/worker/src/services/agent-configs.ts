@@ -1,3 +1,4 @@
+import {refreshPeriods} from "../repositories/subscription-period.ts";
 import { agentConfigStores } from "../repositories/agent-config-store.ts";
 import { nodeDesiredMemberIds, serverXHTTPExtra } from "@palsproxy/contracts";
 import {
@@ -73,6 +74,7 @@ export class AgentConfigService {
         60,
         12,
       );
+    await refreshPeriods(this.env);
     let snapshot = await repo.snapshot(hash);
     if (
       snapshot.nodes.length > 100 ||
@@ -169,7 +171,10 @@ export class AgentConfigService {
       })),
       snapshot.desired_revision,
     );
+    const boundaries=[...new Set(grants.flatMap(g=>g.boundary?[g.boundary]:[]))].sort((a,b)=>a-b);
     const response = agentConfigurationSchema.safeParse({
+      ...(grants[0]?.meter_revision?{meter_revision:grants[0].meter_revision}:{}),
+      ...(boundaries.length?{meter_boundaries:boundaries}:{}),
       machine_id: snapshot.id,
       revision: snapshot.desired_revision,
       // CSR preparation runs independently. Selection advances the machine

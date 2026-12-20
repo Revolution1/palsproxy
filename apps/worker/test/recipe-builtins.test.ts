@@ -28,6 +28,11 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
     400,
   );
   assert.equal(entries.find((item:any) => item.slug === "name-filter").version, 2);
+  assert.equal(entries.find((item:any) => item.slug === "smart-routing").version, 2);
+  const previous = await f.request("/builtin-recipes/smart-routing/versions/1", "alice");
+  assert.equal(previous.status, 200);
+  const { smartRoutingV1 } = await import("../src/catalog/smart-routing-v1.ts");
+  assert.equal((await previous.json()).bundle.payload.source, smartRoutingV1);
   const first = await (await f.request("/builtin-recipes/select-all/versions/1", "alice")).json();
   assert.equal(first.bundle.payload.format, "json");
   const copies: Record<string, any> = {};

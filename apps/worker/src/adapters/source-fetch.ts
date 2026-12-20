@@ -52,7 +52,8 @@ function subscriptionUsage(value: string | null): UpstreamUsage | null {
     if (!["upload", "download", "total", "expire"].includes(key)) continue;
     const digits = rawValue?.trim() ?? "";
     const number = Number(digits);
-    fields.set(key, !fields.has(key) && !extra && /^\d+$/.test(digits) && Number.isSafeInteger(number) ? number : null);
+    if(fields.has(key)||extra!==undefined)return null;
+    fields.set(key, /^\d+$/.test(digits) && Number.isSafeInteger(number) ? number : null);
   }
   const expire = fields.get("expire");
   const usage: UpstreamUsage = {

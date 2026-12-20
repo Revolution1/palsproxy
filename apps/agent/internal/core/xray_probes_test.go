@@ -257,6 +257,20 @@ func TestXrayDiagnosticIdentityLifecycle(t *testing.T) {
 			if err != nil || latest.Epoch == tail.Epoch || len(latest.Members) != 1 || latest.Members[0].UploadBytes != 5 {
 				t.Fatalf("surviving access recounted old bytes: %+v %v", latest, err)
 			}
+			// Reset metering while keeping the original live connection.
+			resetSecond := time.Now().Unix()
+			f := &Fleet{meterRevision: 4, boundaries: []int64{resetSecond}, nodes: map[string]*Runtime{"node": runtime}, appliedNodes: map[string]nodeconfig.Node{"node": {AccessOwners: map[string][]string{"owner": {"alice"}}}}}
+			if err := f.SealDue(time.Now(), func(_ string, u Usage) error { tail = u; return nil }); err != nil {
+				t.Fatal(err)
+			}
+			if tail.ControlRevision != 4 || tail.SampledAt.Unix() != resetSecond-1 || tail.Accesses[0].UploadBytes != 5 {
+				t.Fatal("incorrect metering boundary")
+			}
+			exchange(ordinary)
+			next, err := f.Samples()
+			if err != nil || next["node"].Epoch == tail.Epoch || next["node"].Accesses[0].UploadBytes != 5 {
+				t.Fatal("meter reset recounted earlier usage")
+			}
 			// Simulate an idle native mux parent keeping its original user
 			// across a password change with no intermediate removal poll.
 			idle := &session.Inbound{User: gateway.registry.account(a.ID).xrayUser}

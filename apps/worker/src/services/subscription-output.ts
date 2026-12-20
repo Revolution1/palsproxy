@@ -1,4 +1,4 @@
-import { importedNodeLimit } from "@palsproxy/contracts";
+import { importedNodeLimit,type Source } from "@palsproxy/contracts";
 import { UpstreamIndex } from "@palsproxy/subscriptions/upstream";
 import type { SubscriptionInput } from "@palsproxy/contracts";
 import { managedSourceStore } from "../repositories/managed-source-store.ts";
@@ -86,6 +86,7 @@ export class SubscriptionOutput {
     if (!parsed.success)
       throw new AppError("invalid_input", 400, "订阅来源选择无效。");
     const managed: ManagedGuard[] = [];
+    const catalog=new Map<string,Source>();
     const candidates: { id: string; revision: number }[] = [],
       nodes: RenderNode[] = [];
     const purposeSources: (SourcePurposeDeclaration & { revision: number })[] = [];
@@ -114,6 +115,7 @@ export class SubscriptionOutput {
         unavailable(input, "source_unavailable");
         continue;
       }
+      catalog.set(source.id,source);
       if (source.purposes?.length)
         purposeSources.push({ id: source.id, revision: source.revision, purposes: source.purposes });
       const facts = new Map(source.nodes.map((node) => [node.id, node]));
@@ -274,6 +276,11 @@ export class SubscriptionOutput {
       const hint = regionHint(item);
       item = { ...item, ...hint, region: hint.region ?? null };
       const name = aliases.get(item.source_id)?.[item.node_id];
+      const source = catalog.get(item.source_id);
+      if (source?.kind === "managed" && source.record.billing_direction === "both") {
+        const label = (name ?? item.node.name).slice(0, 75).replace(/[\uD800-\uDBFF]$/, "");
+        return { ...item, node: { ...item.node, name: label + " [2x]" } };
+      }
       return name === undefined
         ? item
         : { ...item, node: { ...item.node, name } };
@@ -285,6 +292,7 @@ export class SubscriptionOutput {
       .filter(({ id }) => !selectedSources.has(id))
       .map(({ id, revision }) => ({ id, revision })));
     return {
+      catalog,
       inputs: parsed.data,
       candidates,
       checkedSources,
@@ -303,10 +311,11 @@ export class SubscriptionOutput {
     authorization?: DeliveryAuthorization,
     target: SubscriptionTarget = "clash-meta",
     routing?: SubscriptionInput["routing"],
+    onDelivered?:(sources:Source[])=>void,
   ) {
     if (this.p.kind === "subscription_generation")
       throw new AppError("forbidden", 403, "自动检查不能分发节点。");
-    let { inputs, candidates, nodes, omitted, managed, checkedSources, purposeSources } =
+    let { catalog,inputs, candidates, nodes, omitted, managed, checkedSources, purposeSources } =
       await this.prepare(raw);
     const originalNodes = nodes;
     const unavailable = (input: OutputInputs[number], reason: string) => {
@@ -436,6 +445,7 @@ export class SubscriptionOutput {
         authorization,
         routeMetadataSources,
       );
+    onDelivered?.([...usedSources].map(id=>catalog.get(id)!));
     return {
       text,
       target,

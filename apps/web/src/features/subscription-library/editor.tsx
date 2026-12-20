@@ -5,6 +5,7 @@ import {
   type DnsProfile,
 } from "@palsproxy/contracts";
 import { resolverKey } from "./profile-presets";
+import {QuotaFields} from "./quota";
 import { Globe } from "lucide-react";
 import { RoutingWorkspace, usePlanDraft } from "./routing-workspace";
 import { CopyGroups } from "./copy-groups";
@@ -88,7 +89,7 @@ export function SubscriptionEditor({
   section,
   readReady = true,
 }: {
-  initial?: SubscriptionInput;
+  initial?: SubscriptionInput & {usage?:import("@palsproxy/contracts").QuotaSummary};
   id?: string;
   revision?: number;
   initialDirty?: boolean;
@@ -163,6 +164,7 @@ export function SubscriptionEditor({
       template: initial?.template ?? null,
       script: initial?.script ?? null,
       inputs: initial?.inputs ?? [],
+      quota:initial?.quota,disclose_usage:initial?.disclose_usage,expires_at:initial?.expires_at,
     },
     revision,
     initialDirty,
@@ -1132,6 +1134,12 @@ export function SubscriptionEditor({
           </RoutingWorkspace>
         )}
         <FieldError invalid={form.formState.errors.routing} />
+        <QuotaFields key={state.revision} draft={draft} usage={initial?.usage} disabled={fieldsDisabled} nested={!id}
+          sources={model.sources} change={patch=>{
+            for(const k of Object.keys(patch) as (keyof SubscriptionInput)[])
+              form.setValue(k,patch[k],{shouldDirty:true});
+          }}/>
+        {form.formState.errors.quota&&<p role="alert" className="text-sm text-destructive">{t("quota.invalid")}</p>}
         <DetailPanel
           id="subscription-advanced"
           title={t("plans.developer")}

@@ -1,3 +1,5 @@
+import {refreshPeriods} from "../repositories/subscription-period.ts";
+import {policy,usage} from "../domain/subscription-quota.ts";
 import {
   subscriptionGenerationStore,
   type SubscriptionGenerationStore,
@@ -46,12 +48,18 @@ export class SubscriptionGenerationService {
   async execute(p: GenerationPrincipal) {
     try {
       const previous = await this.repo.current(p);
-      const row = await this.repo.snapshot(p);
+      let row = await this.repo.snapshot(p);
+      if(row && (policy(row).due??Infinity)<=Date.now()/1000){
+        await refreshPeriods(this.env,row.id);
+        row=await this.repo.snapshot(p);
+      }
       if (!row || row.revision !== p.subscription_revision)
         return this.repo.discard(p);
+      if(usage(row).expired||usage(row).exhausted)throw new AppError("subscription_empty",409,"订阅当前不可用。");
       const prepared = await new SubscriptionOutput(this.env, p).prepare(
         outputInputsSchema.parse(JSON.parse(row.inputs)),
       );
+      if(policy(row).limit!==null&&[...prepared.catalog.values()].some(s=>s.kind!=="managed"))throw new AppError("subscription_required_source",409,"有限额的订阅只能使用自建节点。");
       const { nodes } = compatibleSubscriptionNodes(prepared.inputs, prepared.nodes, row.target);
       const template = await readSubscriptionTemplate(this.env, p, row);
       const script = await readSubscriptionTemplate(this.env, p, row, "script");

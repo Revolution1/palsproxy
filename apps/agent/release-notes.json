@@ -1,11 +1,11 @@
 {
-  "version": "0.1.2",
+  "version": "0.1.3",
   "zh-CN": [
-    "支持按订阅计量自建节点流量，更新凭证时关闭被撤销的会话。",
-    "可先在 v0.1.1 面板逐台更新 Agent。启用按订阅计量仍需迁移数据库并升级面板，随后客户端需刷新原订阅。"
+    "按面板下发的计费版本和月度边界分段保存自建流量，切换倍率或重置月份时保留可用连接。",
+    "可先在 v0.1.2 面板滚动更新 Agent。所有机器更新且面板完成数据库迁移后，再启用双向计费或月度限额。"
   ],
   "en": [
-    "Track managed traffic per subscription and close revoked sessions when credentials change.",
-    "Roll out this Agent on panel v0.1.1 first. Per-subscription accounting requires a separate database migration and panel upgrade. Refresh the existing subscriptions after cutover."
+    "Seal managed traffic at panel-defined billing revisions and monthly boundaries while keeping authorized connections open.",
+    "Roll out the Agent on panel v0.1.2 first. Enable bidirectional billing or monthly quotas after all machines and the panel database are upgraded."
   ]
 }
