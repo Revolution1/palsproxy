@@ -1,14 +1,13 @@
-import { createTestWorker } from "./miniflare.ts";
+import { testDatabase } from "./d1.ts";
 import { CertificateIssuer as NativeIssuer } from "../../src/adapters/certificate-issuer.ts";
 import {
   CertificateIssuer as TestIssuer,
   type TestIssuerBindings,
 } from "./external-issuer.ts";
-import { migrationStatements } from "./migration-statements.ts";
 import { build } from "esbuild";
 import { fileURLToPath } from "node:url";
 import type { TestContext } from "node:test";
-import { readFile, readdir } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { type V4WorkerOptions } from "miniflare";
 import type { D1Database } from "@cloudflare/workers-types";
 
@@ -157,7 +156,7 @@ export async function circleFixture(
         write: false,
       })
     : null;
-  const mf = createTestWorker({
+  const { mf, db: binding } = await testDatabase(t, options, {
     host: "127.0.0.1",
     port: options.runtimePort ?? 0,
     ...(options.scriptExecution
@@ -202,36 +201,8 @@ export async function circleFixture(
         ? { DATABASE_BUDGET: { className: "DatabaseBudget", useSQLite: true } }
         : {}),
     },
-    d1Databases: { DB: "circle-test" },
-    resourcePersistencePath: options.persistPath,
   });
-  t.after(() => mf.dispose());
-  const db = (await mf.getD1Database(
-    "DB",
-  )) as unknown as import("../../src/database/port.ts").Database & D1Database;
-  const dir = new URL(
-    "../../../../packages/database/migrations/",
-    import.meta.url,
-  );
-  for (const name of (await readdir(dir))
-    .filter((name) => name.endsWith(".sql"))
-    .sort()) {
-    if (options.migrationsThrough && name > options.migrationsThrough) break;
-    // Match migration-file transaction boundaries and avoid a local HTTP call
-    // for every statement. Trigger bodies retain their explicit boundaries.
-    const statements = migrationStatements(
-      await readFile(new URL(name, dir), "utf8"),
-    );
-    if (statements.length)
-      await db.batch(statements.map((sql) => db.prepare(sql)));
-  }
-  for (const name of options.extraMigrations ?? []) {
-    const statements = migrationStatements(
-      await readFile(new URL(name, dir), "utf8"),
-    );
-    if (statements.length)
-      await db.batch(statements.map((sql) => db.prepare(sql)));
-  }
+  const db = binding as unknown as import("../../src/database/port.ts").Database & D1Database;
   const env: Bindings = { ...bindings, DB: db as unknown as D1Database };
   if (options.backgroundRuntime)
     env.BACKGROUND_RUNNER = (await mf.getDurableObjectNamespace(

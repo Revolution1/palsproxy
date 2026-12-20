@@ -23,6 +23,20 @@
 3. 检查最终差异和迁移编号，保留上游已发布的迁移。按[测试流程](playbooks/testing.md)验证受影响功能，完成下方隐私检查后推送工作分支并向 `main` 提 PR。
 4. 用 PR 当前提交核对 [GitHub Actions 的 verify](../.github/workflows/ci.yml)，更新代码后重新核对。检查排队、失败或跳过时如实报告。提 PR 后按[授权范围](../AGENTS.md#上游分支与发布)停止。合并、[发布版本](versioning.md#准备一次发布)和生产上线分别记录结果。
 
+### CI 检查范围
+
+PR 和主线都需要当前提交的 `verify`。同一 PR 再次推送时取消旧任务，主线保留每次检查。[任务选择](../tools/ci-plan.mjs)只在事件基线与检出提交的第一父提交一致时缩小范围。PR 检查的是合并结果。无法确认基线、差异为空或路径未识别时执行完整检查。
+
+| 变更 | 执行内容 |
+| --- | --- |
+| 仅修改现有的 `pp.lock.json` | 比对上一版组件，运行发布工具测试、正式标签和附件摘要核验、锁定构建、Worker dry-run |
+| 仅常规 Markdown 文档 | 重打包下载 Skill，验证内容及发布工具 |
+| 仅 `apps/web/src`、`apps/web/test` 和常规文档 | 运行 Web、订阅包、发布工具和引用前端的 Worker 测试，保留类型检查、面板构建、Worker 预览和锁定构建预检 |
+| 仅 Web、Worker、数据库、订阅包及常规文档的其余组合 | 运行全部 Node 测试、类型检查、面板构建、Worker 预览和锁定构建预检，复用已发布的 Agent |
+| Agent、共享契约、依赖、第三方告知、工具、工作流或其他组合 | 运行全部 Node 测试、Go 测试、类型检查、含 Agent 的源码构建、Worker 预览和锁定构建预检 |
+
+各类变更都执行一次依赖审计。完整 Node 测试分四组，与构建和适用的 Go 测试并行。`verify` 要求任务选择和所有计划任务成功。合入后可立即启动[生产预检](playbooks/deployment.md#上游生产分支)，与主线 CI 重叠。
+
 ## 提交前检查
 
 遵循[仓库隐私规则](../AGENTS.md#提交与公开前的隐私检查)。本地检查不代表已获准提交、推送或部署。
@@ -45,6 +59,7 @@ pnpm dev:live  # 真实页面，另需 Worker
 pnpm db:migrate:local
 pnpm dev:api
 pnpm check
+node tools/export-skill.mjs  # 全新检出时生成测试所需的下载包
 pnpm test
 pnpm build
 pnpm check:worker

@@ -35,7 +35,7 @@
     "dev:web": "pnpm --filter @palsproxy/web dev",
     "dev:api": "pnpm --filter @palsproxy/web build && pnpm --filter @palsproxy/worker dev",
     "check": "tsc --noEmit",
-    "test": "node --test --test-concurrency=4 tools/worker-settings.test.mjs tools/release.test.mjs packages/subscriptions/test/*.test.ts apps/worker/test/*.test.ts apps/web/test/*.test.ts",
+    "test": "node --test --test-global-setup=./apps/worker/test/fixtures/d1.ts --test-concurrency=4 tools/*.test.mjs packages/subscriptions/test/*.test.ts apps/worker/test/*.test.ts apps/web/test/*.test.ts",
     "build": "bash tools/build-with-agent.sh",
     "build:agent": "bash tools/package-agent.sh --standalone",
     "build:web": "pnpm --filter @palsproxy/web build",

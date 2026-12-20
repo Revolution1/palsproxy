@@ -25,35 +25,17 @@
 
 1. 确认已获上游生产部署授权，核对选定的完整主线提交、现有流量版本及回退方案。检查现网站点清单、API 和 Agent 清单与 `from` 或目标一致。仅变更 Agent 时按[固定面板滚动升级](../versioning.md#固定面板滚动升级)核对兼容性，保留面板、数据库和 RPC。
 2. 更新面板时，核对清单中面板提交的备份、迁移和 RPC 要求。涉及逐订阅凭证时，先确认相关机器已升级，在维护窗口按[专用迁移流程](subscription-access-migration.md)执行并核验。Workers Builds 不会代做数据库迁移。
-3. 在选定主线提交的干净检出中安装锁定依赖。以下步骤使用已登录的 GitHub CLI 核对仓库、祖先关系和这一提交在 `main` 上的 `verify`，校验组件并预检 Worker。最后一条推送会触发部署，仅限获准上线时执行。
+3. 主线 CI 启动后即可在选定提交的干净检出中并行预检。安装锁定依赖并登录 GitHub CLI。单独运行 `bash tools/preflight-production.sh` 只做预检。[脚本](../../tools/preflight-production.sh)先检查上游仓库、主线祖先关系和快进条件，执行锁定构建和 Worker dry-run，再等待该提交在 `main` 上的 push 工作流和 `verify` 均成功。返回前会重新检查检出和远端。
+
+已获上线授权且前两步核对及所需迁移均完成时，可直接运行以下完整流程。预检成功后最后一条命令才会推送同一提交，触发 Workers Builds。
 
 ```sh
 (
   set -eu
-  repo=Revolution1/palsproxy
-  for url in "$(git remote get-url origin)" "$(git remote get-url --push origin)"; do
-    case "$url" in
-      "https://github.com/$repo"|"https://github.com/$repo.git"|"git@github.com:$repo.git") ;;
-      *) exit 1 ;;
-    esac
-  done
-  git fetch origin main production
-  test ! -e pp.site.lock.json
-  git ls-files --error-unmatch pp.lock.json
-  changes=$(git status --porcelain)
-  test -z "$changes"
   commit=$(git rev-parse --verify HEAD)
-  git merge-base --is-ancestor "$commit" origin/main
-  git merge-base --is-ancestor origin/production "$commit"
-  run=$(gh api "repos/$repo/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$commit&per_page=1" --jq '.workflow_runs[0] | select(.conclusion == "success") | .id')
-  test -n "$run"
-  verified=$(gh api "repos/$repo/actions/runs/$run/jobs?filter=latest" --jq '.jobs[] | select(.name == "verify" and .conclusion == "success") | .head_sha')
-  test "$verified" = "$commit"
-  pnpm build --locked
-  pnpm run deploy --locked --dry-run
-  changes=$(git status --porcelain)
-  test -z "$changes"
-  test "$(git rev-parse HEAD)" = "$commit"
+  pnpm install --frozen-lockfile
+  bash tools/preflight-production.sh
+  test "$(git rev-parse --verify HEAD)" = "$commit"
   git push origin "${commit}:refs/heads/production"
 )
 ```
