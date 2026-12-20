@@ -33,6 +33,8 @@ jobs:
       - run: pnpm build
       - run: pnpm check:worker
       - name: Verify the pinned panel and published Agent together
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           pnpm build --locked
           pnpm run deploy --locked --dry-run
