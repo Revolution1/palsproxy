@@ -16,6 +16,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Detect an isolated deployment manifest update
+        id: changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ -n "$BASE_SHA" && -f pp.lock.json && ! -L pp.lock.json ]] &&
+             [[ "$(git rev-parse --verify --quiet HEAD^1)" == "$BASE_SHA" ]] &&
+             [[ "$(git diff --no-renames --name-status "$BASE_SHA" HEAD)" == $'M\tpp.lock.json' ]]; then
+            echo "manifest=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Keep instance choices out of upstream releases
         if: github.repository == 'Revolution1/palsproxy'
         run: test ! -e pp.site.lock.json
@@ -25,13 +36,28 @@ jobs:
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.changes.outputs.manifest != 'true'
         with:
           go-version-file: apps/agent/go.mod
           cache: false
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm build
-      - run: pnpm check:worker
+      - name: Check source builds
+        if: steps.changes.outputs.manifest != 'true'
+        run: |
+          pnpm check
+          pnpm build
+          pnpm check:worker
+      - name: Check the deployment transition and release tools
+        if: steps.changes.outputs.manifest == 'true'
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { execFileSync } from 'node:child_process';
+          import { deployment, parseLock } from './tools/deployment.mjs';
+          const { panel, agent } = parseLock(execFileSync('git', ['show', 'HEAD^1:pp.lock.json']));
+          assert.deepEqual(deployment(true).lock.from, { panel, agent });
+          JS
+          node --test tools/release.test.mjs tools/worker-settings.test.mjs
       - name: Verify the pinned panel and published Agent together
         env:
           GH_TOKEN: ${{ github.token }}
@@ -39,6 +65,8 @@ jobs:
           pnpm build --locked
           pnpm run deploy --locked --dry-run
       - run: pnpm test
+        if: steps.changes.outputs.manifest != 'true'
       - run: go test ./...
+        if: steps.changes.outputs.manifest != 'true'
         working-directory: apps/agent
       - run: pnpm audit --audit-level high
