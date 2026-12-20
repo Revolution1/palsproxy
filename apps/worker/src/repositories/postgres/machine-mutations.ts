@@ -24,6 +24,7 @@ export class PgMachineMutations implements MachineMutationStore {
       | "machine_create"
       | "machine_issue_enrollment"
       | "machine_rename"
+      | "machine_calibrate"
       | "machine_record"
       | "machine_delete_impact"
       | "machine_delete"
@@ -61,7 +62,9 @@ export class PgMachineMutations implements MachineMutationStore {
               action.startsWith("machine_delete") ||
                 action === "machine_reset_pairing"
                 ? "SELECT machine_lifecycle_v1($1,$2::jsonb,$3) AS result"
-                : "SELECT machine_management_v1($1,$2::jsonb,$3) AS result",
+                : action === "machine_calibrate"
+                  ? "SELECT machine_calibrate_v1($1,$2::jsonb,$3) AS result"
+                  : "SELECT machine_management_v1($1,$2::jsonb,$3) AS result",
               [action, JSON.stringify(payload), p.request_id ?? null],
             )
           )?.result,
@@ -155,6 +158,18 @@ export class PgMachineMutations implements MachineMutationStore {
       throw new AppError("invalid_input", 400, "服务器输入无效。");
     await this.call("machine_rename", p, id, revision, {
       name: data.data.name,
+    });
+  };
+  calibrate: MachineMutationStore["calibrate"] = async (
+    p,
+    id,
+    revision,
+    input,
+    at,
+  ) => {
+    await this.call("machine_calibrate", p, id, revision, {
+      ...input,
+      calibrated_at: at,
     });
   };
   setRecord: MachineMutationStore["setRecord"] = async (

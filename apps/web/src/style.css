@@ -3160,11 +3160,11 @@ td strong {
 @media (min-width: 761px) {
   .server-inventory table { table-layout: fixed; }
   .live-workspace .server-inventory :is(th, td) { padding: 8px clamp(6px, .65vw, 12px); white-space: normal; overflow-wrap: anywhere; }
-  .server-inventory th:first-child { width: 23%; }
+  .server-inventory th:first-child { width: 21%; }
   .server-inventory th:nth-child(2) { width: 15%; }
   .server-inventory th:nth-child(3) { width: 96px; }
-  .server-inventory th:nth-child(4) { width: 14%; }
-  .server-inventory th:last-child { width: 14%; }
+  .server-inventory th:nth-child(4) { width: 12%; }
+  .server-inventory th:last-child { width: 24%; }
   .server-inventory .server-identity { flex-direction: column; align-items: flex-start; gap: 2px; }
   .server-inventory :is(.server-name, .server-inspect, .server-monitor) { min-height: 20px; height: auto; text-align: left; white-space: normal; }
   .server-inventory [data-slot="badge"] { max-width: 100%; white-space: normal; }

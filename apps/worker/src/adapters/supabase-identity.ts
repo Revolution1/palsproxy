@@ -26,7 +26,7 @@ export const identityActions = [
  "machine_identity", "machine_heartbeat",
  "machine_receipt", "machine_clean_receipts",
  "machine_create", "machine_issue_enrollment",
- "machine_rename", "machine_record", "machine_revoke", "machine_delete_impact", "machine_delete", "machine_reset_pairing",
+ "machine_rename", "machine_calibrate", "machine_record", "machine_revoke", "machine_delete_impact", "machine_delete", "machine_reset_pairing",
   "machine_slots",
   "machine_enrollment_pending",
   "machine_enrollment_recover",

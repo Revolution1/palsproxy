@@ -1616,6 +1616,24 @@ export async function machineEnrollmentContract(
   const resetMachine = await machines.get(created.id);
   assert.equal(resetMachine.enrollment_state, "pending");
   assert.equal(resetMachine.heartbeat, null);
+  // Calibration is private to the machine and does not change the Agent configuration.
+  await machines.setRecord(created.id, resetMachine.revision, {
+    ...resetMachine.record, monthly_traffic_gb: 100, billing_direction: "both",
+  });
+  const plan = async () => (await usage.traffic({machine_ids: created.id})).items[0]!.quota!;
+  const before = await plan();
+  assert.equal(before.multiplier, 2);
+  const desired = (await machines.get(created.id)).desired_revision;
+  await machines.calibrate(created.id, before.revision, {
+    period_start: before.period_start, used_bytes: "1250000000",
+  });
+  const after = await plan();
+  assert.equal(after.used, "1250000000");
+  assert.equal((await machines.get(created.id)).desired_revision, desired);
+  await machines.setRecord(created.id, after.revision, {
+    ...resetMachine.record, monthly_traffic_gb: 100, billing_direction: "out",
+  });
+  assert.equal((await plan()).calibrated_at, null);
   const deleteImpact = await machines.deleteImpact(created.id);
   await machines.changeConnection(
     created.id,

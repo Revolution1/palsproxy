@@ -97,7 +97,7 @@ export function useCircleCommand<T>(
       // A metadata edit affects the item, its lists and activity. Keep broad
       // invalidation for access changes, node changes and destructive writes.
       const metadata =
-        variables.path.match(/^\/(machines|sources)\/([^/]+)\/record$/) ??
+        variables.path.match(/^\/(machines|sources)\/([^/]+)\/(?:record|traffic-calibration)$/) ??
         (variables.method === "PUT" &&
           variables.path.match(/^\/(machines)\/([^/]+)$/));
       if (metadata) {

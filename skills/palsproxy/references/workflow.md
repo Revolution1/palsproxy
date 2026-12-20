@@ -110,7 +110,7 @@ For an explicitly requested credential revocation, use revokeMachine: POST /mach
 
 For deletion, GET /machines/{id}/delete-impact. Show node, possible subscription and DNS counts, resolve pending DNS first and obtain explicit confirmation. POST /machines/{id}/delete with {impact: <exact preview>, confirm: true} and quoted If-Match from machine_revision. On conflict refresh and reconfirm. Deletion archives nodes and retains usage and audit history. External DNS records and host services require separate cleanup. Before deleting, save the uninstall command from Server settings for the original systemd host.
 
-When updateMachineRecord is advertised, PUT /machines/{id}/record with current server ownership and quoted If-Match. Send monthly_cost (number or null), currency (CNY/USD/EUR/HKD/JPY), monthly_traffic_gb (number or null) and notes (up to 500 characters). These are personal records, not measured usage or enforcement settings. Zero is distinct from null. Read the record through the normal machine response; renaming preserves it.
+When updateMachineRecord is advertised, PUT /machines/{id}/record with current server ownership and quoted If-Match. Send monthly_cost (number or null), currency (CNY/USD/EUR/HKD/JPY), monthly_traffic_gb (number or null) and notes (up to 500 characters). Preserve reset_day and billing_direction unless changing the plan. A positive monthly allowance enables estimates. Changing the reset day or billing direction or removing the allowance clears calibration. Zero is distinct from null. Read the record through the normal machine response; renaming preserves it.
 
 ## Templates and scripts: upload, preview, then explicitly apply
 
@@ -327,6 +327,8 @@ Site DNS authority is internal and exact-node; it does not appear in member DNS 
 
 Any active member API key can read `GET /api/v1/me/access` to check the current invitation permission and site validity limits for its owner. Other endpoints still declare their required access in OpenAPI.
 
-自建来源用量使用 GET /api/v1/traffic（getTraffic）。三种查询参数任选其一。source_ids 为逗号分隔的最多 50 个 UUID，仅返回可见来源的摘要。source_id 返回该来源明细，machine_id 限服务器所有者。非所有者只能读取本人流量。所有者可用 subscriptions 查看分订阅实传，其他成员只显示公开昵称和本入口内的短编号。明细已计入成员合计，不重复相加。day、month 按 UTC 接收去重增量，lifetime 为累计，摘要中为 null。up、down 为字节整数字符串，按成员汇总 rows 时先按节点筛选，再按 member 合并。active 为本月有正流量的可见成员数。reported 为 false 时注明本月暂无上报。所有者可用服务器记录中的 monthly_traffic_gb 和 reset_day（1–31，默认 1，短月取月末）设置参考额度，quota.partial 为 true 时不要推算余额。
+自建来源用量使用 GET /api/v1/traffic（getTraffic）。四种查询参数任选其一。machine_ids 可批量读取本人服务器的摘要，最多 50 个 UUID，用逗号分隔。source_ids 为逗号分隔的最多 50 个 UUID，仅返回可见来源的摘要。source_id 返回该来源明细，machine_id 限服务器所有者。非所有者只能读取本人流量。所有者可用 subscriptions 查看各订阅的实际流量，其他成员只显示公开昵称和本入口内的短编号。明细已计入成员合计，不重复相加。day、month 按 UTC 接收去重增量，lifetime 为累计，摘要中为 null。up、down 为字节整数字符串，按成员汇总 rows 时先按节点筛选，再按 member 合并。active 为本月有正流量的可见成员数。reported 为 false 时注明本月暂无上报。所有者可用服务器记录中的 monthly_traffic_gb 和 reset_day（1–31，默认 1，短月取月末）设置参考额度，quota.partial 为 true，或 quota.reported 为 false 且 calibrated_at 为 null 时，剩余流量未知。
+
+校准服务器流量前先用 getTraffic 读取 quota。仅所有者可调用 calibrateMachineTraffic，向 PUT /api/v1/machines/{id}/traffic-calibration 发送带双引号的 If-Match（quota.revision）和 JSON `{"period_start":"2026-01-01T00:00:00.000Z","used_bytes":"30000000000"}`。period_start 必须原样使用 quota.period_start。used_bytes 为服务商本期已用字节的十进制整数字符串，允许零和超额。若给出剩余量，先从 quota.limit 减去剩余字节。不要自乘倍率。传 null 清除校准。写入后复查 quota.used、calibrated_at 和 calibrated_bytes。版本或账期冲突须刷新核对。校准仅对当前 UTC 账期生效，后续新增代理流量按 quota.multiplier 估算，不影响订阅计量。
 
 For subscription DNS or reusable rules, see [Rule presets and client DNS](recipes.md#rule-presets-and-client-dns). Retain the current inputs, source permissions, ordered rules and final policy when adding conditions. Preview each intended full-profile format before updating the subscription.

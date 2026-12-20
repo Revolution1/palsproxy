@@ -104,7 +104,6 @@ export function MachineFleetSummary() {
                 date: siteDateTimeFormat(i18n.language, {
                   dateStyle: "medium",
                   timeStyle: "medium",
-                  timeZone: "UTC",
                 }).format(new Date(data.observed_at)),
               })}
             </p>

@@ -83,7 +83,7 @@ export default function MachineDetail({ machine }: { machine: Machine }) {
           <p>
             {machine.state === "pending"
               ? "安装管理程序 → 一次性注册 → 等待上报。当前安装器尚未实现，下面只模拟注册成功。"
-              : "已收到的历史用量仍然保留。检查服务器网络与 Agent 运行状态后，等待新的上报。"}
+              : "历史流量记录已保留。检查服务器网络与 Agent 运行状态后，等待新的上报。"}
           </p>
           <Button
             variant="outline"

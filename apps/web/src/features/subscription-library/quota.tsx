@@ -342,7 +342,7 @@ export function QuotaFields({
           {q.mode === "monthly" && (
             <>
               <div className="grid gap-1">
-                <Label htmlFor="quota-day">{t("traffic.reset")}</Label>
+                <Label htmlFor="quota-day">{t("quota.resetDay")}</Label>
                 <SelectField
                   id="quota-day"
                   disabled={disabled}

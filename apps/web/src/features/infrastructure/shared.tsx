@@ -49,7 +49,7 @@ export function InfraTabs({ items }: { items: [string, string][] }) {
 }
 const metricHelp: Record<string, string> = {
   今日用量:
-    "已收到的今日上传与下载流量之和，按客户端视角计量；上报延迟或失联不代表流量为零。当前均为演示样本。",
+    "今日上传和下载流量合计，以客户端为准。Agent 上报延迟时数据可能不完整。当前为演示数据。",
   服务器:
     "在线指 Agent 最近有上报，不代表所有节点都能连接；分母包含尚未接入或失联的服务器。",
   可用节点:
@@ -57,11 +57,11 @@ const metricHelp: Record<string, string> = {
   已知在线:
     "按仍有连接的成员去重，同一人连接多个节点只算一人。它不是 IP 或设备数；过期上报不计入已知在线。",
   本月用量:
-    "已收到的本月上传与下载流量之和；上报可能延迟，按客户端视角计量，GB 为十进制单位。",
+    "本月上传和下载流量合计，以客户端为准。上报可能有延迟，GB 为十进制单位。",
   在线成员:
     "按连接快照中的成员去重，不是连接数或设备数；Agent 失联时显示未知。",
   今日流量:
-    "已收到的今日上传与下载流量之和。暂停节点后历史流量仍保留；这里是演示数据。",
+    "今日上传和下载流量合计。暂停节点后保留历史记录。当前为演示数据。",
   "健康 / 配置":
     "分别检查 Agent、配置版本、域名、证书和外部连通性。Agent 在线或配置已应用，都不单独代表节点可用。",
 };
@@ -159,7 +159,7 @@ export function NodeTable({
                 {usage
                   .reduce((sum, u) => sum + u.upload + u.download, 0)
                   .toFixed(1)}{" "}
-                GB<small>已收到的示例累计</small>
+                GB<small>累计流量示例</small>
               </TableCell>
               <TableCell data-label="操作">
                 <Button asChild variant="outline">

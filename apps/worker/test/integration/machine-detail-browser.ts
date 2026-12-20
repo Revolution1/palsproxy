@@ -282,7 +282,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
         true,
       );
       if (tab === "overview") {
-        const received=page.getByRole('region',{name:en?'Received usage':'已收到的用量',exact:true});
+        const received=page.getByRole('region',{name:en?'Proxy traffic':'代理流量',exact:true});
         await received.getByText('3 MiB',{exact:true}).first().waitFor();
         assert.equal(await received.getByText('3 MiB',{exact:true}).count(),2);
         const summaryPath=origin+'/api/v1/machines/'+m.id+'/usage-summary';
@@ -365,7 +365,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
           : ["在线成员", "主机资源", "流量"]) {
           await page.getByRole("tab", { name: label, exact: true }).click();
           if(label==="Traffic" || label==="流量") {
-            await page.getByText(en?"First sample received. The next valid sample will provide an average rate.":"已收到首次采样，下一次有效采样后可计算平均速率。",{exact:true}).waitFor();
+            await page.getByText(en?"Waiting for a second sample to calculate the average rate.":"首次采样完成，等待下一次采样以计算平均速率。",{exact:true}).waitFor();
             assert.equal(await page.locator(".recharts-surface").count(),0);
           }
           if (label === "System resources" || label === "主机资源") {
@@ -457,7 +457,7 @@ test("server tasks have stable deep links, scoped events, records in settings an
       .getByText(
         en
           ? "No fresh report. Check the Agent and its connection to the panel."
-          : "没有新鲜上报，请检查 Agent 及其到面板的连接。",
+          : "近期没有上报数据，请检查 Agent 及其到面板的连接。",
         { exact: true },
       )
       .waitFor();

@@ -21,6 +21,7 @@ import { bodyLimit } from "hono/body-limit";
 import {
   machineEnrollmentIssueSchema,
   machineRevokeSchema, machineDeleteSchema,
+  machineCalibrationSchema,
   machineRecordSchema,
   machineInputSchema,
 } from "@palsproxy/contracts";
@@ -63,6 +64,15 @@ machineRoutes.post("/machines/:id/nodes",bodyLimit({maxSize:65536,onError:()=>{t
  const service=new NodeConfigService(c.env,await businessPrincipal(c,"authenticated"));
  return c.json(nodeCreatedSchema.parse(await service.provisionIdempotent(id(c),revision(c),await body(c,nodeProvisionSchema),c.req.header("Idempotency-Key"))),201);
 });
+machineRoutes.put(
+  "/machines/:id/traffic-calibration",
+  bodyLimit({ maxSize: 1024, onError: () => {
+    throw new AppError("request_too_large", 413, "请求超过 1 KB。");
+  }}),
+  async (c) => c.json(await new MachineService(
+    c.env, await businessPrincipal(c, "authenticated"),
+  ).calibrate(id(c), revision(c), await body(c, machineCalibrationSchema))),
+);
 machineRoutes.put(
   "/machines/:id/record",
   bodyLimit({

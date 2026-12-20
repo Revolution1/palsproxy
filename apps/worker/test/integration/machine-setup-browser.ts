@@ -184,7 +184,7 @@ test("server creation continues into setup and lost responses retry the same cre
           core === "running"
             ? en
               ? "Current core runtime reported"
-              : "已收到当前内核运行上报"
+              : "Agent 已确认内核运行中"
             : en
               ? "Diagnostic heartbeat only"
               : "仅诊断心跳，未托管运行",

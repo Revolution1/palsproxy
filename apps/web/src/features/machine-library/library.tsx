@@ -1,5 +1,7 @@
 import{AgentCapacityNotice}from"./capacity";
 import { Activity, Plus, RefreshCw, Search } from "lucide-react";
+import { PlanTraffic } from "../plan-traffic";
+import { formatBytes } from "../../lib/format-bytes";
 import {MachineAttentionSummary} from "./attention-summary";
 import {siteDateTimeFormat} from "../../i18n";
 import {MachineFleetSummary} from "./fleet-summary";
@@ -27,6 +29,7 @@ import {
   z,
   machineSchema,
   machinesResponseSchema,
+  trafficSchema,
   machineConnectionState,
   type Machine,
 } from "@palsproxy/contracts";
@@ -106,6 +109,15 @@ function MachineInventory() {
     () => heartbeatInterval,
     { staleTime: 10_000, refetchOnWindowFocus: "always" },
   );
+  const ids = query.data?.items.map((machine) => machine.id).join(",") ?? "";
+  const traffic = useCircleQuery(
+    "/traffic?machine_ids=" + ids,
+    trafficSchema,
+    "",
+    () => 60_000,
+    { enabled: !!ids && !query.isError, refetchOnWindowFocus: "always" },
+  );
+  const summaries = new Map(traffic.data?.items.map((item) => [item.id, item]));
   const cached = query.isError && query.data && query.error instanceof ApiError &&
     ![401,403,404].includes(query.error.status ?? 0) &&
     (["network_error","request_timeout","database_write_budget_exceeded","database_budget_unavailable","usage_budget_exceeded"].includes(query.error.code) ||
@@ -139,7 +151,10 @@ function MachineInventory() {
             {!noServers && <Button
               variant="outline"
               disabled={query.isFetching}
-              onClick={() => void query.refetch()}
+              onClick={() => {
+                void query.refetch();
+                if (ids) void traffic.refetch();
+              }}
             >
               <RefreshCw aria-hidden />
               {t("machineFilters.refreshList")}
@@ -246,6 +261,12 @@ function MachineInventory() {
                 </TableHeader>
                 <TableBody>
                   {query.data.items.map((machine: Machine) => {
+                    const item = summaries.get(machine.id);
+                    const price = machine.record.monthly_cost === null ? "" :
+                      new Intl.NumberFormat(i18n.language, {
+                        style: "currency",
+                        currency: machine.record.currency,
+                      }).format(machine.record.monthly_cost);
                     const notice = check(machine);
                     const state = machineInventoryState(machine, now);
                     const report = notice
@@ -390,16 +411,25 @@ function MachineInventory() {
                           />
                         </TableCell>
                         <TableCell data-label={t("machineInventory.record")}>
-                          {machine.record.monthly_cost === null
-                            ? "—"
-                            : new Intl.NumberFormat(i18n.language, {
-                                style: "currency",
-                                currency: machine.record.currency,
-                              }).format(machine.record.monthly_cost)}
-                          {machine.record.monthly_traffic_gb !== null &&
-                            " · " +
-                              number.format(machine.record.monthly_traffic_gb) +
-                              "\u00a0GB"}
+                          {traffic.isPending ? (
+                            <div className="h-12 w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+                          ) : traffic.isError || !item ? (
+                            <span className="text-xs text-muted-foreground">{t("traffic.error")} {price}</span>
+                          ) : item.quota ? (
+                            <PlanTraffic id={machine.id} quota={item.quota} price={price} serverName={machine.name} />
+                          ) : (
+                            <div className="grid w-full gap-1 text-left text-xs text-muted-foreground">
+                              <span>{item.reported ? t("plan.month", {
+                                value: formatBytes(String(BigInt(item.month.up) + BigInt(item.month.down)), i18n.language),
+                              }) : t("traffic.noReports")}</span>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <Button asChild variant="link" className="h-auto p-0 text-xs">
+                                  <Link to={machinePath(machine.id, search, "settings")}>{t("plan.configure")}</Link>
+                                </Button>
+                                {price && <span>{price}</span>}
+                              </div>
+                            </div>
+                          )}
                         </TableCell>
                       </TableRow>
                     );

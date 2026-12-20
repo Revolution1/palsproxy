@@ -245,7 +245,7 @@ export function MachineDetail({
               </TabsContent>
               <TabsContent value="usage" className="grid gap-4">
                 <section className="panel min-w-0 flex flex-col gap-4">
-                  <TrafficPanel target={"machine_id=" + machine.id} />
+                  <TrafficPanel target={"machine_id=" + machine.id} serverName={machine.name} />
                 </section>
                 <section className="panel min-w-0 flex flex-col gap-4">
                   <MachineUsage machineId={machine.id} />

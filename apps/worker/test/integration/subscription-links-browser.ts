@@ -111,7 +111,7 @@ test("subscription traffic, owner privacy and whole subscription reset across na
     };
     await page.goto(origin + "/#/subscriptions/" + sub.id);
     const panel = page.getByRole("region", {
-      name: en ? "Managed traffic to date" : "自建节点累计实传",
+      name: en ? "Managed traffic to date" : "自建节点累计流量",
     });
     await panel.getByText("#" + usage.reference, { exact: true }).waitFor();
     await panel.scrollIntoViewIfNeeded();
