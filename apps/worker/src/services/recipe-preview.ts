@@ -102,7 +102,7 @@ export class RecipePreviewService {
           undefined,
           undefined,
           undefined,
-          { custom, target },
+          { custom, target, inputs: parsed.data.inputs },
         ).catch((error) => {
           if (error instanceof RecipeError)
             throw new AppError(
@@ -201,7 +201,7 @@ export class RecipePreviewService {
         script?.bundle.payload,
         parsed.data.params,
         parsed.data.script_params,
-        { custom: parsed.data.custom, target },
+        { custom: parsed.data.custom, target, inputs: parsed.data.inputs },
       );
     } catch (error) {
       if (error instanceof RecipeError && (recipe.kind === "script" || script))

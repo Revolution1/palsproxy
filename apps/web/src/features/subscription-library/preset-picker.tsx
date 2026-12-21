@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { SubscriptionTarget } from "@palsproxy/contracts";
 import { Button } from "../../components/ui/button";
 import { SelectField } from "../../components/fields";
-import { regionPlan, presets, appendGroups, type Preset } from "./plan-reuse";
+import { regionPlan, regionalOptions, presets, appendGroups, type Preset } from "./plan-reuse";
 import { simplePlan, type Plan, type Candidate } from "./local-routing";
 
 export function PresetPicker({
@@ -32,7 +32,8 @@ export function PresetPicker({
   const [secondary, setSecondary] = useState("");
   const available = nodes.filter((n) => n.compatible);
   const name = t("composer.daily");
-  const regions = regionPlan(available, name, t("reuse.other"), target);
+  const regions = regionalOptions(available, name, t("reuse.other"), target);
+  const dynamic = regionPlan(target, name);
   const unknown = available.filter((n) => !n.region);
   const reason =
     target === "sing-box"
@@ -74,7 +75,7 @@ export function PresetPicker({
                   p === "simple"
                     ? simplePlan(name, target)
                     : p === "region"
-                      ? regions
+                      ? dynamic
                       : undefined,
                 );
               }}
@@ -101,6 +102,9 @@ export function PresetPicker({
                         : t("reuse." + p + "Info")}
               </span>
             </Button>
+            {p === "region" && (
+              <p className="text-xs text-muted-foreground">{t("reuse.regionInfo")}</p>
+            )}
             {p === "region" && !!unknown.length && (
               <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 {t("reuse.unknown", {
@@ -136,7 +140,7 @@ export function PresetPicker({
                   type="button"
                   disabled={disabled}
                   variant="outline"
-                  onClick={() => onUse(regions)}
+                  onClick={() => onUse(dynamic)}
                 >
                   {t("reuse.replaceAll")}
                 </Button>
@@ -195,6 +199,7 @@ export function PresetPicker({
                   onClick={() => {
                     const plan = simplePlan(t("reuse.backup"), target);
                     plan.groups[0].type = "fallback";
+                    plan.groups[0].on_empty = "reject";
                     plan.groups[0].members = [primary, secondary].map(
                       (ref) => ({ kind: "node", ref }),
                     );
@@ -209,6 +214,7 @@ export function PresetPicker({
                           ? {
                               ...g,
                               type: "fallback",
+                              on_empty: "reject",
                               members: plan.groups[0].members,
                             }
                           : g,

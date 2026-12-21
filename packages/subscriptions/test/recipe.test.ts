@@ -376,16 +376,54 @@ test("smart routing falls back after pruning but keeps explicit regions and exac
   assert.equal(plan.groups.find(g=>g.id==="stable-US")?.type,"fallback");
   assert.deepEqual(refs("service-netflix"),[recipeNodeRef(jp)]);
   assert.deepEqual(refs("service-disney"),[recipeNodeRef(hk)]);
-  assert.deepEqual(policyFor(plan,"chat.openai.com"),{kind:"builtin",name:"REJECT"});
+  // An ineligible airport hint must not shadow the eligible service suffix.
+  assert.equal(policyFor(plan,"chat.openai.com"),undefined);
+  assert.deepEqual(policyFor(plan,"openai.com"),{kind:"group",id:"openai"});
   const pruned = builtinRecipe([hk,ambiguous],input,[],[],"clash-meta",prefs);
   for(const value of ["openai.com","anthropic.com","gemini.google.com"])
     assert.deepEqual(policyFor(pruned,value),{kind:"group",id:"default"});
-  for(const value of ["netflix.com","chat.openai.com"])
+  assert.equal(policyFor(pruned,"chat.openai.com"),undefined);
+  for(const value of ["netflix.com"])
     assert.deepEqual(policyFor(pruned,value),{kind:"builtin",name:"REJECT"});
   const pinned = builtinRecipe([hk],input,[],[],"clash-meta",{openai:"US"});
+  assert.deepEqual(policyFor(pinned,"chat.openai.com"),{kind:"builtin",name:"REJECT"});
   assert.deepEqual(policyFor(pinned,"openai.com"),{kind:"builtin",name:"REJECT"});
   assert.equal(pruned.rules.at(-1)?.type,"MATCH");
   const sing=builtinRecipe(input,input,[],[],"sing-box",prefs);
   assert(!sing.groups.some(g=>g.type==="fallback"));
   assert.ok(sing.groups.some(g=>g.type==="url-test"));
+});
+
+test("smart routing keeps service endpoints together without capturing unrelated tenants", () => {
+  const rules = builtinRecipe([node("US 1")]).rules;
+  const group = (v:string) => rules.find(r=>r.type!=="MATCH" && r.value===v)?.policy;
+  for (const [domain,id] of [
+    ["oaistatsig.com","openai"], ["cloudcode-pa.googleapis.com","gemini"],
+    ["youtubei.googleapis.com","service-youtube"], ["cdn-apple.com","apple"],
+    ["icloud-content.com","apple"], ["microsoftonline.com","microsoft"],
+    ["office365.com","microsoft"], ["live.com","microsoft"],
+    ["91.108.4.0/22","telegram"], ["2001:b28:f23d::/48","telegram"],
+  ]) assert.deepEqual(group(domain),{kind:"group",id});
+  for (const shared of ["googleapis.com","aliyuncs.com","cloudflare.com","windows.net"])
+    assert.equal(group(shared),undefined);
+  for (const host of ["meituan.com","netease.com","douban.com","aliyun.com","b23.tv"])
+    assert.deepEqual(group(host), {kind:"builtin",name:"DIRECT"});
+  assert.equal(new Set(rules.map(r=>r.type==="MATCH"?r.type:r.type+r.value)).size,rules.length);
+});
+
+test("only explicit local tailnet DNS with real IPs adds shared addresses to smart routing", async () => {
+  const { recommendedDns } = await import("@palsproxy/contracts");
+  const dns = recommendedDns("clash-meta");
+  const input = [node("US")];
+  function direct() {
+    return builtinRecipe(input,input,[],[],"clash-meta",{dns}).rules
+      .filter(r => r.type !== "MATCH" && ["100.64.0.0/10","example.ts.net"].includes(r.value));
+  }
+  assert.equal(direct().length,0);
+  dns.rules.unshift({"domain-suffix":"example.ts.net",server:"local"});
+  assert.equal(direct().length,0);
+  dns.rules[0]["fake-ip"] = false;
+  assert.deepEqual(direct().map(r=>r.policy),Array(2).fill({kind:"builtin",name:"DIRECT"}));
+  dns.rules[0].server = "domestic";
+  assert.equal(direct().length,0);
 });

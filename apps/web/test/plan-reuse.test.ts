@@ -10,6 +10,7 @@ import {
   bindSlot,
   portablePlan,
   regionPlan,
+  regionalOptions,
   reuseRules,
 } from "../src/features/subscription-library/plan-reuse.ts";
 import {
@@ -106,7 +107,8 @@ test("region groups use matching candidates only, keeping unknowns explicit", ()
         ref: source_id + ":" + crypto.randomUUID(),
       }) as Candidate,
   );
-  const next = regionPlan(nodes, "Daily", "Unknown", "sing-box");
+  const next = regionalOptions(nodes, "Daily", "Unknown", "sing-box");
+  assert.equal(usage(regionPlan("sing-box", "Daily"), nodes).used.size, 3);
   assert.deepEqual(
     next.groups.map((g) => g.name),
     ["Daily", "US", "Unknown"],

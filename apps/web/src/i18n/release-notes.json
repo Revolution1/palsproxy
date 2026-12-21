@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.1.6",
+    "zh-CN": [
+      "智能分流 v3 补充国内直连和常用服务规则。自动模式下，已知服务的上游建议不可用时会继续匹配服务规则，指定地区的限制仍然生效。",
+      "主备预设在可选来源缺失时可继续使用剩余节点。地区分组预设会随可用节点更新。已有自定义模板保持原样，如需动态分组，请重新选择地区预设并预览后保存。",
+      "GFWList 默认放在第一条 GEOIP 规则之前。Tailscale 预设可同时设置系统 DNS 和真实 IP 解析。",
+      "从 v0.1.5 升级时保留 Agent v0.1.3，无需迁移数据库或更新 RPC。刷新原订阅即可获取新版内置智能规则。"
+    ],
+    "en": [
+      "Smart routing v3 expands direct routing in China and coverage for common services. Automatic mode keeps matching service rules when a suggested upstream route for a known service is unavailable. Explicit region restrictions still apply.",
+      "The failover preset can use the remaining nodes when an optional source is missing. The regional preset updates groups as available nodes change. To use dynamic groups in an existing custom template, select the regional preset again and preview it before saving.",
+      "GFWList now goes before the first GEOIP rule by default. The Tailscale preset can configure system DNS and real IP answers together.",
+      "When upgrading from v0.1.5, keep Agent v0.1.3. No database migration or RPC update is needed. Refresh your existing subscription to get the updated built-in smart rules."
+    ]
+  },
+  {
     "version": "0.1.5",
     "zh-CN": [
       "修复自建入口改名后证书失效、连接中断的问题。只改名称会保留已选证书和访问凭证，Agent 无需重启代理服务。刷新原订阅即可获取新名称。",

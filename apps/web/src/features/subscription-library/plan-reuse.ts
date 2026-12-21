@@ -11,7 +11,14 @@ import {
 export const presets = ["smart", "simple", "region", "backup"] as const;
 export type Preset = (typeof presets)[number];
 
-export function regionPlan(
+export function regionPlan(target: SubscriptionTarget, name: string) {
+  const plan = simplePlan(name, target);
+  plan.groups[0].members = [{ kind: "nodes", group_by_region: true }];
+  return plan;
+}
+
+// Adding individual groups to an existing policy must not add another default outlet.
+export function regionalOptions(
   nodes: Candidate[],
   name: string,
   unknown: string,
@@ -24,6 +31,7 @@ export function regionPlan(
   ].sort();
   const groups: Group[] = regions.map((region) => ({
     id: "region_" + region,
+    on_empty: "reject",
     name: region,
     type: "url-test",
     members: [{ kind: "nodes", region }],
@@ -32,6 +40,7 @@ export function regionPlan(
   if (rest.length)
     groups.push({
       id: "other",
+      on_empty: "reject",
       name: unknown,
       type: "select",
       members: rest.map((n) => ({ kind: "node", ref: n.ref })),

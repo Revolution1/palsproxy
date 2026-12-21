@@ -6,6 +6,7 @@ import {
   recipeBundleSchema,
   recipeTemplateSchema,
   type CustomRouting,
+  type OutputInputs,
   type SubscriptionTarget,
   recipeDraftTemplateSchema,
   resolveRecipeParameters,
@@ -51,7 +52,7 @@ export async function compileStoredRecipe(
   script?: z.infer<typeof recipeBundleSchema>["payload"],
   params: RecipeParameters = {},
   scriptParams: RecipeParameters = {},
-  local?: { custom?: CustomRouting; target: SubscriptionTarget },
+  local?: { custom?: CustomRouting; target: SubscriptionTarget; inputs: OutputInputs },
 ): Promise<ReturnType<typeof compileTemplate>> {
   const custom = local?.custom;
   if (custom && (script || (payload && payload.kind !== "template"))) {
@@ -70,7 +71,7 @@ export async function compileStoredRecipe(
       schema_version: 1,
       groups: custom.groups,
       rules,
-    });
+    }, undefined, params, local?.inputs);
   }
   let values: RecipeParameters;
   try {
@@ -105,6 +106,7 @@ export async function compileStoredRecipe(
       },
       undefined,
       values,
+      local?.inputs,
     );
   }
   if (script) {
@@ -140,6 +142,7 @@ export async function compileStoredRecipe(
       template,
       undefined,
       values,
+      local?.inputs,
     );
   }
   if (!env.RECIPE_RUNNER)

@@ -61,6 +61,22 @@ test("paused or deleted optional sources are pruned while other authorized nodes
   });
   assert.equal(r.status, 201);
   const sub = await r.json();
+  const structured = await f.request("/subscriptions", "bob", "POST", {
+    name: "Optional fallback",
+    target: "clash-meta",
+    inputs: [
+      { source_id: a.id, source_alias: "backup", required: false, selector: { mode: "all" } },
+      { source_id: b.id, source_alias: "main", required: true, selector: { mode: "all" } },
+    ],
+    routing: { custom: {
+      groups: [{ id: "daily", name: "Daily", type: "fallback",
+        members: ["main","backup"].map(source_alias => ({kind:"nodes",source_alias})) }],
+      rules: [{type:"MATCH",policy:{kind:"group",id:"daily"}}],
+    } },
+  });
+  assert.equal(structured.status, 201);
+  const route = "/subscriptions/" + (await structured.json()).id;
+  const fallback = await (await f.request(route + "/link", "bob")).json();
   const link = await (
       await f.request("/subscriptions/" + sub.id + "/link", "bob")
     ).json(),
@@ -77,6 +93,15 @@ test("paused or deleted optional sources are pruned while other authorized nodes
     const text = await response.text();
     assert.ok(text.includes("synthetic-remaining"));
     assert.ok(!text.includes("synthetic-lifecycle"));
+    const preview = await f.request(route + "/configuration-preview", "bob", "POST", {});
+    assert.equal(preview.status, 200);
+    assert.equal((await preview.json()).routing.nodes, 1);
+    const download = await f.dispatch(fallback.url, {method:"GET",headers:{}});
+    assert.equal(download.status, 200);
+    const config = await download.text();
+    assert.match(config, /synthetic-remaining/);
+    assert.doesNotMatch(config, /synthetic-lifecycle/);
+    assert.match(config, /MATCH,G-daily Daily/);
   }
 });
 

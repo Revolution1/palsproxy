@@ -188,7 +188,7 @@ export class SubscriptionDownload {
                 template ? script : undefined,
                 template ? templateParams : scriptParams,
                 scriptParams,
-                { custom: routing?.custom, target: requestedTarget ?? target },
+                { custom: routing?.custom, target: requestedTarget ?? target, inputs },
               )
           : undefined,
         authorization,

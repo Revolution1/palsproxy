@@ -1,5 +1,6 @@
 import type {
   SmartRouting,
+  ClientDns,
   RecipePlan,
   SubscriptionTarget,
   SourcePurpose,
@@ -9,7 +10,7 @@ import {
   routeDestinationText,
   parseDestinationText,
 } from "@palsproxy/contracts/destination-text";
-import { eligibleHint, regionHint, smartRouting } from "./smart-routing.ts";
+import { autoServiceHint, eligibleHint, regionHint, smartRouting } from "./smart-routing.ts";
 import { upstreamPurpose, upstreamPurposes } from "./upstream-purposes.ts";
 import type { RecipeInputNode, recipeContext } from "./recipe.ts";
 import type { RenderNode } from "./render.ts";
@@ -71,6 +72,26 @@ export function directRules(target: SubscriptionTarget): RecipePlan["rules"] {
     "weibo.com",
     "xiaohongshu.com",
     "xhscdn.com",
+    // First-party domains and dedicated asset hosts. Multi-tenant cloud and
+    // object storage endpoints still use the destination IP check.
+    "baidustatic.com",
+    "weixin.com", "tenpay.com", "tencent.com", "qqmail.com",
+    "weiyun.com", "soso.com", "sogou.com", "sogoucdn.com",
+    "alipayobjects.com", "1688.com", "dingtalk.com", "dingding.xin",
+    "aliyun.com", "aliyundrive.com", "alipan.com", "jdcloud.com", "jdpay.com",
+    "pinduoduo.com", "yangkeduo.com", "pddpic.com",
+    "meituan.com", "meituan.net", "dianping.com", "ele.me", "amap.com", "autonavi.com",
+    "ctrip.com", "qunar.com",
+    "mi.com", "miui.com", "xiaomi.com", "huawei.com", "huaweicloud.com",
+    "b23.tv", "biliapi.net", "biliapi.com", "acgvideo.com",
+    "iqiyi.com", "iqiyipic.com", "youku.com", "ykimg.com", "mgtv.com", "hunantv.com",
+    "douyinpic.com", "douyincdn.com", "toutiao.com", "toutiaoimg.com", "byteimg.com",
+    "kuaishou.com", "gifshow.com", "ksapisrv.com", "kwimgs.com",
+    "netease.com", "126.com", "127.net", "163yun.com", "music.126.net",
+    "sina.com", "weibo.net", "douban.com", "doubanio.com", "smzdm.com",
+    "csdn.net", "cnblogs.com", "gitee.com", "gitcode.com", "oschina.net",
+    "jianshu.com", "jianshu.io", "segmentfault.com", "sspai.com",
+    "kingsoft.com", "shimo.im", "yuque.com", "feishucdn.com",
   ];
   const networks = [
     "127.0.0.0/8",
@@ -78,9 +99,11 @@ export function directRules(target: SubscriptionTarget): RecipePlan["rules"] {
     "172.16.0.0/12",
     "192.168.0.0/16",
     "169.254.0.0/16",
+    "224.0.0.0/4",
     "::1/128",
     "fc00::/7",
     "fe80::/10",
+    "ff00::/8",
   ];
   const rules: RecipePlan["rules"] = domains.map((value) => ({
     type: "DOMAIN-SUFFIX",
@@ -106,7 +129,7 @@ export function builtinRecipe(
     declarations,
   ),
   target: SubscriptionTarget = "clash-meta",
-  routing?: SmartRouting,
+  routing?: SmartRouting & { dns?: ClientDns },
 ): RecipePlan {
   const nodes = input.map((node) => ({ ref: recipeNodeRef(node) }));
   const groups: RecipePlan["groups"] = [
@@ -256,6 +279,10 @@ export function builtinRecipe(
       continue;
     }
     if (!claim.members.size) {
+      // Defer only recognized, automatic service hints to the service rules.
+      // Keep explicit pins, private destinations and owner declarations strict.
+      if (!claim.ownerName && "hostname" in destination &&
+          autoServiceHint(destination.hostname, routing)) continue;
       issues?.push({ ...destination, reason: "no_eligible_candidate" });
       rules.push({ ...match, policy: { kind: "builtin", name: "REJECT" } });
       continue;
@@ -278,6 +305,24 @@ export function builtinRecipe(
     rules.push({ ...match, policy: { kind: "group", id } });
   }
   smartRouting(input, groups, rules, target, routing);
+  // Only an explicit local MagicDNS suffix returning real IPs opts in.
+  // Never bypass CGNAT for a normal public resolver or the recommended profile.
+  const dns = routing?.dns;
+  if (dns && typeof dns === "object") {
+    const direct = { kind: "builtin", name: "DIRECT" } as const;
+    const start = rules.length;
+    for (const rule of dns.rules) {
+      const suffix = rule["domain-suffix"]?.toLowerCase();
+      const server = dns.servers[rule.server];
+      if (!suffix || !(suffix === "ts.net" || suffix.endsWith(".ts.net")) ||
+          (dns.mode === "fake-ip" && rule["fake-ip"] !== false) ||
+          server?.nameservers.length !== 1 || server.nameservers[0] !== "system" ||
+          (server.via && server.via !== "DIRECT")) continue;
+      rules.push({ type: "DOMAIN-SUFFIX", value: suffix, policy: direct });
+    }
+    if (rules.length > start)
+      rules.push({ type: "IP-CIDR", value: "100.64.0.0/10", policy: direct });
+  }
   return {
     sdk_version: "1",
     target: "clash-meta",

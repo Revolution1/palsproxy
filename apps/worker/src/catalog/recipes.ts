@@ -1,4 +1,5 @@
 import { smartRoutingV1 } from "./smart-routing-v1.ts";
+import { smartRoutingV3 } from "./smart-routing-v3.ts";
 import { smartRoutingV2 } from "./smart-routing-v2.ts";
 import { officialRouting, builtinRecipeSchema, z } from "@palsproxy/contracts";
 /** Published versions are immutable. Add a version; never edit existing code in place. */
@@ -8,7 +9,8 @@ export const builtinRecipes = z
     items: [
       ...[
         { version: 1, source: smartRoutingV1 },
-        { version: officialRouting.version, source: smartRoutingV2 },
+        { version: 2, source: smartRoutingV2 },
+        { version: officialRouting.version, source: smartRoutingV3 },
       ].map(({ version, source }) => ({
         slug: officialRouting.slug,
         version,

@@ -115,6 +115,7 @@ const member = z.union([
       region: z.string().optional(),
       upstream_group: z.string().optional(),
       preserve_group: z.literal(true).optional(),
+      group_by_region: z.literal(true).optional(),
       protocol: z.string().optional(),
       name_contains: z.string().optional(),
       tag: z.string().optional(),

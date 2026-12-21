@@ -151,6 +151,7 @@ export function MemberPicker({
       (original ? !!original.preserve_group : upstream.some((g) => !g.reason)),
   );
   const [query, setQuery] = useState("");
+  const [byRegion, setByRegion] = useState(!!original?.group_by_region);
   const [region, setRegion] = useState(original?.region ?? "");
   const [protocol, setProtocol] = useState<
     NonNullable<Filter["protocol"]> | ""
@@ -186,6 +187,7 @@ export function MemberPicker({
     );
   const criteria: Filter = {
     kind: "nodes",
+    ...(byRegion ? { group_by_region: true as const } : {}),
     ...(region ? { region } : {}),
     ...(protocol ? { protocol } : {}),
     ...(tag ? { tag } : {}),
@@ -394,6 +396,12 @@ export function MemberPicker({
             />
           </div>
         </div>
+        {filters && (
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={byRegion} onCheckedChange={(v) => setByRegion(v === true)} />
+            {t("reuse.byRegion")}
+          </label>
+        )}
         {filters && (
           <div className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
             <FilterField

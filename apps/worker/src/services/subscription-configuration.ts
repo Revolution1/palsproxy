@@ -94,7 +94,7 @@ export class SubscriptionConfigurationService {
             template ? script?.bundle.payload : undefined,
             (saved.template ?? saved.script)?.params,
             saved.script?.params,
-            { custom: saved.routing?.custom, target },
+            { custom: saved.routing?.custom, target, inputs: saved.inputs },
           )
         : undefined;
       const recipe = compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, saved.routing);

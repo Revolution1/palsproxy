@@ -165,3 +165,27 @@ export function dnsForConditions(
   });
   return { added, profile: parsed.success ? parsed.data : undefined };
 }
+
+// A Tailscale DNS exception must return a real address and stay on-device.
+// Keep existing resolver choices intact if the same suffix is already managed.
+export function tailnetDns(p: DnsProfile, input: string) {
+  const domain = input.trim().toLowerCase().replace(/^\+\./, "").replace(/\.$/, "") || "ts.net";
+  if (domain !== "ts.net" && !domain.endsWith(".ts.net")) return;
+  const current = p.rules.find(r => r["domain-suffix"]?.toLowerCase() === domain);
+  const local = (id: string) => {
+    const server = p.servers[id];
+    return server?.nameservers.length === 1 && server.nameservers[0] === "system"
+      && (!server.via || server.via === "DIRECT");
+  };
+  if (current && !local(current.server)) return;
+  const servers = { ...p.servers };
+  let id = current?.server ?? Object.keys(servers).find(local);
+  if (!id) {
+    id = "local";
+    for (let i = 2; Object.hasOwn(servers, id); i++) id = "local" + i;
+    servers[id] = { nameservers: ["system"] };
+  }
+  const rule = suffix(domain, id, p.mode === "fake-ip");
+  const rules = current ? p.rules.map(r => r === current ? rule : r) : [rule, ...p.rules];
+  return dnsProfileSchema.safeParse({ ...p, servers, rules }).data;
+}

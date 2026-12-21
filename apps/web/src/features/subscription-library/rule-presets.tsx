@@ -1,3 +1,6 @@
+import { Tick } from "./dns-fields";
+import { Input } from "../../components/ui/input";
+import { advancedDns, tailnetDns } from "./dns-model";
 import { useDnsLink } from "./dns-link";
 import type { ClientDns, DnsProfile } from "@palsproxy/contracts";
 import { useState } from "react";
@@ -123,6 +126,7 @@ export function Picker(props: Props & { close: () => void }) {
           <Insert
             {...props}
             key={preset}
+            tailscale={preset === "tailscale"}
             conditions={rulePresets[preset]}
             initial={preset === "gfw" ? undefined : "DIRECT"}
           />
@@ -204,17 +208,22 @@ function FromLibrary(props: Props & { source: Plan; close: () => void }) {
 function Insert({
   dns,
   conditions,
+  tailscale,
   initial,
   plan,
   singBox,
   apply,
   close,
-}: Props & { conditions: Condition[]; initial?: string; close: () => void }) {
+}: Props & { conditions: Condition[]; tailscale?: boolean; initial?: string; close: () => void }) {
   const { t } = useTranslation();
   const [outlet, setOutlet] = useState(initial ?? "#" + plan.groups[0].id);
-  const [first, setFirst] = useState(
-    !conditions.some((c) => c.type === "RULE-SET" && c.value === "gfwlist"),
+  const hasGeo = plan.rules.some(r => r.type === "GEOIP");
+  const [position, setPosition] = useState(
+    conditions.some(c => c.type === "RULE-SET" && c.value === "gfwlist")
+      ? hasGeo ? "geoip" : "last" : "first",
   );
+  const [sync, setSync] = useState(true);
+  const [tailnet, setTailnet] = useState("");
   const policy: Policy = outlet.startsWith("#")
     ? { kind: "group", id: outlet.slice(1) }
     : { kind: "builtin", name: outlet as "DIRECT" | "REJECT" };
@@ -222,7 +231,7 @@ function Insert({
     plan.rules,
     conditions,
     policy,
-    first,
+    position === "geoip" ? "geoip" : position === "first",
   );
   const problem =
     rules.length > 2000
@@ -231,12 +240,16 @@ function Insert({
         ? "errors.sing_box_unsupported_geoip"
         : undefined;
   const link = useDnsLink(dns, added);
+  const local = tailscale && outlet === "DIRECT";
+  const profile = local && sync ? tailnetDns(advancedDns(dns), tailnet) : undefined;
+  const invalid = local ? sync && !profile : link.invalid;
+  const dnsOnly = !!profile && JSON.stringify(profile) !== JSON.stringify(dns) && !added.length;
   const remote = added.some(
     (r) => r.type === "RULE-SET" && r.value === "gfwlist",
   );
   return (
     <>
-      <div className="max-h-36 overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs">
+      <div className="min-h-20 max-h-36 overflow-auto rounded-lg border bg-muted/30 p-3 font-mono text-xs">
         {(added.length ? added : conditions).map(
           (r, i) =>
             r.type !== "MATCH" && (
@@ -267,15 +280,27 @@ function Insert({
           <Label htmlFor="pack-position">{t("rulePacks.position")}</Label>
           <SelectField
             id="pack-position"
-            value={first ? "first" : "last"}
-            onChange={(e) => setFirst(e.target.value === "first")}
+            value={position}
+            onChange={(e) => setPosition(e.target.value)}
           >
             <option value="first">{t("rulePacks.first")}</option>
+            {hasGeo && <option value="geoip">{t("rulePacks.beforeGeo")}</option>}
             <option value="last">{t("rulePacks.last")}</option>
           </SelectField>
         </div>
       </div>
-      {link.control}
+      {local ? (
+        <div className="grid gap-1">
+          <Tick label={t("rulePacks.magicDns")} value={sync} change={setSync} />
+          {sync && <>
+            <Label htmlFor="pack-tailnet">{t("rulePacks.tailnet")}</Label>
+            <Input id="pack-tailnet" value={tailnet} placeholder="example.ts.net"
+              aria-invalid={invalid} onChange={e => setTailnet(e.target.value)} />
+            <p className="text-xs text-muted-foreground">{t("rulePacks.tailnetHint")}</p>
+            {invalid && <p role="alert" className="text-sm text-destructive">{t("rulePacks.tailnetError")}</p>}
+          </>}
+        </div>
+      ) : link.control}
       {remote &&
         JSON.stringify(policy) ===
           JSON.stringify(plan.rules.at(-1)?.policy) && (
@@ -297,13 +322,13 @@ function Insert({
         </Button>
         <Button
           type="button"
-          disabled={!added.length || !!problem || link.invalid}
+          disabled={(!added.length && !dnsOnly) || !!problem || invalid}
           onClick={() => {
-            apply(rules, index, link.dns);
+            apply(rules, index, local ? profile : link.dns);
             close();
           }}
         >
-          {t("rulePacks.add", { count: added.length })}
+          {dnsOnly ? t("rulePacks.dnsOnly") : t("rulePacks.add", { count: added.length })}
         </Button>
       </DialogFooter>
     </>
