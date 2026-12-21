@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { customRoutingSchema } from "@palsproxy/contracts";
+import { customRoutingSchema, dnsCompatibility, resolveClientDns } from "@palsproxy/contracts";
 import {
   insertConditions,
   rulePresets,
@@ -43,4 +43,16 @@ test("MagicDNS targets a local resolver and real IPs without replacing existing 
   assert.deepEqual(tailnetDns(next,"example.ts.net"),next);
   assert.equal(tailnetDns(next,"ts.net.example"),undefined);
   assert.equal(tailnetDns({...next,rules:[{...next.rules[0],server:"domestic"}]},"example.ts.net"),undefined);
+});
+
+test("the rule picker keeps the target-specific DNS resolved by both editors", async () => {
+  const { advancedDns, tailnetDns } = await import("../src/features/subscription-library/dns-model.ts");
+  for (const target of ["clash-meta", "surge", "surge-mac", "sing-box"]) {
+    const dns = resolveClientDns("recommended", target);
+    const profile = tailnetDns(advancedDns(dns), "");
+    assert.ok(profile);
+    assert.equal(profile.mode, target === "clash-meta" ? "fake-ip" : "redir-host");
+    assert.equal(dnsCompatibility(profile, target), undefined);
+    assert.equal(profile.rules[0]["domain-suffix"], "ts.net");
+  }
 });
