@@ -120,6 +120,13 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
   assert.equal(preview.status, 200);
   const data = await preview.json();
   assert.deepEqual(data.rules, rules);
+  const previewGroups = parse(data.redacted_config)["proxy-groups"];
+  assert.equal(previewGroups.filter((g: {type:string}) => g.type === "fallback").length, 1);
+  assert.deepEqual(previewGroups[0].proxies, [
+    previewGroups[2].name, previewGroups[3].name, ...previewGroups[2].proxies,
+  ]);
+  assert.equal(previewGroups[3].type, "url-test");
+  assert.deepEqual(previewGroups[3].proxies, previewGroups[2].proxies);
   assert.deepEqual(parse(data.redacted_config).dns.nameserver, ["https://1.1.1.1/dns-query"]);
   assert.equal(parse(data.redacted_config).proxies.length, 6);
   assert.doesNotMatch(data.redacted_config, /synthetic-|example\.invalid/);
@@ -153,6 +160,8 @@ test("a copy can replace one outlet without forking the pinned YAML or the rules
   ).json();
   assert.deepEqual(secondCopy.routing, draft.routing);
   const output = parse(await (await f.request(url, "none")).text());
+  assert.deepEqual(output["proxy-groups"], previewGroups);
+  assert.deepEqual(output["proxy-groups"], parse(config.yaml)["proxy-groups"]);
   assert.deepEqual(output.dns, parse(config.yaml).dns);
   assert.equal(output.dns.enable, true);
   assert.equal(output["mixed-port"], 7892);

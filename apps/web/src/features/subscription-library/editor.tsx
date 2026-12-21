@@ -252,7 +252,7 @@ export function SubscriptionEditor({
         shouldDirty: true,
         shouldValidate: form.formState.isSubmitted,
       });
-    const custom = localChanges(plan, model.base);
+    const custom = localChanges(plan, model.base, draft.routing?.custom?.client_groups);
     form.setValue(
       "routing",
       withDns(
@@ -1015,7 +1015,7 @@ export function SubscriptionEditor({
                   previous={model.payload}
                   close={() => setUpgrade(undefined)}
                   onUse={(merged, next, resetParams) => {
-                    const custom = localChanges(merged, next);
+                    const custom = localChanges(merged, next, draft.routing?.custom?.client_groups);
                     applyPlan({
                       template: resetParams
                         ? { ...upgrade, params: {} }
@@ -1123,6 +1123,15 @@ export function SubscriptionEditor({
             dirty={state.dirty}
             disabled={fieldsDisabled}
             onChange={updatePlan}
+            onClientGroups={(options) => {
+              const plan = model.plan;
+              if (!plan) return;
+              remember();
+              const custom = localChanges(plan, model.base, options);
+              form.setValue("routing", custom ? { ...draft.routing, custom } : withoutCustom(), {
+                shouldDirty: true,
+              });
+            }}
             onUndo={restore}
             onYaml={() => setYamlOpen(true)}
             onTarget={(value) =>

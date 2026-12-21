@@ -6,6 +6,7 @@ import {
   groupTestUrl,
   recipeTemplateSchema,
   type CustomRouting,
+  type StructuredPlan,
 } from "@palsproxy/contracts";
 import { parseTemplateSource } from "./template-source.ts";
 import { parseRuleYaml } from "./rule-yaml.ts";
@@ -81,7 +82,7 @@ async function groupId(value: string) {
     ).join("")
   );
 }
-export function groupIssue(plan: Required<CustomRouting>) {
+export function groupIssue(plan: StructuredPlan) {
   const groups = new Map(plan.groups.map((g) => [g.id, g]));
   if (
     groups.size !== plan.groups.length ||
@@ -209,7 +210,7 @@ export async function importClashTemplate(
       });
     }
   }
-  let rules: Required<CustomRouting>["rules"] = [];
+  let rules: StructuredPlan["rules"] = [];
   if (mode !== "groups") {
     const lines = raw.rules;
     if (!Array.isArray(lines) || !lines.length) fail("rule");

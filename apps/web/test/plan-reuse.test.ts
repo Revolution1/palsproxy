@@ -14,6 +14,7 @@ import {
   reuseRules,
 } from "../src/features/subscription-library/plan-reuse.ts";
 import {
+  localChanges,
   simplePlan,
   usage,
   type Candidate,
@@ -50,6 +51,24 @@ const from: Plan = {
     { type: "MATCH", policy: { kind: "node", ref } },
   ],
 };
+
+test("client selections stay local and retain choices while switched off", () => {
+  const disabled = { enabled: false };
+  assert.equal(localChanges(base, base, disabled), undefined);
+  const options = { ...disabled, by_region: true, url_test: false };
+  assert.deepEqual(localChanges(base, base, options), {
+    groups: base.groups,
+    client_groups: options,
+  });
+  assert.deepEqual(localChanges(from, base, disabled), {
+    ...from,
+    client_groups: disabled,
+  });
+  assert.deepEqual(localChanges(base, undefined, options), {
+    ...base,
+    client_groups: options,
+  });
+});
 
 test("group imports include nested groups and remap collisions without modifying local routes", () => {
   const next = appendGroups(base, from, ["daily"]);

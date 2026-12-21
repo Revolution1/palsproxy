@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.1.7",
+    "zh-CN": [
+      "订阅内自定义分流默认支持在客户端切换代理出口。规则模式下，未匹配的流量可在 PalsProxy 组中切换，首选仍是原来的策略。已有手选组会继续使用。Mihomo 全局模式下可在 GLOBAL 中选择该组。",
+      "手选节点、自动测速和故障转移只使用兜底组内的可用节点。可在订阅的分流设置中开启按地区分组，或关闭新增选项。",
+      "从 v0.1.6 升级时保留 Agent v0.1.3，无需迁移数据库或更新 RPC。刷新原订阅即可使用。"
+    ],
+    "en": [
+      "Subscriptions with local routing edits now let clients switch the default proxy. In rule mode, choose an exit for unmatched traffic in PalsProxy. The original strategy stays first. Existing manual selectors are reused. In Mihomo global mode, choose the selector under GLOBAL.",
+      "Manual choices, latency tests and failover use only available nodes in the final group. Subscription routing settings let you add regional groups or disable the extra choices.",
+      "When upgrading from v0.1.6, keep Agent v0.1.3. No database migration or RPC update is needed. Refresh your existing subscription to use the new options."
+    ]
+  },
+  {
     "version": "0.1.6",
     "zh-CN": [
       "智能分流 v3 补充国内直连和常用服务规则。自动模式下，已知服务的上游建议不可用时会继续匹配服务规则，指定地区的限制仍然生效。",

@@ -85,10 +85,21 @@ export const customRuleSchema = z.discriminatedUnion("type", [
   firstRule.extend({ comment: ruleNote }),
   ...otherRules.map(variant => variant.extend({ comment: ruleNote })),
 ]);
+export const clientGroupsSchema = z.strictObject({
+  enabled: z.boolean().optional(),
+  url_test: z.boolean().optional(),
+  fallback: z.boolean().optional(),
+  by_region: z.boolean().optional(),
+}).meta({
+  description: "Client selection for a custom MATCH group. Enabled by default with latency and failover options. Region choices are opt-in. Only uses admitted nodes in the final group. Existing strategies are preserved. No generated failover for sing-box.",
+});
+export type ClientGroups = z.infer<typeof clientGroupsSchema>;
 export const customRoutingSchema = recipeTemplateSchema.pick({ groups: true }).extend({
+  client_groups: clientGroupsSchema.optional(),
   rules: z.array(customRuleSchema).min(1).max(2000).optional(),
 });
 export type CustomRouting = z.infer<typeof customRoutingSchema>;
+export type StructuredPlan = Required<Pick<CustomRouting, "groups" | "rules">>;
 import {clientDnsSchema} from "./client-dns.ts";
 export * from "./client-dns.ts";
 export const subscriptionRoutingSchema = smartRoutingSchema.extend({
