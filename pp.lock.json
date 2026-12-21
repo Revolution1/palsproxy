@@ -2,8 +2,8 @@
   "schema": 1,
   "from": {
     "panel": {
-      "version": "0.1.4",
-      "commit": "520e9eaa7ab6c233333e19bcd74f161454bb2ef2"
+      "version": "0.1.5",
+      "commit": "36c0a6993dad816519e5771c166be4f2c9a9cab1"
     },
     "agent": {
       "version": "0.1.3",
@@ -11,8 +11,8 @@
     }
   },
   "panel": {
-    "version": "0.1.5",
-    "commit": "36c0a6993dad816519e5771c166be4f2c9a9cab1"
+    "version": "0.1.6",
+    "commit": "cefc7605289794cb4396ca44b4d70d27538d74c1"
   },
   "agent": {
     "version": "0.1.3",
