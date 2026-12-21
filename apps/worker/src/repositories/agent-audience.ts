@@ -29,6 +29,14 @@ export const changeSchema = z
   );
 export type AudienceChange = z.infer<typeof changeSchema>;
 
+type NodeMetadata = {
+  node_id: string;
+  revision: number;
+  tls_required: boolean;
+  deferred?: "certificate" | "access" | null;
+  deferred_revision?: number | null;
+};
+
 /** Machine-authenticated, internal member-only publication. The service must
  * retain and verify all existing settings before sealing a new version. */
 export class AgentAudienceRepository extends CircleRepository {
@@ -37,15 +45,11 @@ export class AgentAudienceRepository extends CircleRepository {
     machineId: string,
     revision: number,
     audiences: { node_id: string; members: string[] }[],
-    metadata: {
-      node_id: string;
-      revision: number;
-      tls_required: boolean;
-    }[] = [],
+    metadata: NodeMetadata[] = [],
     desiredRevision?:number,
   ) {
     // A readonly batch gives one current authority/audience snapshot. Only the
-    // exceptional metadata backfill uses the guarded write transaction below.
+    // first publication or a change in readiness needs a guarded write.
     const audience = new ManagedSourceAudienceRepository(this.db);
     const checks = await this.db.batch([
       this.statement(
@@ -57,7 +61,10 @@ export class AgentAudienceRepository extends CircleRepository {
       ),
       ...audiences.map((a) => audience.audienceAssertion(a.node_id, a.members)),
       this.statement(
-        "SELECT EXISTS(SELECT 1 FROM json_each(?) v JOIN node_instances n ON n.id=json_extract(v.value,'$.node_id') WHERE n.machine_id=? AND n.archived_at IS NULL AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)=json_extract(v.value,'$.revision') AND NOT EXISTS(SELECT 1 FROM node_connection_metadata c WHERE c.node_id=n.id)) AS missing",
+        `SELECT EXISTS(SELECT 1 FROM json_each(?) v JOIN node_instances n ON n.id=json_extract(v.value,'$.node_id')
+         WHERE n.machine_id=? AND n.archived_at IS NULL AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)=json_extract(v.value,'$.revision')
+         AND NOT EXISTS(SELECT 1 FROM node_connection_metadata c WHERE c.node_id=n.id
+           AND c.deferred IS json_extract(v.value,'$.deferred') AND c.deferred_revision IS json_extract(v.value,'$.deferred_revision'))) AS missing`,
         JSON.stringify(metadata),
         machineId,
       ),
@@ -85,7 +92,7 @@ export class AgentAudienceRepository extends CircleRepository {
     machineId: string,
     revision: number,
     audiences: { node_id: string; members: string[] }[],
-    metadata: { node_id: string; revision: number; tls_required: boolean }[],
+    metadata: NodeMetadata[],
     desiredRevision?:number,
   ) {
     const guard = crypto.randomUUID(),
@@ -107,7 +114,12 @@ export class AgentAudienceRepository extends CircleRepository {
         ...(metadata.length
           ? [
               this.statement(
-                "INSERT INTO node_connection_metadata(node_id,tls_required) SELECT n.id,json_extract(v.value,'$.tls_required') FROM json_each(?) v JOIN node_instances n ON n.id=json_extract(v.value,'$.node_id') WHERE n.machine_id=? AND n.archived_at IS NULL AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)=json_extract(v.value,'$.revision') ON CONFLICT(node_id) DO NOTHING",
+                `INSERT INTO node_connection_metadata(node_id,tls_required,deferred,deferred_revision)
+                 SELECT n.id,json_extract(v.value,'$.tls_required'),json_extract(v.value,'$.deferred'),json_extract(v.value,'$.deferred_revision')
+                 FROM json_each(?) v JOIN node_instances n ON n.id=json_extract(v.value,'$.node_id')
+                 WHERE n.machine_id=? AND n.archived_at IS NULL AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)=json_extract(v.value,'$.revision')
+                 ON CONFLICT(node_id) DO UPDATE SET deferred=excluded.deferred,deferred_revision=excluded.deferred_revision
+                 WHERE deferred IS NOT excluded.deferred OR deferred_revision IS NOT excluded.deferred_revision`,
                 JSON.stringify(metadata),
                 machineId,
               ),

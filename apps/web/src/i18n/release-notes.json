@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.1.4",
+    "zh-CN": [
+      "自建服务器列表显示本期预估用量和剩余流量。可按服务商显示的已用或剩余 GB 手动校准，校准不会改写成员或订阅的用量。",
+      "流量设置和用量页面更清楚地说明了账期、重置时区和双向计费方式。",
+      "修复同一台服务器上新增或暂停入口可能中断其他入口的问题。新入口等待证书或首次分配凭证时，原入口可以继续使用。首次刷新提示正在同步时，等 Agent 确认后再刷新原链接。",
+      "从 v0.1.3 升级时，保留 Agent v0.1.3，先备份数据库，应用 D1 0149–0150 或 PostgreSQL 0108–0109，使用 Supabase 时同步更新 RPC，再部署面板。"
+    ],
+    "en": [
+      "The server list shows estimated usage and remaining traffic for the current billing period. Calibrate either reading in GB from your provider without changing member or subscription usage.",
+      "Traffic settings and usage pages clarify billing periods, reset time zones and how traffic in both directions is counted.",
+      "Adding or pausing a listener no longer interrupts other listeners on the same server while a certificate or the first subscription credential is pending. If a refresh reports that syncing is in progress, refresh the same link after the Agent confirms the change.",
+      "From v0.1.3, keep Agent v0.1.3. Back up the database, apply D1 0149–0150 or PostgreSQL 0108–0109, update the RPC on Supabase, then deploy the panel."
+    ]
+  },
+  {
     "version": "0.1.3",
     "zh-CN": [
       "纯自建订阅可设置一次性或月度额度、追加流量和设置到期时间。用完后停止该订阅的节点访问，恢复额度后可刷新原链接。",

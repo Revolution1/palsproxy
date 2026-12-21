@@ -2,7 +2,69 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { agentTelemetrySchema } from "@palsproxy/contracts";
 import { observeRollout } from "../src/services/agent-rollout.ts";
+import { AgentConfigService } from "../src/services/agent-configs.ts";
+import { AgentExchangeService } from "../src/services/agent-exchange.ts";
 import { fixture } from "./fixtures/certificate-task.ts";
+test("a revision change during exchange supersedes only the old presence", async (t) => {
+  const { f, token, machine } = await fixture(t);
+  const authorization = "Bearer " + token;
+  const before = await new AgentConfigService(f.env).readForExchange(
+    authorization,
+  );
+  const sample = {
+    boot_id: crypto.randomUUID(),
+    sequence: 1,
+    sampled_at: new Date().toISOString(),
+    applied_revision: before.revision,
+  };
+  const observation = {
+    heartbeat: { ...sample, agent_version: "contract", core_state: "running" },
+    presence: {
+      ...sample,
+      coverage: "core_excludes_loopback",
+      nodes: before.nodes.map((node) => ({
+        node_id: node.node_id,
+        revision: node.revision,
+        members: Object.keys(node.access_owners!).map((member_id) => ({
+          member_id,
+          active_ips: 0,
+        })),
+      })),
+    },
+  };
+  const exchange = new AgentExchangeService(f.env);
+  await assert.rejects(
+    exchange.receive(authorization, {
+      ...observation,
+      presence: { ...observation.presence, nodes: [] },
+    }),
+    { code: "presence_conflict" },
+  );
+  t.mock.method(
+    AgentConfigService.prototype,
+    "readForExchange",
+    async () => {
+      await f.db
+        .prepare(
+          "UPDATE machines SET desired_revision=desired_revision+1 WHERE id=?",
+        )
+        .bind(machine)
+        .run();
+      return before;
+    },
+    { times: 1 },
+  );
+  const reply = await exchange.receive(authorization, observation);
+  assert.equal(reply.presence_status, "configuration_changed");
+  assert.equal(reply.configuration.revision, before.revision + 1);
+  assert.equal(
+    await f.db
+      .prepare("SELECT count(*) AS n FROM machine_presence_runtime")
+      .first("n"),
+    0,
+  );
+});
+
 test("Worker exchange returns current configuration without acknowledging an older applied presence", async (t) => {
   const x = await fixture(t, true, { backgroundRuntime:true, bundledAgentVersion: "0.1.0-rc.3" }),
     f = x.f,

@@ -38,7 +38,7 @@ test('production is explicit and task, account and order environments cannot be 
 });
 
 test('environment migration preserves loaded certificates, renewal foreign keys and authorization triggers',async t=>{
- const x=await loaded(t,false,{migrationsThrough:'0124_site_certificate_authority.sql',extraMigrations:['0129_append_only_heartbeats.sql','0130_compact_transaction_guards.sql','0132_unified_observations.sql','0135_certificate_member_revision.sql','0137_certificate_automatic_renewal.sql','0145_account_sessions.sql']}),db=x.f.db;
+ const x=await loaded(t,false,{migrationsThrough:'0124_site_certificate_authority.sql',extraMigrations:['0129_append_only_heartbeats.sql','0130_compact_transaction_guards.sql','0132_unified_observations.sql','0135_certificate_member_revision.sql','0137_certificate_automatic_renewal.sql','0145_account_sessions.sql','0150_listener_readiness.sql']}),db=x.f.db;
  const svc=new CertificateRenewalsService(x.env);
  await svc.configure(x.p,x.machine,x.node.node_id,{enabled:true,request_id:x.input.request_id,revision:0});
  const tables=['certificate_tasks','certificate_orders','certificate_workflows','certificate_issuance_operations','node_certificate_selections','certificate_renewal_policies'];
