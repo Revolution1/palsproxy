@@ -1,3 +1,4 @@
+export { addClientGroups } from "./client-groups.ts";
 import { upstreamExpansion } from "./upstream.ts";
 import { matchesTemplateMember } from "./selection.ts";
 import {

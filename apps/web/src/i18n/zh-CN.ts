@@ -314,6 +314,23 @@ export const zhCN = {
     "address": "DNS 服务器 IP",
     "apply": "应用到草稿"
   },
+  clientGroups: {
+    "title": "客户端默认出口",
+    "enabled": "允许在客户端切换默认代理",
+    "scope": "兜底组 · {{name}} · {{count}} 个候选节点",
+    "hint": "规则模式下，在 PalsProxy 组切换默认出口。默认沿用「{{name}}」，只列出该组的节点。",
+    "global": "全局模式下，在 GLOBAL 里选择 PalsProxy。",
+    "reuse": "沿用「{{name}}」作为手选组，只从该组添加选项。引用它的规则会跟随客户端选择。",
+    "off": "启用后会在下载时生成常用选项，保留原有策略和规则。设置仅用于此订阅。",
+    "noGroup": "如需切换默认出口，请先把最后一条 MATCH 规则指向策略组。",
+    "url_test": "自动测速",
+    "fallback": "故障转移",
+    "by_region": "按地区分组",
+    "hasTest": "沿用原测速组",
+    "hasFallback": "沿用原主备组",
+    "full": "已达到 100 个策略组的上限，无法新建策略组。",
+    "few": "至少有两个可用节点时才会新增测速或主备组。"
+  },
   rulePacks: {
     "beforeGeo": "GEOIP 之前",
     "magicDns": "同时使用系统 DNS 解析 Tailscale，返回真实 IP",

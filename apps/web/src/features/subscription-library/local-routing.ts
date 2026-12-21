@@ -3,6 +3,7 @@ import {
   groupCompatibility,
   groupTestUrl,
   type CustomRouting,
+  type StructuredPlan,
   type SubscriptionInput,
   type SubscriptionTarget,
   type Source,
@@ -20,7 +21,7 @@ export type Group = CustomRouting["groups"][number];
 export type Member = Group["members"][number];
 export type Rule = Plan["rules"][number];
 export type Policy = Rule["policy"];
-export type Plan = Required<CustomRouting>;
+export type Plan = StructuredPlan;
 
 // The same check drives template review, partial reuse and the subscription draft.
 export function planIssue(plan: Plan, target: SubscriptionInput["target"], nodes: Candidate[]) {
@@ -74,12 +75,18 @@ export function planFor(
 export function localChanges(
   plan: Plan,
   base?: Plan,
+  clientGroups?: CustomRouting["client_groups"],
 ): CustomRouting | undefined {
+  const settings = clientGroups ? { client_groups: clientGroups } : {};
   if (!base || JSON.stringify(base.rules) !== JSON.stringify(plan.rules))
-    return plan;
-  return JSON.stringify(plan.groups) === JSON.stringify(base.groups)
+    return { ...plan, ...settings };
+  // Turning a plain template back off needs no override. Keep any individual
+  // preferences so that re-enabling the selector restores the user's choices.
+  const plain = !clientGroups ||
+    (clientGroups.enabled === false && Object.keys(clientGroups).length === 1);
+  return plain && JSON.stringify(plan.groups) === JSON.stringify(base.groups)
     ? undefined
-    : { groups: plan.groups };
+    : { groups: plan.groups, ...settings };
 }
 export function simplePlan(name: string, target: SubscriptionTarget): Plan {
   return {

@@ -1,3 +1,4 @@
+import { ClientGroupSettings } from "./client-group-settings";
 import { groupSummary } from "./group-settings";
 import { useNodeDescriptions } from "../source-library/use-node-label";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -7,6 +8,7 @@ import {
   recipeVersionContentSchema,
   subscriptionDefaultTargetSchema,
   recipeTemplateSchema,
+  type ClientGroups,
   type SubscriptionInput,
   type OutputInputs,
 } from "@palsproxy/contracts";
@@ -241,6 +243,7 @@ export function RoutingWorkspace({
   disabled,
   onInputs,
   onChange,
+  onClientGroups,
   onTarget,
   onUndo,
   onYaml,
@@ -263,6 +266,7 @@ export function RoutingWorkspace({
     dns?: import("@palsproxy/contracts").DnsProfile,
   ) => void;
   onYaml: () => void;
+  onClientGroups: (value: ClientGroups) => void;
   onTarget: (v: NonNullable<SubscriptionInput["target"]>) => void;
   onUndo?: () => void;
   children: ReactNode;
@@ -553,6 +557,7 @@ export function RoutingWorkspace({
           </span>
         )}
       </div>
+      <ClientGroupSettings input={input} plan={plan} result={result} onChange={onClientGroups} />
       {children}
       {!model.loading && !model.incomplete && (
         <MissingBindings

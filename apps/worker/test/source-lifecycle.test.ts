@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { parse } from "yaml";
 import { circleFixture } from "./fixtures/circle.ts";
 import {
   sourceSchema,
@@ -101,7 +102,11 @@ test("paused or deleted optional sources are pruned while other authorized nodes
     const config = await download.text();
     assert.match(config, /synthetic-remaining/);
     assert.doesNotMatch(config, /synthetic-lifecycle/);
-    assert.match(config, /MATCH,G-daily Daily/);
+    const profile = parse(config);
+    assert.equal(profile.rules.at(-1), "MATCH,PalsProxy");
+    assert.deepEqual(profile["proxy-groups"][0].proxies, ["G-daily Daily", "Remaining node"]);
+    assert.deepEqual(profile["proxy-groups"][1].proxies, ["Remaining node"]);
+    assert.equal(profile["proxy-groups"].length, 2);
   }
 });
 

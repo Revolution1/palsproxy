@@ -13,18 +13,22 @@ import {
   type RecipeParameters,
   type z,
 } from "@palsproxy/contracts";
-import { compileTemplate } from "@palsproxy/subscriptions/template";
+import { addClientGroups, compileTemplate } from "@palsproxy/subscriptions/template";
 import type { RenderNode } from "@palsproxy/subscriptions/render";
 import type { Bindings } from "../types.ts";
 import { groupErrors } from "./subscription-errors.ts";
 import { AppError } from "./errors.ts";
 import { RecipeError } from "@palsproxy/subscriptions/recipe";
 function compileParameterizedTemplate(
-  target: SubscriptionTarget | undefined,
+  local: { target: SubscriptionTarget; custom?: CustomRouting } | undefined,
   ...args: Parameters<typeof compileTemplate>
 ) {
   try {
     const compiled = compileTemplate(...args);
+    const target = local?.target;
+    if (local?.custom) {
+      addClientGroups(compiled.plan, args[0], local.target, local.custom.client_groups);
+    }
     // Check nested upstream policies after expanding the current snapshot.
     const issue = groupCompatibility(target, compiled.plan.groups);
     if (issue) throw new AppError(issue, 400, groupErrors[issue]);
@@ -67,7 +71,7 @@ export async function compileStoredRecipe(
   if (!payload) {
     if (!custom || !rules)
       throw new AppError("invalid_recipe_template", 400, "缺少分流规则。");
-    return compileParameterizedTemplate(local?.target, nodes, {
+    return compileParameterizedTemplate(local, nodes, {
       schema_version: 1,
       groups: custom.groups,
       rules,
@@ -97,7 +101,7 @@ export async function compileStoredRecipe(
         "仅结构化模板支持订阅内编排。",
       );
     return compileParameterizedTemplate(
-      local?.target,
+      local,
       nodes,
       {
         ...base.data,
@@ -128,7 +132,7 @@ export async function compileStoredRecipe(
       scriptParams,
     );
     return compileParameterizedTemplate(
-      local?.target,
+      local,
       nodes,
       template,
       processed.plan,
@@ -137,7 +141,7 @@ export async function compileStoredRecipe(
   }
   if (payload.kind === "template") {
     return compileParameterizedTemplate(
-      local?.target,
+      local,
       nodes,
       template,
       undefined,

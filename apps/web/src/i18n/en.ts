@@ -315,6 +315,23 @@ export const en: typeof zhCN = {
     "address": "DNS server IP",
     "apply": "Apply to draft"
   },
+  clientGroups: {
+    "title": "Default client route",
+    "enabled": "Switch the default proxy in the client",
+    "scope": "Catch-all · {{name}} · {{count}} available",
+    "hint": "In rule mode, use PalsProxy to switch unmatched traffic. It starts with “{{name}}” and only offers nodes from that group.",
+    "global": " In global mode, choose PalsProxy under GLOBAL.",
+    "reuse": "Use the existing “{{name}}” selector. Options come only from this group. Rules pointing to it follow the client selection.",
+    "off": "Generate choices on download while keeping the original policies and rules. Applies only to this subscription.",
+    "noGroup": "To switch the default proxy, point the final MATCH rule to a group first.",
+    "url_test": "Latency test",
+    "fallback": "Failover",
+    "by_region": "Group by region",
+    "hasTest": "Using existing latency test",
+    "hasFallback": "Using existing failover",
+    "full": "The 100-group limit has been reached. No new groups can be added.",
+    "few": "New latency and failover groups need at least two available nodes."
+  },
   rulePacks: {
     "beforeGeo": "Before GEOIP",
     "magicDns": "Use system DNS for Tailscale and return real IPs",

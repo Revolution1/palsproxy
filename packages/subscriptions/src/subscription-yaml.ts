@@ -17,11 +17,10 @@ import {
   z,
   type ClientDns,
   type OutputInputs,
-  type CustomRouting,
+  type StructuredPlan as Plan,
 } from "@palsproxy/contracts";
 import { formatRuleYaml, parseRuleList } from "./rule-yaml.ts";
 
-type Plan = Required<CustomRouting>;
 type Member = Plan["groups"][number]["members"][number];
 export type DocumentDraft = {
   inputs: OutputInputs;
