@@ -4,6 +4,8 @@
 
 ## Supabase HTTPS RPC 安装配置
 
+自建节点改名需要先应用 PostgreSQL 迁移 `0110_node_rename.sql`，再重新安装 RPC 包装函数以启用 `node_rename`，最后发布面板。D1 无需新增迁移。升级不会修改已有证书绑定。
+
 支持永不过期 API 密钥的版本需要先应用 `0100_non_expiring_keys.sql` 更新 `governance_v1`，再发布 Worker。该迁移不改已有密钥。D1 和 PostgreSQL 都用整数 9007199254740991 在非空到期时间列中表示无期限，沿用授权、名额和撤销检查。API 输入和输出用显式 `null` 表示永不过期。
 
 运行配置参考 [统一部署模板](../wrangler.jsonc)。保留 `identity-preview` 这一配置值。迁移清单以目标提交为准，实际执行请按[安装指南](supabase-self-hosting.md#3-创建数据库和-rpc)准备环境文件和同目录 CA。

@@ -14,11 +14,21 @@ import { allocateNodeMembers,privateNodeKeys } from "./node-credentials.ts";
 import { idempotent, type PrepareReceipt } from "./idempotency.ts";
 import { seal, unseal } from "../crypto/secrets.ts";
 
+// Both sides have passed the same schema. Record keys (e.g. XHTTP headers)
+// are unordered, but array order is significant for the transport.
+function settingsKey(settings: z.infer<typeof managedNodeSettingsSchema>) {
+  return JSON.stringify(settings, (_, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value,
+  );
+}
+
 // Public creation uses createIdempotent; create is the internal publication helper.
 export class NodeConfigService {
   private env:Bindings;
   private principal:Principal;
-  private repo:Pick<NodeConfigRepository,"list"|"publish"|"archiveImpact"|"archive"|"receipt"|"readReceipt"|"cleanReceipts">;
+  private repo:Pick<NodeConfigRepository,"list"|"publish"|"rename"|"archiveImpact"|"archive"|"receipt"|"readReceipt"|"cleanReceipts">;
   constructor(env:Bindings,principal:Principal) { this.env=env; this.principal=principal; this.repo=env.DATABASE_PROVIDER==="postgres"?new PgNodeConfigs(env,principal):new NodeConfigRepository(env.DB); }
   async provisionIdempotent(machineId:string,machineRevision:number,input:unknown,requestKey?:string) {
     const parsed=nodeProvisionSchema.safeParse(input);
@@ -28,16 +38,16 @@ export class NodeConfigService {
   async updateFromSharing(machineId:string,nodeId:string,machineRevision:number,input:unknown) {
     const parsed=nodeProvisionUpdateSchema.safeParse(input);
     if(!parsed.success)throw new AppError('invalid_input',400,'节点修改输入无效。');
-    return this.updateConfig(machineId,nodeId,machineRevision,{...parsed.data,member_ids:[]},true);
+    return this.updateConfig(machineId,nodeId,machineRevision,{...parsed.data,member_ids:[]},"edit");
   }
   async update(machineId:string,nodeId:string,machineRevision:number,input:unknown) {
-    return this.updateConfig(machineId,nodeId,machineRevision,input,false);
+    return this.updateConfig(machineId,nodeId,machineRevision,input,"explicit");
   }
   /** Internal sharing reconciliation. Requires machine write authorization; future
    * source/group mutation callers must orchestrate this before exposing downloads. */
   async reconcileMembers(machineId:string,nodeId:string,machineRevision:number) {
     const snapshot=await this.listForReconciliation(machineId,nodeId);
-    return this.updateConfig(machineId,nodeId,machineRevision,{name:snapshot.row.name,settings:snapshot.config.settings,member_ids:[],node_revision:snapshot.row.revision},true);
+    return this.updateConfig(machineId,nodeId,machineRevision,{name:snapshot.row.name,settings:snapshot.config.settings,member_ids:[],node_revision:snapshot.row.revision},"reconcile");
   }
   private async listForReconciliation(machineId:string,nodeId:string) {
     if(!z.uuid().safeParse(machineId).success||!z.uuid().safeParse(nodeId).success)throw new AppError('invalid_input',400,'节点 ID 无效。');
@@ -46,14 +56,13 @@ export class NodeConfigService {
     if(!row)throw new AppError('not_found',404,'节点不存在。');
     return {row,config:await this.readConfig(machineId,row)};
   }
-  private async updateConfig(machineId:string,nodeId:string,machineRevision:number,input:unknown,audienceDerived:boolean) {
+  private async updateConfig(machineId:string,nodeId:string,machineRevision:number,input:unknown,mode:"edit"|"explicit"|"reconcile") {
     const parsed=nodeUpdateSchema.safeParse(input);
     if(!parsed.success||!z.uuid().safeParse(machineId).success||!z.uuid().safeParse(nodeId).success||!Number.isSafeInteger(machineRevision)||machineRevision<1||machineRevision>=Number.MAX_SAFE_INTEGER)throw new AppError('invalid_input',400,'节点修改输入无效。');
     const data=parsed.data,snapshot=await this.repo.list(this.principal,machineId);
     const row=snapshot.nodes.find(n=>n.node_id===nodeId);
     if(!row)throw new AppError('not_found',404,'节点不存在。');
     if(snapshot.machine.revision!==machineRevision||row.revision!==data.node_revision)throw new AppError('revision_conflict',409,'节点或服务器版本已改变。');
-    if(audienceDerived) data.member_ids=await (this.env.DATABASE_PROVIDER==="postgres"?new PgAgentAudience(this.env):new ManagedSourceAudienceRepository(this.env.DB)).desiredMembers(nodeId);
     const previous=await this.readConfig(machineId,row);
     const siteDNSServer=row.site_dns && data.settings.server!==previous.settings.server ? data.settings.server : undefined;
     if(row.site_dns) data.settings=applySiteDNSName(data.settings,JSON.parse(row.site_dns).name);
@@ -61,6 +70,21 @@ export class NodeConfigService {
     if(!retainedSettings.success)throw new AppError("invalid_input",400,"连接模式与已有高级参数不匹配，请重新上传或清除高级参数。");
     data.settings=retainedSettings.data;
     if(previous.settings.protocol!==data.settings.protocol)throw new AppError("invalid_input",400,"更换协议请新建节点。");
+    // A display edit must not publish a configuration or detach the certificate
+    // pinned to it. Sharing changes still reconcile independently at exchange.
+    if (mode === "edit" && siteDNSServer === undefined &&
+        settingsKey(data.settings) === settingsKey(previous.settings)) {
+      await this.repo.rename(this.principal, machineId, nodeId, machineRevision, row.revision, data.name);
+      return nodeUpdatedSchema.parse({
+        node_id: nodeId, name: data.name, revision: row.revision,
+        machine_revision: machineRevision + 1,
+        ...publicXHTTPSettings(previous.settings),
+        member_count: previous.members.length,
+        pending_member_count: previous.pending_member_ids?.length ?? 0,
+      });
+    }
+    const audienceDerived = mode !== "explicit";
+    if(audienceDerived) data.member_ids=await (this.env.DATABASE_PROVIDER==="postgres"?new PgAgentAudience(this.env):new ManagedSourceAudienceRepository(this.env.DB)).desiredMembers(nodeId);
     const cipherChanged=previous.settings.protocol==="shadowsocks"&&data.settings.protocol==="shadowsocks"&&previous.settings.cipher!==data.settings.cipher;
  const retained=new Map((cipherChanged?[]:previous.members).map(m=>[m.member_id,m]));
     const nextRevision=row.revision+1;

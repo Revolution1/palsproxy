@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.5",
+    "zh-CN": [
+      "修复自建入口改名后证书失效、连接中断的问题。只改名称会保留已选证书和访问凭证，Agent 无需重启代理服务。刷新原订阅即可获取新名称。",
+      "从 v0.1.4 升级时，保留 Agent v0.1.3。使用 Supabase 的站点请先备份数据库，应用 PostgreSQL 0110 并更新 RPC，再部署面板。D1 无需迁移。升级不会自动恢复之前失效的证书绑定。"
+    ],
+    "en": [
+      "Renaming a self-hosted endpoint now preserves its selected certificate and credentials without restarting the proxy service or interrupting connections. Refresh the existing subscription to see the new name.",
+      "From v0.1.4, keep Agent v0.1.3. On Supabase, back up the database, apply PostgreSQL migration 0110 and update the RPC before deploying the panel. D1 needs no migration. The upgrade does not restore previously invalidated certificate bindings."
+    ]
+  },
+  {
     "version": "0.1.4",
     "zh-CN": [
       "自建服务器列表显示本期预估用量和剩余流量。可按服务商显示的已用或剩余 GB 手动校准，校准不会改写成员或订阅的用量。",

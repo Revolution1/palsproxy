@@ -267,6 +267,7 @@ export async function machineEnrollmentContract(
   const updated = await nodes.updateFromSharing(created.id, node.node_id, 6, {
     ...nodeInput,
     name: "Updated Trojan",
+    settings: { ...nodeInput.settings, server_port: 444 },
     node_revision: 1,
   });
   assert.equal(updated.revision, 2);
@@ -1547,14 +1548,36 @@ export async function machineEnrollmentContract(
   ).policy!;
   assert.equal(blocked.state, "attention");
   assert.equal(blocked.last_error, "authorization_changed");
-  await nodes.update(created.id,automatic.node_id,11,{
-    node_revision:2,name:automatic.name,settings:{...originalNode.settings,port:59499},
-    member_ids:Object.keys(originalNode.access_owners!),
+  const beforeRename = await nodes.get(created.id, automatic.node_id);
+  const rename = {
+    node_revision: beforeRename.node.revision,
+    settings: beforeRename.node.settings,
+    name: "Renamed TLS listener",
+  };
+  const renamed = await nodes.updateFromSharing(
+    created.id, automatic.node_id, beforeRename.machine_revision, rename,
+  );
+  const afterRename = await new AgentConfigService(env).readForExchange("Bearer " + lifecycleToken);
+  assert.deepEqual(
+    afterRename.nodes.find(n => n.node_id === automatic.node_id)?.issued_certificate,
+    selectedCertificate,
+    "renaming a listener preserves its selected certificate",
+  );
+  assert.equal(afterRename.revision, beforeRename.desired_revision);
+  assert.equal(renamed.revision, beforeRename.node.revision);
+  assert.equal(renamed.machine_revision, beforeRename.machine_revision + 1);
+  assert.equal((await nodes.get(created.id, automatic.node_id)).node.name, rename.name);
+  await assert.rejects(
+    () => nodes.updateFromSharing(created.id, automatic.node_id, beforeRename.machine_revision, rename),
+    { code: "revision_conflict" },
+  );
+  await nodes.updateFromSharing(created.id,automatic.node_id,renamed.machine_revision,{
+    node_revision:2,name:automatic.name,settings:{...rename.settings,port:59499},
   });
   const edited = await new AgentConfigService(env).readForExchange("Bearer " + lifecycleToken);
   assert.equal(edited.nodes.find(n=>n.node_id===automatic.node_id)?.issued_certificate,undefined,
     "ordinary settings edits do not inherit member-only certificate authorization");
-  await nodes.archive(created.id, automatic.node_id, 12, { node_revision: 3 });
+  await nodes.archive(created.id, automatic.node_id, 13, { node_revision: 3 });
   assert.equal(
     (await orders.repo.read(principal, manual.request_id))
       .authorization_current,
@@ -1596,7 +1619,7 @@ export async function machineEnrollmentContract(
     ).length,
     0,
   );
-  await machines.revoke(created.id, 13);
+  await machines.revoke(created.id, 14);
   await assert.rejects(
     () => exchange.receive("Bearer " + lifecycleToken, telemetry),
     { code: "authentication_required" },
@@ -1612,7 +1635,7 @@ export async function machineEnrollmentContract(
       }),
     { code: "enrollment_unavailable" },
   );
-  await machines.changeConnection(created.id, 14);
+  await machines.changeConnection(created.id, 15);
   const resetMachine = await machines.get(created.id);
   assert.equal(resetMachine.enrollment_state, "pending");
   assert.equal(resetMachine.heartbeat, null);

@@ -236,6 +236,17 @@ test("expected addresses are guarded, idempotent diagnostic settings independent
     ).status,
     200,
   );
+  assert.deepEqual(await get(), data, "renaming preserves the DNS observation and expected addresses");
+  assert.equal(
+    (await f.request(
+      `/machines/${id}/nodes/${node.node_id}`,
+      "alice",
+      "PUT",
+      { name: "Changed node", node_revision: 1, settings: { ...node.settings, server: "new.example.invalid" } },
+      { "If-Match": `"${snapshot.machine_revision + 1}"` },
+    )).status,
+    200,
+  );
   assert.equal((await get()).comparison.state, "needs_review");
   assert.equal(
     (await f.request(path, "alice", "PUT", input, { "If-Match": '"3"' }))

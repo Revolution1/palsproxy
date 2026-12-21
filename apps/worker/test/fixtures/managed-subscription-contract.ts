@@ -345,6 +345,19 @@ export async function managedSubscriptionContract(
   assert.equal(output.node_count, 1);
   assert.ok(output.text.includes(aliceSecret));
 
+  const beforeRename = await nodes.get(machine.id, node.node_id);
+  const sourceBefore = await new SourceService(env, p).get(source.id);
+  const renamed = await nodes.updateFromSharing(machine.id, node.node_id, beforeRename.machine_revision, {
+    name: "Renamed listener", settings: beforeRename.node.settings, node_revision: beforeRename.node.revision,
+  });
+  const sourceAfter = await new SourceService(env, p).get(source.id);
+  assert.equal(sourceAfter.revision, sourceBefore.revision + 1);
+  assert.equal(sourceAfter.nodes[0]?.name, renamed.name);
+  assert.equal(renamed.revision, beforeRename.node.revision);
+  const renamedOutput = await download.generate(secret.token, "192.0.2.4");
+  assert.equal(renamedOutput.node_count, 1);
+  assert.ok(renamedOutput.text.includes(renamed.name) && renamedOutput.text.includes(aliceSecret));
+
   const generation = new SubscriptionGenerationService(env);
   await generation.repo.initialize();
   const [lease] = await generation.repo.claim();
