@@ -20,7 +20,7 @@ import {
   maxTrafficSampleGapSeconds,
 } from "../../domain/usage-sample-time.ts";
 import { trafficSeries } from "../../domain/traffic-series.ts";
-import { AppError } from "../../services/errors.ts";
+import { AppError, historyRangeTooLarge } from "../../services/errors.ts";
 export class PgMachineHistory {
   readonly env: Bindings;
   constructor(env: Bindings) {
@@ -61,16 +61,15 @@ export class PgMachineHistory {
         error: z.enum(["forbidden", "not_found", "traffic_range_too_large"]),
       })
       .safeParse(raw);
-    if (error.success)
+    if (error.success) {
+      if (error.data.error === "traffic_range_too_large")
+        throw historyRangeTooLarge();
       throw new AppError(
         error.data.error,
-        error.data.error === "forbidden"
-          ? 403
-          : error.data.error === "not_found"
-            ? 404
-            : 409,
-        "历史查询不可用或范围过大。",
+        error.data.error === "forbidden" ? 403 : 404,
+        "服务器或节点不可访问。",
       );
+    }
     const parsed = z.object({ data: schema }).safeParse(raw);
     if (!parsed.success)
       throw new AppError("database_operation_failed", 503, "历史响应无效。");

@@ -1,5 +1,6 @@
 import { LoginDestination } from "./login-destination";
 import { MemberAvatar } from "../../components/member-avatar";
+import { GitHubMark } from "../../components/github-mark";
 import { Brand } from "../../components/brand";
 import {
   createContext,
@@ -323,9 +324,22 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <p className="mt-2 px-3 text-xs text-muted-foreground">
-          PalsProxy v{__PP_BUILD__.version} · {t("release." + __PP_BUILD__.channel)}
-        </p>
+        <div className="mt-1 flex items-center justify-between gap-1 pl-3 pr-1">
+          <p className="text-xs text-muted-foreground">
+            PalsProxy v{__PP_BUILD__.version} · {t("release." + __PP_BUILD__.channel)}
+          </p>
+          <Button asChild variant="ghost" size="icon-sm">
+            <a
+              href="https://github.com/Revolution1/palsproxy"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={t("shell.githubRepo")}
+              title={t("shell.githubRepo")}
+            >
+              <GitHubMark />
+            </a>
+          </Button>
+        </div>
         {logout.error && <p role="alert" className="text-sm text-destructive">{t(errorKey(logout.error))}</p>}
       </div>
     </>

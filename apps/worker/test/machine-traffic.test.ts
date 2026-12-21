@@ -100,7 +100,10 @@ test("traffic query preserves baseline and sample-time deltas with current owner
     .run();
   const limited = await f.request(path, "alice");
   assert.equal(limited.status, 409);
-  assert.equal((await limited.json()).error.code, "traffic_range_too_large");
+  const { error } = await limited.json();
+  assert.equal(error.code, "traffic_range_too_large");
+  assert.equal(error.retryable, false);
+  assert.match(error.next_action, /缩短查询时间范围/);
   let boundedReads = 0;
   const tracked = new Proxy(f.db, {
     get(target, key) {

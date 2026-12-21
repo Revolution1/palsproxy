@@ -5,7 +5,7 @@ import {
 } from "@palsproxy/contracts";
 import { CircleRepository } from "./circle.ts";
 import type { Principal } from "../services/principal.ts";
-import { AppError } from "../services/errors.ts";
+import { AppError, historyRangeTooLarge } from "../services/errors.ts";
 export class ResourceHistoryRepository extends CircleRepository {
   async read(
     p: Principal,
@@ -53,11 +53,7 @@ export class ResourceHistoryRepository extends CircleRepository {
       resources: string;
     }[];
     if (rows.length > 20000)
-      throw new AppError(
-        "traffic_range_too_large",
-        409,
-        "采样过多，请缩小时间范围。",
-      );
+      throw historyRangeTooLarge();
     return resourceHistorySchema.parse({
       machine_id: machineId,
       from: q.from,

@@ -30,7 +30,9 @@ Persisted subscription defaults are clash-meta, sing-box or surge. For live outp
 
 在线快照查询已提供 getMachinePresence（GET /api/v1/machines/{id}/presence），仅服务器所有者可读取。只在 state=current 时解释 items 中的 active_ips；stale/unavailable 不代表零在线。分页、采样覆盖和权限边界见 docs/agent-usage.md。
 
-节点流量区间：getMachineTraffic（GET /api/v1/machines/{id}/traffic），由服务器所有者提供 node_id/from/to 查询参数。from/to 为毫秒 UTC，最多 24 小时；数据过多返回 traffic_range_too_large，缩小范围后重试。points 是采样区间增量，不是瞬时速率或精确窗口总量；按 epoch 分线、缺失点断线。详细口径见 docs/agent-usage.md。
+流量、在线成员和主机资源历史查询遇到 HTTP 409 `traffic_range_too_large` 时，缩短时间范围再查。需要完整覆盖时可按相邻时间段分次查询。
+
+节点流量区间：getMachineTraffic（GET /api/v1/machines/{id}/traffic），由服务器所有者提供 node_id/from/to 查询参数。from/to 为毫秒 UTC，最多 24 小时。points 是采样区间增量，不是瞬时速率或精确窗口总量；按 epoch 分线、缺失点断线。详细口径见 docs/agent-usage.md。
 
 在线历史：getPresenceHistory（GET /api/v1/machines/{id}/presence/history），仅服务器所有者可读取，from/to 为毫秒 UTC、最长 24 小时。省略 node_id 查看整机去重人数，指定则查看该节点；retained_from 之前无结果。null 表示当时没有该节点观测，不是零；历史不代表当前在线。不能跨重启或采样缺口连线。详见 docs/agent-usage.md。
 

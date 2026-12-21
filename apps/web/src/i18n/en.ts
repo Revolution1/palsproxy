@@ -2118,6 +2118,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     adminNav: "Admin navigation",
     navigation: "Navigation",
     chooseTask: "Choose a task",
+    githubRepo: "PalsProxy repository on GitHub (opens in a new tab)",
     openNav: "Open navigation",
     skip: "Skip to main content",
     back: "Back to list",
@@ -3988,7 +3989,7 @@ reauthenticateGithub: "Verify again with GitHub",
     script_busy: "The script runner is busy. Please retry shortly.",
     recipe_execution_unavailable: "Script execution is not available yet.",
     traffic_range_too_large:
-      "Too many samples in this range. Choose a shorter time range.",
+      "There is too much monitoring data to display. Choose a shorter time range.",
     subscription_required_source:
       "A required source is unavailable or its IP budget is full. Check the source or wait for capacity.",
     subscription_inputs_unavailable:
