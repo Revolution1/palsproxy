@@ -46,7 +46,10 @@ test("subscription filters use server results and survive reload and browser nav
     const positions = await actions.evaluateAll((elements: Element[]) =>
       elements.map(element => Math.round(element.getBoundingClientRect().y)));
     assert.equal(positions.length, 4);
-    assert.equal(new Set(positions).size, 1, "all subscription actions share a row");
+    assert.equal(new Set(positions.slice(1)).size, 1, "subscription buttons share a row");
+    if (page.viewportSize()!.width < 450)
+      assert.ok(positions[0] < positions[1], "narrow screens stack the format above the buttons");
+    else assert.equal(positions[0], positions[1], "desktop format aligns with the buttons");
     const status = page.getByRole("combobox", {name: en ? "Subscription status" : "订阅状态", exact: true});
     await status.click();
     await page.getByRole("option", {name: en ? "Paused" : "已暂停", exact: true}).click();

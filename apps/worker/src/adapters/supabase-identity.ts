@@ -3,6 +3,7 @@ import { manualDNSActions } from "./manual-dns-actions.ts";
 import { z } from "@palsproxy/contracts";
 import { AppError, historyRangeTooLarge } from "../services/errors.ts";
 export const identityActions = [
+ "read_batch",
  "admin_overview", "usage_policy_read", "usage_policy_update",
  ...manualDNSActions,
  "agent_presence_receive",
@@ -218,6 +219,8 @@ const mapped: Record<string, AppError["status"]> = {
   invalid_input: 400,
   storage_unavailable: 503,
 };
+// Only pure reads may split after a confirmed response-size overflow.
+export class ReadBatchOverflow extends Error {}
 export class SupabaseIdentity {
   readonly endpoint: string;
   private key: string;
@@ -320,18 +323,21 @@ export class SupabaseIdentity {
                 : 65536;
     // A directory page carries up to 51 serialized heartbeats before the
     // public list projection removes their logs. Keep single reads and writes bounded as before.
-    const defaultResponseBytes = action === "machine_directory" && !input.id ? 262144 : maxBytes;
+    const defaultResponseBytes = action === "read_batch" ? 8388608
+      : action === "machine_directory" && !input.id ? 262144 : maxBytes;
     const body = JSON.stringify({
       p_action: action,
       p_input: input,
       p_request_id: requestId ?? null,
     });
-    if (new TextEncoder().encode(body).length > maxBytes)
+    if (new TextEncoder().encode(body).length > (action === "read_batch" ? 1048576 : maxBytes))
       throw new AppError("invalid_input", 400, "请求过大。");
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       let data: unknown;
       let historyOverflow = false;
+      let batchOverflow = false;
+      let bytes = 0;
       try {
         response = await this.fetcher(this.endpoint, {
           method: "POST",
@@ -349,7 +355,6 @@ export class SupabaseIdentity {
         const reader = response.body?.getReader();
         if (!reader) throw Error("empty response");
         const chunks: Uint8Array[] = [];
-        let bytes = 0;
         try {
           for (;;) {
             const chunk = await reader.read();
@@ -357,6 +362,7 @@ export class SupabaseIdentity {
             bytes += chunk.value.length;
             if (bytes > maxResponseBytes) {
               historyOverflow = historyLimit !== undefined;
+              batchOverflow = response.ok && action === "read_batch";
               await reader.cancel();
               throw Error("response limit");
             }
@@ -374,6 +380,7 @@ export class SupabaseIdentity {
         data = JSON.parse(new TextDecoder().decode(joined));
       } catch {
         if (historyOverflow) throw historyRangeTooLarge();
+        if (batchOverflow) throw new ReadBatchOverflow();
         throw new AppError(
           "database_operation_failed",
           503,
@@ -426,6 +433,13 @@ export class SupabaseIdentity {
           "数据库操作未完成。",
           true,
         );
+      }
+      // Preserve the single-read limit without serializing typical small responses again.
+      if (action === "read_batch" && Array.isArray(data)) {
+        const limit = input.action === "sources_list" ? 8388608
+          : input.action === "source_snapshot" ? 1048576 : 65536;
+        if (bytes > limit && data.some(row => new TextEncoder().encode(JSON.stringify(row)).length > limit))
+          throw new AppError("database_operation_failed", 503, "数据库响应过大。");
       }
       const parsed = schema.safeParse(data);
       if (!parsed.success)

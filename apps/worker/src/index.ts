@@ -1,5 +1,5 @@
 import { subscriptionTargetSchema } from "@palsproxy/contracts";
-import {backendOpenAPI,backendOperations,requireBackendOperation} from "./database/backend-capabilities.ts";
+import {openAPIAssetPath,backendOperations,requireBackendOperation} from "./database/backend-capabilities.ts";
 import { withDatabaseBudget } from "./database/budget.ts";
 import {agentTelemetryRoutes} from './routes/agent-telemetry.ts';
 import {sourceBodyBytes,sourceProtocolNames} from "@palsproxy/contracts";
@@ -78,7 +78,18 @@ app.get("/api/v1/capabilities", (c) =>
     size_limits: { setup_body_bytes: 4096, source_body_bytes: sourceBodyBytes },
   }),
 );
-app.get("/api/v1/openapi.json",(c)=>c.json(backendOpenAPI(c.env)));
+app.get("/api/v1/openapi.json", async (c) => {
+  const url = new URL(openAPIAssetPath(c.env), c.req.url);
+  const asset = await c.env.ASSETS?.fetch(new Request(url));
+  // A missing asset may be served as the SPA shell with status 200.
+  if (
+    asset?.status !== 200 ||
+    !asset.body ||
+    asset.headers.get("content-type")?.split(";")[0] !== "application/json"
+  )
+    throw new AppError("internal_error", 503, "接口文档不可用，请检查部署的静态资源。");
+  return c.body(asset.body, 200, { "Content-Type": "application/json" });
+});
 app.route("/api/v1", recipeRoutes);
 app.route("/api/v1", systemRoutes);
 app.route("/api/v1", circleRoutes);

@@ -10,7 +10,7 @@ import type { Bindings } from "../types.ts";
 import type { ManagedGuard } from "../repositories/managed-sources.ts";
 import { unseal } from "../crypto/secrets.ts";
 import { projectAccess } from "./subscription-access.ts";
-import { readAccess } from "../repositories/subscription-access.ts";
+import { readAccess, type NodeAccess } from "../repositories/subscription-access.ts";
 import { AppError } from "./errors.ts";
 
 /** Internal preparation only. Call assertCurrent on the guard at the final
@@ -25,12 +25,15 @@ export class ManagedSourceReader {
     this.p = p;
     this.repo = managedSourceStore(env);
   }
+  // One instance per preparation. Never share grants between downloads.
+  private access?: Map<string, NodeAccess>;
   async prepare(
     sourceId: string,
     accessMode?: "member_catalog",
     follow?: { sourceRevision: number; matches: (node: RenderNode) => boolean },
+    prefetched?: () => Awaited<ReturnType<typeof this.repo.managedSnapshot>>,
   ) {
-    const snapshot = await this.repo.managedSnapshot(
+    const snapshot = prefetched ? prefetched() : await this.repo.managedSnapshot(
       this.p,
       sourceId,
       accessMode,
@@ -41,10 +44,15 @@ export class ManagedSourceReader {
         409,
         "来源标注或配置已改变，请重试。",
       );
-    const grants =
-      this.p.kind === "subscription"
-        ? await readAccess(this.env, this.p)
-        : null;
+    if (this.p.kind === "subscription" && !this.access) {
+      const grants = await readAccess(this.env, this.p);
+      this.access = new Map();
+      for (const grant of grants) {
+        if (grant.member_id === this.p.id && !this.access.has(grant.node_id))
+          this.access.set(grant.node_id, grant);
+      }
+    }
+    const grants = this.access;
     const nodes: RenderNode[] = [],
       pending: ManagedGuard["nodes"] = [],
       versions: ManagedGuard["nodes"] = [];
@@ -65,10 +73,7 @@ export class ManagedSourceReader {
           config.members.some((m) => !members.includes(m.member_id))
         )
           throw new Error("mismatch");
-        const grant = grants?.find(
-          (item) =>
-            item.node_id === row.node_id && item.member_id === this.p.id,
-        );
+        const grant = grants?.get(row.node_id);
         if (grants && !grant && !follow) continue;
         if (grant && grant.desired_revision !== row.desired_revision) continue;
         const projected = grant
@@ -114,6 +119,7 @@ export class ManagedSourceReader {
       }
     }
     if (pending.length && this.p.kind === "subscription") {
+      this.access = undefined;
       await this.repo.follow(this.p, {
         source_id: sourceId,
         source_revision: snapshot.source.revision,

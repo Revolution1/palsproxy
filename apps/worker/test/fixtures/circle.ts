@@ -1,3 +1,4 @@
+import { apiAssets, d1RuntimeAssets } from "./openapi.ts";
 import { testDatabase } from "./d1.ts";
 import { CertificateIssuer as NativeIssuer } from "../../src/adapters/certificate-issuer.ts";
 import {
@@ -185,6 +186,7 @@ export async function circleFixture(
             bundle?.outputFiles[0].text ??
             'export default {fetch(){return new Response("test")}}',
         }),
+    serviceBindings: { ASSETS: d1RuntimeAssets },
     outboundService: options.outboundService,
     bindings,
     compatibilityDate: "2026-08-06",
@@ -203,7 +205,7 @@ export async function circleFixture(
     },
   });
   const db = binding as unknown as import("../../src/database/port.ts").Database & D1Database;
-  const env: Bindings = { ...bindings, DB: db as unknown as D1Database };
+  const env: Bindings = { ...bindings, ASSETS: apiAssets("d1"), DB: db as unknown as D1Database };
   if (options.backgroundRuntime)
     env.BACKGROUND_RUNNER = (await mf.getDurableObjectNamespace(
       "BACKGROUND_RUNNER",

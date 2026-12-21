@@ -1,3 +1,5 @@
+import { backendAllows } from "./database/backend-capabilities.ts";
+import type { Bindings } from "./types.ts";
 import { resumeRolloutSchema, bootHeader, notificationsHeader, updateAckHeader, candidateHeader, logQueryHeader, diagnosticAnswerSchema, diagnosticQuerySchema, agentVersionHeader, releaseVersionSchema, subscriptionTargetSchema } from "@palsproxy/contracts";
 import {agentTelemetrySchema} from '@palsproxy/contracts';
 import {operationStateSchema} from "@palsproxy/contracts";
@@ -41,8 +43,8 @@ import {
 } from "@palsproxy/contracts";
 import {
   implementedOperations,
-  setupJsonSchema,
-  responseJsonSchemas,
+  setupSchema,
+  createResponseJsonSchemas,
   authRequestSchemas,
   circleRequestSchemas,
   circleResponseNames,
@@ -202,7 +204,7 @@ export const openapi = {
       "实例、身份、圈子、来源与个人订阅。订阅下载凭证与 API Key 独立；每次下载重新授权和分配 IP 名额。",
   },
   components: {
-    schemas: responseJsonSchemas,
+    schemas: createResponseJsonSchemas(),
     securitySchemes: {
       MachineEnrollmentToken: {type:"http",scheme:"bearer",description:"pe_ 一次性配对令牌，仅配对使用。同机器凭证可在令牌有效期内重试恢复。"},
       MachineCredential: {type:"http",scheme:"bearer",description:"pm_ 机器凭证，仅机器上报使用。"},
@@ -418,7 +420,7 @@ export const openapi = {
           })),
         );
       const request =
-        op.id === "initializeInstance" ? setupJsonSchema : requests[op.id];
+        op.id === "initializeInstance" ? z.toJSONSchema(setupSchema, { io: "input" }) : requests[op.id];
       const security =
         op.authentication === "machine_enrollment" ? [{ MachineEnrollmentToken: [] }] :
         op.authentication === "machine" ? [{ MachineCredential: [] }] :
@@ -570,3 +572,22 @@ export const openapi = {
     {},
   ),
 };
+
+export function backendOpenAPI(env: Bindings) {
+  if (env.DATABASE_PROVIDER !== "postgres") return openapi;
+  return {
+    ...openapi,
+    paths: Object.fromEntries(
+      Object.entries(openapi.paths)
+        .map(([path, methods]) => [
+          path,
+          Object.fromEntries(
+            Object.entries(methods).filter(([method]) =>
+              backendAllows(env, method.toUpperCase(), path),
+            ),
+          ),
+        ])
+        .filter(([, methods]) => Object.keys(methods).length),
+    ),
+  };
+}

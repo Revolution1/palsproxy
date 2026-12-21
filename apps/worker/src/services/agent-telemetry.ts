@@ -33,7 +33,7 @@ export class AgentTelemetryService {
       60,
       12,
     );
-    return { report: parsed.data, hash, repo };
+    return { report: parsed.data, hash, repo, identity };
   }
   async receive(
     authorization: string | undefined,

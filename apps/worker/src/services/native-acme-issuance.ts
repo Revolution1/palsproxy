@@ -4,11 +4,6 @@ import {
 } from "@palsproxy/contracts";
 import { AcmeClientError } from "../adapters/acme-client.ts";
 import { CertificateIssuerClaimMissing } from "../adapters/certificate-issuer.ts";
-import {
-  inspectIssuedCertificateIdentity,
-  verifyIssuedCertificateTrust,
-  issuedCertificateTrustAnchors,
-} from "../adapters/issued-certificate.ts";
 import { CertificateTXTResolver } from "../adapters/certificate-txt-resolver.ts";
 import { NativeAcmeOrders } from "./native-acme-orders.ts";
 import { NativeAcmeChallenges } from "./native-acme-challenges.ts";
@@ -102,6 +97,8 @@ export class NativeAcmeIssuance extends NativeAcmeChallenges {
       if (admission.candidate.order_url !== expectedOrderURL)
         throw new AcmeClientError();
       if (admission.state === "identity_checked") {
+        const { issuedCertificateTrustAnchors, verifyIssuedCertificateTrust } =
+          await import("../adapters/issued-certificate.ts");
         const anchors = issuedCertificateTrustAnchors(this.trustPEM);
         if (admission.anchorIndex >= anchors.length)
           throw new AcmeClientError();
@@ -146,6 +143,8 @@ export class NativeAcmeIssuance extends NativeAcmeChallenges {
       order.certificate,
       signal,
     );
+    const { inspectIssuedCertificateIdentity } =
+      await import("../adapters/issued-certificate.ts");
     const identity = await inspectIssuedCertificateIdentity(
       input,
       expectedOrderURL,

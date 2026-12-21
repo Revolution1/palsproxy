@@ -55,6 +55,12 @@ export function preloadPage(path: string) {
             : (path.match(
                 /^\/(machines|subscriptions|sources|recipes)(?=\/|$)/,
               )?.[0] ?? path);
+  if (target === "/subscriptions" && /^\/subscriptions\/[^/]+$/.test(path)) {
+    const module = path === "/subscriptions/new"
+      ? import("../subscription-library/editor")
+      : import("../subscription-library/detail");
+    void module.catch(() => {});
+  }
   if (Object.hasOwn(pages, target))
     void pages[target as keyof typeof pages]().catch(() => {});
 }

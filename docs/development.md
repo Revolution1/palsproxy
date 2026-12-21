@@ -2,6 +2,8 @@
 
 完整构建需 Git、Bash 和 [Agent 构建工具](self-hosting.md#linux-agent-安装包)。仅调试前端可执行 `pnpm run build:web`，此时运行 machine-setup-browser.ts 需设置 PALSPROXY_TEST_BUNDLED_AGENT=0。
 
+修改接口契约或数据库支持的操作后，运行 `pnpm run build:web` 或重新启动 `pnpm dev:api`，更新[构建时生成的 OpenAPI 文档](../tools/openapi-assets.mts)。Worker 从同版 `ASSETS` 读取对应数据库的文档。验收时核对 `/api/v1/openapi.json` 与 `/api/v1/capabilities` 的版本和操作范围。
+
 分组权限按[朋友圈与权限](circle-access.md)验证，覆盖本人管理、跨账号拒绝、分组分享与定向公告的动态撤权。
 
 前端工程化同时遵循[工程化Review标准](frontend-engineering-review-standard.md)，问题与页面改版合批。

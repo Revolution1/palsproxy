@@ -210,8 +210,6 @@ export const implementedOperations = [
   },
 ] as const;
 
-export const setupJsonSchema = z.toJSONSchema(setupSchema, { io: "input" });
-
 export const capabilitiesSchema = z
   .object({
     api_version: z.literal("v1"),
@@ -262,7 +260,8 @@ export const capabilitiesSchema = z
   })
   .strict();
 export type Capabilities = z.infer<typeof capabilitiesSchema>;
-export const responseJsonSchemas = {
+// Only the OpenAPI build needs JSON Schema. Runtime validation uses the Zod schemas.
+export const createResponseJsonSchemas = () => ({
   RecipePlan:z.toJSONSchema(recipePlanSchema),
   RecipeContext:z.toJSONSchema(recipeContextSchema),
   RecipeTemplate:z.toJSONSchema(recipeTemplateSchema),
@@ -336,4 +335,4 @@ export const responseJsonSchemas = {
   ApiError: z.toJSONSchema(apiErrorSchema),
   Health: z.toJSONSchema(healthSchema),
   Capabilities: z.toJSONSchema(capabilitiesSchema),
-};
+});

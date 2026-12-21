@@ -1,16 +1,16 @@
 import { Brand } from "../../components/brand";
 import { LanguageSwitch } from "../../components/language-switch";
 import { readAuthFragment } from "../../lib/auth-fragment";
-import { useState, useEffect } from "react";
+import { lazy, useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { useAuthState } from "./hooks";
 import { Login } from "./login";
 import { InvitationEntry } from "./invitation-entry";
-import { Workspace } from "../circle/workspace";
 import { Startup } from "../../components/startup";
 import { Button } from "../../components/ui/button";
 import { ApiError } from "../../lib/api";
 import { errorKey } from "../../i18n";
+const Workspace = lazy(() => import("../circle/workspace").then(m => ({ default: m.Workspace })));
 export function AuthScreen({ methods, session }: ReturnType<typeof useAuthState>) {
   const { t } = useTranslation();
   const [fragment, setFragment] = useState(() =>

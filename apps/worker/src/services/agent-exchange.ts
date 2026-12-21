@@ -15,12 +15,12 @@ export class AgentExchangeService {
     observed_region?: string,
     observed_ip?: string,
   ) {
-    const { report, hash, repo } = await new AgentTelemetryService(
+    const { report, hash, repo, identity } = await new AgentTelemetryService(
       this.env,
     ).admit(authorization, input);
     const configs = new AgentConfigService(this.env);
     const heartbeat = { ...report.heartbeat, observed_region, observed_ip };
-    let configuration = await configs.readForExchange(authorization);
+    let configuration = await configs.readForExchange(authorization, { hash, machine_id: identity.machine_id });
     let matching =
       report.presence?.applied_revision === configuration.revision
         ? report.presence

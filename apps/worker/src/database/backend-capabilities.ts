@@ -1,6 +1,5 @@
 import { backendBusinessAllows } from "./backend-business-operations.ts";
-import { openapi } from "../openapi.ts";
-import { implementedOperations } from "@palsproxy/contracts";
+import { apiRelease, implementedOperations } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
 import { AppError } from "../services/errors.ts";
 /** Explicit migration coverage. Never advertise unported PG business operations. */
@@ -106,21 +105,7 @@ export function backendOperations(env: Bindings) {
   );
 }
 
-export function backendOpenAPI(env: Bindings) {
-  if (env.DATABASE_PROVIDER !== "postgres") return openapi;
-  return {
-    ...openapi,
-    paths: Object.fromEntries(
-      Object.entries(openapi.paths)
-        .map(([path, methods]) => [
-          path,
-          Object.fromEntries(
-            Object.entries(methods).filter(([method]) =>
-              backendAllows(env, method.toUpperCase(), path),
-            ),
-          ),
-        ])
-        .filter(([, methods]) => Object.keys(methods).length),
-    ),
-  };
+export function openAPIAssetPath(env: Bindings) {
+  const provider = env.DATABASE_PROVIDER === "postgres" ? "postgres" : "d1";
+  return `/api/_openapi/${apiRelease}/${provider}.json`;
 }

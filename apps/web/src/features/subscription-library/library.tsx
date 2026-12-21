@@ -12,7 +12,7 @@ import {
 import { useSearchParams } from "react-router-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { ResourcePage } from "../../components/resource-page";
-import { SubscriptionDetail } from "./detail";
+import { lazy } from "react";
 import { useTranslation } from "react-i18next";
 import {
   sourcesResponseSchema,
@@ -20,8 +20,10 @@ import {
 } from "@palsproxy/contracts";
 import { useCircleQuery } from "../circle/hooks";
 import { QueryView, Pager } from "../circle/common";
-import { SubscriptionEditor } from "./editor";
 import { Button } from "../../components/ui/button";
+
+const SubscriptionDetail = lazy(() => import("./detail").then(m => ({ default: m.SubscriptionDetail })));
+const SubscriptionEditor = lazy(() => import("./editor").then(m => ({ default: m.SubscriptionEditor })));
 
 export function SubscriptionLibrary() {
   const { t } = useTranslation();

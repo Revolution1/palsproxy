@@ -99,6 +99,8 @@ node skills/palsproxy-deploy/scripts/verify.mjs https://panel.example.org github
 
 [自动发布](self-hosting.md#升级与恢复)必须在推送前完成数据库准备。本地升级先检查是否有其他自动触发器，记录原版本，备份数据库与加密密钥并确认可恢复。检出目标提交，执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。恢复原 DIR，按第 3 步用相同 schema 和 RPC 名迁移。保留原项目和域名。
 
+引入批量读取的面板依赖 RPC 的 `read_batch` 操作。即使没有待执行的表迁移，也要先用目标版本的迁移工具重新安装同名函数，确认 `rpc_installed` 为 true 后再升级面板。新函数保留原有单次读取，旧面板可以继续工作。
+
 ```bash
 DIR="$HOME/.palsproxy-panel"
 pnpm run deploy --instance "$DIR/instance.json"

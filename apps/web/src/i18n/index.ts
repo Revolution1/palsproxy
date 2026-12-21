@@ -1,5 +1,6 @@
 import {setSiteTimezone,siteDateTimeFormat} from "../lib/date-time";
 export {siteDateTimeFormat} from "../lib/date-time";
+import { startupHints } from "../lib/startup";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
@@ -16,18 +17,19 @@ let saved: string | null = null;
 try {
   saved = localStorage.getItem("palsproxy.language");
 } catch {}
+const preference = normalizeLanguage(saved ?? undefined);
 const language =
-  normalizeLanguage(saved ?? undefined) ??
+  preference ??
   navigator.languages.map(normalizeLanguage).find(Boolean) ??
   "zh-CN";
-export const languageReady = i18n.use(initReactI18next).use({
+const initialize = (lng: "en" | "zh-CN") => i18n.use(initReactI18next).use({
   type: "backend" as const,
   init() {},
   async read(lang: string, _namespace: string) {
     return lang === "en" ? (await import("./en")).en : (await import("./zh-CN")).zhCN;
   },
 }).init({
-  lng: language,
+  lng,
   fallbackLng: false,
   load: "currentOnly",
   supportedLngs: [...supportedLanguages],
@@ -35,6 +37,9 @@ export const languageReady = i18n.use(initReactI18next).use({
   interpolation: { escapeValue: false },
 });
 document.documentElement.lang = language;
+export const languageReady = !preference && startupHints
+  ? startupHints.then(hints => initialize(hints?.language ?? language))
+  : initialize(language);
 i18n.on("languageChanged", (value) => {
   const lang = normalizeLanguage(value) ?? "zh-CN";
   document.documentElement.lang = lang;

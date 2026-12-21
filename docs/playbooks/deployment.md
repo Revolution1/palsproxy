@@ -4,7 +4,7 @@
 
 独立实例的手动新装和升级按 [Supabase 自托管](../supabase-self-hosting.md)使用 `pnpm run deploy --instance`。首次密钥只传给空目标，升级先读取 Worker 设置。运行 verify.mjs 核对 capabilities、版本元数据、Agent 清单与源码。
 
-正式站点已按生产切换记录使用 Supabase。对已连接的 postgres Worker，先核对项目、schema、RPC 与 Secret 绑定，沿用现有设置，跳过下文 D1 迁移步骤。切换后先比对原订阅链接，再核对新心跳、用量和真实代理请求。不要直接回退到停止同步的旧库。
+正式站点已按生产切换记录使用 Supabase。对已连接的 postgres Worker，先核对项目、schema、RPC 与 Secret 绑定，沿用现有设置，跳过下文 D1 迁移步骤。首次部署使用 `read_batch` 的面板前，须按 [Supabase 升级步骤](../supabase-self-hosting.md#6-后续升级)先更新同名 RPC 函数，即使没有表迁移。切换后先比对原订阅链接，再核对新心跳、用量和真实代理请求。不要直接回退到停止同步的旧库。
 
 生产构建使用根目录 `pnpm run build`，包含[双架构 Agent](../self-hosting.md#linux-agent-安装包)。发布前在 `work/agent-panel-<面板提交>/apps/web/dist/downloads/agent` 下执行 `sha256sum -c SHA256SUMS`（macOS 用 `shasum -a 256 -c SHA256SUMS`）。发布后核对线上文件摘要、HTTPS 配对入口和实际心跳。仅构建页面用 `pnpm run build:web`，不会提供安装命令。
 
@@ -75,6 +75,18 @@ pnpm exec wrangler deploy --config wrangler.deploy.jsonc
 ```
 
 检查入口模块、WASM 规则、DB/ASSETS、域名、定时任务与环境开关。通用 `check:bundle` 不显式选择部署配置，不能替代此处对目标配置的 dry-run。秘密通过 `wrangler secret put <NAME> --config wrangler.deploy.jsonc` 的受控输入提供，不把值写命令参数；仅处理本轮需要的名字，不能整体覆盖秘密集合。加密密钥不能随普通发布轮换。
+
+## Worker 启动 CPU 超限
+
+先读完整错误。若 `10021` 同时包含 `Script startup exceeded CPU time limit`，检查 [Worker 全局初始化耗时](https://developers.cloudflare.com/workers/platform/limits/#worker-startup-time)，并确认原部署仍承接流量。优先分析失败上传的 CPU profile。没有线上采样时，在对应面板提交完成构建后，用同一入口和配置在本地对照。以下为根配置的无上传示例。
+
+```bash
+mkdir -p work/startup
+pnpm exec wrangler deploy --dry-run --outfile work/startup/worker.bundle --outdir work/startup/dist
+pnpm exec wrangler check startup --worker work/startup/worker.bundle --outfile work/startup/worker.cpuprofile
+```
+
+比较多次采样的 `Active` 和调用栈。固定文档等可预计算的工作放在构建阶段，避免转移到首次请求。云端耗时以实际部署的 `Worker Startup Time` 为准。
 
 ## 线上验收
 
