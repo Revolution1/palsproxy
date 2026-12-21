@@ -1,3 +1,4 @@
+import { apiAssets } from "./fixtures/openapi.ts";
 import { backendAllows } from "../src/database/backend-capabilities.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -13,6 +14,7 @@ const env: Bindings = {
 test("PG capabilities expose adapted node workflows and reject unknown operations", async () => {
   const noDatabase = {
     ...env,
+    ASSETS: apiAssets("postgres"),
     PP_VERSION: { timestamp: "2026-12-16T00:01:02.000Z" },
     get DB() {
       throw Error("D1 must not be touched");
@@ -49,6 +51,30 @@ test("PG capabilities expose adapted node workflows and reject unknown operation
     data.operations.some((o) => o.authentication === "session_or_key"),
     true,
   );
+});
+test("OpenAPI never forwards credentials or serves the SPA when the asset is missing", async () => {
+  let received: Request | undefined;
+  const response = await app.request(
+    "/api/v1/openapi.json?provider=d1",
+    { headers: { authorization: "Bearer synthetic", range: "bytes=0-1" } },
+    {
+      ...env,
+      ASSETS: {
+        async fetch(request: Request) {
+          received = request;
+          return new Response("<html></html>", { headers: { "content-type": "text/html" } });
+        },
+      },
+    },
+  );
+  assert.ok(received);
+  assert.equal(new URL(received.url).pathname, `/api/_openapi/${apiRelease}/postgres.json`);
+  assert.equal(new URL(received.url).search, "");
+  assert.equal(received.headers.has("authorization"), false);
+  assert.equal(received.headers.has("range"), false);
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal((await response.json()).error.code, "internal_error");
 });
 test("PG transport and schema configuration fail closed before any connection", () => {
   for (const overrides of [

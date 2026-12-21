@@ -1,3 +1,4 @@
+import { apiAssets } from "./fixtures/openapi.ts";
 import { createTestWorker } from "./fixtures/miniflare.ts";
 import { subscriptionTargetSchema } from "@palsproxy/contracts";
 import test from "node:test";
@@ -73,7 +74,7 @@ test("discovery is honest; missing storage and unknown routes fail closed", asyn
   assert.equal(capabilitiesSchema.parse(await bundled.json()).bundled_agent_version, "0.1.0-rc.6");
   assert.deepEqual(body.client_targets, subscriptionTargetSchema.options);
   assert.equal(body.authentication.api_keys, true);
-  const spec = await (await app.request("/api/v1/openapi.json", {}, {})).json();
+  const spec = await (await app.request("/api/v1/openapi.json", {}, { ASSETS: apiAssets("d1") })).json();
   assert.equal(
     spec.paths["/api/v1/setup"].post.operationId,
     "initializeInstance",

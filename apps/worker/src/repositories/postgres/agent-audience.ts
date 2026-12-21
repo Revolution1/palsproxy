@@ -1,3 +1,4 @@
+import { readMany } from "./batch-reads.ts";
 import { z } from "@palsproxy/contracts";
 import type { Bindings } from "../../types.ts";
 import { AppError } from "../../services/errors.ts";
@@ -33,6 +34,9 @@ export class PgAgentAudience implements Pick<
           )?.result,
       );
     else throw new AppError("storage_unavailable", 503, "数据库尚未配置。");
+    return this.decode(raw, schema);
+  }
+  private decode<T>(raw: unknown, schema: z.ZodType<T>): T {
     const error = z
       .object({ error: z.enum(["invalid_input", "revision_conflict"]) })
       .safeParse(raw);
@@ -50,6 +54,27 @@ export class PgAgentAudience implements Pick<
         "节点成员响应无效。",
       );
     return result.data.data;
+  }
+  async desiredForNodes(ids: string[]) {
+    if (!this.env.PG_IDENTITY_RPC) {
+      const results = [];
+      for (const id of ids) results.push(await this.desiredMembers(id));
+      return results;
+    }
+    if (!z.array(z.uuid()).max(100).safeParse(ids).success)
+      throw new AppError("invalid_input", 400, "节点 ID 无效。");
+    const rows = await readMany(
+      this.env.PG_IDENTITY_RPC,
+      "managed_audience",
+      ids.map((node_id) => ({ node_id })),
+    );
+    const schema = z.array(z.string());
+    return rows.map((row) => {
+      const members = this.decode(row, schema);
+      if (members.length > 1000)
+        throw new AppError("node_member_limit", 409, "节点使用成员超过限制。");
+      return members;
+    });
   }
   async desiredMembers(node_id: string) {
     if (!z.uuid().safeParse(node_id).success)

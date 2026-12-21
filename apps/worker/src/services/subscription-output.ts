@@ -1,6 +1,9 @@
 import { importedNodeLimit,type Source } from "@palsproxy/contracts";
 import { UpstreamIndex } from "@palsproxy/subscriptions/upstream";
 import type { SubscriptionInput } from "@palsproxy/contracts";
+import { readBatchSize } from "../repositories/postgres/batch-reads.ts";
+import { PgSourceReader } from "../repositories/postgres/source-reader.ts";
+import { PgManagedSources } from "../repositories/postgres/managed-sources.ts";
 import { managedSourceStore } from "../repositories/managed-source-store.ts";
 import type { DeliveryAuthorization } from "../repositories/delivery-authorization.ts";
 
@@ -78,6 +81,31 @@ export class SubscriptionOutput {
     this.p = p;
     this.sources = new SourceReader(env, p);
   }
+  // Bound encrypted snapshot memory and preserve input order and optional-source errors.
+  private async *sourceInputs(inputs: OutputInputs, accessMode?: "member_catalog") {
+    const repo = this.sources.repo;
+    if (!this.env.PG_IDENTITY_RPC || !(repo instanceof PgSourceReader) || inputs.length === 1) {
+      for (const input of inputs) yield {
+        input, source: await this.sources.available(input.source_id, accessMode),
+        snapshot: undefined, managedSnapshot: undefined,
+      };
+      return;
+    }
+    const managed = new PgManagedSources(this.env);
+    for (let i = 0; i < inputs.length; i += readBatchSize) {
+      const page = inputs.slice(i, i + readBatchSize);
+      const rows = await this.sources.availableMany(page.map(input => input.source_id), accessMode);
+      const sources = rows.filter((s): s is Source => !!s);
+      const snapshots = await repo.snapshots(sources.filter(s => s.kind !== "managed"), accessMode);
+      const managedSnapshots = await managed.snapshots(this.p,
+        sources.filter(s => s.kind === "managed").map(s => s.id), accessMode);
+      for (const [index, input] of page.entries()) yield {
+        input, source: rows[index],
+        snapshot: snapshots.get(input.source_id),
+        managedSnapshot: managedSnapshots.get(input.source_id),
+      };
+    }
+  }
   /** Internal only: future HTTP callers must separately authorize subscription/secret delivery. */
   async prepare(raw: OutputInputs, { requireAllFixed = false } = {}) {
     const member = this.p.kind === "key" || this.p.kind === "session" ? this.p : undefined;
@@ -100,8 +128,8 @@ export class SubscriptionOutput {
         );
       omitted.push({ source_id: input.source_id, reason });
     };
-    for (const input of parsed.data) {
-      const source = await this.sources.available(input.source_id, accessMode);
+    const managedReader = new ManagedSourceReader(this.env, this.p);
+    for await (const { input, source, snapshot: prefetched, managedSnapshot } of this.sourceInputs(parsed.data, accessMode)) {
       if (!source) {
         unavailable(input, "source_unavailable");
         continue;
@@ -119,11 +147,9 @@ export class SubscriptionOutput {
               metadata: facts.get(n.node_id)?.metadata,
               observed_region: n.region ?? undefined,
             });
-          const prepared = await new ManagedSourceReader(
-            this.env,
-            this.p,
-          ).prepare(source.id, accessMode,
+          const prepared = await managedReader.prepare(source.id, accessMode,
             input.selector.mode === "fixed" ? undefined : { sourceRevision: source.revision, matches },
+            managedSnapshot,
           );
           if (prepared.guard.source_revision !== source.revision)
             throw new AppError(
@@ -184,7 +210,7 @@ export class SubscriptionOutput {
         }
         continue;
       }
-      const snapshot = await this.sources.repo.snapshot(
+      const snapshot = prefetched ? prefetched() : await this.sources.repo.snapshot(
         source.snapshot_id,
         source.id,
         member,
@@ -333,11 +359,12 @@ export class SubscriptionOutput {
       );
     }
     const compile =
-      compiler ??
+      compiler?.compile ??
       (template === undefined
         ? undefined
         : async (input: readonly RenderNode[]) =>
             compileTemplate(input, template));
+    const compileInput = nodes;
     const initial = await compile?.(nodes);
     if (initial) {
       const refs = new Set(initial.plan.nodes.map((n) => n.ref));
@@ -357,9 +384,9 @@ export class SubscriptionOutput {
         }));
     }
     // Resolve DNS group IDs against this subscription before allocating slots.
-    // Admission can remove nodes, so the final render still recompiles below.
+    // Only deterministic plans on exactly the same input can reuse this render.
     const output = { dns: routing?.dns, appendNodeId: routing?.append_node_id };
-    renderSubscription(
+    const preview = renderSubscription(
       target,
       nodes,
       initial?.plan ?? filteredBuiltinRecipe(nodes, originalNodes, purposeSources, target, routing),
@@ -375,12 +402,13 @@ export class SubscriptionOutput {
           omitted: [] as { source_id: string; reason: string }[],
           guard: { revision: 0, groups: [] },
         };
-    for (const guard of managed) {
+    const checks = this.env.PG_IDENTITY_RPC && managed.length > 1
+      ? await new PgManagedSources(this.env).current(this.p, managed)
+      : undefined;
+    for (const [index, guard] of managed.entries()) {
       try {
-        await managedSourceStore(this.env).assertCurrent(
-          this.p,
-          guard,
-        );
+        if (checks) checks[index]();
+        else await managedSourceStore(this.env).assertCurrent(this.p, guard);
         admitted.accepted_ids.push(guard.source_id);
       } catch (error) {
         if (
@@ -404,12 +432,15 @@ export class SubscriptionOutput {
       filtered = nodes.filter((n) => allowed.has(n.source_id));
     if (!filtered.length)
       throw new AppError("subscription_empty", 409, "当前没有可用节点。");
-    const compiled = compile ? await compile(filtered) : undefined;
+    const unchanged = filtered.length === compileInput.length &&
+      filtered.every((node, index) => node === compileInput[index]);
+    const reuse = unchanged && (!compiler || compiler.deterministic);
+    const compiled = reuse ? initial : await compile?.(filtered);
     const outputNodes = compiled
       ? prepareRecipe(filtered, compiled.plan).nodes
       : filtered;
     const usedSources = new Set(outputNodes.map((node) => node.source_id));
-    const text = renderSubscription(
+    const text = reuse ? preview : renderSubscription(
       target,
       filtered,
       compiled?.plan ?? filteredBuiltinRecipe(filtered, originalNodes, purposeSources, target, routing),

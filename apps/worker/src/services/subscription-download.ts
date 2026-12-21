@@ -119,8 +119,9 @@ export class SubscriptionDownload {
     if (usage(row).exhausted) {
       const reader = new SourceReader(this.env, p);
       const declarations: SourcePurposeDeclaration[] = [];
-      for (const input of inputs) {
-        const source = await reader.available(input.source_id);
+      const sources = await reader.availableMany(inputs.map(input => input.source_id));
+      for (const [index, input] of inputs.entries()) {
+        const source = sources[index];
         if (!source && !input.required) continue;
         if (source?.kind !== "managed")
           throw new AppError(
@@ -180,8 +181,9 @@ export class SubscriptionDownload {
         true,
         undefined,
         template || script || routing?.custom
-          ? (nodes) =>
-              compileStoredRecipe(
+          ? {
+              deterministic: !script && (!template || template.kind === "template"),
+              compile: (nodes) => compileStoredRecipe(
                 this.env,
                 template ?? script,
                 nodes,
@@ -189,7 +191,8 @@ export class SubscriptionDownload {
                 template ? templateParams : scriptParams,
                 scriptParams,
                 { custom: routing?.custom, target: requestedTarget ?? target, inputs },
-              )
+              ),
+            }
           : undefined,
         authorization,
         requestedTarget ?? target,

@@ -1,3 +1,4 @@
+import { openAPIAssets } from "../../tools/openapi-assets.mts";
 import { webNotices } from "../../tools/web-notices.mts";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
@@ -26,6 +27,7 @@ export default defineConfig({
     {
       name: "palsproxy-release",
       generateBundle() {
+        for (const asset of openAPIAssets()) this.emitFile(asset);
         this.emitFile({ type: "asset", fileName: "licenses.txt", source: webNotices() });
         this.emitFile({
           type: "asset",

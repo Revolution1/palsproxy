@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { agentTelemetrySchema } from "@palsproxy/contracts";
 import { observeRollout } from "../src/services/agent-rollout.ts";
+import { AgentConfigRepository } from "../src/repositories/agent-configs.ts";
 import { AgentConfigService } from "../src/services/agent-configs.ts";
 import { AgentExchangeService } from "../src/services/agent-exchange.ts";
 import { fixture } from "./fixtures/certificate-task.ts";
@@ -33,6 +34,11 @@ test("a revision change during exchange supersedes only the old presence", async
     },
   };
   const exchange = new AgentExchangeService(f.env);
+  const lookups = t.mock.method(AgentConfigRepository.prototype, "machineIdentity");
+  await exchange.receive(authorization, {
+    heartbeat: { ...observation.heartbeat, boot_id: crypto.randomUUID() },
+  });
+  assert.equal(lookups.mock.callCount(), 0, "exchange reuses the admitted machine");
   await assert.rejects(
     exchange.receive(authorization, {
       ...observation,
@@ -54,7 +60,9 @@ test("a revision change during exchange supersedes only the old presence", async
     },
     { times: 1 },
   );
+  const beforeRetry = lookups.mock.callCount();
   const reply = await exchange.receive(authorization, observation);
+  assert.equal(lookups.mock.callCount(), beforeRetry + 1, "a conflict forces fresh authorization");
   assert.equal(reply.presence_status, "configuration_changed");
   assert.equal(reply.configuration.revision, before.revision + 1);
   assert.equal(

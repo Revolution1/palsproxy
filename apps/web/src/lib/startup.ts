@@ -11,6 +11,18 @@ declare global {
   }
 }
 
+// Read only loading hints. The API client still validates and consumes the original response.
+export const startupHints = typeof window === "undefined" ? undefined :
+  window.workspaceStart?.bootstrap?.then(async response => {
+    if (!response?.ok) return;
+    const data = await response.clone().json();
+    const language = data?.status?.default_language;
+    return {
+      signedIn: data?.session?.expires_at > Date.now() / 1000,
+      language: language === "en" || language === "zh-CN" ? language as "en" | "zh-CN" : undefined,
+    };
+  }).catch(() => undefined);
+
 export function initialBootstrap() {
   const pending = window.workspaceStart?.bootstrap;
   if (window.workspaceStart) delete window.workspaceStart.bootstrap;

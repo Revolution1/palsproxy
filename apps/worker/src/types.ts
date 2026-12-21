@@ -3,6 +3,7 @@ import type { RecipePlan, RecipeParameters } from "@palsproxy/contracts";
 import type { DurableObjectNamespace } from "@cloudflare/workers-types";
 import type { Database } from "./database/port.ts";
 export type Bindings = {
+  ASSETS?: { fetch(request: Request): Promise<Response> };
   PP_VERSION?: { timestamp: string };
   AGENT_NOTIFICATIONS_ENABLED?: string;
   AGENT_ROLLOUT_ENABLED?: string;

@@ -1,3 +1,4 @@
+import { startupHints } from "./lib/startup";
 import { preloadPage } from "./features/circle/pages";
 import { languageReady } from "./i18n";
 import { lazy, Suspense } from "react";
@@ -34,4 +35,8 @@ void languageReady.then(() =>
   ),
 );
 
-if (!demo) preloadPage(location.hash.slice(1).split("?")[0]);
+if (!demo) void startupHints?.then(hints => {
+  if (!hints?.signedIn) return;
+  void import("./features/circle/workspace").catch(() => {});
+  preloadPage(location.hash.slice(1).split("?")[0]);
+});

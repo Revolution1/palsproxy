@@ -23,16 +23,20 @@ export class ManagedSourceAudienceRepository extends CircleRepository {
     if (!z.uuid().safeParse(nodeId).success)
       throw new AppError("invalid_input", 400, "节点 ID 无效。");
   }
+  async desiredForNodes(ids: string[]) {
+    if (!ids.length) return [];
+    const rows = await this.db.batch<{ id: string }>(ids.map(id => {
+      this.node(id);
+      return this.statement(audienceSql + " LIMIT 1001", id);
+    }));
+    return rows.map(({ results }) => {
+      if (results.length > 1000)
+        throw new AppError("node_member_limit", 409, "节点使用成员超过限制。");
+      return results.map(row => row.id);
+    });
+  }
   async desiredMembers(nodeId: string) {
-    this.node(nodeId);
-    const rows = (
-      await this.statement(audienceSql + " LIMIT 1001", nodeId).all<{
-        id: string;
-      }>()
-    ).results;
-    if (rows.length > 1000)
-      throw new AppError("node_member_limit", 409, "节点使用成员超过限制。");
-    return rows.map((row) => row.id);
+    return (await this.desiredForNodes([nodeId]))[0];
   }
   /** Include in the authorized config publication batch after any sharing edits.
    * Recomputing the union catches membership, exclusions and alternate-source

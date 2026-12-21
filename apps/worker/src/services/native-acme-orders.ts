@@ -3,7 +3,6 @@ import type { Database } from "../database/port.ts";
 
 import { certificateIssuerBindingSchema, certificateOrderClaimSchema, certificateIssuerReceiptSchema } from "@palsproxy/contracts";
 import { AcmeClient, AcmeClientError } from "../adapters/acme-client.ts";
-import { verifyCertificateRequest } from "../adapters/certificate-request.ts";
 import { NativeAcmeOrdersRepository } from "../repositories/native-acme-orders.ts";
 
 /** Internal native executor; not a public API and not yet the complete issuer.
@@ -31,6 +30,7 @@ export class NativeAcmeOrders {
     let row = await this.repo.read(input);
     if (!row && operation === "create") {
       const intent = { request_id: input.request_id, machine_id: input.machine_id, node_id: input.node_id, node_revision: input.node_revision, server_name: input.server_name };
+      const { verifyCertificateRequest } = await import("../adapters/certificate-request.ts");
       await verifyCertificateRequest({ ...intent, csr_pem: input.csr_pem, csr_sha256: input.csr_sha256 }, intent);
       await this.client.verifyAccount({ account_url: this.pins.account_url, account_key_sha256: this.pins.account_key_sha256 }, signal);
       const claimed = await this.repo.claim(input);

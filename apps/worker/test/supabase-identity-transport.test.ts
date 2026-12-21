@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { z } from "@palsproxy/contracts";
+import { readMany } from "../src/repositories/postgres/batch-reads.ts";
+import { PgManagedSources } from "../src/repositories/postgres/managed-sources.ts";
 import { SupabaseIdentity } from "../src/adapters/supabase-identity.ts";
 const options = {
   origin: "https://abcdefghijklmnopqrst.supabase.co",
@@ -287,4 +289,75 @@ test("notice pages allow the bounded contract size while ordinary responses reta
  await assert.rejects(rpc.call("notice_receipt",{},z.unknown()),{code:"database_operation_failed"});
  const tooLarge=new SupabaseIdentity({...options,fetcher:async()=>Response.json({payload:"a".repeat(1100000)})});
  await assert.rejects(tooLarge.call("notices_list",{},z.unknown()),{code:"database_operation_failed"});
+});
+
+test("grouped reads preserve order, split at eight and reject incomplete or oversized results", async () => {
+  const inputs = Array.from({ length: 17 }, (_, id) => ({ id }));
+  const calls: string[] = [];
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async (_, init) => {
+      const { p_action, p_input, p_request_id } = JSON.parse(String(init?.body));
+      assert.equal(p_request_id, "sample");
+      calls.push(p_action);
+      if (p_action !== "read_batch") return Response.json(p_input);
+      assert.equal(p_input.action, "managed_audience");
+      assert.equal(p_input.items.length, 8);
+      return Response.json(p_input.items);
+    },
+  });
+  assert.deepEqual(await readMany(rpc, "managed_audience", inputs, "sample"), inputs);
+  assert.deepEqual(calls, ["read_batch", "read_batch", "managed_audience"]);
+  for (const response of [[{}], [{}, "x".repeat(65537)]]) {
+    const invalid = new SupabaseIdentity({ ...options, fetcher: async () => Response.json(response) });
+    await assert.rejects(readMany(invalid, "managed_audience", inputs.slice(0, 2)), {
+      code: "database_operation_failed",
+    });
+  }
+});
+
+test("only the affected managed source fails its grouped final check", async () => {
+  const principal = { kind: "session", id: crypto.randomUUID(), role: "member", hash: "test", created_at: 1 } as const;
+  const guards = [1, 2].map(source_revision => ({
+    source_id: crypto.randomUUID(), source_revision,
+    nodes: [{ machine_id: crypto.randomUUID(), node_id: crypto.randomUUID(),
+      machine_revision: 1, node_revision: 1, desired_revision: 1 }],
+  }));
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async (_, init) => {
+      const { p_input } = JSON.parse(String(init?.body));
+      assert.equal(p_input.action, "managed_source_assert");
+      for (const [index, item] of p_input.items.entries()) {
+        assert.deepEqual(item.principal, principal);
+        assert.deepEqual(item.expected, guards[index]);
+      }
+      return Response.json([{ error: "managed_source_changed" }, { data: null }]);
+    },
+  });
+  const checks = await new PgManagedSources({ DATABASE_PROVIDER: "postgres", PG_IDENTITY_RPC: rpc }).current(principal, guards);
+  assert.throws(checks[0], { code: "managed_source_changed" });
+  assert.equal(checks[1](), null);
+});
+
+test("a confirmed batch overflow splits reads without replaying transport failures", async () => {
+  let calls = 0;
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async (_, init) => {
+      calls++;
+      const { p_action, p_input } = JSON.parse(String(init?.body));
+      if (p_action === "read_batch") return new Response(new Uint8Array(8388609));
+      return Response.json(p_input);
+    },
+  });
+  const items = [{ id: "first" }, { id: "second" }];
+  assert.deepEqual(await readMany(rpc, "sources_list", items), items);
+  assert.equal(calls, 3);
+  const failed = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => { calls++; throw Error("offline"); },
+  });
+  await assert.rejects(readMany(failed, "sources_list", items), { code: "database_operation_failed" });
+  assert.equal(calls, 4);
 });

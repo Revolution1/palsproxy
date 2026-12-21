@@ -1,3 +1,4 @@
+import "reflect-metadata";
 import {certificateEnvironmentSchema} from "@palsproxy/contracts";
 import { circleFixture } from "./circle.ts";
 import { sharedManagedSource } from "./managed-record.ts";

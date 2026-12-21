@@ -8,6 +8,7 @@ import {
 import { digest } from "../src/services/setup.ts";
 import { nowSeconds } from "../src/services/auth.ts";
 import type { Principal } from "../src/services/principal.ts";
+import { compileStoredRecipe } from "../src/services/recipe-compiler.ts";
 import { parseSubscription } from "@palsproxy/subscriptions/import";
 async function fixture(t: any) {
   const f = await circleFixture(t);
@@ -246,4 +247,36 @@ test("label changes after rule selection reject stale output before allocating I
   await assert.rejects(() => f.output.generate(inputs, "192.0.2.9"), {
     code: "subscription_required_source",
   });
+});
+
+test("only deterministic recipes reuse a render and admission changes force a fresh plan", async (t) => {
+  const f = await fixture(t);
+  const inputs = [choose((await f.create("first")).id), choose((await f.create("second")).id)];
+  const policy = { kind: "group", id: "daily" } as const;
+  const calls: number[] = [];
+  const generate = (deterministic: boolean) => f.output.generate(inputs, "192.0.2.1", false, undefined, {
+    deterministic,
+    compile(nodes) {
+      calls.push(nodes.length);
+      return compileStoredRecipe(f.env, undefined, nodes, undefined, {}, {}, {
+        target: "clash-meta", inputs,
+        custom: {
+          groups: [{ id: "daily", name: "Daily", type: "select", members: [{ kind: "nodes" }] }],
+          rules: [{ type: "MATCH", policy }],
+        },
+      });
+    },
+  });
+  const first = await generate(true);
+  assert.deepEqual(calls.splice(0), [2]);
+  assert.equal((await generate(false)).text, first.text);
+  assert.deepEqual(calls.splice(0), [2, 2]);
+  const reserve = f.output.admission.reserve.bind(f.output.admission);
+  t.mock.method(f.output.admission, "reserve", async (...args: Parameters<typeof reserve>) => ({
+    ...await reserve(...args), accepted_ids: [inputs[1].source_id],
+  }));
+  const clipped = await generate(true);
+  assert.deepEqual(calls, [2, 1]);
+  assert.equal(clipped.node_count, 1);
+  assert.doesNotMatch(clipped.text, /synthetic-first/);
 });

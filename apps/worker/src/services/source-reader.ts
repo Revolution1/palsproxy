@@ -63,6 +63,16 @@ export class SourceReader {
       next_cursor: rows.length > 50 ? rows[49].id : null,
     };
   }
+  async availableMany(ids: string[], accessMode?: "member_catalog") {
+    if (this.env.PG_IDENTITY_RPC && this.repo instanceof PgSourceReader && ids.length > 1) {
+      const rows = await this.repo.selected(ids, accessMode);
+      return rows.map(row => row?.status === "active" && !row.distribution_paused
+        ? this.project(row) : undefined);
+    }
+    const rows = [];
+    for (const id of ids) rows.push(await this.available(id, accessMode));
+    return rows;
+  }
   async available(id: string, accessMode?: "member_catalog") {
     try {
       const source = await this.get(id, accessMode);

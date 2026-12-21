@@ -13,7 +13,7 @@ import { type StoredNodeConfig } from "../repositories/agent-configs.ts";
 import { type AudienceChange } from "../repositories/agent-audience.ts";
 import { seal, unseal } from "../crypto/secrets.ts";
 import { digest } from "./setup.ts";
-import { readAccess } from "../repositories/subscription-access.ts";
+import { readAccess, type NodeAccess } from "../repositories/subscription-access.ts";
 import { projectAccess } from "./subscription-access.ts";
 import { allocateNodeMembers } from "./node-credentials.ts";
 import { AppError } from "./errors.ts";
@@ -79,15 +79,15 @@ export class AgentConfigService {
   }
   // Only exchange calls this after shared telemetry admission. Authorization
   // and final audience checks remain identical to the public configuration API.
-  async readForExchange(authorization: string | undefined) {
-    return this.load(authorization, "exchange");
+  async readForExchange(authorization: string | undefined, admitted?: { hash: string; machine_id: string }) {
+    return this.load(authorization, "exchange", admitted);
   }
-  private async load(authorization: string | undefined, mode: "control" | "exchange") {
+  private async load(authorization: string | undefined, mode: "control" | "exchange", admitted?: { hash: string; machine_id: string }) {
     if (!authorization || !/^Bearer pm_[a-f0-9]{64}$/.test(authorization))
       throw new AppError("authentication_required", 401, "需要有效机器凭证。");
     const { repo, audience, publication } = agentConfigStores(this.env);
     const hash = await digest(authorization.slice(7));
-    const identity = await repo.machineIdentity(hash);
+    const identity = admitted?.hash === hash ? admitted : await repo.machineIdentity(hash);
     if (!identity)
       throw new AppError("authentication_required", 401, "机器凭证已失效。");
     if (mode === "control")
@@ -100,6 +100,7 @@ export class AgentConfigService {
     await refreshPeriods(this.env);
     let snapshot = await repo.snapshot(hash);
     if (
+      snapshot.id !== identity.machine_id ||
       snapshot.nodes.length > 100 ||
       snapshot.nodes.some((n) => n.inactive_members > 0 && !n.sharing_managed)
     )
@@ -109,10 +110,14 @@ export class AgentConfigService {
         "节点授权需要更新。",
       );
     const changes: AudienceChange[] = [];
-    for (const row of snapshot.nodes) {
-      if (!row.sharing_managed) continue;
-      const config = await this.decode(snapshot.id, row),
-        desired = await audience.desiredMembers(row.node_id);
+    const shared = snapshot.nodes.filter(row => row.sharing_managed);
+    const audiences = await audience.desiredForNodes(shared.map(row => row.node_id));
+    // Key by the exact snapshot row. A publication reload must decode the fresh rows.
+    const decoded = new Map<StoredNodeConfig, z.infer<typeof privateNodeConfigSchema>>();
+    for (const [index, row] of shared.entries()) {
+      const config = await this.decode(snapshot.id, row);
+      decoded.set(row, config);
+      const desired = audiences[index];
       if (
         JSON.stringify(nodeDesiredMemberIds(config)) === JSON.stringify(desired)
       )
@@ -142,9 +147,11 @@ export class AgentConfigService {
     }
     if (changes.length) {
       await publication.apply(hash, snapshot.id, snapshot.revision, changes);
+      decoded.clear();
       snapshot = await repo.snapshot(hash);
     }
     if (
+      snapshot.id !== identity.machine_id ||
       snapshot.nodes.length > 100 ||
       snapshot.nodes.some((n) => n.inactive_members > 0)
     )
@@ -155,8 +162,9 @@ export class AgentConfigService {
       );
     const nodes = await Promise.all(
       snapshot.nodes.map(async (row) => {
-        const { issued_certificate: _storedBinding, ...config } =
-          await this.decode(snapshot.id, row);
+        const original = decoded.get(row) ?? await this.decode(snapshot.id, row);
+        if (!original.issued_certificate && !row.issued_certificate) return original;
+        const { issued_certificate: _storedBinding, ...config } = original;
         return privateNodeConfigSchema.parse({
           ...config,
           ...(row.issued_certificate
@@ -169,9 +177,15 @@ export class AgentConfigService {
       ? await readAccess(this.env, {machineHash:hash}) : [];
     if (grants.some(g=>g.desired_revision!==snapshot.desired_revision))
       throw new AppError("revision_conflict",409,"节点访问已改变，请重试。");
+    const byNode = new Map<string, NodeAccess[]>();
+    for (const grant of grants) {
+      const entries = byNode.get(grant.node_id);
+      if (entries) entries.push(grant);
+      else byNode.set(grant.node_id, [grant]);
+    }
     const wire = await Promise.all(nodes.map(async (node,index)=>{
       if (!snapshot.nodes[index].sharing_managed) return node;
-      return projectAccess(this.env,node,grants.filter(g=>g.node_id===node.node_id));
+      return projectAccess(this.env, node, byNode.get(node.node_id) ?? []);
     }));
     const metadata = wire.map((node) => {
       const deferred = deferredReason(node);
@@ -188,11 +202,7 @@ export class AgentConfigService {
       snapshot.id,
       snapshot.revision,
       nodes
-        .filter((n) =>
-          snapshot.nodes.some(
-            (r) => r.node_id === n.node_id && r.sharing_managed,
-          ),
-        )
+        .filter((_, index) => snapshot.nodes[index].sharing_managed)
         .map((n) => ({
           node_id: n.node_id,
           members: nodeDesiredMemberIds(n),

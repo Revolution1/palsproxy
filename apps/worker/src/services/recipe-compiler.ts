@@ -180,6 +180,7 @@ export async function compileStoredRecipe(
     throw error;
   }
 }
-export type RecipeCompiler = (
-  nodes: readonly RenderNode[],
-) => ReturnType<typeof compileStoredRecipe>;
+export type RecipeCompiler = {
+  compile: (nodes: readonly RenderNode[]) => ReturnType<typeof compileStoredRecipe>;
+  deterministic: boolean;
+};

@@ -9,10 +9,6 @@ import type { Bindings } from "../types.ts";
 import type { Principal } from "./principal.ts";
 import { NodeConfigService } from "./node-configs.ts";
 import { CertificateTasksRepository } from "../repositories/certificate-tasks.ts";
-import {
-  CertificateRequestError,
-  verifyCertificateRequest,
-} from "../adapters/certificate-request.ts";
 import { AppError } from "./errors.ts";
 
 export class CertificateTasksService {
@@ -77,6 +73,8 @@ export class CertificateTasksService {
       credentialHash,
       parsed.data.request_id,
     );
+    const { verifyCertificateRequest, CertificateRequestError } =
+      await import("../adapters/certificate-request.ts");
     const verified = await verifyCertificateRequest(
       parsed.data,
       expected,
