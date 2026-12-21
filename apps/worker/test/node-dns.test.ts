@@ -103,7 +103,7 @@ test("DNS checks enforce ownership, literal inputs and revalidate node versions 
       resolve: async (host) => {
         await service.updateFromSharing(machine, node.node_id, 3, {
           name: "updated",
-          settings: node.settings,
+          settings: { ...node.settings, server_port: 9443 },
           node_revision: 1,
         });
         return fake.resolve(host);

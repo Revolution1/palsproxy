@@ -2403,7 +2403,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     inactive:
       "Disabled members will be removed according to current source sharing on the next Agent sync.",
     editorHint:
-      "The Agent applies saved settings on this server. Restarting proxy services interrupts active connections.",
+      "Renaming an endpoint keeps its certificate and active connections. Adding an endpoint or changing connection settings restarts the proxy service and interrupts active connections.",
     name: "Endpoint name",
     listen: "Listen IP",
     port: "Listen port",
@@ -3475,6 +3475,7 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
       subscription_updated: "Subscription updated",
       instance_initialize: "Site initialized",
       sessions_revoke_others: "Signed out other sessions",
+      node_renamed: "Renamed server node",
       node_configuration_published: "Published node configuration",
       dns_connection_created: "DNS connection saved",
       dns_connection_rotated: "DNS credential rotated",

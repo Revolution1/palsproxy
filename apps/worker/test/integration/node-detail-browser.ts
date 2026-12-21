@@ -205,18 +205,29 @@ test("node detail preserves identity across edit, scoped tabs and archive", asyn
     );
     await page.unroute(nodesPath);
     await page.reload();
+    const nodePath = `/machines/${id}/nodes/${node.node_id}`;
+    const beforeRename = await (await f.request(nodePath, "alice")).json();
     await activateWithKeyboard(page
       .getByRole("button", { name: en ? "Edit endpoint" : "编辑入口", exact: true }));
     const dialog = page.getByRole("dialog");
     await dialog
       .getByLabel(en ? "Endpoint name" : "入口名称", { exact: true })
       .fill("Renamed node");
+    if (process.env.PALSPROXY_SCREENSHOT_DIR)
+      await dialog.screenshot({
+        path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, `node-rename-${lang}.png`),
+        animations: "disabled",
+      });
     await activateWithKeyboard(dialog
       .getByRole("button", { name: en ? "Save" : "保存", exact: true }));
     await page
       .getByRole("heading", { name: "Renamed node", exact: true })
       .waitFor();
     await page.waitForURL((url: URL) => url.hash.includes(node.node_id));
+    const afterRename = await (await f.request(nodePath, "alice")).json();
+    assert.equal(afterRename.node.name, "Renamed node");
+    assert.equal(afterRename.node.revision, beforeRename.node.revision);
+    assert.equal(afterRename.desired_revision, beforeRename.desired_revision);
     await activateWithKeyboard(page
       .getByRole("button", {
         name: en ? "Archive endpoint" : "归档入口",

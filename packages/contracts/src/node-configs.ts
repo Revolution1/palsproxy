@@ -114,7 +114,10 @@ export const nodeDetailSchema=nodesResponseSchema.omit({items:true,next_cursor:t
 export const nodeArchiveSchema=z.object({retain_dns_records:z.boolean().optional(),node_revision:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)}).strict();
 
 export const nodeUpdateSchema=z.object({...nodeCreationSchema.shape,node_revision:z.number().int().positive().max(Number.MAX_SAFE_INTEGER-1)}).strict().refine(input=>new Set(input.member_ids).size===input.member_ids.length);
-export const nodeUpdatedSchema=nodeCreatedSchema.extend({revision:z.number().int().min(2).max(Number.MAX_SAFE_INTEGER)});
+export const nodeUpdatedSchema=nodeCreatedSchema.extend({
+  revision:z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+    .describe("Runtime configuration revision. Unchanged when only the node name is edited."),
+});
 
 // Public node operations configure the server; source sharing owns identities.
 export const nodeProvisionSchema=z.object({name:nodeCreationSchema.shape.name,settings:managedNodeSettingsSchema}).strict();

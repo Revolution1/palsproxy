@@ -29,6 +29,26 @@ export const publication = z.object({
 // Internal publication boundary. Caller must generate/encrypt the exact member
 // configuration before this call. No public route accepts arbitrary ciphertext.
 export class NodeConfigRepository extends CircleRepository {
+  async rename(p: Principal, machineId: string, nodeId: string,
+    machineRevision: number, nodeRevision: number, name: string) {
+    const guard = crypto.randomUUID();
+    await this.write(p, "node.renamed", nodeId, [
+      this.statement(`INSERT INTO auth_transaction_guards(id,ok) SELECT ?,CASE WHEN EXISTS(
+        SELECT 1 FROM machines m JOIN node_instances n ON n.machine_id=m.id
+        WHERE m.id=? AND m.owner_id=? AND m.revision=? AND m.enrollment_state='paired'
+          AND m.deleted_at IS NULL AND n.id=? AND n.archived_at IS NULL
+          AND (SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id)=?
+      ) THEN 1 ELSE 0 END`, guard, machineId, p.id, machineRevision, nodeId, nodeRevision),
+      this.statement("DELETE FROM auth_transaction_guards WHERE id=?", guard),
+      this.statement("UPDATE node_instances SET name=? WHERE id=?", name, nodeId),
+      // A create retry must not return the old display name at revision one.
+      ...(nodeRevision === 1 ? [
+        this.statement("UPDATE operation_receipts SET response_sealed=NULL WHERE resource_kind='node' AND resource_id=?", nodeId),
+      ] : []),
+      ...new ManagedSourceLifecycleRepository(this.db).changed(nodeId),
+      this.statement("UPDATE machines SET revision=revision+1 WHERE id=?", machineId),
+    ]);
+  }
   async archiveImpact(p:Principal,machineId:string,nodeId:string,conflictOnMissing=false) {
     const affected = `SELECT member.id,member.display_name FROM members member WHERE member.status='active' AND member.id IN (
       SELECT g.member_id FROM node_version_members g WHERE g.node_id=n.id AND g.revision=(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)

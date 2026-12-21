@@ -18,7 +18,7 @@ test('node updates retain current credentials, rotate re-added members and enfor
  const read=async(revision:number)=>privateNodeConfigSchema.parse(JSON.parse(await unseal(f.env.DATA_ENCRYPTION_KEY,(await f.db.prepare('SELECT config_ciphertext FROM node_config_versions WHERE node_id=? AND revision=?').bind(node.node_id,revision).first<string>('config_ciphertext'))!,`node:${node.node_id}:${revision}`)));
  const first=await read(1),path='/machines/'+machine+'/nodes/'+node.node_id;
  const key=await f.createKey('alice');
- const edited={name:'edited',settings:input.settings,node_revision:1};
+ const edited={name:'edited',settings:{...input.settings,server_port:444},node_revision:1};
  await f.db.prepare("UPDATE sources SET visibility='circle',sharing=? WHERE id=?").bind(JSON.stringify({visibility:'circle',groups:[],excluded_member_ids:[f.ids.bob]}),machine).run();
  assert.equal((await f.request(path,'alice','PUT',{...edited,member_ids:[f.ids.bob]},{'If-Match':'"2"'})).status,400);
  assert.equal((await f.request(path,'owner','PUT',edited,{'If-Match':'"2"'})).status,404);

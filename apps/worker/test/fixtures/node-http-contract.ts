@@ -165,6 +165,11 @@ export async function nodeHTTPContract(
     { revision: 3, status: 201 },
   );
   const nb = base + "/nodes/" + node.node_id;
+  const rename = { name: "New display name", settings: node.settings, node_revision: node.revision };
+  const renamed = await request(nb, "PUT", rename, { revision: node.machine_revision });
+  assert.equal(renamed.revision, 1);
+  assert.equal(renamed.machine_revision, node.machine_revision + 1);
+  assert.equal(renamed.name, rename.name);
   const configuration = await request(
     "/agent/configuration",
     "GET",

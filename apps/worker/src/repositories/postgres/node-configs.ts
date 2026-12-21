@@ -18,6 +18,7 @@ export class PgNodeConfigs {
   private async access<T>(
     action:
       | "node_list"
+      | "node_rename"
       | "node_receipt"
       | "node_clean_receipts"
       | "node_archive"
@@ -40,10 +41,12 @@ export class PgNodeConfigs {
         async (tx) =>
           (
             await tx.first<{ result: unknown }>(
-              action === "node_archive" || action === "node_archive_impact"
+              action === "node_rename"
+                ? "SELECT node_rename_v1($1,$2::jsonb,$3) AS result"
+                : action === "node_archive" || action === "node_archive_impact"
                 ? "SELECT node_archive_v1($1,$2::jsonb,$3) AS result"
                 : "SELECT node_access_v1($1,$2::jsonb) AS result",
-              action === "node_archive" || action === "node_archive_impact"
+              action === "node_rename" || action === "node_archive" || action === "node_archive_impact"
                 ? [action, JSON.stringify(payload), p.request_id ?? null]
                 : [action, JSON.stringify(payload)],
             )
@@ -81,6 +84,12 @@ export class PgNodeConfigs {
       throw new AppError("database_operation_failed", 503, "节点响应无效。");
     return result.data.data;
   }
+  rename: NodeConfigRepository["rename"] = async (
+    p, machine_id, node_id, machine_revision, node_revision, name,
+  ) => {
+    await this.access("node_rename", p,
+      { machine_id, node_id, machine_revision, node_revision, name }, z.null());
+  };
   list: NodeConfigRepository["list"] = async (p, machine_id, filter = {}) =>
     this.access(
       "node_list",

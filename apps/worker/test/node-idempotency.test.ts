@@ -30,6 +30,11 @@ test('node creation receipt is atomic, concurrent-safe and rechecks current auth
  const kp:Principal={...p,kind:'key',hash:await digest(key.token)};
  const keyed=()=>new NodeConfigService(f.env,kp).createIdempotent(machine,2,{...input,name:'key node',settings:{...input.settings,port:8444}},'node-key-create-0001');
  const keyedResult=await keyed();assert.deepEqual(await keyed(),keyedResult);
+ await new NodeConfigService(f.env,kp).updateFromSharing(machine,keyedResult.node_id,keyedResult.machine_revision,{
+   name:'renamed',settings:keyedResult.settings,node_revision:keyedResult.revision,
+ });
+ await assert.rejects(()=>keyed(),{code:'idempotency_unavailable'});
+ assert.deepEqual(await create(),first);
  await f.db.prepare("UPDATE api_keys SET revoked_at=unixepoch() WHERE token_hash=?").bind(kp.hash).run();
  await assert.rejects(()=>keyed(),{code:'revision_conflict'});
  await f.db.prepare("UPDATE machines SET enrollment_state='revoked' WHERE id=?").bind(machine).run();

@@ -2294,7 +2294,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     membersCount: "已授权 {{count}} 位成员",
     inactive: "包含已停用成员，Agent 下次同步时会按当前分享范围移除其授权。",
     editorHint:
-      "保存后，Agent 会在这台服务器上应用配置。应用配置时会重启本机的代理服务，现有连接会中断。",
+      "仅修改入口名称会保留证书，现有连接不受影响。新增入口或更改连接设置时，Agent 会重启代理服务，现有连接会中断。",
     name: "入口名称",
     listen: "监听 IP",
     port: "监听端口",
@@ -3321,6 +3321,7 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
       subscription_updated: "更新订阅",
       instance_initialize: "初始化站点",
       sessions_revoke_others: "退出其他登录会话",
+      node_renamed: "重命名自建节点",
       node_configuration_published: "发布节点配置",
       dns_connection_created: "保存 DNS 授权",
       dns_connection_rotated: "轮换 DNS 凭证",
