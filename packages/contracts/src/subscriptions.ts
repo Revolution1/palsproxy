@@ -66,7 +66,7 @@ export const subscriptionTemplateSchema = z
   })
   .strict();
 export const officialRouting = {
-  slug: "smart-routing", version: 2,
+  slug: "smart-routing", version: 3,
   services: ["openai","claude","gemini","netflix","disney","youtube","sensitive","gaming"],
   regions: ["US","JP","SG","GB","CA","AU","DE","FR","KR","TW","NL","IN","BR","HK","MO","CN","TH","VN","TR","RU"],
 } as const;

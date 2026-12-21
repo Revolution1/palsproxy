@@ -281,3 +281,40 @@ test("a template can put a country rule before its own fallback", () => {
   }));
   assert.deepEqual(cfg.rules, ["GEOIP,CN,DIRECT", "MATCH,G-daily Daily"]);
 });
+
+test("optional source removal keeps remaining node-only outlets, never a direct fallback", () => {
+  const a = node("one"), b = node("two");
+  const sources = [{ source_id: b.source_id, required: false, source_alias: "second", selector: { mode: "all" as const } }];
+  const first = {kind:"nodes", source_id:a.source_id};
+  const compile = (members:unknown[]) => compileTemplate([a], {
+    ...template, groups:[{...template.groups[0], type:"fallback", members}],
+  }, undefined, {}, sources);
+  for (const member of [
+    {kind:"node",ref:b.source_id+":"+b.node_id},
+    {kind:"nodes",source_alias:"second"}, {kind:"nodes",source_id:b.source_id},
+  ]) {
+    assert.equal(compile([first,member]).plan.groups[0].members.length,1);
+    assert.throws(()=>compile([member]),{code:"template_input_unavailable"});
+    assert.throws(()=>compile([member,{kind:"builtin",name:"DIRECT"}]));
+  }
+  assert.throws(()=>compile([first,{kind:"nodes",source_alias:"misspelled"}]),{code:"template_input_unavailable"});
+  sources[0].required = true;
+  assert.throws(()=>compile([first,{kind:"nodes",source_alias:"second"}]),{code:"template_input_unavailable"});
+});
+
+test("regional selectors refresh after pruning, keep unknowns, filters and explicit groups", () => {
+  const a = {...node("A"),region:"US"}, b = {...node("B"),region:"JP"};
+  const other = {...node("US"),region:null};
+  const plan = {...template,groups:[
+    {...template.groups[0],members:[{kind:"nodes",group_by_region:true,protocol:"ss"}]},
+  ]};
+  for (const [input, regions] of [
+    [[a],["US"]], [[a,b,other],["JP","US","unknown"]], [[b],["JP"]],
+  ] as const) {
+    const result = compileTemplate(input,plan).plan;
+    assert.deepEqual(result.groups.slice(1).map(g=>g.name),regions);
+    assert.equal(result.nodes.length,input.length);
+    for(const target of ["clash-meta","surge","sing-box"] as const)
+      assert.ok(renderSubscription(target,[...input],result));
+  }
+});

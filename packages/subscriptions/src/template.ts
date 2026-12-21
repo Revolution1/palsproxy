@@ -6,6 +6,7 @@ import {
   type RecipePlan,
   recipeSettingsSchema,
   type RecipeParameters,
+  type OutputInputs,
 } from "@palsproxy/contracts";
 import {
   prepareRecipe,
@@ -36,6 +37,7 @@ export function compileTemplate(
   raw: unknown,
   scriptDraft?: unknown,
   params: RecipeParameters = {},
+  sources: OutputInputs = [],
 ) {
   const draftTemplate = recipeDraftTemplateSchema.safeParse(raw);
   if (draftTemplate.success) {
@@ -62,9 +64,16 @@ export function compileTemplate(
     group.members.flatMap((member) => member.kind === "group" ? [member.id] : [])));
   const upstream = upstreamExpansion(input, groupIds, selected);
   const emptyRestricted = new Set<string>();
+  const present = new Set(input.map(n => n.source_id));
+  const omitted = sources.filter(s => !s.required && !present.has(s.source_id));
+  const regional: RecipePlan["groups"] = [];
+  const availableRefs = new Set(input.map(recipeNodeRef));
   const groups = template.groups.flatMap(({ on_empty, ...group }, groupIndex) => {
     const members: RecipePlan["groups"][number]["members"] = [];
     const seen = new Set<string>();
+    // Only skip omitted optional sources in node-only groups. Never redirect to
+    // a builtin or an unrelated nested group when a required selector is empty.
+    const optional = group.members.every(m => m.kind === "node" || m.kind === "nodes") ? omitted : [];
     const add = (member: RecipePlan["groups"][number]["members"][number]) => {
       if (member.kind === "node") selected.add(member.ref);
       const key = JSON.stringify(member);
@@ -77,6 +86,36 @@ export function compileTemplate(
       if (member.kind === "nodes") {
         const nodes = input.filter(node => matchesTemplateMember(member, member.region ?
           { ...node, region: regionHint(node).region } : node));
+        if (!nodes.length && !member.preserve_group && optional.some(s =>
+          (member.source_id || member.source_alias) &&
+          (!member.source_id || member.source_id === s.source_id) &&
+          (!member.source_alias || member.source_alias === s.source_alias))) continue;
+        if (member.group_by_region && nodes.length) {
+          // Rebuild from this delivery's admitted members, including newly added regions.
+          const buckets = new Map<string, typeof nodes>();
+          for (const node of nodes) {
+            const code = regionHint(node).region ?? "unknown";
+            if (!buckets.has(code)) buckets.set(code, []);
+            buckets.get(code)!.push(node);
+          }
+          for (const code of [...buckets.keys()].sort()) {
+            if (groupIds.size >= 100) throw new RecipeError("invalid_recipe_plan");
+            const base = "region_" + code;
+            let id = base;
+            for (let i = 2; groupIds.has(id); i++) id = base + "_" + i;
+            groupIds.add(id);
+            regional.push({
+              id, name: code, type: code === "unknown" ? "select" : "url-test",
+              members: buckets.get(code)!.map(node => {
+                const ref = recipeNodeRef(node);
+                selected.add(ref);
+                return { kind: "node", ref };
+              }),
+            });
+            add({ kind: "group", id });
+          }
+          continue;
+        }
         // A missing explicit source binding must not silently turn into a fallback group.
         if (!on_empty && (member.source_id || member.source_alias || member.name_contains || member.protocol || member.upstream_group || member.tag || member.region) && !nodes.length)
           throw new RecipeError("template_input_unavailable", ["groups", groupIndex, "members", memberIndex]);
@@ -88,11 +127,13 @@ export function compileTemplate(
         }
         for (const node of nodes)
           add({ kind: "node", ref: recipeNodeRef(node) });
-      } else if (on_empty === "reject" && member.kind === "node" &&
-        !input.some((node) => recipeNodeRef(node) === member.ref)) {
+      } else if (member.kind === "node" && !availableRefs.has(member.ref) &&
+        (on_empty === "reject" || optional.some(s => member.ref.startsWith(s.source_id.toLowerCase() + ":")))) {
         continue;
       } else add(member);
     }
+    if (!members.length && !on_empty && optional.length)
+      throw new RecipeError("template_input_unavailable", ["groups", groupIndex, "members"]);
     if (!members.length && on_empty === "reject") {
       emptyRestricted.add(group.id);
       // Keep a named blocking option wherever a parent selector references this group.
@@ -111,7 +152,7 @@ export function compileTemplate(
     sdk_version: "1",
     target: "clash-meta",
     nodes: [...selected].map((ref) => ({ ref })),
-    groups: [...groups, ...upstream.groups],
+    groups: [...groups, ...regional, ...upstream.groups],
     rules,
   };
   return {

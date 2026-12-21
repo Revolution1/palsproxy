@@ -66,6 +66,7 @@ export function useMemberLabel(groups: Group[], nodes: Candidate[]) {
         member.protocol && sourceProtocolLabels[member.protocol],
         member.name_contains,
         member.region,
+        member.group_by_region && t("reuse.byRegion"),
         member.tag && "#" + member.tag,
       ]
         .filter(Boolean)

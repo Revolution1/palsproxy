@@ -74,7 +74,7 @@ export class SubscriptionGenerationService {
               subscriptionBinding(row, template ? "template" : "script")
                 ?.params,
               subscriptionBinding(row, "script")?.params,
-              { custom: routing?.custom, target: row.target },
+              { custom: routing?.custom, target: row.target, inputs: prepared.inputs },
             )
           : undefined;
       const text = renderSubscription(

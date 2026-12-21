@@ -75,7 +75,10 @@ test("Surge formal lifecycle preserves populated migration, preview privacy, dow
     await previewResponse.json(),
   );
   assert.equal(preview.format, "conf");
-  assert.deepEqual(preview.routing, { nodes: 2, groups: 7, specific_rules: 77 });
+  const specific = preview.conf.split("[Rule]\n")[1]!.split("\n")
+    .filter(line => line && !line.startsWith("FINAL,") && !line.startsWith("#"));
+  assert(specific.some(line => line.startsWith("DOMAIN-SUFFIX,cloudcode-pa.googleapis.com,")));
+  assert.deepEqual(preview.routing, { nodes: 2, groups: 7, specific_rules: specific.length });
   assert.deepEqual(preview.incompatible, []);
   for (const secret of [uuid, publicKey, "1234abcd", "vision.invalid", "tls.invalid"])
     assert(!JSON.stringify(preview).includes(secret));

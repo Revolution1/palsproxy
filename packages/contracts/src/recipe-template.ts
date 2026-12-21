@@ -45,10 +45,11 @@ export const recipeTemplateSchema = z
                     name_contains: z.string().trim().min(1).max(80).optional(),
                     tag: nodeTagSchema.optional(),
                     region: nodeRegionSchema.optional(),
+                    group_by_region: z.literal(true).optional(),
                   })
                   .strict().refine(m => !m.preserve_group || Boolean(
                     m.upstream_group && (!!m.source_id !== !!m.source_alias) &&
-                    !m.tag && !m.region && !m.protocol && !m.name_contains
+                    !m.tag && !m.region && !m.group_by_region && !m.protocol && !m.name_contains
                   ), {message: "invalid_preserved_group"}),
               ]),
             )

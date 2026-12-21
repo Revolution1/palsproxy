@@ -24,3 +24,23 @@ test("rule presets preserve earlier choices, handle duplicate matches and keep t
     next.rules,
   );
 });
+
+test("GFWList slots in after explicit matches and before the country fallback", () => {
+  const policy = {kind:"builtin",name:"DIRECT"} as const;
+  const existing = [{type:"DOMAIN",value:"office.example",policy},
+    {type:"GEOIP",value:"CN",policy},{type:"MATCH",policy}] as const;
+  const next = insertConditions([...existing],rulePresets.gfw,{kind:"group",id:"daily"},"geoip");
+  assert.deepEqual(next.rules.map(r=>r.type),["DOMAIN","RULE-SET","GEOIP","MATCH"]);
+  assert.equal(insertConditions([...existing],rulePresets.gfw,policy,false).index,2);
+});
+
+test("MagicDNS targets a local resolver and real IPs without replacing existing policies", async () => {
+  const {tailnetDns,advancedDns} = await import("../src/features/subscription-library/dns-model.ts");
+  const base = advancedDns("recommended");
+  const next = tailnetDns(base,"example.ts.net")!;
+  assert.deepEqual(next.rules[0],{"domain-suffix":"example.ts.net",server:"local","fake-ip":false});
+  assert.deepEqual(next.rules.slice(1),base.rules);
+  assert.deepEqual(tailnetDns(next,"example.ts.net"),next);
+  assert.equal(tailnetDns(next,"ts.net.example"),undefined);
+  assert.equal(tailnetDns({...next,rules:[{...next.rules[0],server:"domestic"}]},"example.ts.net"),undefined);
+});

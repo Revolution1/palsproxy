@@ -56,7 +56,7 @@ export function insertConditions(
   current: Rule[],
   selected: Condition[],
   policy: Policy,
-  first: boolean,
+  first: boolean | "geoip",
 ) {
   const key = (c: Condition) => c.type + "," + c.value.toLowerCase();
   const seen = new Set(
@@ -69,7 +69,8 @@ export function insertConditions(
     // Keep only the matcher, never the original template's policy or notes.
     added.push({ ...condition, policy });
   }
-  const index = first ? 0 : current.length - 1;
+  const geo = first === "geoip" ? current.findIndex(r => r.type === "GEOIP") : -1;
+  const index = first === true ? 0 : geo >= 0 ? geo : current.length - 1;
   return {
     added,
     index,

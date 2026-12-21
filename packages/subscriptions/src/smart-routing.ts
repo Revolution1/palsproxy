@@ -63,6 +63,8 @@ const services = {
     "chatgpt.com",
     "oaistatic.com",
     "oaiusercontent.com",
+    "oaistatsig.com",
+    "cdn.openaimerge.com",
   ],
   claude: [
     "Claude",
@@ -76,6 +78,7 @@ const services = {
     "gemini.google.com",
     "aistudio.google.com",
     "generativelanguage.googleapis.com",
+    "cloudcode-pa.googleapis.com",
   ],
   netflix: [
     "Netflix",
@@ -100,13 +103,32 @@ const services = {
     "googlevideo.com",
     "ytimg.com",
     "youtube-nocookie.com",
+    "youtubei.googleapis.com",
+    "youtube.googleapis.com",
+    "youtubeembeddedplayer.googleapis.com",
+    "yt3.ggpht.com",
   ],
   sensitive: ["Region sensitive", "tiktok.com", "tiktokv.com", "tiktokcdn.com"],
   gaming: ["Gaming", "steampowered.com", "steamcommunity.com", "epicgames.com"],
-  apple: ["Apple", "apple.com", "icloud.com", "mzstatic.com"],
-  microsoft: ["Microsoft", "microsoft.com", "office.com", "windowsupdate.com"],
-  telegram: ["Telegram", "telegram.org", "t.me", "telegram.me"],
+  apple: [
+    "Apple", "apple.com", "icloud.com", "mzstatic.com", "icloud-content.com",
+    "apple-cloudkit.com", "cdn-apple.com", "aaplimg.com", "apple-dns.net",
+  ],
+  microsoft: [
+    "Microsoft", "microsoft.com", "office.com", "windowsupdate.com",
+    "microsoftonline.com", "office365.com", "live.com", "outlook.com",
+    "microsoft365.com", "office.net", "msauth.net", "msftauth.net",
+  ],
+  telegram: ["Telegram", "telegram.org", "t.me", "telegram.me", "telegram-cdn.org", "telegra.ph", "telesco.pe"],
 } as const;
+// Official Telegram DC prefixes, https://core.telegram.org/resources/cidr.txt.
+// Keep the native clients on the same outlet as the web client.
+const telegramNetworks = [
+  "91.108.56.0/22", "91.108.4.0/22", "91.108.8.0/22", "91.108.16.0/22",
+  "91.108.12.0/22", "149.154.160.0/20", "91.105.192.0/23", "91.108.20.0/22",
+  "185.76.151.0/24", "2001:b28:f23d::/48", "2001:b28:f23f::/48",
+  "2001:67c:4e8::/48", "2001:b28:f23c::/48", "2a0a:f280::/32",
+];
 type Service = keyof typeof services;
 type Policy = RecipePlan["rules"][number]["policy"];
 const direct = { kind: "builtin", name: "DIRECT" } as const;
@@ -178,6 +200,11 @@ export function usesDefaultGroup(
       rule.policy.id === "default" &&
       serviceKey(rule.value) === key,
   );
+}
+
+export function autoServiceHint(domain: string, prefs?: SmartRouting) {
+  const key = serviceKey(domain);
+  return key && key !== "apple" && key !== "microsoft" && key !== "telegram" && !prefs?.[key];
 }
 
 export function eligibleHint(
@@ -315,6 +342,10 @@ export function smartRouting(
           ...known,
         ]);
       else policy = fallback;
+    }
+    if (key === "telegram") {
+      for (const value of telegramNetworks)
+        rules.push({ type: value.includes(":") ? "IP-CIDR6" : "IP-CIDR", value, policy });
     }
     for (const value of domains) {
       const labels = value.split(".");
