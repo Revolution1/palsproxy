@@ -10,7 +10,7 @@ import {
 } from "@palsproxy/contracts";
 import { CircleRepository } from "./circle.ts";
 import type { Principal } from "../services/principal.ts";
-import { AppError } from "../services/errors.ts";
+import { AppError, historyRangeTooLarge } from "../services/errors.ts";
 import { trafficSeries } from "../domain/traffic-series.ts";
 
 export class MachineTrafficRepository extends CircleRepository {
@@ -75,11 +75,7 @@ export class MachineTrafficRepository extends CircleRepository {
     }
     const size = result.at(-2)!.results[0] as { count: number; bytes: number };
     if (size.count > 2000 || size.bytes > 8388608)
-      throw new AppError(
-        "traffic_range_too_large",
-        409,
-        "此范围采样过多，请缩短时间范围。",
-      );
+      throw historyRangeTooLarge();
     const points = trafficSeries(
       (result.at(-1)!.results as { payload: string }[]).map(
         (r) => JSON.parse(r.payload) as AgentUsageBatch,

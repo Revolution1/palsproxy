@@ -5,7 +5,7 @@ import {
 } from "@palsproxy/contracts";
 import { CircleRepository } from "./circle.ts";
 import type { Principal } from "../services/principal.ts";
-import { AppError } from "../services/errors.ts";
+import { AppError, historyRangeTooLarge } from "../services/errors.ts";
 export class PresenceHistoryRepository extends CircleRepository {
   async read(
     p: Principal,
@@ -72,11 +72,7 @@ export function projectPresenceHistory(
 ) {
   const lower = Math.max(Date.parse(q.from), Date.parse(retained));
   if (rows.length > 20000)
-    throw new AppError(
-      "traffic_range_too_large",
-      409,
-      "此范围采样过多，请缩短时间范围。",
-    );
+    throw historyRangeTooLarge();
   const order = (s: string) =>
     s.replace(
       /(?:\.(\d+))?Z$/,

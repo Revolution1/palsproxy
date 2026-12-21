@@ -186,6 +186,71 @@ test("only directory pages accept the combined log tails of 51 machines", async 
   await assert.rejects(oversized.call("machine_directory", {}, z.unknown()), { code: "database_operation_failed" });
 });
 
+test("only successful monitoring reads get larger responses, never larger requests", async () => {
+  const payload = "x".repeat(600_000);
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => Response.json({ data: payload }),
+  });
+  for (const action of [
+    "machine_traffic_read",
+    "machine_presence_history",
+    "machine_resource_history",
+  ] as const) {
+    const result = await rpc.call(action, {}, z.object({ data: z.string() }));
+    assert.equal(result.data.length, payload.length);
+    await assert.rejects(rpc.call(action, { payload }, z.unknown()), {
+      code: "invalid_input",
+    });
+  }
+  await assert.rejects(rpc.call("machine_history_prune", {}, z.unknown()), {
+    code: "database_operation_failed",
+  });
+  const failed = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => Response.json({ message: payload }, { status: 500 }),
+  });
+  await assert.rejects(failed.call("machine_traffic_read", {}, z.unknown()), {
+    code: "database_operation_failed", status: 503, retryable: true,
+  });
+});
+
+test("the traffic response allows the JSON envelope over 8 MiB of batches", async () => {
+  const rpc = new SupabaseIdentity({
+    ...options,
+    fetcher: async () => Response.json({ data: { batches: ["x".repeat(8 * 1024 * 1024)] } }),
+  });
+  await rpc.call("machine_traffic_read", {}, z.unknown());
+});
+
+test("oversized history streams stop at the limit and ask for a shorter range", async () => {
+  const chunk = new Uint8Array(64 * 1024);
+  for (const [action, limit] of [
+    ["machine_traffic_read", 8 * 1024 * 1024 + chunk.length],
+    ["machine_presence_history", 5 * 1024 * 1024],
+    ["machine_resource_history", 12 * 1024 * 1024],
+  ] as const) {
+    let bytes = 0, cancelled = false;
+    const rpc = new SupabaseIdentity({
+      ...options,
+      fetcher: async () => new Response(new ReadableStream({
+        pull(controller) {
+          const next = bytes < limit ? chunk : chunk.subarray(0, 1);
+          controller.enqueue(next);
+          bytes += next.length;
+          if (bytes > limit + 1) controller.close();
+        },
+        cancel() { cancelled = true; },
+      }, { highWaterMark: 0 })),
+    });
+    await assert.rejects(rpc.call(action, {}, z.unknown()), {
+      code: "traffic_range_too_large", status: 409, retryable: false,
+    });
+    assert.equal(bytes, limit + 1);
+    assert.equal(cancelled, true);
+  }
+});
+
 test("credential RPC payloads are bounded by fixed actions without widening ordinary calls", async () => {
   const payload = "A".repeat(100000);
   const rpc = new SupabaseIdentity({

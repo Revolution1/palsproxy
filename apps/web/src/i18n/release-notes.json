@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.1.8",
+    "zh-CN": [
+      "修复使用 Supabase 时，自建服务器的流量、在线成员和主机资源图表在查询较长时间范围时可能加载失败的问题。数据量超限时，面板会提示选择更短的时间范围。",
+      "点击侧栏底部版本号旁的 GitHub 图标，可在新标签页打开 PalsProxy 仓库。",
+      "从 v0.1.7 升级时保留 Agent v0.1.3，无需迁移数据库或更新 RPC。"
+    ],
+    "en": [
+      "Fixed traffic, online member and system resource charts failing to load for longer time ranges on Supabase. If a query exceeds the data limit, the panel now suggests a shorter time range.",
+      "The GitHub icon next to the version in the sidebar opens the PalsProxy repository in a new tab.",
+      "When upgrading from v0.1.7, keep Agent v0.1.3. No database migration or RPC update is needed."
+    ]
+  },
+  {
     "version": "0.1.7",
     "zh-CN": [
       "订阅内自定义分流默认支持在客户端切换代理出口。规则模式下，未匹配的流量可在 PalsProxy 组中切换，首选仍是原来的策略。已有手选组会继续使用。Mihomo 全局模式下可在 GLOBAL 中选择该组。",

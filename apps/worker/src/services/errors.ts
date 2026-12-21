@@ -19,6 +19,14 @@ export class AppError extends Error {
   }
 }
 
+export function historyRangeTooLarge() {
+  return new AppError(
+    "traffic_range_too_large",
+    409,
+    "监控数据量过大，请缩短查询时间范围。",
+  );
+}
+
 /** Normalize only known database budget constraints; never expose raw SQL details. */
 export function usageConstraintError(error: unknown): AppError | undefined {
   if(String(error).includes("subscription_node_full"))return new AppError("subscription_node_full",409,"自建节点的独立凭证或端口已用完。");

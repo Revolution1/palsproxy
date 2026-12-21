@@ -133,6 +133,8 @@ app.onError((originalError, c) => {
         next_action:
           error instanceof UpstreamHttpError
             ? (error.retryable ? "请稍后重试上游下载。" : "请向服务商核对订阅地址与服务器下载权限。")
+            : known && error.code === "traffic_range_too_large"
+            ? "缩短查询时间范围后重试。"
             : known && error.status < 500
             ? "检查请求或实例状态。"
             : "检查部署配置后重试。",

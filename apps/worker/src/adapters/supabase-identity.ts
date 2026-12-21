@@ -1,7 +1,7 @@
 import { isSupabaseProject } from "./supabase-project.ts";
 import { manualDNSActions } from "./manual-dns-actions.ts";
 import { z } from "@palsproxy/contracts";
-import { AppError } from "../services/errors.ts";
+import { AppError, historyRangeTooLarge } from "../services/errors.ts";
 export const identityActions = [
  "admin_overview", "usage_policy_read", "usage_policy_update",
  ...manualDNSActions,
@@ -200,6 +200,13 @@ export const identityActions = [
   "bind_github",
 ] as const;
 export type IdentityAction = (typeof identityActions)[number];
+// machine_history_v1 allows 8 MiB of batch payloads before the JSON wrapper
+// and separators. The other projections return up to 20,000 rows each.
+const historyResponseBytes: Partial<Record<IdentityAction, number>> = {
+  machine_traffic_read: 8 * 1024 * 1024 + 64 * 1024,
+  machine_presence_history: 5 * 1024 * 1024,
+  machine_resource_history: 12 * 1024 * 1024,
+};
 const mapped: Record<string, AppError["status"]> = {
   auth_config_stale: 503,
   authentication_required: 401,
@@ -313,7 +320,7 @@ export class SupabaseIdentity {
                 : 65536;
     // A directory page carries up to 51 serialized heartbeats before the
     // public list projection removes their logs. Keep single reads and writes bounded as before.
-    const maxResponseBytes = action === "machine_directory" && !input.id ? 262144 : maxBytes;
+    const defaultResponseBytes = action === "machine_directory" && !input.id ? 262144 : maxBytes;
     const body = JSON.stringify({
       p_action: action,
       p_input: input,
@@ -324,6 +331,7 @@ export class SupabaseIdentity {
     for (let attempt = 0; ; attempt++) {
       let response: Response;
       let data: unknown;
+      let historyOverflow = false;
       try {
         response = await this.fetcher(this.endpoint, {
           method: "POST",
@@ -336,6 +344,8 @@ export class SupabaseIdentity {
           await response.body?.cancel();
           throw Error("redirect rejected");
         }
+        const historyLimit = response.ok ? historyResponseBytes[action] : undefined;
+        const maxResponseBytes = historyLimit ?? defaultResponseBytes;
         const reader = response.body?.getReader();
         if (!reader) throw Error("empty response");
         const chunks: Uint8Array[] = [];
@@ -346,6 +356,7 @@ export class SupabaseIdentity {
             if (chunk.done) break;
             bytes += chunk.value.length;
             if (bytes > maxResponseBytes) {
+              historyOverflow = historyLimit !== undefined;
               await reader.cancel();
               throw Error("response limit");
             }
@@ -362,6 +373,7 @@ export class SupabaseIdentity {
         }
         data = JSON.parse(new TextDecoder().decode(joined));
       } catch {
+        if (historyOverflow) throw historyRangeTooLarge();
         throw new AppError(
           "database_operation_failed",
           503,
