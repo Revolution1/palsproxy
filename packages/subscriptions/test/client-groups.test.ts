@@ -165,3 +165,29 @@ test("owner restrictions prune the manual choices and all automatic alternatives
   }
   assert.deepEqual([...refs], [b.ref]);
 });
+
+test("optional groups leave room for mandatory owner restrictions", () => {
+  const restricted = input.map((n, i) =>
+    i === 0 ? { ...n, blocked_hostnames: ["blocked.example.invalid"] } : n,
+  );
+  for (const type of ["fallback", "select"]) {
+    const groups = [
+      { id: "daily", name: "Daily", type, members: [b, a] },
+      ...Array.from({ length: 98 }, (_, i) => ({
+        ...template.groups[1],
+        id: "other-" + i,
+      })),
+    ];
+    const { plan } = compileTemplate(restricted, {
+      ...template,
+      groups,
+      rules: [{ type: "MATCH", policy: daily }],
+    });
+    const expected = prepareRoutedRecipe(restricted, plan).plan;
+    assert.equal(expected.groups.length, 100);
+    addClientGroups(plan, restricted, "clash-meta");
+    const actual = prepareRoutedRecipe(restricted, plan).plan;
+    assert.deepEqual(actual, expected);
+    assert.deepEqual(actual.groups.at(-1)?.members, [b]);
+  }
+});

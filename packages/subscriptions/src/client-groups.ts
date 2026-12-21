@@ -4,6 +4,8 @@ import {
   type RecipePlan,
   type SubscriptionTarget,
 } from "@palsproxy/contracts";
+import { prepareRoutedRecipe } from "./recipe-restrictions.ts";
+import { RenderError } from "./render-error.ts";
 import { recipeNodeRef, regionHint, type RecipeInputNode } from "./recipe.ts";
 
 type Group = RecipePlan["groups"][number];
@@ -43,6 +45,7 @@ export function addClientGroups(
   visit(original);
   if (!points.size) return;
   const nodes = [...points.values()];
+  const output = plan.groups.slice();
   const probe = plan.groups.find((g) => g.type !== "select")?.url;
 
   function create(
@@ -63,8 +66,8 @@ export function addClientGroups(
       ...(type !== "select" && probe && { url: probe }),
     };
     groups.set(id, group);
-    if (first) plan.groups.unshift(group);
-    else plan.groups.push(group);
+    if (first) output.unshift(group);
+    else output.push(group);
     return group;
   }
 
@@ -75,7 +78,7 @@ export function addClientGroups(
       ? original
       : create("default", "PalsProxy", "select", [last.policy], true);
   if (!selector) return;
-  const choices = selector.members;
+  const choices = selector.members.slice();
   const seen = new Set(choices.map((m) => (m.kind === "group" ? m.id : "")));
   const direct = new Set(
     choices.flatMap((m) => (m.kind === "node" ? [m.ref] : [])),
@@ -144,5 +147,29 @@ export function addClientGroups(
   else if (choices.length < 1000)
     offer(create("manual", "Manual", "select", remaining));
 
-  if (selector !== original) last.policy = { kind: "group", id: selector.id };
+  output[output.indexOf(selector)] = { ...selector, members: choices };
+  const rules = plan.rules.slice();
+  if (selector !== original)
+    rules[rules.length - 1] = {
+      ...last,
+      policy: { kind: "group", id: selector.id },
+    };
+
+  // A restricted destination can need filtered copies of several nested groups.
+  // Keep the original plan if optional choices would exhaust that capacity.
+  // Rendering still enforces restrictions on whichever plan is used.
+  if (input.some((n) => n.blocked_hostnames?.length)) {
+    try {
+      prepareRoutedRecipe(input, { ...plan, groups: output, rules });
+    } catch (error) {
+      if (
+        error instanceof RenderError &&
+        error.code === "owner_route_constraints_too_large"
+      )
+        return;
+      throw error;
+    }
+  }
+  plan.groups = output;
+  plan.rules = rules;
 }
