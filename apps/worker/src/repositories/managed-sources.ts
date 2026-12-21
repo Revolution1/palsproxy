@@ -55,7 +55,7 @@ export class ManagedSourceRepository extends SourceRepository {
     p: ReadPrincipal,
     expected: ManagedGuard,
     now = Date.now(),
-    _accessMode?: "member_catalog" | "follow",
+    accessMode?: "member_catalog" | "follow",
   ) {
     const parsed = managedGuardSchema.safeParse(expected);
     if (
@@ -65,6 +65,11 @@ export class ManagedSourceRepository extends SourceRepository {
       now > 8640000000000000
     )
       throw new AppError("invalid_input", 400, "来源版本校验无效。");
+    const allowIdle =
+      accessMode === "follow" ||
+      (accessMode === "member_catalog" &&
+        p.kind !== "subscription" &&
+        p.kind !== "subscription_generation");
     const data = parsed.data,
       access = sourceReadAccess(p),
       guard = crypto.randomUUID();
@@ -85,11 +90,13 @@ export class ManagedSourceRepository extends SourceRepository {
       JOIN node_config_versions v ON v.node_id=n.id AND v.revision=json_extract(j.value,'$.node_revision') AND v.sealed=1
       WHERE b.source_id=? AND n.id=json_extract(j.value,'$.node_id') AND n.machine_id=json_extract(j.value,'$.machine_id')
       AND m.owner_id=s.owner_id AND n.archived_at IS NULL AND n.paused=0 AND m.enrollment_state='paired'
+      AND NOT EXISTS(SELECT 1 FROM node_connection_metadata cm WHERE cm.node_id=n.id AND cm.deferred_revision=m.desired_revision
+        ${allowIdle ? "AND cm.deferred='certificate'" : ""})
       AND m.revision=json_extract(j.value,'$.machine_revision') AND m.desired_revision=json_extract(j.value,'$.desired_revision')
       AND v.revision=(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)
       AND EXISTS(SELECT 1 FROM node_version_members g WHERE g.node_id=n.id AND g.revision=v.revision AND g.member_id=?)
       AND m.last_received_at>=? AND m.last_received_at<=? AND (json_extract(m.heartbeat,'$.core_state')='running'
-       ${_accessMode !== "follow" && (_accessMode !== "member_catalog" || p.kind === "subscription" || p.kind === "subscription_generation") ? "" : `OR (json_extract(m.heartbeat,'$.core_state')='stopped' AND NOT EXISTS (SELECT 1 FROM (${authorizedAccessSQL}) a WHERE a.node_id=n.id))`})
+       ${!allowIdle ? "" : `OR (json_extract(m.heartbeat,'$.core_state')='stopped' AND NOT EXISTS (SELECT 1 FROM (${authorizedAccessSQL}) a WHERE a.node_id=n.id))`})
       AND json_extract(m.heartbeat,'$.applied_revision')=m.desired_revision
      )) THEN 1 ELSE 0 END`,
         guard,
@@ -217,6 +224,7 @@ export class ManagedSourceRepository extends SourceRepository {
      FROM source_managed_nodes b JOIN sources s ON s.id=b.source_id JOIN node_instances n ON n.id=b.node_id JOIN machine_runtime m ON m.id=n.machine_id
      JOIN node_config_versions v ON v.node_id=n.id AND v.sealed=1 AND v.revision=(SELECT MAX(revision) FROM node_config_versions WHERE node_id=n.id AND sealed=1)
      WHERE b.source_id=? AND m.owner_id=s.owner_id AND m.enrollment_state='paired' AND n.archived_at IS NULL AND n.paused=0
+     AND NOT EXISTS(SELECT 1 FROM node_connection_metadata cm WHERE cm.node_id=n.id AND cm.deferred_revision=m.desired_revision AND cm.deferred='certificate')
      AND EXISTS(SELECT 1 FROM node_version_members g WHERE g.node_id=n.id AND g.revision=v.revision AND g.member_id=?) ORDER BY n.id LIMIT 101`,
           sourceId,
           p.id,

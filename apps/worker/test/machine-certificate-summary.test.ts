@@ -45,7 +45,10 @@ test("machine inventory aggregates authorized certificate observations without p
     )
     .bind(crypto.randomUUID(), id, await digest(token))
     .run();
-  await new AgentConfigService(f.env).read("Bearer " + token);
+  // The HTTP listener has no subscription accounts yet. Only the TLS
+  // listener is present, but the inventory must still know both settings.
+  const running = await new AgentConfigService(f.env).readForExchange("Bearer " + token);
+  assert.deepEqual(running.nodes.map((n) => n.node_id), [tlsNode.node_id]);
   snapshot = await (
     await f.request("/machines/" + id + "/nodes", "alice")
   ).json();
@@ -100,13 +103,6 @@ test("machine inventory aggregates authorized certificate observations without p
               revision: tlsNode.revision,
               members: members(tlsNode.node_id),
               certificate,
-            },
-            {
-              node_id: plainNode.node_id,
-              revision: snapshot.items.find(
-                (node: any) => node.node_id === plainNode.node_id,
-              ).revision,
-              members: members(plainNode.node_id),
             },
           ],
         },

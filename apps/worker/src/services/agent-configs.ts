@@ -3,8 +3,10 @@ import { agentConfigStores } from "../repositories/agent-config-store.ts";
 import { nodeDesiredMemberIds, serverXHTTPExtra } from "@palsproxy/contracts";
 import {
   privateNodeConfigSchema,
+  shadowsocksKeySize,
   usesManagedTLS,
   agentConfigurationSchema,
+  type z,
 } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
 import { type StoredNodeConfig } from "../repositories/agent-configs.ts";
@@ -15,6 +17,27 @@ import { readAccess } from "../repositories/subscription-access.ts";
 import { projectAccess } from "./subscription-access.ts";
 import { allocateNodeMembers } from "./node-credentials.ts";
 import { AppError } from "./errors.ts";
+
+// Match Fleet.Apply after projecting subscription accounts. A control-plane
+// member alone is not an account that can start a QUIC or named listener.
+function deferredReason(
+  node: z.infer<typeof privateNodeConfigSchema>,
+): "certificate" | "access" | null {
+  if (node.await_site_certificate && !node.issued_certificate)
+    return "certificate";
+  if (node.members.length) return null;
+  const settings = node.settings;
+  switch (settings.protocol) {
+    case "vless":
+    case "vmess":
+    case "trojan":
+      return null;
+    case "shadowsocks":
+      return shadowsocksKeySize(settings.cipher) ? "access" : null;
+    default:
+      return "access";
+  }
+}
 
 // Machine-secret response. Never attach this to member-facing metadata routes.
 export class AgentConfigService {
@@ -150,6 +173,16 @@ export class AgentConfigService {
       if (!snapshot.nodes[index].sharing_managed) return node;
       return projectAccess(this.env,node,grants.filter(g=>g.node_id===node.node_id));
     }));
+    const metadata = wire.map((node) => {
+      const deferred = deferredReason(node);
+      return {
+        node_id: node.node_id,
+        revision: node.revision,
+        tls_required: usesManagedTLS(node.settings),
+        deferred,
+        deferred_revision: deferred ? snapshot.desired_revision : null,
+      };
+    });
     await publication.assertCurrent(
       hash,
       snapshot.id,
@@ -164,11 +197,7 @@ export class AgentConfigService {
           node_id: n.node_id,
           members: nodeDesiredMemberIds(n),
         })),
-      nodes.map((node) => ({
-        node_id: node.node_id,
-        revision: node.revision,
-        tls_required: usesManagedTLS(node.settings),
-      })),
+      metadata,
       snapshot.desired_revision,
     );
     const boundaries=[...new Set(grants.flatMap(g=>g.boundary?[g.boundary]:[]))].sort((a,b)=>a-b);
@@ -177,10 +206,10 @@ export class AgentConfigService {
       ...(boundaries.length?{meter_boundaries:boundaries}:{}),
       machine_id: snapshot.id,
       revision: snapshot.desired_revision,
-      // CSR preparation runs independently. Selection advances the machine
-      // revision, so a pending listener never blocks unrelated live nodes.
+      // CSR preparation needs the full catalog. Exchange and presence must
+      // agree on exactly which listeners will run at this revision.
       nodes: wire
-        .filter(node => mode === "control" || !node.await_site_certificate || node.issued_certificate)
+        .filter((_, i) => mode === "control" || !metadata[i].deferred)
         .map(({ pending_member_ids: _pending, await_site_certificate: _waiting, ...node }) => node),
     });
     if (!response.success)

@@ -1,6 +1,7 @@
 import { agentTelemetrySchema } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
 import { heartbeatStore } from "../repositories/heartbeat-store.ts";
+import { agentConfigStores } from "../repositories/agent-config-store.ts";
 import { authStore } from "../repositories/identity.ts";
 import { AppError } from "./errors.ts";
 import { digest } from "./setup.ts";
@@ -34,13 +35,33 @@ export class AgentTelemetryService {
     );
     return { report: parsed.data, hash, repo };
   }
-  async receive(authorization: string | undefined, input: unknown, observed_region?: string, observed_ip?: string) {
+  async receive(
+    authorization: string | undefined,
+    input: unknown,
+    observed_region?: string,
+    observed_ip?: string,
+  ) {
     const { report, hash, repo } = await this.admit(authorization, input);
-    return repo.receive(
-      hash,
-      { ...report.heartbeat, observed_region, observed_ip },
-      new Date().toISOString(),
-      report.presence,
-    );
+    try {
+      return await repo.receive(
+        hash,
+        { ...report.heartbeat, observed_region, observed_ip },
+        new Date().toISOString(),
+        report.presence,
+      );
+    } catch (error) {
+      // Certificate selection or a new grant can supersede a revision between
+      // exchange and the immediate ACK. The rejected transaction wrote nothing.
+      if (
+        error instanceof AppError &&
+        error.code === "presence_conflict" &&
+        report.presence
+      ) {
+        const current = await agentConfigStores(this.env).repo.snapshot(hash);
+        if (current.desired_revision > report.presence.applied_revision)
+          return { accepted: false };
+      }
+      throw error;
+    }
   }
 }

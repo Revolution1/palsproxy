@@ -6,6 +6,7 @@ import { keyCreateSchema } from "@palsproxy/contracts";
 import { SiteDNSRepository } from "../../src/repositories/site-dns.ts";
 import { PgSiteDNS } from "../../src/repositories/postgres/site-dns.ts";
 import { AgentPresenceService } from "../../src/services/agent-presence.ts";
+import { AgentTelemetryService } from "../../src/services/agent-telemetry.ts";
 import { AgentControlSnapshotService } from "../../src/services/agent-control-snapshot.ts";
 import { NodeStateService } from "../../src/services/node-state.ts";
 import { NodeHealthService } from "../../src/services/node-health.ts";
@@ -954,5 +955,123 @@ export async function managedSubscriptionContract(
   assert.equal(
     (await download.generate(secret.token, "192.0.2.4")).info.standard,
     "upload=6; download=70; total=150",
+  );
+
+  // A second listener must not invalidate the first one's heartbeat while
+  // waiting for its certificate or its first per-subscription credential.
+  const authorization = "Bearer " + agentToken;
+  const telemetry = new AgentTelemetryService(env);
+  const acknowledge = (config: typeof configured, live = config.nodes) => {
+    const sample = {
+      boot_id,
+      sequence: ++sequence,
+      applied_revision: config.revision,
+      sampled_at: new Date(Date.now() - 1000).toISOString(),
+    };
+    return telemetry.receive(authorization, {
+      heartbeat: {
+        ...sample,
+        core_state: "running",
+        agent_version: "contract",
+      },
+      presence: {
+        ...sample,
+        coverage: "core_excludes_loopback",
+        nodes: live.map((n) => ({
+          node_id: n.node_id,
+          revision: n.revision,
+          members: Object.keys(n.access_owners!).map((member_id) => ({
+            member_id,
+            active_ips: 0,
+          })),
+        })),
+      },
+    });
+  };
+  const addQUIC = async (port: number) =>
+    nodes.provisionIdempotent(
+      machine.id,
+      (await machines.get(machine.id)).revision,
+      {
+        name: "Hysteria " + port,
+        settings: {
+          protocol: "hysteria2",
+          listen: "127.0.0.1",
+          port,
+          server: "quic.example.invalid",
+          server_port: port,
+          server_name: "quic.example.invalid",
+          certificate_ref: "main",
+        },
+      },
+      "managed-quic-" + port,
+    );
+  env.SITE_DNS_CERTIFICATES_ENABLED = "true";
+  const waiting = await addQUIC(8445);
+  const pending = await agent.readForExchange(authorization);
+  assert.deepEqual(
+    pending.nodes.map((n) => n.node_id),
+    [replacementNode.node_id],
+  );
+  const csr = (await agent.read(authorization)).nodes.find(
+    (n) => n.node_id === waiting.node_id,
+  )!;
+  assert.ok(csr);
+  await assert.rejects(() => acknowledge(pending, [csr]), {
+    code: "presence_conflict",
+  });
+  assert.equal((await acknowledge(pending)).accepted, true);
+  const existing = await download.generate(secret.token, "192.0.2.4");
+  assert.equal(existing.node_count, 1);
+  assert.ok(existing.text.includes(credential.password));
+
+  // A locally provisioned certificate needs no CSR. "All" can now append a
+  // binding while only the original listener is running.
+  env.SITE_DNS_CERTIFICATES_ENABLED = "false";
+  const quic = await addQUIC(8446);
+  const unbound = await agent.readForExchange(authorization);
+  assert.deepEqual(
+    unbound.nodes.map((n) => n.node_id),
+    [replacementNode.node_id],
+  );
+  assert.equal((await acknowledge(unbound)).accepted, true);
+  await assert.rejects(() => download.generate(secret.token, "192.0.2.4"), {
+    code: "managed_source_changed",
+  });
+  const bound = await agent.readForExchange(authorization);
+  assert.equal(bound.nodes.length, 2);
+  const listener = bound.nodes.find((n) => n.node_id === quic.node_id)!;
+  assert.equal(listener.access_owners![alice.id].length, 1);
+  // An in-flight ACK for the previous revision is ignored, not committed.
+  assert.equal((await acknowledge(unbound)).accepted, false);
+  await assert.rejects(() => download.generate(secret.token, "192.0.2.4"));
+  await assert.rejects(() => acknowledge(bound, unbound.nodes), {
+    code: "presence_conflict",
+  });
+  assert.equal((await acknowledge(bound)).accepted, true);
+  const both = await download.generate(secret.token, "192.0.2.4");
+  assert.equal(both.node_count, 2);
+  assert.ok(both.text.includes(listener.members[0]!.password));
+  await state.set(
+    machine.id,
+    quic.node_id,
+    (await machines.get(machine.id)).revision,
+    {
+      node_revision: listener.revision,
+      paused: true,
+    },
+  );
+  const paused = await agent.readForExchange(authorization);
+  assert.deepEqual(
+    paused.nodes.map((n) => n.node_id),
+    [replacementNode.node_id],
+  );
+  await assert.rejects(() => acknowledge(paused, [listener]), {
+    code: "presence_conflict",
+  });
+  assert.equal((await acknowledge(paused)).accepted, true);
+  assert.equal(
+    (await download.generate(secret.token, "192.0.2.4")).node_count,
+    1,
   );
 }
