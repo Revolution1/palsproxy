@@ -142,6 +142,13 @@ export function compileTemplate(
     }
     return [{ ...group, members }];
   });
+  // Surge uses one test URL across groups. Follow the first surviving timed
+  // group without overriding any explicitly configured probes.
+  const probe = groups.find(g => g.type !== "select")?.url;
+  if (probe) {
+    for (const group of regional)
+      if (group.type === "url-test") group.url = probe;
+  }
   const rules: RecipePlan["rules"] = template.rules.map((rule, index) => {
     if (rule.policy.kind === "node") selected.add(rule.policy.ref);
     if (rule.policy.kind !== "group" || !emptyRestricted.has(rule.policy.id)) return rule;

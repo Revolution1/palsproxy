@@ -302,6 +302,24 @@ test("optional source removal keeps remaining node-only outlets, never a direct 
   assert.throws(()=>compile([first,{kind:"nodes",source_alias:"second"}]),{code:"template_input_unavailable"});
 });
 
+test("regional groups reuse the surviving probe URL for both Surge targets", () => {
+  const input = [{ ...node("A"), region: "US" }, { ...node("B"), region: null }];
+  const url = "https://cp.cloudflare.com/generate_204";
+  const { plan } = compileTemplate(input, {
+    ...template,
+    groups: [
+      { ...template.groups[0], members: [
+        { kind: "nodes", group_by_region: true }, { kind: "group", id: "backup" },
+      ] },
+      { id: "backup", name: "Backup", type: "fallback", url, members: [{ kind: "nodes" }] },
+    ],
+  });
+  assert.equal(plan.groups.find(g => g.id === "region_unknown")?.url, undefined);
+  for (const target of ["surge", "surge-mac"] as const) {
+    assert.ok(renderSubscription(target, input, plan).includes("proxy-test-url = " + url));
+  }
+});
+
 test("regional selectors refresh after pruning, keep unknowns, filters and explicit groups", () => {
   const a = {...node("A"),region:"US"}, b = {...node("B"),region:"JP"};
   const other = {...node("US"),region:null};
