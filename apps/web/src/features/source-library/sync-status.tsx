@@ -60,7 +60,7 @@ export function SourceSyncStatus({
   }[status];
   return (
     <div className="grid gap-2 text-sm" aria-live="polite">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Badge
           variant={
             status === "succeeded"
@@ -84,6 +84,9 @@ export function SourceSyncStatus({
           />
           {t("sourceSync." + status)}
         </Badge>
+        {remote.refresh_route === "cn" && (
+          <Badge variant="outline" title={t("egress.routeHint")}>{t("egress.cn")}</Badge>
+        )}
         {!compact && (
           <HelpTip label={t("sourceSync.help")}>{t("sourceSync.hint")}</HelpTip>
         )}

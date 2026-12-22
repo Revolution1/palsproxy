@@ -25,6 +25,8 @@ UIArc 全站迁移和弹窗、抽屉对照截图 · [前端组件分层与选用
 
 [订阅内编排与分流方案复用（设计与首版范围）](subscription-routing-design.md) · 内置预设、同页编辑、按组或规则复用、另存个人方案及验收场景
 
+[订阅抓取代理](source-refresh-egress-proposal.md)（管理员接入、多机备用和路径标记）
+
 [订阅编辑器设计](subscription-draft-design.md) · 从出口选线路、查看匹配原因、统一草稿与 YAML 往返，见验证记录
 
 以下按项目演进保留。部署以本页上方的自托管指南为准，接口以目标实例的 OpenAPI 为准。

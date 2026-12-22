@@ -320,6 +320,11 @@ test("nullable first-sync migration preserves populated upstream records and enc
     migrationStatements(delegation).map((statement) => f.db.prepare(statement)),
   );
   await f.db.prepare("ALTER TABLE source_remote ADD COLUMN subscription_usage TEXT").run();
+  const routing = await readFile(
+    new URL("../../../packages/database/migrations/0151_refresh_route.sql", import.meta.url),
+    "utf8",
+  );
+  await f.db.batch(migrationStatements(routing).map((sql) => f.db.prepare(sql)));
   assert.deepEqual(
     await f.db
       .prepare("SELECT * FROM source_remote WHERE source_id=?")

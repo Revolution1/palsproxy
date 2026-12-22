@@ -347,7 +347,7 @@ test("0141 preserves source and group revisions, exclusions and the live audienc
   // sharing data. Sessions and per-subscription withdrawal are independent.
   const f = await circleFixture(t, {
     migrationsThrough: "0140_member_key_permissions.sql",
-    extraMigrations: ["0145_account_sessions.sql", "0147_subscription_access.sql"],
+    extraMigrations: ["0145_account_sessions.sql", "0147_subscription_access.sql", "0151_refresh_route.sql"],
   });
   const s = await source(f);
   const group = await (await f.request("/groups", "alice", "POST", { name: "Current members" })).json();

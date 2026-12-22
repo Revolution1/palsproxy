@@ -127,7 +127,8 @@ test("server creation continues into setup and lost responses retry the same cre
         Object.defineProperty(navigator, "clipboard", { value: {
           writeText: async (command: string) => {
             const field = document.querySelector<HTMLTextAreaElement>("#machine-pair-token")!;
-            if (command.includes(location.origin + "/downloads/agent/install.sh") &&
+            if (command.includes(location.origin + "/api/install/agent.sh") &&
+                command.split(location.origin).length === 2 &&
                 command === field.value && command.includes("| bash -s --") && !command.includes("mktemp"))
               document.body.dataset.installCopied = "yes";
           },
@@ -137,8 +138,9 @@ test("server creation continues into setup and lost responses retry the same cre
       assert.equal(await page.locator("body").getAttribute("data-install-copied"), "yes");
     }
     const value = await tokenField.inputValue();
-    const token = bundled ? value.match(/pe_[a-f0-9]{64}/)?.[0] : value;
-    assert(token && (!bundled || value.includes(id)));
+    const token = bundled ? value.match(/pe_[A-Za-z0-9_-]{64}/)?.[0] : value;
+    assert(token && (!bundled || (!value.includes(id) && value.endsWith("| bash -s -- '" + token + "'"))));
+    assert.equal(Buffer.from(token.slice(3), "base64url").subarray(0, 16).toString("hex"), id.replaceAll("-", ""));
     const machineToken = "pm_" + (en ? "b" : "a").repeat(64);
     assert.equal(
       (

@@ -186,3 +186,10 @@ Supabase隔离Worker测试若在上传前返回Cloudflare 401/10000，先使用�
 ### 订阅详情单页
 
 用普通成员合成来源在相同视口核对首屏来源名、客户端和复制按钮。切换格式后核对链接 target，排除节点后核对原链接输出，并另加一个匹配节点确认仍能自动跟随。检查页面读写时分别记录 subscriptions/preview 和 configuration-preview 两个只读 POST，不能把这两项当作保存或放行其他写请求。见本地验证。
+
+## 订阅抓取代理
+
+
+先跑 `node --test apps/worker/test/refresh-egress.test.ts apps/worker/test/source-fetch.test.ts`，设备程序在 `apps/egress` 运行 `go test ./...`。本地 HTTPS 联调若需临时 CA，用隔离构建的测试模块和模拟 WSS 对端，保持分发模块使用公共根证书。统计两次刷新实际直连次数，模拟首选断线后复查备用设备的成功时间、快照、路径和用量，另核对 429 冷却。截图避开配对码。
+
+安装命令改动时运行 `node --test apps/worker/test/install-download.test.ts`，确认两种命令的站点地址仅出现一次，脚本仅凭一个配对码还原设备 ID，下载链接不含配对码。用隔离的 systemd 测试机和带 init 的临时 OpenRC 容器分别验证 Worker 返回的抓取代理安装脚本，将隔离剪贴板复制的一行测试命令送入 shell 后关闭输入，核对无需额外输入、失效配对码不会破坏现有服务。禁止保存未脱敏命令。systemd 下检查 is-enabled 和 is-active，再重启临时测试机，确认新进程复用设备凭据重新连接。仅用 sleep 作为 PID 1 会留下僵尸进程，影响 OpenRC 停止与重启测试。核对服务已加入 default 后，先停服务再进入该运行级别，确认进程重新连接且无需输入配对码。

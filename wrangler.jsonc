@@ -17,6 +17,7 @@
   ],
   "durable_objects": {
     "bindings": [
+      {"name":"REFRESH_EGRESS","class_name":"RefreshEgress"},
       {
         "name": "BACKGROUND_RUNNER",
         "class_name": "BackgroundTaskRunner"
@@ -24,6 +25,7 @@
     ]
   },
   "exports": {
+    "RefreshEgress":{"type":"durable-object","storage":"sqlite"},
     "DatabaseBudget": {
       "type": "durable-object",
       "storage": "sqlite"

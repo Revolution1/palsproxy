@@ -377,6 +377,7 @@ test("remote-source migration preserves existing manual sources, snapshots and g
     "0039_source_import_format.sql",
     "0040_source_upstream_headers.sql",
     "0136_source_subscription_usage.sql",
+    "0151_refresh_route.sql",
   ]) {
     const next = await readFile(
       new URL("../../../packages/database/migrations/" + file, import.meta.url),

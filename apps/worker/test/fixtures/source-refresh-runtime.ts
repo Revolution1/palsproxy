@@ -27,6 +27,10 @@ export async function sourceRefreshRuntime(t: TestContext, env: Bindings) {
       {
         name: "test-wasm",
         setup(builder) {
+          builder.onResolve({ filter: /refresh_tls\.wasm$/ }, () => ({
+            path: "./refresh_tls.wasm",
+            external: true,
+          }));
           builder.onResolve(
             { filter: /^@jitl\/quickjs-wasmfile-release-sync\/wasm$/ },
             () => ({ path: "./quickjs.wasm", external: true }),
@@ -46,6 +50,13 @@ export async function sourceRefreshRuntime(t: TestContext, env: Bindings) {
         type: "ESModule",
         path: "entry.js",
         contents: bundle.outputFiles[0].text,
+      },
+      {
+        type: "CompiledWasm",
+        path: "refresh_tls.wasm",
+        contents: await readFile(
+          new URL("../../src/egress/refresh_tls.wasm", import.meta.url),
+        ),
       },
       {
         type: "CompiledWasm",

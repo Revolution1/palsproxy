@@ -1,3 +1,7 @@
+import { refreshRoute } from "./refresh-route.ts";
+import { sourceSyncStore } from "../repositories/source-sync-store.ts";
+import { usageBudgetStore } from "../repositories/usage-budgets.ts";
+import { UpstreamHttpError } from "../adapters/source-fetch.ts";
 import type { SourceActor } from "./source-actor.ts";
 import type { SourceUpstreamHeaders } from "@palsproxy/contracts";
 import type { SourceSyncJob } from "../repositories/source-sync.ts";
@@ -51,7 +55,32 @@ export async function executeSourceSync(
       JSON.stringify(["source", id, previous.id]),
     ),
   ) as StoredNode[];
-  const imported = await content.importURL(url, remote.input_format, headers),
+  const sameURL = url === oldURL;
+  if (
+    sameURL &&
+    remote.retry_after_until &&
+    remote.retry_after_until * 1000 > Date.now()
+  )
+    throw new UpstreamHttpError(429, remote.retry_after_until);
+  const imported = await refreshRoute(
+      content.env,
+      { url, format: remote.input_format, headers },
+      sameURL && remote.refresh_route === "cn",
+      () => content.importURL(url, remote.input_format, headers),
+      async () => {
+        if (!job.lease_until || job.lease_until * 1000 - Date.now() < 15000)
+          throw new AppError(
+            "source_fetch_timeout",
+            503,
+            "刷新剩余时间不足。",
+            true,
+          );
+        const sync = sourceSyncStore(content.env);
+        if (content.p.kind === "source_refresh") await sync.validateJob(job);
+        else await sync.authorize(content.p, job);
+        await usageBudgetStore(content.env).admit("fetches");
+      },
+    ),
     snapshot = await content.snapshot(id, imported.nodes, stored, imported);
   await content.repo.replace(
     content.p,
@@ -70,6 +99,7 @@ export async function executeSourceSync(
       ),
     ),
     {
+      route: imported.route,
       format: imported.format,
       usage: imported.usage,
       ...(replacementHeaders === undefined

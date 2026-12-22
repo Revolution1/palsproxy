@@ -144,6 +144,7 @@ export async function circleFixture(
           {
             name: "wasm-test-binding",
             setup(build) {
+              build.onResolve({ filter: /refresh_tls\.wasm$/ }, () => ({ path: "./refresh_tls.wasm", external: true }));
               build.onResolve(
                 { filter: /^@jitl\/quickjs-wasmfile-release-sync\/wasm$/ },
                 () => ({ path: "./quickjs.wasm", external: true }),
@@ -170,6 +171,11 @@ export async function circleFixture(
             },
             {
               type: "CompiledWasm",
+              path: "refresh_tls.wasm",
+              contents: await readFile(new URL("../../src/egress/refresh_tls.wasm", import.meta.url)),
+            },
+            {
+              type: "CompiledWasm",
               path: "quickjs.wasm",
               contents: await readFile(
                 fileURLToPath(
@@ -191,6 +197,7 @@ export async function circleFixture(
     bindings,
     compatibilityDate: "2026-08-06",
     durableObjects: {
+      ...(options.scriptExecution ? { REFRESH_EGRESS: {className:"RefreshEgress",useSQLite:true} } : {}),
       ...(options.backgroundRuntime
         ? {
             BACKGROUND_RUNNER: {
@@ -300,6 +307,7 @@ export async function circleFixture(
     dispatch,
     createKey,
     policy,
+    getEgress: () => mf.getDurableObjectNamespace("REFRESH_EGRESS"),
     runtimeURL: runtime ? (await mf.ready).origin : null,
   };
 }

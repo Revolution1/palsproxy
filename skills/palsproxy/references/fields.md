@@ -10,6 +10,10 @@
 - `getAgentRollout`（`GET /machines/{id}/rollout`）返回 `target`、`state` 和可选的 `reason`。阶段有 `waiting` 等待许可、`offered` 已放行、`trial` 试运行、`current` 已达目标版本、`disabled` 未启用或不适用、`unavailable` 暂不可查、`paused` 已暂停。暂停原因有 `staging` 准备失败、`health` 运行检查失败、`rollback` 回退、`timeout` 确认超时。
 - `getSiteAgentRollout`（`GET /admin/agent-rollout`）仅站点所有者或管理员可读。共享许可的 `waiting` 也可能表示所有机器均已更新。准备失败可能带有 `detail`（清单、下载、校验、归档、版本、配置或本机存储）和 `paused_at`（Unix 毫秒）。保留时间戳原值。
 
+## Refresh egresses
+
+管理员读取的 `items` 按优先级返回，每项有 `id/name/enabled/paired/online/last_success_at`。写操作 `action=add` 需要唯一的 `name`，其他操作 `rotate/disable/enable/promote/remove` 需要设备 `id`。仅添加和重新配对返回一次性 `pairing.id/code/expires_at`，十分钟内有效。重新配对会断开旧设备并撤销旧凭据。成员可见的 URL 来源字段 `remote.refresh_route` 为只读的 `direct` 或 `cn`，不包含设备信息。
+
 ## 协议与客户端
 
 节点状态使用 getNodeHealth（GET /api/v1/machines/{id}/nodes/{nodeId}/health）读取 Agent 上报与已保存的 DNS/证书证据，服务器须属于当前成员。按有效期和各层状态解释结果；本机自检不等于公网端到端连通。首版不提供中央连接探测 API。详见[Agent API文档](../../../docs/agent-usage.md)。

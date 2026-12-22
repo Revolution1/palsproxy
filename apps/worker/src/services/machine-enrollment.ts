@@ -18,7 +18,7 @@ export class MachineEnrollmentService {
     this.repo = machineEnrollmentStore(env);
   }
   async enroll(authorization: string | undefined, input: unknown) {
-    if (!authorization || !/^Bearer pe_[a-f0-9]{64}$/.test(authorization))
+    if (!authorization || !/^Bearer pe_[A-Za-z0-9_-]{64}$/.test(authorization))
       throw new AppError("authentication_required", 401, "需要有效配对令牌。");
     const parsed = machineEnrollmentInputSchema.safeParse(input);
     if (!parsed.success)

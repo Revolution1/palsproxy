@@ -172,6 +172,8 @@ export class SourceContentService<
     await usageBudgetStore(this.env).admit("fetches");
     let usage: UpstreamUsage | null = null;
     const text = await this.fetcher.fetch(url, headers, (value) => { usage = value; }, inputFormat);
+    if (/^\s*(?:<!doctype html|<html)/i.test(text) && /(?:sorry, you have been blocked|cf-error-details|access denied|访问受限|仅限中国大陆)/i.test(text.slice(0,8192)))
+      throw new AppError("source_access_page",503,"上游返回了访问限制页面。");
     return { ...this.importText(text, inputFormat), usage };
   }
   importText(text: string, inputFormat: SourceImportFormat = "auto") {

@@ -61,7 +61,7 @@ test("node creation generates separate encrypted member credentials and returns 
 test('managed SS upgrade preserves node history and delivers independent credentials',async(t)=>{
  const {readFile}=await import('node:fs/promises');
  const {migrationStatements}=await import('./fixtures/migration-statements.ts');
- const f=await circleFixture(t, {migrationsThrough:"0146_personal_groups.sql"}),machineId=crypto.randomUUID();
+ const f=await circleFixture(t, {migrationsThrough:"0146_personal_groups.sql",extraMigrations:["0151_refresh_route.sql"]}),machineId=crypto.randomUUID();
  const p:Principal={id:f.ids.alice,role:'member',kind:'session',hash:await digest(f.cookies.alice.split('=')[1]),created_at:100};
  await new MachineRepository(f.db).create(p,machineId,{name:'SS upgrade'});
  await f.db.prepare("UPDATE machines SET enrollment_state='paired' WHERE id=?").bind(machineId).run();

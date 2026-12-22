@@ -21,7 +21,7 @@ func Enroll(ctx context.Context, identity Identity, token string, allowLocalHTTP
 	if err != nil {
 		return Enrollment{}, err
 	}
-	if !regexp.MustCompile(`^pe_[a-f0-9]{64}$`).MatchString(token) || !regexp.MustCompile(`^pm_[a-f0-9]{64}$`).MatchString(identity.MachineToken) {
+	if !regexp.MustCompile(`^pe_[A-Za-z0-9_-]{64}$`).MatchString(token) || !regexp.MustCompile(`^pm_[a-f0-9]{64}$`).MatchString(identity.MachineToken) {
 		return Enrollment{}, errors.New("invalid enrollment credentials")
 	}
 	u.Path = "/api/v1/agent/enroll"

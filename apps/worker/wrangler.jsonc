@@ -5,8 +5,10 @@
   "compatibility_date": "2026-08-06",
   "workers_dev": false,
   "rules": [{ "type": "CompiledWasm", "globs": ["**/*.wasm", "**/wasm"], "fallthrough": true }],
-  "durable_objects": { "bindings": [{ "name": "BACKGROUND_RUNNER", "class_name": "BackgroundTaskRunner" }, { "name": "DATABASE_BUDGET", "class_name": "DatabaseBudget" }] },
-  "exports": { "DatabaseBudget": { "type": "durable-object", "storage": "sqlite" }, "BackgroundTaskRunner": { "type": "durable-object", "storage": "sqlite" } },
+  "durable_objects": { "bindings": [
+      {"name":"REFRESH_EGRESS","class_name":"RefreshEgress"},{ "name": "BACKGROUND_RUNNER", "class_name": "BackgroundTaskRunner" }, { "name": "DATABASE_BUDGET", "class_name": "DatabaseBudget" }] },
+  "exports": {
+    "RefreshEgress":{"type":"durable-object","storage":"sqlite"}, "DatabaseBudget": { "type": "durable-object", "storage": "sqlite" }, "BackgroundTaskRunner": { "type": "durable-object", "storage": "sqlite" } },
   "triggers": { "crons": ["*/2 * * * *", "1-59/2 * * * *",  "2-59/10 * * * *", "4-59/5 * * * *"] },
   "vars": {
     "AGENT_NOTIFICATIONS_ENABLED": "true",

@@ -142,6 +142,17 @@ const sitePreferences = {
   default_language: z.enum(["zh-CN", "en"]),
   timezone: z.string().max(100).refine(value => {try {new Intl.DateTimeFormat("en", {timeZone: value});return true;} catch {return false;}}),
 };
+export const egressCommandSchema = z.discriminatedUnion("action", [
+  z.object({action:z.literal("add"),name:z.string().trim().min(1).max(64)}).strict(),
+  z.object({action:z.enum(["rotate","disable","enable","remove","promote"]),id:z.uuid()}).strict(),
+]);
+export const egressListSchema = z.object({items:z.array(z.object({
+  id:z.uuid(),name:z.string(),enabled:z.boolean(),online:z.boolean(),paired:z.boolean(),
+  last_success_at:z.number().nullable()
+}).strict())}).strict();
+export const egressResultSchema = z.object({
+  ok:z.literal(true),pairing:z.object({id:z.uuid(),code:z.string().regex(/^px_[A-Za-z0-9_-]{64}$/),expires_at:z.number()}).strict().optional()
+}).strict();
 export const siteSchema = z.object({site_name: name, revision, ...sitePreferences}).strict();
 export const siteInputSchema = z.object({site_name: name, description: sitePreferences.description.optional(), help_url: sitePreferences.help_url.optional(), default_language: sitePreferences.default_language.optional(), timezone: sitePreferences.timezone.optional()}).strict();
 
@@ -279,6 +290,12 @@ export const circleOperations = [
     authentication: "session_or_key",
   },
   {
+    id:"listRefreshEgresses", method:"GET",path:"/api/v1/admin/refresh-egresses",authentication:"session_or_key",
+  },
+  {
+    id:"manageRefreshEgresses", method:"POST",path:"/api/v1/admin/refresh-egresses",authentication:"session_or_key",
+  },
+  {
     id: "getSiteSettings",
     method: "GET",
     path: "/api/v1/admin/site",
@@ -360,6 +377,7 @@ export const circleRequestSchemas = {
  updateAccessPolicy:accessPolicyInputSchema,
   updateMyProfile: profileUpdateSchema,
   updateMember: memberUpdateSchema,
+  manageRefreshEgresses: egressCommandSchema,
   updateSiteSettings: siteInputSchema,
   createGroup: groupInputSchema,
   previewGroupChange: groupChangeProposalSchema,
@@ -389,6 +407,8 @@ export const circleResponseSchemas = {
   GroupChangePreview: groupChangePreviewSchema,
   Groups: groupsResponseSchema,
   Group: groupSchema,
+  RefreshEgresses: egressListSchema,
+  RefreshEgressResult: egressResultSchema,
   Site: siteSchema,
   ApiKeys: keysResponseSchema,
   ApiKeyCreated: keyCreatedSchema,
@@ -419,6 +439,7 @@ export const circleResponseNames: Record<string, string> = {
   getManagedMember:"ManagedMemberDetail",
   updateMember: "Ok",
   getSiteSettings: "Site",
+  listRefreshEgresses:"RefreshEgresses",manageRefreshEgresses:"RefreshEgressResult",
   updateSiteSettings: "Ok",
   listGroups: "Groups",
   createGroup: "Group",

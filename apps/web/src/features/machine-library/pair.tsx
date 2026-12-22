@@ -67,7 +67,7 @@ export function PairMachine({
   });
   const result = mutation.data;
   const quick = bundledAgent && location.protocol === "https:";
-  const command = quick && result ? installCommand(location.origin, machine.id, result.token) : "";
+  const command = quick && result ? installCommand(location.origin, result.token) : "";
   async function copy(kind: "command" | "token") {
     if (!result || machine.enrollment_state !== "pending") return;
     if (Date.now() >= result.expires_at * 1000) {

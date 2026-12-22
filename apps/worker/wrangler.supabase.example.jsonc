@@ -10,8 +10,10 @@
  "routes":[{"pattern":"palsproxy.example.com","custom_domain":true}],
  "assets":{"directory":"../web/dist","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":["/api/*"]},
  "rules":[{"type":"CompiledWasm","globs":["**/*.wasm","**/wasm"],"fallthrough":true}],
- "durable_objects":{"bindings":[{"name":"BACKGROUND_RUNNER","class_name":"BackgroundTaskRunner"}]},
- "exports":{"BackgroundTaskRunner":{"type":"durable-object","storage":"sqlite"}},
+ "durable_objects":{"bindings":[
+      {"name":"REFRESH_EGRESS","class_name":"RefreshEgress"},{"name":"BACKGROUND_RUNNER","class_name":"BackgroundTaskRunner"}]},
+ "exports":{
+    "RefreshEgress":{"type":"durable-object","storage":"sqlite"},"BackgroundTaskRunner":{"type":"durable-object","storage":"sqlite"}},
  "triggers":{"crons":["*/2 * * * *","1-59/2 * * * *","2-59/10 * * * *","4-59/5 * * * *"]},
  "vars":{
     "AGENT_NOTIFICATIONS_ENABLED": "true",

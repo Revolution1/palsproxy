@@ -158,7 +158,7 @@ export class SourceSyncRepository extends SourceIdentityRepository {
       job.id,
     );
   }
-  async failJob(job: SourceSyncJob, code: string, cancelled: boolean) {
+  async failJob(job: SourceSyncJob, code: string, cancelled: boolean, retryUntil?: number) {
     // Terminal metadata is conditional on the same task lease and delegation.
     await this.db.batch([
       ...new SourceRefreshScheduleRepository(this.db).finish(
@@ -178,7 +178,8 @@ export class SourceSyncRepository extends SourceIdentityRepository {
         nowSeconds(),
       ),
       this.statement(
-        "UPDATE source_remote SET checked_at=?,last_error=? WHERE source_id=? AND changes()=1 AND EXISTS(SELECT 1 FROM sources WHERE id=? AND revision=? AND status='active' AND deleted_at IS NULL AND refresh_paused=0) AND (? IS NULL OR EXISTS(SELECT 1 FROM source_refresh_schedules WHERE source_id=? AND generation=? AND status='active'))",
+        "UPDATE source_remote SET retry_after_until=COALESCE(?,retry_after_until),checked_at=?,last_error=? WHERE source_id=? AND changes()=1 AND EXISTS(SELECT 1 FROM sources WHERE id=? AND revision=? AND status='active' AND deleted_at IS NULL AND refresh_paused=0) AND (? IS NULL OR EXISTS(SELECT 1 FROM source_refresh_schedules WHERE source_id=? AND generation=? AND status='active'))",
+        retryUntil ?? null,
         nowSeconds(),
         code,
         job.source_id,
@@ -188,6 +189,10 @@ export class SourceSyncRepository extends SourceIdentityRepository {
         job.source_id,
         job.refresh_generation ?? null,
       ),
+      ...(retryUntil ? [this.statement(
+        "UPDATE source_refresh_schedules SET next_run_at=MAX(next_run_at,?) WHERE source_id=? AND status='active' AND changes()=1",
+        retryUntil,job.source_id,
+      )] : []),
       this.terminalEvent(job),
     ]);
   }

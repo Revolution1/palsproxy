@@ -17,13 +17,26 @@ function failure(code: string) {
 }
 export class UpstreamHttpError extends AppError {
   readonly upstreamStatus: number;
-  constructor(status: number) {
+  readonly retryUntil?: number;
+  constructor(status: number, retryUntil?: number) {
     const code = status === 429 ? "source_upstream_rate_limited"
       : status === 401 || status === 403 ? "source_upstream_auth_error"
       : "source_http_error";
     super(code, 503, `上游订阅服务返回 HTTP ${status}。`, ![401, 403, 404, 410].includes(status));
     this.upstreamStatus = status;
+    this.retryUntil = retryUntil;
   }
+}
+
+function retryAfter(headers: Headers) {
+  const value = headers.get("Retry-After")?.trim();
+  if (!value) return;
+  const time = Date.now() / 1000;
+  const until = /^\d+$/.test(value)
+    ? Math.ceil(time + Number(value))
+    : Math.ceil(Date.parse(value) / 1000);
+  if (Number.isSafeInteger(until) && until > time && until <= 253402300799)
+    return until;
 }
 
 function target(value: string): URL {
@@ -115,7 +128,7 @@ export class SourceFetcher {
         if (!response.ok) {
           await response.body?.cancel();
           if (response.status === 0) throw failure("source_fetch_failed");
-          throw new UpstreamHttpError(response.status);
+          throw new UpstreamHttpError(response.status, retryAfter(response.headers));
         }
         const reader = response.body?.getReader();
         if (!reader) throw failure("source_invalid_content");
@@ -149,6 +162,8 @@ export class SourceFetcher {
       }
     } catch (error) {
       if (error instanceof AppError) throw error;
+      if (error instanceof Error && /ECONNRESET|connection reset|connection (?:was )?closed|socket hang up|premature close/i.test(error.message))
+        throw failure("source_connection_interrupted");
       throw failure(
         controller.signal.aborted
           ? "source_fetch_timeout"

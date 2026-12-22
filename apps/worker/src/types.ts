@@ -22,6 +22,7 @@ export type Bindings = {
  DEPLOYMENT_RESOURCE_PROFILE?:string;
   BACKGROUND_EXECUTION_MODE?: string;
   BACKGROUND_CRONS_JSON?: string;
+  REFRESH_EGRESS?: DurableObjectNamespace;
   BACKGROUND_RUNNER?: DurableObjectNamespace;
  SITE_DNS_ENABLED?:string;
  SITE_DNS_CERTIFICATES_ENABLED?:string;
