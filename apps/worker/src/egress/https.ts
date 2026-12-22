@@ -45,7 +45,7 @@ function engine(module: WebAssembly.Module) {
   return wasm;
 }
 
-function unchunk(bytes: Uint8Array) {
+export function unchunk(bytes: Uint8Array) {
   const result = new Uint8Array(bytes.length);
   let i = 0,
     offset = 0;
@@ -56,16 +56,20 @@ function unchunk(bytes: Uint8Array) {
     if (!/^[0-9a-f]{1,12}$/i.test(size)) throw bad();
     const n = parseInt(size, 16);
     i = lf + 1;
+    if (n === 0) {
+      // Discard bounded trailers. Never let them override response metadata.
+      if (bytes.length - i > 8192) throw bad();
+      const trailers = decoder.decode(bytes.subarray(i));
+      if (!/^(?:[!#$%&'*+.^_\x60|~A-Za-z0-9-]+:[^\r\n]*\r\n)*\r\n$/.test(trailers))
+        throw bad();
+      return result.subarray(0, offset);
+    }
     if (
       i + n + 2 > bytes.length ||
       bytes[i + n] !== 13 ||
       bytes[i + n + 1] !== 10
     )
       throw bad();
-    if (n === 0) {
-      if (i + 2 !== bytes.length) throw bad();
-      return result.subarray(0, offset);
-    }
     result.set(bytes.subarray(i, i + n), offset);
     offset += n;
     i += n + 2;
@@ -167,7 +171,7 @@ export class TunnelHTTPS {
     if (this.chunked) {
       if (
         !closed &&
-        !(b.length >= 5 && decoder.decode(b.subarray(-5)) === "0\r\n\r\n")
+        !(b.length >= 5 && decoder.decode(b.subarray(-4)) === "\r\n\r\n")
       )
         return;
       // Wait for more bytes if a partial data chunk happens to end in the terminator.

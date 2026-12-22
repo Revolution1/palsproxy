@@ -46,7 +46,14 @@ export async function refreshRoute<T>(
       env,
       "select",
       { previous },
-    );
+    ).catch((e) => {
+      if (e instanceof AppError && e.code === "source_egress_offline") return null;
+      throw e;
+    });
+    // No proxy was available to start the refresh. Keep the learned
+    // preference for the next run even if direct access works this time.
+    if (pinned && i === 0 && !peer)
+      return { ...(await direct()), route: "cn" as const };
     if (!peer || (!pinned && previous === peer.id))
       throw original ?? egressError();
     await admit();

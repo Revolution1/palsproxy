@@ -12,6 +12,17 @@ import { digest } from "../src/services/setup.ts";
 import { shouldFallback } from "../src/services/refresh-route.ts";
 import type { Bindings } from "../src/types.ts";
 import { call } from "../src/egress/client.ts";
+import { unchunk } from "../src/egress/https.ts";
+
+test("chunked responses accept bounded trailers without folding them into content", () => {
+  const parse = (end: string) => new TextDecoder().decode(
+    unchunk(new TextEncoder().encode("3\r\nabc\r\n0\r\n" + end)),
+  );
+  assert.equal(parse("\r\n"), "abc");
+  assert.equal(parse("Digest: example\r\nFoo: bar\r\n\r\n"), "abc");
+  for (const end of ["Digest: partial\r\n", "\r\nextra", "X:" + "x".repeat(8192) + "\r\n\r\n"])
+    assert.throws(() => parse(end), { code: "source_invalid_content" });
+});
 
 test("direct failure learns the route only with a committed snapshot, skips direct, then rotates and resets on URL replacement", async (t) => {
   const f = await circleFixture(t);
@@ -24,6 +35,7 @@ test("direct failure learns the route only with a committed snapshot, skips dire
     get: () => ({
       fetch: async (path: string, init: RequestInit) => {
         const body = JSON.parse(String(init.body));
+        if (path.endsWith("/select") && mode === "offline") return Response.json(null);
         if (path.endsWith("/select"))
           return Response.json({
             id: body.previous ? "backup" : "primary",
@@ -55,7 +67,7 @@ test("direct failure learns the route only with a committed snapshot, skips dire
     },
     new SourceFetcher(f.env, async (url) => {
       direct++;
-      return String(url).endsWith("/new")
+      return mode === "offline" || String(url).endsWith("/new")
         ? new Response(text)
         : new Response(null, { status: 403 });
     }),
@@ -88,6 +100,10 @@ test("direct failure learns the route only with a committed snapshot, skips dire
     "primary",
     "backup",
   ]);
+  mode = "offline";
+  await refresh();
+  assert.equal(direct, 3);
+  assert.equal((await read()).remote?.refresh_route, "cn");
   mode = "limited";
   const beforeLimit = await read();
   const beforeCount = attempts.length;
