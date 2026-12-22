@@ -241,6 +241,7 @@ export type UpstreamUsage = z.infer<typeof upstreamUsageSchema>;
 export const remoteInfoSchema = z
   .object({
     usage: upstreamUsageSchema.nullable().optional(),
+    refresh_route: z.enum(["direct","cn"]).optional(),
     last_success_at: z.number().int().nullable(),
     checked_at: z.number().int().nullable(),
     last_error: z.string().nullable(),

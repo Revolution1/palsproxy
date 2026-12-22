@@ -20,7 +20,7 @@ export const machineRevokeSchema = z.object({}).strict();
 export const machineEnrollmentIssueSchema = z.object({}).strict();
 export const machineEnrollmentIssuedSchema = z
   .object({
-    token: z.string().regex(/^pe_[a-f0-9]{64}$/),
+    token: z.string().regex(/^pe_[A-Za-z0-9_-]{64}$/),
     machine_id: z.uuid(),
     revision: z.number().int().positive(),
     expires_at: z.number().int().nonnegative(),

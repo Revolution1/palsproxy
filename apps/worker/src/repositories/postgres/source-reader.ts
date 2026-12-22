@@ -95,6 +95,7 @@ export class PgSourceReader implements SourceReadStore {
       ids.map((id) => ({
         id,
         cursor: "",
+        include_refresh_route: true,
         view: "all",
         principal,
         ...(accessMode ? { member_catalog: true } : {}),
@@ -153,6 +154,7 @@ export class PgSourceReader implements SourceReadStore {
       p,
       {
         ...filters,
+        include_refresh_route: true,
         cursor,
         id,
         owner_id: ownerId ?? filters.owner_id,

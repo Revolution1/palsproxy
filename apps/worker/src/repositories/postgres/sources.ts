@@ -223,6 +223,8 @@ export class PgSources extends PgSourceReader implements SourceStore {
       { id, principal: this.principal() },
       z
         .object({
+          refresh_route: z.enum(["direct", "cn"]),
+          retry_after_until: z.number().nullable(),
           sealed_url: z.string(),
           sealed_headers: z.string().nullable(),
           input_format: sourceImportFormatSchema,

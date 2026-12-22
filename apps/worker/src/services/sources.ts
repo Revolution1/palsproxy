@@ -370,6 +370,7 @@ export class SourceService extends SourceContentService {
           safe.status === 403 ||
           safe.status === 404 ||
           (safe.status === 409 && safe.code !== "usage_content_limit"),
+        safe instanceof UpstreamHttpError && !job.replacement_sealed ? safe.retryUntil : undefined,
       );
       throw safe;
     }

@@ -177,7 +177,7 @@ start_install() {
     fi
     return
   fi
-  [[ $# == 3 && $1 =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ && $2 =~ ^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$ && ( $3 == enable-updates || $3 =~ ^pe_[a-f0-9]{64}$ ) ]] || exit 2
+  [[ $# == 3 && $1 =~ ^https://[a-zA-Z0-9.-]+(:[0-9]+)?$ && $2 =~ ^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$ && ( $3 == enable-updates || $3 =~ ^pe_[A-Za-z0-9_-]{64}$ ) ]] || exit 2
   [[ -d /run/systemd/system ]] || { echo 'Requires Linux running systemd' >&2; exit 1; }
   if (( EUID == 0 )); then
     install_agent "$@"

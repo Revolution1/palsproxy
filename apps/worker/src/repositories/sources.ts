@@ -91,7 +91,7 @@ export class SourceRepository extends SourceLifecycleRepository {
             WHERE b.source_id=s.id AND ni.archived_at IS NULL AND ni.paused=0 AND mr.owner_id=s.owner_id AND mr.enrollment_state='paired'
               AND mr.last_received_at BETWEEN strftime('%Y-%m-%dT%H:%M:%fZ','now','-90 seconds') AND strftime('%Y-%m-%dT%H:%M:%fZ','now')
               AND json_extract(mr.heartbeat,'$.core_state')='running' AND json_extract(mr.heartbeat,'$.applied_revision')=mr.desired_revision
-          ) END AS managed_ready,m.display_name AS owner_name,s.id,s.owner_id,s.name,s.purposes AS purpose_json,s.kind,s.sharing,CASE WHEN s.kind='managed' THEN (SELECT machine.record FROM machine_managed_sources link JOIN machines machine ON machine.id=link.machine_id AND machine.owner_id=s.owner_id WHERE link.source_id=s.id) ELSE s.record END AS record,s.status,s.refresh_paused,s.distribution_paused,s.revision,s.snapshot_id,s.created_at,CASE WHEN s.kind='managed' THEN (SELECT json_group_array(json_object('id',ni.id,'name',ni.name,'protocol',CASE ni.protocol WHEN 'shadowsocks' THEN 'ss' ELSE ni.protocol END)) FROM source_managed_nodes mb JOIN node_instances ni ON ni.id=mb.node_id WHERE mb.source_id=s.id AND ni.archived_at IS NULL AND ni.paused=0) ELSE n.safe_nodes END AS safe_nodes,CASE WHEN f.source_id IS NULL THEN NULL ELSE json_object('last_success_at',f.last_success_at,'usage',json(f.subscription_usage),'checked_at',f.checked_at,'last_error',f.last_error,'format',f.format,'input_format',f.input_format,'header_names',json(f.header_names),'refresh',json((SELECT json_object('interval_seconds',CASE WHEN r.status='disabled' THEN NULL ELSE r.interval_seconds END,'status',r.status,'authorization',CASE WHEN r.delegate_key_id IS NULL THEN 'owner' ELSE 'key' END,'next_run_at',r.next_run_at,'last_attempt_at',r.last_attempt_at,'consecutive_failures',r.consecutive_failures,'blocked_reason',r.blocked_reason) FROM source_refresh_schedules r WHERE r.source_id=s.id AND s.owner_id=?)),'sync',json((SELECT json_object('id',j.id,'state',CASE WHEN j.state='running' AND j.lease_until<=unixepoch() THEN 'queued' ELSE j.state END,'created_at',j.created_at,'started_at',j.started_at,'finished_at',j.finished_at,'error_code',j.error_code,'eligible_at',CASE WHEN j.state='queued' AND j.refresh_generation IS NOT NULL THEN (SELECT CASE WHEN a.attempted_at+p.refresh_minutes*60>unixepoch() THEN a.attempted_at+p.refresh_minutes*60 ELSE NULL END FROM source_fetch_attempts a JOIN usage_policy p ON p.id=1 WHERE a.source_id=s.id) ELSE NULL END) FROM source_sync_jobs j WHERE j.source_id=s.id ORDER BY j.created_at DESC,j.rowid DESC LIMIT 1))) END AS remote_json,(SELECT json_group_object(node_id,CASE WHEN json_array_length(blocked_hostnames)=0 THEN json_object('region',region,'tags',json(tags)) ELSE json_object('region',region,'tags',json(tags),'blocked_hostnames',json(blocked_hostnames)) END) FROM source_node_metadata metadata WHERE metadata.source_id=s.id) AS node_metadata FROM sources s LEFT JOIN source_remote f ON f.source_id=s.id JOIN members m ON m.id=s.owner_id LEFT JOIN source_snapshots n ON n.id=s.snapshot_id AND n.source_id=s.id WHERE (s.kind='managed' OR n.id IS NOT NULL) AND ${access.sql} AND ${id ? "s.id=?" : "s.id>?"} ${ownerId ? "AND s.owner_id=?" : ""} ${conditions.length ? "AND " + conditions.join(" AND ") : ""} ORDER BY s.id LIMIT 51`,
+          ) END AS managed_ready,m.display_name AS owner_name,s.id,s.owner_id,s.name,s.purposes AS purpose_json,s.kind,s.sharing,CASE WHEN s.kind='managed' THEN (SELECT machine.record FROM machine_managed_sources link JOIN machines machine ON machine.id=link.machine_id AND machine.owner_id=s.owner_id WHERE link.source_id=s.id) ELSE s.record END AS record,s.status,s.refresh_paused,s.distribution_paused,s.revision,s.snapshot_id,s.created_at,CASE WHEN s.kind='managed' THEN (SELECT json_group_array(json_object('id',ni.id,'name',ni.name,'protocol',CASE ni.protocol WHEN 'shadowsocks' THEN 'ss' ELSE ni.protocol END)) FROM source_managed_nodes mb JOIN node_instances ni ON ni.id=mb.node_id WHERE mb.source_id=s.id AND ni.archived_at IS NULL AND ni.paused=0) ELSE n.safe_nodes END AS safe_nodes,CASE WHEN f.source_id IS NULL THEN NULL ELSE json_object('refresh_route',f.refresh_route,'last_success_at',f.last_success_at,'usage',json(f.subscription_usage),'checked_at',f.checked_at,'last_error',f.last_error,'format',f.format,'input_format',f.input_format,'header_names',json(f.header_names),'refresh',json((SELECT json_object('interval_seconds',CASE WHEN r.status='disabled' THEN NULL ELSE r.interval_seconds END,'status',r.status,'authorization',CASE WHEN r.delegate_key_id IS NULL THEN 'owner' ELSE 'key' END,'next_run_at',r.next_run_at,'last_attempt_at',r.last_attempt_at,'consecutive_failures',r.consecutive_failures,'blocked_reason',r.blocked_reason) FROM source_refresh_schedules r WHERE r.source_id=s.id AND s.owner_id=?)),'sync',json((SELECT json_object('id',j.id,'state',CASE WHEN j.state='running' AND j.lease_until<=unixepoch() THEN 'queued' ELSE j.state END,'created_at',j.created_at,'started_at',j.started_at,'finished_at',j.finished_at,'error_code',j.error_code,'eligible_at',CASE WHEN j.state='queued' AND j.refresh_generation IS NOT NULL THEN (SELECT CASE WHEN a.attempted_at+p.refresh_minutes*60>unixepoch() THEN a.attempted_at+p.refresh_minutes*60 ELSE NULL END FROM source_fetch_attempts a JOIN usage_policy p ON p.id=1 WHERE a.source_id=s.id) ELSE NULL END) FROM source_sync_jobs j WHERE j.source_id=s.id ORDER BY j.created_at DESC,j.rowid DESC LIMIT 1))) END AS remote_json,(SELECT json_group_object(node_id,CASE WHEN json_array_length(blocked_hostnames)=0 THEN json_object('region',region,'tags',json(tags)) ELSE json_object('region',region,'tags',json(tags),'blocked_hostnames',json(blocked_hostnames)) END) FROM source_node_metadata metadata WHERE metadata.source_id=s.id) AS node_metadata FROM sources s LEFT JOIN source_remote f ON f.source_id=s.id JOIN members m ON m.id=s.owner_id LEFT JOIN source_snapshots n ON n.id=s.snapshot_id AND n.source_id=s.id WHERE (s.kind='managed' OR n.id IS NOT NULL) AND ${access.sql} AND ${id ? "s.id=?" : "s.id>?"} ${ownerId ? "AND s.owner_id=?" : ""} ${conditions.length ? "AND " + conditions.join(" AND ") : ""} ORDER BY s.id LIMIT 51`,
         p.id,
         p.id,
         p.id,
@@ -141,9 +141,11 @@ export class SourceRepository extends SourceLifecycleRepository {
   }
   remote(id: string) {
     return this.statement(
-      "SELECT sealed_url,input_format,sealed_headers FROM source_remote WHERE source_id=?",
+      "SELECT refresh_route,retry_after_until,sealed_url,input_format,sealed_headers FROM source_remote WHERE source_id=?",
       id,
     ).first<{
+      refresh_route: "direct" | "cn";
+      retry_after_until: number | null;
       sealed_url: string;
       input_format: SourceImportFormat;
       sealed_headers: string | null;
@@ -406,6 +408,7 @@ export class SourceRepository extends SourceLifecycleRepository {
     snapshot: Snapshot,
     identities: IdentityPlan,
     remote?: {
+      route?: "direct" | "cn";
       sealedUrl?: string;
       format: string;
       usage?: UpstreamUsage | null;
@@ -466,7 +469,8 @@ export class SourceRepository extends SourceLifecycleRepository {
       ...(remote
         ? [
             this.statement(
-              "UPDATE source_remote SET sealed_url=COALESCE(?,sealed_url),last_success_at=?,checked_at=?,last_error=NULL,format=?,subscription_usage=?,sealed_headers=COALESCE(?,sealed_headers),header_names=COALESCE(?,header_names) WHERE source_id=?",
+              "UPDATE source_remote SET refresh_route=?,retry_after_until=NULL,sealed_url=COALESCE(?,sealed_url),last_success_at=?,checked_at=?,last_error=NULL,format=?,subscription_usage=?,sealed_headers=COALESCE(?,sealed_headers),header_names=COALESCE(?,header_names) WHERE source_id=?",
+              remote.route ?? "direct",
               remote.sealedUrl ?? null,
               nowSeconds(),
               nowSeconds(),

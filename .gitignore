@@ -12,6 +12,7 @@ apps/agent/bin/
 # Local references and scratch (never product dependencies)
 /references/
 /work/
+/.tmp/
 
 !apps/worker/.dev.vars.example
 

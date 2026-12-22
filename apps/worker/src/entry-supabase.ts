@@ -1,3 +1,5 @@
+export {RefreshEgress} from "./egress/object.ts";
+import {connectDevice} from "./egress/client.ts";
 import app from "./index.ts";
 import { executionBindings } from "./runtime-bindings.ts";
 import { BackgroundTaskRunner as TaskRunner } from "./adapters/background-task-runner.ts";
@@ -46,6 +48,8 @@ export default {
         { status: 503, headers: { "Cache-Control": "no-store" } },
       );
     }
+    const device = connectDevice(request, env);
+    if (device) return device;
     return app.fetch(request, bindings, context);
   },
   scheduled(controller: Parameters<typeof app.scheduled>[0], env: Bindings) {

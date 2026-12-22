@@ -1,3 +1,5 @@
+export {RefreshEgress} from "./egress/object.ts";
+import {connectDevice} from "./egress/client.ts";
 import app from "./index.ts";
 import { executionBindings } from "./runtime-bindings.ts";
 import type { Bindings } from "./types.ts";
@@ -10,6 +12,8 @@ export default {
     env: Bindings,
     context: Parameters<typeof app.fetch>[2],
   ) {
+    const device = connectDevice(request, env);
+    if (device) return device;
     return app.fetch(request, executionBindings(env), context);
   },
   scheduled(controller: Parameters<typeof app.scheduled>[0], env: Bindings) {

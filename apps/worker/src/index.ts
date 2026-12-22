@@ -35,7 +35,10 @@ import { AppError, usageConstraintError, governanceConstraintError } from "./ser
 import { diagnosticRoutes } from "./routes/diagnostics.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { circleRoutes } from "./routes/circle.ts";
+import { installationScript } from "./routes/install.ts";
 const app = new Hono<AppEnv>();
+app.get("/api/install/agent.sh", c => installationScript(c.env, c.req.url, "agent"));
+app.get("/api/install/egress.sh", c => installationScript(c.env, c.req.url, "egress"));
 app.use("*", async (c, next) => {
   c.set("requestId", crypto.randomUUID());
   c.header("Cache-Control", "no-store");

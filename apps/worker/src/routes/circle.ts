@@ -1,3 +1,6 @@
+import {requireManager} from "../services/principal.ts";
+import {egressCommandSchema,egressListSchema,egressResultSchema} from "@palsproxy/contracts";
+import {call as egressCall} from "../egress/client.ts";
 import {CredentialService} from "../services/credentials.ts";
 import {SiteService} from "../services/site.ts";
 import {MemberService} from "../services/members.ts";
@@ -113,6 +116,17 @@ circleRoutes.patch("/admin/members/:id", async (c) => {
   const s = await memberService(c, "authenticated");
   await s.updateMember(id(c), revision(c), await body(c, memberUpdateSchema));
   return c.json({ ok: true });
+});
+circleRoutes.get("/admin/refresh-egresses", async c=>{
+  requireManager(await businessPrincipal(c,"authenticated"));
+  return c.json(egressListSchema.parse(c.env.REFRESH_EGRESS ? await egressCall(c.env,"list") : {items:[]}));
+});
+circleRoutes.post("/admin/refresh-egresses", async c=>{
+  requireManager(await businessPrincipal(c,"authenticated"));
+  const input=await body(c,egressCommandSchema);
+  const result=await egressCall<{error?:string}>(c.env,"manage",input);
+  if(result.error)throw new AppError("egress_invalid_server",400,"服务器不存在、重名或已达到上限。");
+  return c.json(egressResultSchema.parse(result));
 });
 circleRoutes.get("/admin/site", async (c) =>
   c.json(await new SiteService(c.env,await businessPrincipal(c,"authenticated")).site()),

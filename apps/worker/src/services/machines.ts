@@ -18,8 +18,9 @@ import type { Principal } from "./principal.ts";
 import { MachineRepository } from "../repositories/machines.ts";
 import { AppError } from "./errors.ts";
 import { idempotent } from "./idempotency.ts";
-import { randomToken, nowSeconds } from "./auth.ts";
+import { nowSeconds } from "./auth.ts";
 import { cycleStart } from "./traffic.ts";
+import { pairingCode } from "./pairing-code.ts";
 import { digest } from "./setup.ts";
 
 export class MachineService {
@@ -102,7 +103,7 @@ export class MachineService {
       requestKey,
       { revision },
       async (prepare) => {
-        const token = "pe_" + randomToken(),
+        const token = pairingCode("agent", id),
           now = nowSeconds(),
           enrollmentId = crypto.randomUUID();
         const result = {

@@ -101,11 +101,11 @@ export class PgSourceSync implements SourceSyncStore {
   validateJob: SourceSyncStore["validateJob"] = async (job) => {
     await sourceSyncCall(this.env, "source_sync_validate", { job }, z.null());
   };
-  failJob: SourceSyncStore["failJob"] = async (job, code, cancelled) => {
+  failJob: SourceSyncStore["failJob"] = async (job, code, cancelled, retryUntil) => {
     await sourceSyncCall(
       this.env,
       "source_sync_fail",
-      { job, code, cancelled },
+      { job, code, cancelled, retryUntil },
       z.null(),
     );
   };

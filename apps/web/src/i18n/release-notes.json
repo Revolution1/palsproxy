@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.1.10",
+    "zh-CN": [
+      "管理员可以在站点设置中接入多台订阅抓取代理。直连失败时，系统按优先级尝试代理，成功后记住该来源的刷新方式。",
+      "抓取代理与自建服务器的安装命令只需一个配对码。抓取代理支持 systemd 和 OpenRC，服务器只需出站连接。",
+      "升级前请应用数据库迁移（D1 0151 或 PostgreSQL 0111），更新 Supabase RPC，并使用 Agent v0.1.4 安装包。已配对设备无需重新配对。"
+    ],
+    "en": [
+      "Administrators can add subscription fetch proxies in site settings. When a direct refresh fails, PalsProxy tries servers in priority order and remembers the successful route for that source.",
+      "Connect a proxy or managed server with a single pairing code. Fetch proxies support systemd and OpenRC and need only outbound connections.",
+      "Apply migration 0151 for D1 or 0111 for PostgreSQL before upgrading. Refresh the Supabase RPC and bundle Agent v0.1.4. Existing devices stay paired."
+    ]
+  },
+  {
     "version": "0.1.9",
     "zh-CN": [
       "减少 Worker 启动时的计算量。接口文档随面板构建，证书校验模块按需加载。登录页和订阅列表也减少了首次加载的资源。",

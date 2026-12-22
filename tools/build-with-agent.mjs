@@ -108,4 +108,7 @@ for (const arch of ["amd64", "arm64"]) {
   mkdirSync(path, { recursive: true });
   copyFileSync(join(dest, file), join(path, file));
 }
+// Build the proxy from the selected panel, including in locked site builds.
+if (existsSync(join(panel, "tools/package-egress.sh")))
+  await run("bash", ["tools/package-egress.sh"], panel);
 verifyBuild(target);
