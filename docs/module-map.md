@@ -317,6 +317,8 @@ Supabase身份RPC：`adapters/supabase-identity.ts`负责固定HTTP访问/边界
 
 治理凭据：`services/credentials.ts`/`site.ts`与`repositories/governance.ts`共享API Key/站点业务；0006_governance_credentials.sql包含governance_v1与业务事务用business_actor_v1，principal从该repository认证Key。Key创建每条命令独立receipt，D1真实会话新鲜度也在回执事务内校验。
 
+订阅抓取代理审计见 [管理审计和运行记录](source-refresh-egress-proposal.md#管理审计和运行记录)。管理变更由 `egress/object.ts` 写入配置与待写事件，`repositories/egress-audit.ts` 负责站点审计入库，`egress/history.ts` 负责补写与七天运行记录。
+
 活动/审计：原服务经`repositories/audit.ts`选择D1/原生PG/RPC，0007_audit_activity.sql固定audit_v1承载可见性/筛选/游标与当前目标解析，维护UTC排序键和关联字段。0102 更新 audit_v1，个人与后台均在分页前筛选结果。服务器与节点名称仅对未删除服务器的所有者解析。
 
 公告：`services/notices.ts`每次创建独立noticeStore；`repositories/notice-store.ts`接D1及PG/RPC，0008_notices.sql承载固定notice_v1和实际公告表。三后端共同契约分别为test/fixtures/{credential,audit,notice}-contract.ts，真实Worker在supabase-identity-worker.ts集中验收。

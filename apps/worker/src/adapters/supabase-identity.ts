@@ -126,6 +126,7 @@ export const identityActions = [
   "notice_transition",
   "notice_receipt",
   "notice_clean_receipts",
+  "audit_egress",
   "audit_admin",
   "activity_personal",
   "key_lookup",
@@ -318,7 +319,7 @@ export class SupabaseIdentity {
             ? 2097152
             : action === "key_create"
               ? 131072
-              : action === "managed_members"
+              : (action === "managed_members" || action === "audit_admin")
                 ? 262144
                 : 65536;
     // A directory page carries up to 51 serialized heartbeats before the

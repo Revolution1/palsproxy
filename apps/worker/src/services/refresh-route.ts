@@ -57,7 +57,7 @@ export async function refreshRoute<T>(
     if (!peer || (!pinned && previous === peer.id))
       throw original ?? egressError();
     await admit();
-    const result = await call<Outcome>(env, "run", { ...peer, ...input });
+    const result = await call<Outcome>(env, "run", { ...peer, ...input, previous });
     if (
       i === 0 &&
       "error" in result &&

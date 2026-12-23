@@ -1,4 +1,4 @@
-export {RefreshEgress} from "./egress/object.ts";
+import {RefreshEgress as Egress} from "./egress/object.ts";
 import {connectDevice} from "./egress/client.ts";
 import app from "./index.ts";
 import { executionBindings } from "./runtime-bindings.ts";
@@ -56,6 +56,11 @@ export default {
     return app.scheduled(controller, supabaseBindings(env));
   },
 };
+export class RefreshEgress extends Egress {
+  constructor(state: DurableObjectState, env: Bindings) {
+    super(state, supabaseBindings(env));
+  }
+}
 export class BackgroundTaskRunner extends TaskRunner {
   constructor(state: DurableObjectState, env: Bindings) {
     super(state, supabaseBindings(env));

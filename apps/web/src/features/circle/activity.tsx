@@ -20,6 +20,7 @@ import { Input } from "../../components/ui/input";
 import { formatNumber, siteDateTimeFormat } from "../../i18n";
 import { useSearchUpdate } from "../../lib/use-search-update";
 import { ActivityTable, EventReference } from "./activity-table";
+import { EgressChange } from "./egress-history";
 import { AuditMemberFilter } from "./audit-member-filter";
 import { QueryView, Pager, queryAccessDenied } from "./common";
 import { useCircleQuery } from "./hooks";
@@ -335,6 +336,14 @@ export function Activity({
       >
         {detail && !denied && (
           <dl className="grid gap-4 text-sm">
+            {detail.egress_change && (
+              <EgressChange
+                id={detail.resource_id}
+                change={detail.egress_change}
+                action={detail.action}
+                time={rangeTime.format(new Date(detail.created_at))}
+              />
+            )}
             {(
               [
                 ["event", detail.id],

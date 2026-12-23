@@ -1,7 +1,13 @@
+import { Link } from "react-router-dom";
+import { EgressLogs, formatElapsed } from "./egress-history";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpToLine, Copy, Plus, Server } from "lucide-react";
-import { egressListSchema, egressResultSchema } from "@palsproxy/contracts";
+import { ArrowUpToLine, ClipboardList, Copy, Plus, Server } from "lucide-react";
+import {
+  egressListSchema,
+  egressResultSchema,
+  maxRefreshEgresses,
+} from "@palsproxy/contracts";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import {
@@ -17,14 +23,25 @@ import {
   bundledAgent,
   installCommand,
 } from "../machine-library/install-command";
-import { formatDate } from "../../i18n";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "../../components/ui/dialog";
+import { formatDate, formatNumber, formatErrorCode } from "../../i18n";
 import { Feedback, QueryView } from "./common";
 import { useCircleCommand, useCircleQuery } from "./hooks";
 
 const path = "/admin/refresh-egresses";
 export function RefreshEgresses() {
   const { t } = useTranslation();
+  const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
+  const [invalid, setInvalid] = useState("");
   const command = useCircleCommand(egressResultSchema, { gcTime: 0 });
   const pair = command.data?.pairing;
   const query = useCircleQuery(path, egressListSchema, "", (data) => {
@@ -39,51 +56,143 @@ export function RefreshEgresses() {
   const paired =
     pair && query.data?.items.find((p) => p.id === pair.id)?.paired;
   const pending = command.isPending;
+  const peers = query.data?.items;
+  const full = (peers?.length ?? 0) >= maxRefreshEgresses;
+  const online = peers?.filter((p) => p.online).length ?? 0;
+  const limit = t("egress.limit", { max: formatNumber(maxRefreshEgresses) });
   return (
     <section
       id="refresh-egresses"
       className="min-w-0 space-y-5 rounded-xl border bg-card p-5 sm:p-6"
     >
-      <header className="space-y-1">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <Server size={17} />
-          {t("egress.title")}
-        </h2>
-        <p className="max-w-3xl text-pretty text-sm text-muted-foreground">
-          {t("egress.intro")}
-        </p>
-      </header>
-      <form
-        className="flex flex-wrap items-end gap-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (name.trim() && !pending)
-            command.mutate(
-              { path, input: { action: "add", name: name.trim() } },
-              { onSuccess: () => setName("") },
-            );
-        }}
-      >
-        <div className="min-w-0 grow space-y-2">
-          <Label htmlFor="egress-name">{t("egress.name")}</Label>
-          <Input
-            id="egress-name"
-            maxLength={64}
-            value={name}
-            placeholder={t("egress.example")}
-            onChange={(e) => setName(e.target.value)}
-          />
+      <header className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <Server size={17} aria-hidden />
+              {t("egress.title")}
+            </h2>
+            {peers && peers.length > 0 && (
+              <Badge variant={online ? "secondary" : "warning"}>
+                {t("egress.summary", {
+                  online: formatNumber(online),
+                  total: formatNumber(peers.length),
+                })}
+              </Badge>
+            )}
+          </div>
+          <Dialog
+            open={adding}
+            onOpenChange={(open) => {
+              if (pending) return;
+              if (open) {
+                setName("");
+                setInvalid("");
+                if (command.error) command.reset();
+              }
+              setAdding(open);
+            }}
+          >
+            <DialogTrigger asChild>
+              <Button
+                type="button"
+                size="sm"
+                disabled={pending || full}
+                aria-describedby={full ? "egress-limit" : undefined}
+              >
+                <Plus aria-hidden />
+                {t("egress.add")}
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{t("egress.add")}</DialogTitle>
+                <DialogDescription>{t("egress.addHelp")}</DialogDescription>
+              </DialogHeader>
+              <form
+                className="space-y-5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (pending || full) return;
+                  const value = name.trim();
+                  if (!value || peers?.some((p) => p.name === value)) {
+                    setInvalid(value ? "egress.duplicate" : "egress.required");
+                    e.currentTarget.querySelector("input")?.focus();
+                    return;
+                  }
+                  command.mutate(
+                    { path, input: { action: "add", name: value } },
+                    { onSuccess: () => setAdding(false) },
+                  );
+                }}
+              >
+                <div className="space-y-2">
+                  <Label htmlFor="egress-name">{t("egress.name")}</Label>
+                  <Input
+                    id="egress-name"
+                    maxLength={64}
+                    autoComplete="off"
+                    value={name}
+                    placeholder={t("egress.example")}
+                    aria-required="true"
+                    aria-invalid={!!invalid}
+                    aria-describedby={invalid ? "egress-error" : undefined}
+                    onChange={(e) => {
+                      setName(e.target.value);
+                      setInvalid("");
+                      if (command.error) command.reset();
+                    }}
+                  />
+                  {invalid && (
+                    <p
+                      id="egress-error"
+                      role="alert"
+                      className="text-sm text-error"
+                    >
+                      {t(invalid)}
+                    </p>
+                  )}
+                  {full && <p role="alert">{limit}</p>}
+                  <Feedback error={command.error} />
+                </div>
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => setAdding(false)}
+                  >
+                    {t("siteSettings.cancel")}
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={pending}
+                    disabled={pending || full}
+                  >
+                    {t("egress.generate")}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
-        <Button
-          disabled={
-            pending || !name.trim() || (query.data?.items.length ?? 0) >= 16
-          }
-        >
-          <Plus />
-          {t("egress.add")}
-        </Button>
-      </form>
-      <Feedback error={command.error} />
+        <p className="text-pretty text-sm leading-relaxed text-muted-foreground">
+          {t("egress.intro")}{" "}
+          <Link
+            className="ml-1 inline-flex items-center gap-1 align-text-bottom font-medium text-foreground hover:underline"
+            to="/admin/audit?object=egress"
+          >
+            <ClipboardList size={15} aria-hidden />
+            {t("egress.changes")}
+          </Link>
+        </p>
+        {full && (
+          <p id="egress-limit" className="text-sm text-warning">
+            {limit}
+          </p>
+        )}
+      </header>
+      {!adding && <Feedback error={command.error} />}
       {pair && !paired && (
         <Pairing key={pair.id} pair={pair} dismiss={command.reset} />
       )}
@@ -91,7 +200,7 @@ export function RefreshEgresses() {
         {query.data?.items.length === 0 && (
           <p className="text-sm text-muted-foreground">{t("egress.empty")}</p>
         )}
-        <div className="divide-y">
+        <div className="divide-y xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] xl:gap-x-4">
           {query.data?.items.map((peer, i) => {
             const action = (action: string) => ({
               path,
@@ -107,7 +216,7 @@ export function RefreshEgresses() {
             return (
               <div
                 key={peer.id}
-                className="flex flex-wrap items-center justify-between gap-3 py-4"
+                className="grid min-w-0 items-center gap-3 py-4 last:pb-0 sm:grid-cols-2 xl:col-span-full xl:grid-cols-subgrid xl:gap-x-4"
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
@@ -120,14 +229,16 @@ export function RefreshEgresses() {
                     </Badge>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {peer.last_success_at
-                      ? t("egress.success", {
-                          time: formatDate(peer.last_success_at),
+                    {peer.connected_at
+                      ? t("egress.connected", {
+                          time: formatDate(peer.connected_at),
                         })
-                      : t("egress.none")}
+                      : t(peer.paired ? "egress.paired" : "egress.unpaired")}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-1">
+                <LastFetch peer={peer} />
+                <div className="flex flex-wrap items-center gap-1 sm:col-span-2 xl:col-span-1 xl:justify-end">
+                  <EgressLogs id={peer.id} name={peer.name} />
                   {i > 0 && peer.enabled && (
                     <Button
                       disabled={pending}
@@ -179,6 +290,35 @@ export function RefreshEgresses() {
         </div>
       </QueryView>
     </section>
+  );
+}
+
+function LastFetch({
+  peer,
+}: {
+  peer: ReturnType<typeof egressListSchema.parse>["items"][number];
+}) {
+  const { t, i18n } = useTranslation();
+  const last = peer.last_attempt;
+  const duration = last && formatElapsed(last.elapsed_ms, i18n.language);
+  return (
+    <div className="min-w-0 space-y-1 text-sm">
+      {last && (
+        <p className={last.error ? "text-error" : undefined}>
+          {t(last.error ? "egress.failed" : "egress.succeeded", { duration })}
+        </p>
+      )}
+      {last?.error && (
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {formatDate(last.at)} · {formatErrorCode(last.error)}
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        {peer.last_success_at
+          ? t("egress.success", { time: formatDate(peer.last_success_at) })
+          : t("egress.none")}
+      </p>
+    </div>
   );
 }
 

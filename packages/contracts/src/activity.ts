@@ -19,6 +19,7 @@ export const activityObjectSchema = z.enum([
   "auth",
   "sessions",
   "site",
+  "egress",
   "instance",
   "agent",
 ]);

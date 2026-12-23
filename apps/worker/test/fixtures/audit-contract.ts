@@ -10,6 +10,7 @@ import { CredentialService } from "../../src/services/credentials.ts";
 import { MemberService } from "../../src/services/members.ts";
 import { SiteService } from "../../src/services/site.ts";
 import type { Principal } from "../../src/services/principal.ts";
+import { deliverEgressAudit } from "../../src/repositories/egress-audit.ts";
 import { keyCreateSchema } from "@palsproxy/contracts";
 import app from "../../src/index.ts";
 export async function auditContract(
@@ -364,6 +365,18 @@ export async function auditContract(
   const personal = await api("/activity?object=site&resource_id=instance");
   assert.equal(personal.status, 200);
   assert.equal((await personal.json()).items[0].target.name, "Audited site");
+  const event = {
+    id: crypto.randomUUID(), actor_id:p.id, request_id:crypto.randomUUID(),
+    action:"egress.add", resource_id:crypto.randomUUID(), created_at:new Date().toISOString(),
+    egress_change:{name:"Test proxy",before:null,after:{priority:1,paired:false,enabled:true}},
+  };
+  await deliverEgressAudit(env,event);
+  await deliverEgressAudit(env,event);
+  const history=await admin.list({object:"egress",resource_id:event.resource_id,actor_id:p.id});
+  assert.equal(history.items.length,1);
+  assert.deepEqual(history.items[0].egress_change,event.egress_change);
+  assert.equal(history.items[0].request_id,event.request_id);
+  assert.equal("egress_change" in (await activity.list({object:"egress"})).items[0],false);
   await credentials.revokeKey(key.key.id);
   await assert.rejects(cached.list({}), { code: "forbidden" });
   await auth.logout(raw);
