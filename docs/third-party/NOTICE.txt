@@ -1257,7 +1257,7 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/1a3aeb1f1398bd697d57c3c585faadf59d825aca6e3162cd7eeb72ff76eb2466.txt
 
-es-toolkit 1.53.0 (npm)
+es-toolkit 1.54.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/51f3674294d988d89dbebd31273baaeb3c697a15482d9699b14d1fded2e132a7.txt

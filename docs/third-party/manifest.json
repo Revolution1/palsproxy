@@ -387,10 +387,10 @@
     "docs/third-party-sources/sharp-native-provenance.json": "8161ee708fcb8aedfc0cec01a39f0fcb580d2ee2ee2939c5c1d08781475708ed",
     "docs/third-party-sources/sources.json": "f8d9653555a99196b2825b739514fed7952e0fc9489f46af5303c6b82a8d4d62",
     "docs/third-party-sources/tr46-0.0.3-provenance.json": "6d0f4e37da8424f67690d7767a3d156fab6cd367d4a7436626f3149e9278cd3b",
-    "package.json": "a0600e00025852de3f4ac20e5d653d01c915ed9b5e321c8131e2f764fd33b9e9",
+    "package.json": "eea4bad0383625261efea1da4bae8f30fd472210d80f327af0dc6917e077245e",
     "packages/contracts/package.json": "6b049df580a68413b812d2ac6492d2df2691dd36076407c1c715c346e3b58863",
     "packages/subscriptions/package.json": "816485f82b8964fcded06593335d3777c67a1b2d6835eb3765fee2e28237533e",
-    "pnpm-lock.yaml": "e4880ba757e01b977b7a658fd9f2bd8d368e702a7ead4bed7860d93169eea713",
+    "pnpm-lock.yaml": "035caf03a04e7942dcd242b117b9689ccd430cb3a9b802f446e3eb6c196a681f",
     "pnpm-workspace.yaml": "78ef36bfdcbf8f1d2eef1ab6a0e3317cb4dec38ab2524321af3bc5fbed6be238",
     "tools/export-licenses.mjs": "ab9fe99e51da4f65970ae844a50f796e6f3c0f7bb3a9664cc7c9966979b84625"
   },
@@ -4946,10 +4946,10 @@
       ]
     },
     {
-      "id": "npm:es-toolkit@1.53.0",
+      "id": "npm:es-toolkit@1.54.0",
       "ecosystem": "npm",
       "name": "es-toolkit",
-      "version": "1.53.0",
+      "version": "1.54.0",
       "declared_license": "MIT",
       "targets": [
         "installed-workspace-including-development"
