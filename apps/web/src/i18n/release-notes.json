@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.1.13",
+    "zh-CN": [
+      "修复 Supabase 站点升级到 v0.1.12 后，读取内置规则集、预览或下载订阅可能返回 503 的问题。",
+      "升级前请应用 PostgreSQL 迁移 0114，补齐服务角色读取和更新规则所需的权限。已保存的规则保持不变。D1 无新增迁移，Agent 保持 v0.1.4。"
+    ],
+    "en": [
+      "Fixed HTTP 503 errors when reading built-in rule sets, previewing subscriptions or downloading them on Supabase sites upgraded to v0.1.12.",
+      "Apply PostgreSQL migration 0114 before upgrading to grant the service role access to read and update rules. Saved rules are unchanged. No new D1 migration is required. Keep Agent v0.1.4."
+    ]
+  },
+  {
     "version": "0.1.12",
     "zh-CN": [
       "管理员可在「资源与运行 → 内置规则集」编辑、预览和回退分流规则，更新域名、网段和地区优先级无需重新发布面板。订阅抓取代理也移到了「资源与运行」。",

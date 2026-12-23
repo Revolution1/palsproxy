@@ -24,7 +24,7 @@
 按[更新部署清单](../versioning.md#更新部署清单)核对 `pp.lock.json`。面板和独立 Agent 都须有对应的正式 GitHub Release。只改清单无需再发版。上游仓库默认分支为 `main`，外部 PR 只运行 GitHub Actions。Workers Builds 的生产分支与 `INSTANCE_BRANCH` 均设为 `production`，关闭预览分支构建。站点凭据留在 Cloudflare。更新版本无需调整构建变量。
 
 1. 确认已获上游生产部署授权，核对选定的完整主线提交、现有流量版本及回退方案。检查现网站点清单、API 和 Agent 清单与 `from` 或目标一致。仅变更 Agent 时按[固定面板滚动升级](../versioning.md#固定面板滚动升级)核对兼容性，保留面板、数据库和 RPC。
-2. 更新面板时，核对清单中面板提交的备份、迁移和 RPC 要求。涉及逐订阅凭证时，先确认相关机器已升级，在维护窗口按[专用迁移流程](subscription-access-migration.md)执行并核验。Workers Builds 不会代做数据库迁移。
+2. 更新面板时，核对清单中面板提交的备份、迁移和 RPC 要求。Supabase 恢复演练须以 `SET LOCAL ROLE service_role` 调用受影响的 RPC，核对读写权限，写入测试只在隔离库执行。迁移账号拥有表，可能掩盖运行时权限缺失。涉及逐订阅凭证时，先确认相关机器已升级，在维护窗口按[专用迁移流程](subscription-access-migration.md)执行并核验。Workers Builds 不会代做数据库迁移。
 3. 主线 CI 启动后即可在选定提交的干净检出中并行预检。安装锁定依赖并登录 GitHub CLI。单独运行 `bash tools/preflight-production.sh` 只做预检。[脚本](../../tools/preflight-production.sh)先检查上游仓库、主线祖先关系和快进条件，执行锁定构建和 Worker dry-run，再等待该提交在 `main` 上的 push 工作流和 `verify` 均成功。返回前会重新检查检出和远端。
 
 已获上线授权且前两步核对及所需迁移均完成时，可直接运行以下完整流程。预检成功后最后一条命令才会推送同一提交，触发 Workers Builds。
