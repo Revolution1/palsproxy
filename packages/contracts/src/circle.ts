@@ -142,14 +142,30 @@ const sitePreferences = {
   default_language: z.enum(["zh-CN", "en"]),
   timezone: z.string().max(100).refine(value => {try {new Intl.DateTimeFormat("en", {timeZone: value});return true;} catch {return false;}}),
 };
+export const maxRefreshEgresses = 16;
 export const egressCommandSchema = z.discriminatedUnion("action", [
   z.object({action:z.literal("add"),name:z.string().trim().min(1).max(64)}).strict(),
   z.object({action:z.enum(["rotate","disable","enable","remove","promote"]),id:z.uuid()}).strict(),
 ]);
 export const egressListSchema = z.object({items:z.array(z.object({
   id:z.uuid(),name:z.string(),enabled:z.boolean(),online:z.boolean(),paired:z.boolean(),
-  last_success_at:z.number().nullable()
+  connected_at:z.number().int().nullable(),
+  last_success_at:z.number().nullable(),
+  last_attempt:z.object({
+    at:z.number().int(), elapsed_ms:z.number().int().nonnegative(), error:z.string().nullable()
+  }).strict().nullable()
 }).strict())}).strict();
+export const egressLogSchema = z.object({
+  items: z.array(z.object({
+    seq: z.number().int().positive(),
+    at: z.number().int(),
+    event: z.enum(["paired", "connected", "disconnected", "failover", "fetch"]),
+    previous: z.string().max(64).nullable(),
+    elapsed_ms: z.number().int().nonnegative().nullable(),
+    error: z.string().nullable(),
+  }).strict()).max(50),
+  next_cursor: z.string().regex(/^[1-9][0-9]{0,14}$/).nullable(),
+}).strict();
 export const egressResultSchema = z.object({
   ok:z.literal(true),pairing:z.object({id:z.uuid(),code:z.string().regex(/^px_[A-Za-z0-9_-]{64}$/),expires_at:z.number()}).strict().optional()
 }).strict();
@@ -293,6 +309,9 @@ export const circleOperations = [
     id:"listRefreshEgresses", method:"GET",path:"/api/v1/admin/refresh-egresses",authentication:"session_or_key",
   },
   {
+    id:"listRefreshEgressLogs", method:"GET",path:"/api/v1/admin/refresh-egresses/{id}/logs",authentication:"session_or_key",
+  },
+  {
     id:"manageRefreshEgresses", method:"POST",path:"/api/v1/admin/refresh-egresses",authentication:"session_or_key",
   },
   {
@@ -408,6 +427,7 @@ export const circleResponseSchemas = {
   Groups: groupsResponseSchema,
   Group: groupSchema,
   RefreshEgresses: egressListSchema,
+  RefreshEgressLogs: egressLogSchema,
   RefreshEgressResult: egressResultSchema,
   Site: siteSchema,
   ApiKeys: keysResponseSchema,
@@ -439,6 +459,7 @@ export const circleResponseNames: Record<string, string> = {
   getManagedMember:"ManagedMemberDetail",
   updateMember: "Ok",
   getSiteSettings: "Site",
+  listRefreshEgressLogs:"RefreshEgressLogs",
   listRefreshEgresses:"RefreshEgresses",manageRefreshEgresses:"RefreshEgressResult",
   updateSiteSettings: "Ok",
   listGroups: "Groups",

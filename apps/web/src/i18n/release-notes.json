@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.1.11",
+    "zh-CN": [
+      "站点设置显示订阅抓取代理的连接时间、最近抓取结果与耗时。点击「添加服务器」后再填写名称，更新记录改为按需展开。",
+      "管理员可查看代理管理变更前后的状态，以及每台服务器最近 7 天的配对、连接、备用切换和抓取记录。记录从升级后开始。",
+      "升级前请应用 D1 0152 或 PostgreSQL 0112 迁移。使用 Supabase 的站点还需更新 RPC。Agent 保持 v0.1.4。"
+    ],
+    "en": [
+      "Site settings show when each fetch proxy connected and the result and duration of its latest fetch. Choose Add server before entering a name. Release notes open on demand.",
+      "Administrators can compare proxy settings before and after each change and view seven days of pairing, connection, failover and fetch events per server. Recording begins after the upgrade.",
+      "Apply D1 migration 0152 or PostgreSQL migration 0112 before upgrading. Supabase sites must also refresh the RPC. Keep Agent v0.1.4."
+    ]
+  },
+  {
     "version": "0.1.10",
     "zh-CN": [
       "管理员可以在站点设置中接入多台订阅抓取代理。直连失败时，系统按优先级尝试代理，成功后记住该来源的刷新方式。",

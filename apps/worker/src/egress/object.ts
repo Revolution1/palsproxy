@@ -3,7 +3,11 @@ import type {
   WebSocket as Socket,
   WebSocketPair as Pair,
 } from "@cloudflare/workers-types";
-import { egressCommandSchema, type UpstreamUsage } from "@palsproxy/contracts";
+import {
+  egressCommandSchema,
+  maxRefreshEgresses,
+  type UpstreamUsage,
+} from "@palsproxy/contracts";
 import {
   parseSubscription,
   SubscriptionParseError,
@@ -15,6 +19,8 @@ import { pairingCode } from "../services/pairing-code.ts";
 import { digest } from "../services/setup.ts";
 import { egressError, type Attempt, type Outcome } from "./client.ts";
 import { TunnelHTTPS } from "./https.ts";
+import { EgressHistory } from "./history.ts";
+import type { EgressAudit } from "../repositories/egress-audit.ts";
 import module from "./refresh_tls.wasm";
 
 declare const WebSocketPair: typeof Pair;
@@ -27,6 +33,7 @@ type Peer = {
   pair?: string;
   expires?: number;
   last_success_at: number | null;
+  last_attempt?: { at: number; elapsed_ms: number; error: string | null };
 };
 type Stream = {
   socket: Socket;
@@ -36,16 +43,18 @@ type Stream = {
 const now = () => Math.floor(Date.now() / 1000);
 const unavailable = () => egressError("source_connection_interrupted");
 
-// One SQLite DO per site. Only server metadata and token digests survive hibernation.
+// One SQLite DO per site. Subscription data never enters the registry or logs.
 export class RefreshEgress {
   readonly state: DurableObjectState;
   readonly env: Bindings;
+  readonly history: EgressHistory;
   readonly peers: Peer[];
   readonly active = new Map<string, Stream>();
   readonly busy = new Set<string>();
   constructor(state: DurableObjectState, env: Bindings) {
     this.state = state;
     this.env = env;
+    this.history = new EgressHistory(state, env);
     const sql = state.storage.sql;
     sql.exec(
       "CREATE TABLE IF NOT EXISTS registry(id INTEGER PRIMARY KEY, config TEXT NOT NULL)",
@@ -56,6 +65,9 @@ export class RefreshEgress {
           ?.config ?? "[]",
       ),
     );
+  }
+  alarm() {
+    return this.history.alarm();
   }
   save() {
     this.state.storage.sql.exec(
@@ -68,21 +80,32 @@ export class RefreshEgress {
   }
   disconnect(id: string) {
     this.active.get(id)?.abort();
-    for (const socket of this.state.getWebSockets(id))
+    for (const socket of this.state.getWebSockets(id)) {
+      this.closed(socket);
       socket.close(1000, "Disconnected");
+    }
   }
-  async manage(raw: unknown) {
-    const input = egressCommandSchema.parse(raw);
+  snapshot(id: string) {
+    const index = this.peers.findIndex((p) => p.id === id);
+    const peer = this.peers[index];
+    return peer
+      ? { priority: index + 1, enabled: peer.enabled, paired: !!peer.token }
+      : null;
+  }
+  async manage(raw: { input: unknown; actor_id: string; request_id: string }) {
+    const input = egressCommandSchema.parse(raw.input);
     const id = input.action === "add" ? crypto.randomUUID() : input.id;
-    const code = input.action === "add" || input.action === "rotate"
-      ? pairingCode("egress", id)
-      : undefined;
-    const hash = code && await digest(code);
+    const code =
+      input.action === "add" || input.action === "rotate"
+        ? pairingCode("egress", id)
+        : undefined;
+    const hash = code && (await digest(code));
     const invalid = () => Response.json({ error: "egress_invalid_server" });
+    const before = this.snapshot(id);
     let peer: Peer | undefined;
     if (input.action === "add") {
       if (
-        this.peers.length >= 16 ||
+        this.peers.length >= maxRefreshEgresses ||
         this.peers.some((p) => p.name === input.name)
       )
         return invalid();
@@ -113,11 +136,28 @@ export class RefreshEgress {
     if (code && hash) {
       delete peer.token;
       peer.last_success_at = null;
+      delete peer.last_attempt;
       peer.pair = hash;
       peer.expires = now() + 600;
       pairing = { id: peer.id, code, expires_at: peer.expires };
     }
-    this.save();
+    const event: EgressAudit = {
+      id: crypto.randomUUID(),
+      actor_id: raw.actor_id,
+      request_id: raw.request_id,
+      resource_id: id,
+      created_at: new Date().toISOString(),
+      action: "egress." + input.action,
+      egress_change: { name: peer.name, before, after: this.snapshot(id) },
+    };
+    this.state.storage.transactionSync(() => {
+      this.save();
+      this.history.enqueue(event);
+    });
+    await this.state.storage.setAlarm(Date.now() + 60000);
+    // A slow audit RPC must not delay the one-time pairing code. The alarm
+    // retries any event that remains in the durable queue.
+    this.state.waitUntil(this.history.deliver(event).catch(() => {}));
     return Response.json({ ok: true, pairing });
   }
   async connect(request: Request) {
@@ -138,6 +178,7 @@ export class RefreshEgress {
     if (peer.token !== hash) {
       if (!pair || peer.pair !== pair || !peer.expires || peer.expires <= now())
         return deny();
+      this.history.record(id, "paired");
       peer.token = hash;
       delete peer.pair;
       delete peer.expires;
@@ -146,6 +187,8 @@ export class RefreshEgress {
     this.disconnect(id);
     const [client, server] = Object.values(new WebSocketPair());
     this.state.acceptWebSocket(server, [id]);
+    server.serializeAttachment(now());
+    this.history.record(id, "connected");
     return new Response(null, {
       status: 101,
       webSocket: client,
@@ -154,19 +197,30 @@ export class RefreshEgress {
   async fetch(request: Request) {
     const path = new URL(request.url).pathname;
     if (path === "/connect") return this.connect(request);
-    const body = (await request.json()) as Attempt & { previous?: string };
-    if (path === "/manage") return this.manage(body);
+    if (path === "/manage") return this.manage(await request.json());
+    const body = (await request.json()) as Attempt & {
+      previous?: string;
+      cursor?: string;
+    };
+    if (path === "/logs")
+      return Response.json(this.history.list(body.id, body.cursor));
     if (path === "/list")
       return Response.json({
         items: this.peers.map(
-          ({ id, name, enabled, token, last_success_at }) => ({
-            id,
-            name,
-            enabled,
-            online: enabled && !!this.socket(id),
-            paired: !!token,
-            last_success_at,
-          }),
+          ({ id, name, enabled, token, last_success_at, last_attempt }) => {
+            const socket = enabled ? this.socket(id) : undefined;
+            const connected = socket?.deserializeAttachment();
+            return {
+              id,
+              name,
+              enabled,
+              paired: !!token,
+              online: !!socket,
+              connected_at: typeof connected === "number" ? connected : null,
+              last_success_at,
+              last_attempt: last_attempt ?? null,
+            };
+          },
         ),
       });
     if (path === "/select") {
@@ -182,7 +236,7 @@ export class RefreshEgress {
     if (path === "/run") return Response.json(await this.run(body));
     return new Response(null, { status: 404 });
   }
-  async run(input: Attempt): Promise<Outcome> {
+  async run(input: Attempt & { previous?: string }): Promise<Outcome> {
     const { id, generation } = input;
     const peer = this.peers.find(
       (p) => p.id === id && p.enabled && p.generation === generation,
@@ -190,11 +244,27 @@ export class RefreshEgress {
     const socket = this.socket(id);
     if (!peer || !socket || this.busy.has(id))
       return { error: "source_egress_offline" };
+    const previous = input.previous
+      ? this.peers.find((p) => p.id === input.previous)
+      : this.peers[0];
+    if (previous && previous.id !== id)
+      this.history.record(id, "failover", { previous: previous.name });
     this.busy.add(id);
+    const started = Date.now();
     const current = () =>
       peer.enabled &&
       peer.generation === generation &&
       this.peers.includes(peer);
+    // Only stable error codes, never a source identifier or upstream text.
+    const record = (error: string | null) => {
+      const elapsed_ms = Math.max(0, Date.now() - started);
+      this.history.record(id, "fetch", { elapsed_ms, error });
+      if (!current()) return;
+      const at = now();
+      peer.last_attempt = { at, elapsed_ms, error };
+      if (!error) peer.last_success_at = at;
+      this.save();
+    };
     try {
       const adapter = new SourceFetcher(this.env, async (url, init) => {
         if (!current() || socket.readyState !== 1) throw unavailable();
@@ -220,8 +290,7 @@ export class RefreshEgress {
         input.format,
       );
       if (!current()) throw egressError();
-      peer.last_success_at = now();
-      this.save();
+      record(null);
       return {
         data: {
           ...data,
@@ -231,18 +300,20 @@ export class RefreshEgress {
         },
       };
     } catch (e) {
-      if (e instanceof UpstreamHttpError)
+      if (e instanceof UpstreamHttpError) {
+        record("source_http_" + e.upstreamStatus);
         return {
           error: e.code,
           status: e.upstreamStatus,
           retryUntil: e.retryUntil,
         };
-      return {
-        error:
-          e instanceof AppError || e instanceof SubscriptionParseError
-            ? e.code
-            : "source_fetch_failed",
-      };
+      }
+      const error =
+        e instanceof AppError || e instanceof SubscriptionParseError
+          ? e.code
+          : "source_fetch_failed";
+      record(error);
+      return { error };
     } finally {
       this.busy.delete(id);
     }
@@ -319,10 +390,16 @@ export class RefreshEgress {
   webSocketMessage(ws: Socket, message: string | ArrayBuffer) {
     this.stream(ws)?.receive(message);
   }
-  webSocketClose(ws: Socket) {
+  closed(ws: Socket) {
     this.stream(ws)?.abort();
+    if (ws.deserializeAttachment() === false) return;
+    ws.serializeAttachment(false);
+    this.history.record(this.state.getTags(ws)[0], "disconnected");
+  }
+  webSocketClose(ws: Socket) {
+    this.closed(ws);
   }
   webSocketError(ws: Socket) {
-    this.stream(ws)?.abort();
+    this.closed(ws);
   }
 }

@@ -1,6 +1,7 @@
 /** Explicit verified storage coverage. Keep new operations opt-in. */
 const operations = [
   "GET /api/v1/admin/refresh-egresses",
+  "GET /api/v1/admin/refresh-egresses/{id}/logs",
   "POST /api/v1/admin/refresh-egresses",
   "GET /api/v1/admin/overview",
   "GET /api/v1/admin/limits",

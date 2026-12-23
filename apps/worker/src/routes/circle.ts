@@ -1,5 +1,5 @@
 import {requireManager} from "../services/principal.ts";
-import {egressCommandSchema,egressListSchema,egressResultSchema} from "@palsproxy/contracts";
+import {egressLogSchema,egressCommandSchema,egressListSchema,egressResultSchema} from "@palsproxy/contracts";
 import {call as egressCall} from "../egress/client.ts";
 import {CredentialService} from "../services/credentials.ts";
 import {SiteService} from "../services/site.ts";
@@ -121,10 +121,22 @@ circleRoutes.get("/admin/refresh-egresses", async c=>{
   requireManager(await businessPrincipal(c,"authenticated"));
   return c.json(egressListSchema.parse(c.env.REFRESH_EGRESS ? await egressCall(c.env,"list") : {items:[]}));
 });
-circleRoutes.post("/admin/refresh-egresses", async c=>{
+circleRoutes.get("/admin/refresh-egresses/:id/logs", async c=>{
   requireManager(await businessPrincipal(c,"authenticated"));
+  const cursor = c.req.query("cursor");
+  if (cursor !== undefined && !egressLogSchema.shape.next_cursor.safeParse(cursor).success)
+    throw new AppError("invalid_input", 400, "游标无效。");
+  c.header("Cache-Control","private, no-store");
+  return c.json(egressLogSchema.parse(await egressCall(c.env,"logs",{id:id(c),cursor})));
+});
+circleRoutes.post("/admin/refresh-egresses", async c=>{
+  const actor=await businessPrincipal(c,"authenticated");
+  requireManager(actor);
   const input=await body(c,egressCommandSchema);
-  const result=await egressCall<{error?:string}>(c.env,"manage",input);
+  c.header("Cache-Control","private, no-store");
+  const result=await egressCall<{error?:string}>(c.env,"manage",{
+    input, actor_id:actor.id, request_id:actor.request_id,
+  });
   if(result.error)throw new AppError("egress_invalid_server",400,"服务器不存在、重名或已达到上限。");
   return c.json(egressResultSchema.parse(result));
 });

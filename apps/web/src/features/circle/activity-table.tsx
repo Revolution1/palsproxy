@@ -213,12 +213,14 @@ export function ActivityTable({
                 {!embedded && (
                   <TableCell className="event-object">
                     {audit ? (
-                      <code
-                        className="block truncate text-xs"
-                        title={event.resource_id}
-                      >
-                        {event.resource_id}
-                      </code>
+                      <>
+                        {"egress_change" in event && event.egress_change && (
+                          <span className="block truncate" title={event.egress_change.name}>{event.egress_change.name}</span>
+                        )}
+                        <code className="block truncate text-xs" title={event.resource_id}>
+                          {event.resource_id}
+                        </code>
+                      </>
                     ) : (
                       <ActivityTarget target={event.target} />
                     )}

@@ -193,8 +193,29 @@ test("real SQLite DO pairs two servers, rejects code replay, selects online back
     format: "auto",
   });
   assert.equal(result.error, "source_connection_interrupted");
+  const peers = async () => (await (await f.request(path, "owner")).json()).items;
+  const [primary, backup] = await peers();
+  assert.ok(primary.connected_at > 0);
+  assert.equal(primary.last_success_at, null);
+  assert.equal(primary.last_attempt.error, "source_connection_interrupted");
+  assert.ok(primary.last_attempt.elapsed_ms >= 0 && primary.last_attempt.at >= primary.connected_at);
+  assert.equal(backup.last_attempt, null);
+  assert.ok(!JSON.stringify(primary).includes("private-path"));
   await manage({ action: "disable", id: ids[0] });
+  assert.equal((await peers())[0].connected_at, null);
   assert.equal((await select()).id, ids[1]);
+  const logs = (id:string) => f.request(path+"/"+id+"/logs","owner").then(r=>r.json());
+  assert.equal((await f.request(path+"/"+ids[0]+"/logs","alice")).status,403);
+  assert.equal((await f.request(path+"/"+ids[0]+"/logs?cursor=NaN","owner")).status,400);
+  const entries=await logs(ids[0]);
+  assert.deepEqual(entries.items.map((r:{event:string})=>r.event),["disconnected","fetch","connected","paired"]);
+  assert.equal(entries.items[1].error,"source_connection_interrupted");
+  assert.ok(entries.items[1].elapsed_ms>=0);
+  assert.equal(JSON.stringify(entries).includes("private-path"),false);
+  await call(env,"run",{...(await select()), url:"https://example.invalid/private-path", format:"auto"});
+  const second=await logs(ids[1]);
+  assert.equal(second.items[1].event,"failover");
+  assert.equal(second.items[1].previous,"one");
   const rotated = await manage({ action: "rotate", id: ids[1] });
   assert.equal(Buffer.from(rotated.code.slice(3), "base64url").subarray(0, 16).toString("hex"), ids[1].replaceAll("-", ""));
   await manage({ action: "rotate", id: ids[1] });
@@ -202,5 +223,66 @@ test("real SQLite DO pairs two servers, rejects code replay, selects online back
   assert.equal(await select(), null);
   const list = await (await f.request(path, "owner")).json();
   assert.equal(list.items.length, 2);
+  assert.equal(list.items[1].connected_at, null);
+  assert.equal(list.items[1].last_attempt, null);
   assert.equal(JSON.stringify(list).includes("token"), false);
+  await manage({action:"enable",id:ids[0]});
+  await manage({action:"promote",id:ids[1]});
+  assert.equal((await f.request(path,key.token,"POST",{action:"remove",id:ids[1]})).status,200);
+  const readAudit = async () => (await f.request("/admin/audit?object=egress","owner")).json();
+  let audit = await readAudit();
+  for (let i = 0; audit.items.length < 8 && i < 20; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    audit = await readAudit();
+  }
+  assert.equal(audit.items.length,8);
+  assert.deepEqual(audit.items.map((e:{action:string})=>e.action).sort(),
+    ["egress.add","egress.add","egress.disable","egress.enable","egress.promote","egress.remove","egress.rotate","egress.rotate"]);
+  const promote=audit.items.find((e:{action:string})=>e.action==="egress.promote");
+  assert.equal(promote.egress_change.before.priority,2);
+  assert.equal(promote.egress_change.after.priority,1);
+  const removed=audit.items.find((e:{action:string})=>e.action==="egress.remove");
+  assert.equal(removed.egress_change.name,"two");
+  assert.equal(removed.egress_change.after,null);
+  assert.equal(removed.resource_id,ids[1]);
+  assert.ok(removed.request_id && removed.actor_id);
+  assert.ok(!JSON.stringify([audit,await logs(ids[1])]).includes(rotated.code));
+  assert.ok(!JSON.stringify(audit).includes(key.token));
+  assert.equal((await f.request("/admin/audit?object=egress","alice")).status,403);
+});
+
+test("runtime pages isolate servers, expire after seven days and keep failed audit delivery for replay", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { EgressHistory } = await import("../src/egress/history.ts");
+  const db = new DatabaseSync(":memory:");
+  const sql = {
+    exec(statement:string,...args:(number|string|null)[]) {
+      const rows=db.prepare(statement).all(...args);
+      return {toArray:()=>rows};
+    },
+  };
+  const storage = {sql, getAlarm:async()=>1, setAlarm:async()=>{}};
+  const env = {DATABASE_PROVIDER:"postgres"} as Bindings;
+  const history = new EgressHistory({storage,waitUntil:()=>{}} as unknown as ConstructorParameters<typeof EgressHistory>[0],env);
+  for(let i=0;i<52;i++) history.record("a","fetch",{elapsed_ms:i});
+  history.record("b","connected");
+  const page=history.list("a");
+  assert.equal(page.items.length,50);
+  assert.equal(page.items[0].elapsed_ms,51);
+  assert.deepEqual(history.list("a",page.next_cursor!).items.map(e=>e.elapsed_ms),[1,0]);
+  sql.exec("UPDATE runtime_log SET at=at-604800 WHERE peer='a'");
+  assert.equal(history.list("a").items.length,0);
+  const event = {id:crypto.randomUUID(),actor_id:crypto.randomUUID(),request_id:crypto.randomUUID(),
+    action:"egress.add",resource_id:crypto.randomUUID(),created_at:new Date().toISOString(),
+    egress_change:{name:"example",before:null,after:{priority:1,enabled:true,paired:false}}};
+  history.enqueue(event);
+  await history.alarm();
+  assert.equal(sql.exec("SELECT * FROM runtime_log").toArray().length,1);
+  assert.equal(sql.exec("SELECT * FROM pending_audit").toArray().length,1);
+  const sent:unknown[]=[];
+  env.PG_IDENTITY_RPC={call:async (_:string,body:unknown)=>{sent.push(body);return {ok:true};}} as unknown as Bindings["PG_IDENTITY_RPC"];
+  await history.alarm();
+  assert.deepEqual(sent,[event]);
+  assert.equal(sql.exec("SELECT * FROM pending_audit").toArray().length,0);
+  db.close();
 });

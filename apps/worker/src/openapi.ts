@@ -329,7 +329,7 @@ export const openapi = {
           in: "query",
           name: "cursor",
           required: false,
-          schema: op.id === "listOperations" ? {type:"string",pattern:"^(sync|generation|script):[a-f0-9-]{36}$"} : op.id === "listSubscriptionSourceUpdates" ? {type:"string",maxLength:240,pattern:"^[A-Za-z0-9_-]+$"} : (op.id === "listSubscriptionHistory" || op.id === "listSubscriptionGenerations" || op.id === "listRecipeVersions") ? {type:"string",pattern:"^[1-9][0-9]*$"} : (op.id === "listActivity" || op.id === "listAdminAudit") ? {oneOf:[{type:"string",format:"uuid"},{type:"string",pattern:"^[a-f0-9]{64}$"}]} : op.id === "listMySessions" ? { type: "string", pattern: "^[0-9]{1,12}\.[a-f0-9]{32}$" } : (op.id === "getMachineUsage" || op.id === "getMachinePresence") ? {type:"string",minLength:73,maxLength:73} : { type: "string", format: "uuid" },
+          schema: op.id === "listRefreshEgressLogs" ? {type:"string",pattern:"^[1-9][0-9]{0,14}$"} : op.id === "listOperations" ? {type:"string",pattern:"^(sync|generation|script):[a-f0-9-]{36}$"} : op.id === "listSubscriptionSourceUpdates" ? {type:"string",maxLength:240,pattern:"^[A-Za-z0-9_-]+$"} : (op.id === "listSubscriptionHistory" || op.id === "listSubscriptionGenerations" || op.id === "listRecipeVersions") ? {type:"string",pattern:"^[1-9][0-9]*$"} : (op.id === "listActivity" || op.id === "listAdminAudit") ? {oneOf:[{type:"string",format:"uuid"},{type:"string",pattern:"^[a-f0-9]{64}$"}]} : op.id === "listMySessions" ? { type: "string", pattern: "^[0-9]{1,12}\.[a-f0-9]{32}$" } : (op.id === "getMachineUsage" || op.id === "getMachinePresence") ? {type:"string",minLength:73,maxLength:73} : { type: "string", format: "uuid" },
           description: "上一页 next_cursor；每页最多 50 条。",
         });
       if (

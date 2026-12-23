@@ -8,6 +8,16 @@ export const adminAuditFiltersSchema = activityFiltersSchema.safeExtend({
   actor_id: z.uuid().optional(),
 });
 export type AdminAuditFilters = z.infer<typeof adminAuditFiltersSchema>;
+const egressStateSchema = z.object({
+  priority: z.number().int().positive(),
+  enabled: z.boolean(),
+  paired: z.boolean(),
+}).strict();
+export const egressChangeSchema = z.object({
+  name: z.string().min(1).max(64),
+  before: egressStateSchema.nullable(),
+  after: egressStateSchema.nullable(),
+}).strict();
 export const adminAuditSchema = z
   .object({
     items: z.array(
@@ -22,6 +32,7 @@ export const adminAuditSchema = z
           result: activityResultSchema,
           error_code: z.string().nullable(),
           target: z.null(),
+          egress_change: egressChangeSchema.nullish(),
           request_id: z.string().nullable(),
           task_id: z.uuid().nullable().default(null),
           resource_revision: z

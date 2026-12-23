@@ -1,3 +1,11 @@
+import { History, ChevronRight } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "../../components/ui/dialog";
 import { useTranslation } from "react-i18next";
 import { capabilitiesSchema, siteRolloutSchema } from "@palsproxy/contracts";
 import { Badge } from "../../components/ui/badge";
@@ -82,21 +90,47 @@ export function ReleaseInfo() {
           {t("release.mismatch", { version: data.release })}
         </p>
       )}
-      <div className="space-y-3 border-t pt-4">
-        <h3 className="font-medium">{t("release.changes")}</h3>
-        {notes.map((entry, index) => (
-          <div key={entry.version} className="space-y-2">
-            {notes.length > 1 && (
-              <p className="font-mono text-xs">v{entry.version}</p>
-            )}
-            <ul className="list-disc space-y-1.5 pl-4 leading-relaxed text-muted-foreground">
-              {entry.en.map((_, n) => (
-                <li key={n}>{t(`release.notes.${index}.${n}`)}</li>
-              ))}
-            </ul>
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button type="button" variant="outline" className="w-full">
+            <History aria-hidden />
+            {t("release.changes")}
+            <ChevronRight aria-hidden className="ml-auto" />
+          </Button>
+        </DialogTrigger>
+        <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>{t("release.changes")}</DialogTitle>
+          </DialogHeader>
+          <div
+            tabIndex={0}
+            role="region"
+            aria-label={t("release.changes")}
+            className="max-h-[min(65dvh,36rem)] min-w-0 divide-y overflow-y-auto overscroll-contain pr-3 text-sm"
+          >
+            {notes.map((entry, index) => (
+              <section
+                key={entry.version}
+                className="space-y-2 py-4 first:pt-0 last:pb-0"
+              >
+                <h3 className="flex items-center gap-2 font-mono font-medium">
+                  v{entry.version}
+                  {entry.version === build.version && (
+                    <Badge variant="secondary" className="font-sans">
+                      {t("release.running")}
+                    </Badge>
+                  )}
+                </h3>
+                <ul className="list-disc space-y-1.5 pl-5 leading-relaxed text-muted-foreground">
+                  {entry.en.map((_, n) => (
+                    <li key={n}>{t(`release.notes.${index}.${n}`)}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
-        ))}
-      </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

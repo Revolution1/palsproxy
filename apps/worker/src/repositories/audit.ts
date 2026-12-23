@@ -34,6 +34,7 @@ async function call<T>(
 ): Promise<T> {
   const body = {
     principal: p,
+    ...(action === "audit_admin" ? { include_egress_change: true } : {}),
     now: nowSeconds(),
     cursor,
     filters: {

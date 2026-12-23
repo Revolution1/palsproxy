@@ -41,10 +41,23 @@ for (const lang of ["zh-CN", "en"])
     const build = await page.evaluate(async () => (await fetch("/release.json")).json());
     const info = page.getByRole("region", {name:lang === "en" ? "Version information" : "版本信息"});
     await info.getByText(build.commit.slice(0,12),{exact:false}).waitFor();
-    await info.getByText(lang==="en"?"Release notes":"更新记录", {exact:true}).waitFor();
+    await page.locator("#site-description").fill("Friends only");
+    const history = info.getByRole("button", {
+      name: lang === "en" ? "Release notes" : "更新记录",
+    });
+    assert.equal(await info.getByRole("heading", { level: 3 }).count(), 0);
+    await activateWithKeyboard(history);
+    const notes = page.getByRole("dialog").getByRole("region");
+    await notes.getByRole("heading").last().scrollIntoViewIfNeeded();
+    assert.ok(await notes.evaluate((el: HTMLElement) =>
+      el.scrollTop > 0 && el.getBoundingClientRect().bottom <= innerHeight
+    ));
+    await page.keyboard.press("Escape");
+    await notes.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-haspopup") === "dialog");
     assert.ok((await info.innerText()).includes("v"+build.version));
     if (lang==="zh-CN") assert.ok((await page.locator(".sidebar-bottom").innerText()).includes("v"+build.version));
-    await page.locator("#site-description").fill("Friends only");
+    assert.equal(await page.locator("#site-description").inputValue(), "Friends only");
     if (build.agent_version) {
       await info.getByRole("status").filter({ hasText: "SHA-256" }).waitFor();
       const retry = info.getByRole("button", {
@@ -166,3 +179,39 @@ for (const lang of ["zh-CN", "en"])
     await assertAuditSurface(page);
     await context.close();
   });
+
+test("admin can open Add server before naming a fetch proxy", async (t) => {
+  const origin = "https://127.0.0.1:8443";
+  const f = await circleFixture(t, { runtime: true, scriptExecution: true, origin });
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const context = await spaContext(browser, f, origin, "zh-CN", "owner");
+  const page = await context.newPage();
+  await page.goto(origin + "/#/admin/site");
+  const panel = page.locator("#refresh-egresses");
+  const add = panel.getByRole("button", { name: "添加服务器" });
+  await add.click();
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByRole("textbox", { name: "服务器名称" });
+  await input.fill("   ");
+  await dialog.getByRole("button", { name: "生成安装命令" }).click();
+  await dialog.getByText("请输入服务器名称。").waitFor();
+  await input.fill("  示例一号  ");
+  await input.press("Enter");
+  await panel.getByText("示例一号", { exact: true }).waitFor();
+  assert.ok((await panel.locator("#egress-install").inputValue()).includes("/api/install/egress.sh"));
+  await add.click();
+  await input.fill("示例一号");
+  await input.press("Enter");
+  await dialog.getByText("已存在同名服务器，请换一个名称。").waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal((await (await f.request("/admin/refresh-egresses", "owner")).json()).items.length, 1);
+  await panel.getByRole("button",{name:"运行记录 · 示例一号"}).click();
+  await dialog.getByText("最近 7 天暂无运行记录。").waitFor();
+  await dialog.getByRole("link",{name:"管理审计"}).click();
+  await page.locator(".event-row").getByText("添加抓取代理").waitFor();
+  await page.getByRole("button",{name:"查看详情"}).first().click();
+  await dialog.getByText("尚未添加").waitFor();
+  await dialog.getByText("优先级 1 · 已启用 · 尚未配对").waitFor();
+});
