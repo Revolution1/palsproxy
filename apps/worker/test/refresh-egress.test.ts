@@ -229,7 +229,12 @@ test("real SQLite DO pairs two servers, rejects code replay, selects online back
   await manage({action:"enable",id:ids[0]});
   await manage({action:"promote",id:ids[1]});
   assert.equal((await f.request(path,key.token,"POST",{action:"remove",id:ids[1]})).status,200);
-  const audit = await (await f.request("/admin/audit?object=egress","owner")).json();
+  const readAudit = async () => (await f.request("/admin/audit?object=egress","owner")).json();
+  let audit = await readAudit();
+  for (let i = 0; audit.items.length < 8 && i < 20; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    audit = await readAudit();
+  }
   assert.equal(audit.items.length,8);
   assert.deepEqual(audit.items.map((e:{action:string})=>e.action).sort(),
     ["egress.add","egress.add","egress.disable","egress.enable","egress.promote","egress.remove","egress.rotate","egress.rotate"]);

@@ -155,13 +155,9 @@ export class RefreshEgress {
       this.history.enqueue(event);
     });
     await this.state.storage.setAlarm(Date.now() + 60000);
-    // Successful configuration changes must still return their one-time code
-    // if the audit database is offline. The alarm retries the same event.
-    try {
-      await this.history.deliver(event);
-    } catch {
-      /* durable retry */
-    }
+    // A slow audit RPC must not delay the one-time pairing code. The alarm
+    // retries any event that remains in the durable queue.
+    this.state.waitUntil(this.history.deliver(event).catch(() => {}));
     return Response.json({ ok: true, pairing });
   }
   async connect(request: Request) {
