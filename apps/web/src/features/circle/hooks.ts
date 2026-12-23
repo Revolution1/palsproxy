@@ -94,6 +94,7 @@ export function useCircleCommand<T>(
     },
     onSuccess: (_result, variables) => {
       pending.current = null;
+      if (variables.path === "/admin/routing-rules/preview") return;
       // A metadata edit affects the item, its lists and activity. Keep broad
       // invalidation for access changes, node changes and destructive writes.
       const metadata =

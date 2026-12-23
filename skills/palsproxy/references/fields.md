@@ -218,6 +218,8 @@ listRecipes 可按 kind=template/script 筛选，next_cursor 原样回传。列�
 
 ### 使用内置模板与脚本示例
 
+站点规则由 `getRoutingRules`、`previewRoutingRules`、`updateRoutingRules` 管理。后两项要求管理员权限和当前版本的 If-Match。见[规则集工作流](recipes.md#built-in-rule-sets)。最新版官方智能分流可以在源码和复制接口附加 `?rules=active`，把当前站点数据固定在副本内。
+
 1. `GET /api/v1/builtin-recipes?kind=template|script` 读取摘要；不传 kind 列出全部。会话和普通 Key 均可读取。
 2. `GET /api/v1/builtin-recipes/{slug}/versions/{version}` 查看固定版本代码、参数和兼容说明。独立模板与需要脚本的草案绑定模板不能混用。
 3. `POST /api/v1/builtin-recipes/{slug}/copies`，正文 `{name,version}`、Idempotency-Key。复制后的资产属于当前成员。同键重试不重复创建。

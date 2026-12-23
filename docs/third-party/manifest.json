@@ -30,7 +30,7 @@
     "apps/agent/third_party/sing/": "b68d0b2025d64e2288f89599f4622ec01ea3d1ea5a6970b4665338be326abb2b",
     "apps/agent/third_party/xray-core/": "9db579ae259ae4cb568bf86729dbd0a275d9965af41a8ca4be4cd621db0fa3a5",
     "apps/web/package.json": "a8b43fddf2a6b4deacbc6c87e8e628102e9d8152b002e7fd37e22dabc96796bb",
-    "apps/worker/package.json": "19e195ae899fbce5710ba5629c7c74c75374fa1ecb55f33f8e71200a8220500d",
+    "apps/worker/package.json": "a55082a43d4372d1aa516d39bb79b53229303d6eeb668ab692b1766618bdece6",
     "docs/third-party-sources/002c2696d92b5c8cf956c11072baa58eaf9f6ade995c031ea635c6a1ee342ad1.txt": "002c2696d92b5c8cf956c11072baa58eaf9f6ade995c031ea635c6a1ee342ad1",
     "docs/third-party-sources/003736bc98408b53511b9cc8ff5d1af3bf0a8f17d53841cc39d8ab1b96a195b0.txt": "003736bc98408b53511b9cc8ff5d1af3bf0a8f17d53841cc39d8ab1b96a195b0",
     "docs/third-party-sources/005b3f9b4687364514bbaea2a25e96d54ce6a59277d157386e8259cbcae8e095.txt": "005b3f9b4687364514bbaea2a25e96d54ce6a59277d157386e8259cbcae8e095",
@@ -390,7 +390,7 @@
     "package.json": "eea4bad0383625261efea1da4bae8f30fd472210d80f327af0dc6917e077245e",
     "packages/contracts/package.json": "6b049df580a68413b812d2ac6492d2df2691dd36076407c1c715c346e3b58863",
     "packages/subscriptions/package.json": "816485f82b8964fcded06593335d3777c67a1b2d6835eb3765fee2e28237533e",
-    "pnpm-lock.yaml": "035caf03a04e7942dcd242b117b9689ccd430cb3a9b802f446e3eb6c196a681f",
+    "pnpm-lock.yaml": "651f9d3fd2abb293db8f93cf12cbf072bde4d7e62abf95fcc48f0877856dc634",
     "pnpm-workspace.yaml": "78ef36bfdcbf8f1d2eef1ab6a0e3317cb4dec38ab2524321af3bc5fbed6be238",
     "tools/export-licenses.mjs": "ab9fe99e51da4f65970ae844a50f796e6f3c0f7bb3a9664cc7c9966979b84625"
   },
@@ -5019,6 +5019,23 @@
       ]
     },
     {
+      "id": "npm:fast-fnv1a@1.0.0",
+      "ecosystem": "npm",
+      "name": "fast-fnv1a",
+      "version": "1.0.0",
+      "declared_license": "MIT",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE",
+          "sha256": "02a83143fd5936c8921372ee86c9f04570e374e28fe7d88b0dba72eb01f6e82b",
+          "file": "licenses/02a83143fd5936c8921372ee86c9f04570e374e28fe7d88b0dba72eb01f6e82b.txt"
+        }
+      ]
+    },
+    {
       "id": "npm:fdir@6.5.0",
       "ecosystem": "npm",
       "name": "fdir",
@@ -5032,6 +5049,23 @@
           "source": "LICENSE",
           "sha256": "9a39f2aadab11a3697edd668ff2d8ad885b649737b7ab4d3bf12b34e5ada0c86",
           "file": "licenses/9a39f2aadab11a3697edd668ff2d8ad885b649737b7ab4d3bf12b34e5ada0c86.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:fnv1a52@1.0.0",
+      "ecosystem": "npm",
+      "name": "fnv1a52",
+      "version": "1.0.0",
+      "declared_license": "MIT",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE",
+          "sha256": "02a83143fd5936c8921372ee86c9f04570e374e28fe7d88b0dba72eb01f6e82b",
+          "file": "licenses/02a83143fd5936c8921372ee86c9f04570e374e28fe7d88b0dba72eb01f6e82b.txt"
         }
       ]
     },
@@ -5083,6 +5117,23 @@
           "source": "license",
           "sha256": "a1038921b5ad60cbad32c40b3fb1281b4715fa65961f4025cc6a1e72cde5f303",
           "file": "licenses/a1038921b5ad60cbad32c40b3fb1281b4715fa65961f4025cc6a1e72cde5f303.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:foxts@5.9.2",
+      "ecosystem": "npm",
+      "name": "foxts",
+      "version": "5.9.2",
+      "declared_license": "MIT",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE",
+          "sha256": "0ef51a294ba9fbb296b935590b763ee2dff3f363bd349138dfd977ef9960496b",
+          "file": "licenses/0ef51a294ba9fbb296b935590b763ee2dff3f363bd349138dfd977ef9960496b.txt"
         }
       ]
     },
@@ -5665,6 +5716,23 @@
           "source": "LICENSE",
           "sha256": "435a6722c786b0a56fbe7387028f1d9d3f3a2d0fb615bb8fee118727c3f59b7b",
           "file": "licenses/435a6722c786b0a56fbe7387028f1d9d3f3a2d0fb615bb8fee118727c3f59b7b.txt"
+        }
+      ]
+    },
+    {
+      "id": "npm:mmdb-lib-uint8array@1.0.2",
+      "ecosystem": "npm",
+      "name": "mmdb-lib-uint8array",
+      "version": "1.0.2",
+      "declared_license": "MIT",
+      "targets": [
+        "installed-workspace-including-development"
+      ],
+      "notices": [
+        {
+          "source": "LICENSE",
+          "sha256": "331f5f31c12db033665c0ffa64800d4d27a3a4d45438fe84e9cfb8cf0c3c7eb1",
+          "file": "licenses/331f5f31c12db033665c0ffa64800d4d27a3a4d45438fe84e9cfb8cf0c3c7eb1.txt"
         }
       ]
     },

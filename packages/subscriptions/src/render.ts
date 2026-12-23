@@ -8,7 +8,7 @@ import { mihomoECH, redactedECH } from "./ech.ts";
 import {parseVlessDotConfig,renderVlessDotConfig} from "@palsproxy/contracts";
 import {mihomoClientTLS,redactedReality} from "./reality.ts";
 import {mihomoTransport} from "./transport.ts";
-import {blockedHostnamesSchema,sourcePurposesSchema,nodeTagsSchema,sourceAliasSchema,shadowsocksKeySize,upstreamGroupsSchema,upstreamRoutesSchema} from "@palsproxy/contracts";
+import {regionSourceSchema, blockedHostnamesSchema,sourcePurposesSchema,nodeTagsSchema,sourceAliasSchema,shadowsocksKeySize,upstreamGroupsSchema,upstreamRoutesSchema} from "@palsproxy/contracts";
 import { recipeSettingsSchema } from "@palsproxy/contracts";
 import { prepareRoutedRecipe } from "./recipe-restrictions.ts";
 import { builtinRecipe, recipeNodeRef } from "./recipe.ts";
@@ -20,7 +20,7 @@ export const renderInputSchema = z
       .object({
         source_id: z.uuid(),
         region: z.string().regex(/^[A-Z]{2}$/).nullish(),
-        region_source: z.enum(["declared","agent","inferred","upstream"]).optional(),
+        region_source: regionSourceSchema.optional(),
         source_alias: sourceAliasSchema.optional(),
         source_purposes: sourcePurposesSchema.optional(),
         upstream: z.instanceof(UpstreamIndex).optional(),

@@ -26,7 +26,7 @@ const { slug, version } = officialRouting;
 function ScriptSource({ close }: { close: () => void }) {
   const { t } = useTranslation();
   const query = useCircleQuery(
-    `/builtin-recipes/${slug}/versions/${version}`,
+    `/builtin-recipes/${slug}/versions/${version}?rules=active`,
     builtinRecipeSchema,
   );
   return (
@@ -110,7 +110,7 @@ export function OfficialScript({ configure }: { configure?: () => void }) {
       {action === "copy" && (
         <CopyRecipe
           data={{ name: t("routing.title"), version }}
-          path={`/builtin-recipes/${slug}/copies`}
+          path={`/builtin-recipes/${slug}/copies?rules=active`}
           hint={t("routing.details")}
           close={close}
           onCopied={(href) => {

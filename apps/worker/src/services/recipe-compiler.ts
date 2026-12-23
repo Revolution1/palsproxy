@@ -5,7 +5,7 @@ import {
   groupCompatibility,
   recipeBundleSchema,
   recipeTemplateSchema,
-  type CustomRouting,
+  type RoutingRuleSets, type CustomRouting,
   type OutputInputs,
   type SubscriptionTarget,
   recipeDraftTemplateSchema,
@@ -56,7 +56,7 @@ export async function compileStoredRecipe(
   script?: z.infer<typeof recipeBundleSchema>["payload"],
   params: RecipeParameters = {},
   scriptParams: RecipeParameters = {},
-  local?: { custom?: CustomRouting; target: SubscriptionTarget; inputs: OutputInputs },
+  local?: { sets: RoutingRuleSets; custom?: CustomRouting; target: SubscriptionTarget; inputs: OutputInputs },
 ): Promise<ReturnType<typeof compileTemplate>> {
   const custom = local?.custom;
   if (custom && (script || (payload && payload.kind !== "template"))) {
@@ -75,7 +75,7 @@ export async function compileStoredRecipe(
       schema_version: 1,
       groups: custom.groups,
       rules,
-    }, undefined, params, local?.inputs);
+    }, undefined, params, local?.inputs, local?.sets);
   }
   let values: RecipeParameters;
   try {
@@ -110,7 +110,7 @@ export async function compileStoredRecipe(
       },
       undefined,
       values,
-      local?.inputs,
+      local?.inputs, local?.sets,
     );
   }
   if (script) {
@@ -146,7 +146,7 @@ export async function compileStoredRecipe(
       template,
       undefined,
       values,
-      local?.inputs,
+      local?.inputs, local?.sets,
     );
   }
   if (!env.RECIPE_RUNNER)
@@ -181,6 +181,6 @@ export async function compileStoredRecipe(
   }
 }
 export type RecipeCompiler = {
-  compile: (nodes: readonly RenderNode[]) => ReturnType<typeof compileStoredRecipe>;
+  compile: (nodes: readonly RenderNode[], sets: RoutingRuleSets) => ReturnType<typeof compileStoredRecipe>;
   deterministic: boolean;
 };

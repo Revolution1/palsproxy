@@ -1,3 +1,4 @@
+import { activeRoutingRules } from "./routing-rules.ts";
 import { importedNodeLimit,type Source } from "@palsproxy/contracts";
 import { UpstreamIndex } from "@palsproxy/subscriptions/upstream";
 import type { SubscriptionInput } from "@palsproxy/contracts";
@@ -7,7 +8,7 @@ import { PgManagedSources } from "../repositories/postgres/managed-sources.ts";
 import { managedSourceStore } from "../repositories/managed-source-store.ts";
 import type { DeliveryAuthorization } from "../repositories/delivery-authorization.ts";
 
-import { matchesNodeSelector } from "@palsproxy/subscriptions/selection";
+import { matchesNodeSelector, sourceRegion } from "@palsproxy/subscriptions/selection";
 import type { RecipeCompiler } from "./recipe-compiler.ts";
 import { compileTemplate } from "@palsproxy/subscriptions/template";
 import {
@@ -246,10 +247,10 @@ export class SubscriptionOutput {
       const upstream = source.upstream_policies?.length ? new UpstreamIndex(source) : undefined;
       const selected = stored.filter((n) =>
         matchesNodeSelector(input.selector, {
+          ...facts.get(n.id),
           id: n.id,
-          ...n.node,
-          metadata: facts.get(n.id)?.metadata,
-          upstream_groups: facts.get(n.id)?.upstream_groups,
+          name: n.node.name,
+          protocol: n.node.protocol,
         }),
       );
       if (
@@ -273,7 +274,7 @@ export class SubscriptionOutput {
             ...(upstream ? { upstream } : {}),
             upstream_groups: info?.upstream_groups,
             upstream_routes: info?.upstream_routes,
-            region: info?.metadata?.region ?? undefined,
+            ...(info ? sourceRegion(info) : {}),
             tags: info?.metadata?.tags,
             blocked_hostnames: info?.metadata?.blocked_hostnames,
             node_id: n.id,
@@ -303,13 +304,14 @@ export class SubscriptionOutput {
         : { ...item, node: { ...item.node, name } };
     });
     // Validate complete candidates before recording issues; never return this unfiltered result.
-    prepareRecipe(namedNodes, builtinRecipe(namedNodes, namedNodes, undefined, purposeSources));
+    const ruleBook = await activeRoutingRules(this.env);
+    prepareRecipe(namedNodes, builtinRecipe(namedNodes, namedNodes, undefined, purposeSources, undefined, undefined, ruleBook.sets));
     const selectedSources = new Set(candidates.map(({ id }) => id));
     const checkedSources = candidates.concat(purposeSources
       .filter(({ id }) => !selectedSources.has(id))
       .map(({ id, revision }) => ({ id, revision })));
     return {
-      catalog,
+      catalog, ruleBook,
       inputs: parsed.data,
       candidates,
       checkedSources,
@@ -332,7 +334,7 @@ export class SubscriptionOutput {
   ) {
     if (this.p.kind === "subscription_generation")
       throw new AppError("forbidden", 403, "自动检查不能分发节点。");
-    let { catalog,inputs, candidates, nodes, omitted, managed, checkedSources, purposeSources } =
+    let { ruleBook, catalog,inputs, candidates, nodes, omitted, managed, checkedSources, purposeSources } =
       await this.prepare(raw);
     const originalNodes = nodes;
     const unavailable = (input: OutputInputs[number], reason: string) => {
@@ -363,9 +365,9 @@ export class SubscriptionOutput {
       (template === undefined
         ? undefined
         : async (input: readonly RenderNode[]) =>
-            compileTemplate(input, template));
+            compileTemplate(input, template, undefined, undefined, undefined, ruleBook.sets));
     const compileInput = nodes;
-    const initial = await compile?.(nodes);
+    const initial = await compile?.(nodes, ruleBook.sets);
     if (initial) {
       const refs = new Set(initial.plan.nodes.map((n) => n.ref));
       nodes = nodes.filter((n) => refs.has(recipeNodeRef(n)));
@@ -389,7 +391,7 @@ export class SubscriptionOutput {
     const preview = renderSubscription(
       target,
       nodes,
-      initial?.plan ?? filteredBuiltinRecipe(nodes, originalNodes, purposeSources, target, routing),
+      initial?.plan ?? filteredBuiltinRecipe(nodes, originalNodes, purposeSources, target, routing, ruleBook.sets),
       initial?.settings,
       output,
     );
@@ -435,7 +437,7 @@ export class SubscriptionOutput {
     const unchanged = filtered.length === compileInput.length &&
       filtered.every((node, index) => node === compileInput[index]);
     const reuse = unchanged && (!compiler || compiler.deterministic);
-    const compiled = reuse ? initial : await compile?.(filtered);
+    const compiled = reuse ? initial : await compile?.(filtered, ruleBook.sets);
     const outputNodes = compiled
       ? prepareRecipe(filtered, compiled.plan).nodes
       : filtered;
@@ -443,7 +445,7 @@ export class SubscriptionOutput {
     const text = reuse ? preview : renderSubscription(
       target,
       filtered,
-      compiled?.plan ?? filteredBuiltinRecipe(filtered, originalNodes, purposeSources, target, routing),
+      compiled?.plan ?? filteredBuiltinRecipe(filtered, originalNodes, purposeSources, target, routing, ruleBook.sets),
       compiled?.settings,
       output,
     );

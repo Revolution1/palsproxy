@@ -2,6 +2,7 @@ export { addClientGroups } from "./client-groups.ts";
 import { upstreamExpansion } from "./upstream.ts";
 import { matchesTemplateMember } from "./selection.ts";
 import {
+  referencedServices, type StructuredPlan,
   recipeTemplateSchema,
   recipeDraftTemplateSchema,
   type RecipePlan,
@@ -10,7 +11,7 @@ import {
   type OutputInputs,
 } from "@palsproxy/contracts";
 import {
-  prepareRecipe,
+  defaultRuleSets, prepareRecipe,
   regionHint,
   recipeNodeRef,
   RecipeError,
@@ -32,6 +33,33 @@ function bindSettings(
   if (!parsed.success) throw new RecipeError("invalid_template_parameters");
   return parsed.data;
 }
+// Resolve in place, before restricted groups, source guards and target rendering.
+// Each occurrence keeps its own policy. A missing set must never fall through.
+export function expandBuiltinRules(
+  rules: StructuredPlan["rules"], sets = defaultRuleSets,
+): RecipePlan["rules"] {
+  const result: RecipePlan["rules"] = [];
+  for (const rule of rules) {
+    if (rule.type !== "RULE-SET") result.push(rule);
+    else if (rule.value === "gfwlist" || rule.value === "proxy-servers")
+      result.push({ ...rule, value: rule.value });
+    else {
+      const keys = referencedServices(rule.value);
+      if (!keys.length) throw new RecipeError("invalid_recipe_plan");
+      for (const key of keys) {
+        const set = sets[key];
+        if (!set?.domains.length) throw new RecipeError("invalid_recipe_plan");
+        for (const value of set.networks)
+          result.push({ type: value.includes(":") ? "IP-CIDR6" : "IP-CIDR", value, policy: rule.policy });
+        for (const value of set.domains)
+          result.push({ type: "DOMAIN-SUFFIX", value, policy: rule.policy });
+      }
+    }
+    if (result.length > 2000) throw new RecipeError("invalid_recipe_plan", ["rules"]);
+  }
+  return result;
+}
+
 /** Structured bindings only. No template interpolation, evaluation, providers or raw connections. */
 export function compileTemplate(
   input: readonly RecipeInputNode[],
@@ -39,6 +67,7 @@ export function compileTemplate(
   scriptDraft?: unknown,
   params: RecipeParameters = {},
   sources: OutputInputs = [],
+  sets = defaultRuleSets,
 ) {
   const draftTemplate = recipeDraftTemplateSchema.safeParse(raw);
   if (draftTemplate.success) {
@@ -150,7 +179,7 @@ export function compileTemplate(
     for (const group of regional)
       if (group.type === "url-test") group.url = probe;
   }
-  const rules: RecipePlan["rules"] = template.rules.map((rule, index) => {
+  const rules: RecipePlan["rules"] = expandBuiltinRules(template.rules, sets).map((rule, index) => {
     if (rule.policy.kind === "node") selected.add(rule.policy.ref);
     if (rule.policy.kind !== "group" || !emptyRestricted.has(rule.policy.id)) return rule;
     if (rule.type === "MATCH") throw new RecipeError("template_input_unavailable", ["rules", index, "policy"]);

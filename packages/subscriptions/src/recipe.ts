@@ -1,7 +1,7 @@
 import { regionHint } from "./smart-routing.ts";
-export { inferRegion, regionHint, usesDefaultGroup } from "./smart-routing.ts";
+export { defaultRuleSets, inferRegion, regionHint, usesDefaultGroup } from "./smart-routing.ts";
 import {
-  type SmartRouting,
+  type SmartRouting, type RoutingRuleSets,
   recipePlanSchema,
   recipeParameterValuesSchema,
   type RecipeParameters,
@@ -69,9 +69,9 @@ export function recipeDiagnostics(
   };
 }
 /** Rebuild only when filtering can change an upstream destination policy. */
-export function filteredBuiltinRecipe(nodes: readonly RecipeInputNode[], original: readonly RecipeInputNode[], sourcePurposes = declaredSourcePurposes(original), target: SubscriptionTarget = "clash-meta", routing?: SmartRouting) {
-  if (routing || sourcePurposes.length || nodes.length !== original.length && original.some((node) => node.upstream_routes?.length))
-    return builtinRecipe(nodes, original, undefined, sourcePurposes, target, routing);
+export function filteredBuiltinRecipe(nodes: readonly RecipeInputNode[], original: readonly RecipeInputNode[], sourcePurposes = declaredSourcePurposes(original), target: SubscriptionTarget = "clash-meta", routing?: SmartRouting, sets?: RoutingRuleSets) {
+  if (sets || routing || sourcePurposes.length || nodes.length !== original.length && original.some((node) => node.upstream_routes?.length))
+    return builtinRecipe(nodes, original, undefined, sourcePurposes, target, routing, sets);
 }
 /** Validate against the current authorized/admitted set, not the old preview set. */
 export function prepareRecipe<T extends RecipeInputNode>(

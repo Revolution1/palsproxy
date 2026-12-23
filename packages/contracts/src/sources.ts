@@ -14,7 +14,7 @@ import {hysteriaPortFields,validHysteriaHopInterval} from "./hysteria-ports.ts";
 import {sourceShadowsocksCipherSchema,shadowsocksKeySize,validShadowsocksKey,validShadowsocksPassword} from "./shadowsocks-keys.ts";
 import {tlsTransportFields,validTLSTransport} from "./node-transport.ts";
 import {sourceGovernanceInfoSchema} from "./source-governance.ts";
-import { nodeMetadataSchema } from "./node-metadata.ts";
+import { nodeMetadataSchema, nodeRegionSchema } from "./node-metadata.ts";
 import { z } from "zod";
 import { distributionPolicySchema } from "./distribution-policy.ts";
 import {
@@ -270,7 +270,7 @@ export const remoteInfoSchema = z
   })
   .strict();
 export const safeNodeSchema = z
-  .object({ id: z.uuid(), name, protocol: sourceProtocolSchema, upstream_groups: upstreamGroupsSchema.optional(), upstream_routes: upstreamRoutesSchema.optional(), metadata: nodeMetadataSchema.optional() })
+  .object({ id: z.uuid(), name, protocol: sourceProtocolSchema, ip_region: nodeRegionSchema.optional(), upstream_groups: upstreamGroupsSchema.optional(), upstream_routes: upstreamRoutesSchema.optional(), metadata: nodeMetadataSchema.optional() })
   .strict();
 export const sourceSchema = sourceEditSchema.extend({
   // Recipients see the visibility mode without the owner's audience lists.

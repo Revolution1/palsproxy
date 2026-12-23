@@ -73,6 +73,7 @@ export * from "./recipe-parameters.ts";
 
 export * from "./recipe-sharing.ts";
 
+export * from "./routing-rules.ts";
 export * from "./recipe-builtins.ts";
 
 export * from "./recipe-lifecycle.ts";

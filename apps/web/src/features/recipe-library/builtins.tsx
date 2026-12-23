@@ -70,7 +70,7 @@ export function BuiltinRecipeDetail() {
     { t, i18n } = useTranslation();
   const locale = i18n.language.startsWith("zh") ? "zh-CN" : "en";
   const query = useCircleQuery(
-    `/builtin-recipes/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}`,
+    `/builtin-recipes/${encodeURIComponent(slug)}/versions/${encodeURIComponent(version)}?rules=active`,
     builtinRecipeSchema,
   );
   const data = query.isError ? undefined : query.data;
@@ -111,7 +111,7 @@ export function BuiltinRecipeDetail() {
             {copying && (
               <CopyRecipe
                 data={{ name: data.name[locale], version: data.version }}
-                path={`/builtin-recipes/${data.slug}/copies`}
+                path={`/builtin-recipes/${data.slug}/copies?rules=active`}
                 hint={t("assetBuiltins.copyHint")}
                 close={() => setCopying(false)}
                 refresh={query.refetch}

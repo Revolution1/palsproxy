@@ -231,7 +231,7 @@ export async function sourceNodesContract(
     nodes.saveNodes(
       read.source,
       read.nodes.filter((n) => n.id !== original.id).map(({ id, ...n }) => n),
-      read.nodes,
+      read,
       read.rules,
       "source.node_deleted",
       confirmed,

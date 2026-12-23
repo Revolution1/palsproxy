@@ -1,4 +1,5 @@
-import { recipeCopyInputSchema } from "@palsproxy/contracts";
+import { activeRoutingRules } from "./routing-rules.ts";
+import { officialRouting, builtinRecipeSchema, recipeCopyInputSchema } from "@palsproxy/contracts";
 import { builtinRecipes } from "../catalog/recipes.ts";
 import { AppError } from "./errors.ts";
 import { RecipeService } from "./recipes.ts";
@@ -30,12 +31,24 @@ export function readBuiltinRecipe(slug: string, version: number) {
   if (!item) throw new AppError("not_found", 404, "内置资产版本不存在。");
   return item;
 }
+// The versioned SDK source stays immutable. Only an explicit live preview
+// or copy gets a snapshot of strictly validated service data, never a URL.
+export async function builtinSnapshot(env: Bindings, slug: string, version: number, active: boolean) {
+  const item = readBuiltinRecipe(slug, version);
+  if (!active || slug !== officialRouting.slug || version !== officialRouting.version) return item;
+  const {revision, sets} = await activeRoutingRules(env);
+  if (revision === 1) return item;
+  const {bundle} = item;
+  const source = "const siteRuleSnapshot = " + JSON.stringify(sets) + ";\n" + bundle.payload.source;
+  return builtinRecipeSchema.parse({ ...item, bundle: { ...bundle, payload: { ...bundle.payload, source } } });
+}
 export async function copyBuiltinRecipe(
   env: Bindings,
   p: Principal,
   slug: string,
   raw: unknown,
   key?: string,
+  active = false,
 ) {
   const input = recipeCopyInputSchema.parse(raw),
     creator = new RecipeService(env, p);
@@ -45,9 +58,9 @@ export async function copyBuiltinRecipe(
     p,
     "POST /builtin-recipes/" + slug + "/copies",
     key,
-    input,
-    (prepare) => {
-      const item = readBuiltinRecipe(slug, input.version);
+    { ...input, active },
+    async (prepare) => {
+      const item = await builtinSnapshot(env, slug, input.version, active);
       return creator.persistNew(
         { name: input.name, bundle: item.bundle },
         prepare,

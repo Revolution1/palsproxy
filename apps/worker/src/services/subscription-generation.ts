@@ -74,13 +74,13 @@ export class SubscriptionGenerationService {
               subscriptionBinding(row, template ? "template" : "script")
                 ?.params,
               subscriptionBinding(row, "script")?.params,
-              { custom: routing?.custom, target: row.target, inputs: prepared.inputs },
+              { sets: prepared.ruleBook.sets, custom: routing?.custom, target: row.target, inputs: prepared.inputs },
             )
           : undefined;
       const text = renderSubscription(
         row.target,
         nodes,
-        compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, row.target, routing),
+        compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, row.target, routing, prepared.ruleBook.sets),
         compiled?.settings,
         { dns: routing?.dns, appendNodeId: routing?.append_node_id },
       );

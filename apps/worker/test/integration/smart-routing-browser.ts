@@ -68,6 +68,11 @@ test("smart routing preferences survive a reload and update the same subscriptio
       await page.screenshot({path:resolve(process.env.PALSPROXY_SCREENSHOT_DIR,"custom-plan-"+lang+".png"),animations:"disabled"});
     await action(en?"Restore smart routing":"恢复官方智能分流").click();
     await action(en ? "Configure parameters" : "配置参数").click();
+    const binance = page.getByRole("combobox", { name: en ? "Binance" : "币安", exact: true });
+    await binance.click();
+    await page.getByRole("option", { name: /\(MY\)/ }).waitFor();
+    await page.getByRole("option", { name: /\(AR\)/ }).waitFor();
+    await page.getByRole("option", { name: /\(JP\)/ }).click();
     const netflix = page.getByRole("combobox", {
       name: "Netflix",
       exact: true,
@@ -100,18 +105,32 @@ test("smart routing preferences survive a reload and update the same subscriptio
     const id = page.url().split("/subscriptions/")[1],
       path = "/subscriptions/" + id;
     const link = await (await f.request(path + "/link", "alice")).json();
-    const read = async () => {
+    const read = async (exchange: string) => {
       const r = await f.dispatch(link.url, { method: "GET", headers: {} });
       assert.equal(r.status, 200);
       const yaml = await r.text();
       assert.match(yaml, /DOMAIN-SUFFIX,openai.com,G-openai OpenAI/);
+      for (const suffix of ["binance.com", "binance.info", "bscdnweb.com", "binance.net", "binancezh.link"])
+        assert(yaml.includes("DOMAIN-SUFFIX," + suffix + "," + exchange));
       return yaml.split("G-service-netflix Netflix")[1].split("  - name:")[0];
     };
-    assert.match(await read(), /Tokyo 02/);
+    assert.match(await read("G-binance Binance"), /Tokyo 02/);
     await page.goto(origin + "/#/subscriptions/" + id + "?tab=advanced");
     await page.reload();
     await netflix.waitFor();
     assert.match(await netflix.innerText(), /JP/);
+    assert.match(await binance.innerText(), /JP/);
+    await action(en ? "More services" : "更多服务").click();
+    await action(en ? "Binance candidates (1)" : "币安 的候选节点（1）").waitFor();
+    const bybit = page.getByRole("combobox", { name: "Bybit", exact: true });
+    assert.match(await bybit.innerText(), /JP/);
+    if (process.env.PALSPROXY_SCREENSHOT_DIR) {
+      await bybit.evaluate((el: HTMLElement) => el.scrollIntoView({block: "center", behavior: "instant"}));
+      await page.screenshot({
+        path: resolve(process.env.PALSPROXY_SCREENSHOT_DIR, "exchanges-" + lang + ".png"),
+        animations: "disabled",
+      });
+    }
     const tokyo=page.getByRole("checkbox",{name:/Tokyo 02/});
     await action(en ? "Netflix candidates (1)" : "Netflix 的候选节点（1）").click();
     await page.getByRole("dialog").getByText("Tokyo 02", {exact:true}).waitFor();
@@ -119,6 +138,9 @@ test("smart routing preferences survive a reload and update the same subscriptio
     await page.getByRole("dialog").waitFor({state:"hidden"});
     await tokyo.click();
     await page.getByRole("status").filter({hasText:/Netflix/}).waitFor();
+    await page.getByRole("status").filter({hasText:/币安|Binance/}).waitFor();
+    await binance.click();
+    await page.getByRole("option", { name: /^自动|^Auto/ }).click();
     await netflix.click();
     await page.getByRole("option", { name: /\(HK\)/ }).click();
     const update = page.waitForResponse(
@@ -131,14 +153,18 @@ test("smart routing preferences survive a reload and update the same subscriptio
       })
       .click();
     assert.equal((await update).status(), 200);
-    assert.match(await read(), /香港 01/);
+    assert.match(await read("PalsProxy"), /香港 01/);
     const updated = await (await f.request(path,"alice")).json();
     assert.equal(updated.inputs[0].selector.mode,"all");
     assert.equal(updated.inputs[0].selector.excluded_node_ids.length,1);
     const download = await f.dispatch(link.url,{method:"GET",headers:{}});
-    assert.doesNotMatch(await download.text(),/Tokyo 02/);
+    const refreshed = await download.text();
+    assert.doesNotMatch(refreshed,/Tokyo 02/);
+    assert.match(refreshed, /DOMAIN-SUFFIX,binance\.com,PalsProxy/);
     await page.reload();
     await tokyo.waitFor();
+    await action(en ? "Binance uses the default proxy group (2)" : "币安 使用默认代理组（2）").waitFor();
+    assert.match(await binance.innerText(), /默认组|default group/);
     assert.equal(await tokyo.isChecked(),false);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
     await ctx.close();

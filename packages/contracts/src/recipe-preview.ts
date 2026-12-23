@@ -77,4 +77,7 @@ export const builtinPreviewInputSchema = z
 export const configurationPreviewSchema = recipePreviewSchema.omit({
   recipe_id: true,
   version: true,
+}).extend({
+  rules_revision: z.number().int().positive().optional(),
+  default_services: z.array(z.string()).optional(),
 });

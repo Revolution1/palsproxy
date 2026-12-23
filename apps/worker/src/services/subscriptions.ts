@@ -160,10 +160,10 @@ export class SubscriptionService {
               undefined,
               binding?.params,
               undefined,
-              { custom: result.data.routing?.custom, target, inputs: prepared.inputs },
+              { sets: prepared.ruleBook.sets, custom: result.data.routing?.custom, target, inputs: prepared.inputs },
             )
           : undefined;
-        renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, result.data.routing), compiled?.settings, { dns: result.data.routing?.dns, appendNodeId: result.data.routing?.append_node_id });
+        renderSubscription(target, nodes, compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, result.data.routing, prepared.ruleBook.sets), compiled?.settings, { dns: result.data.routing?.dns, appendNodeId: result.data.routing?.append_node_id });
         validated = {
           target,
           nodes: compiled ? prepareRecipe(nodes, compiled.plan).nodes : nodes,

@@ -28,7 +28,16 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
     400,
   );
   assert.equal(entries.find((item:any) => item.slug === "name-filter").version, 2);
-  assert.equal(entries.find((item:any) => item.slug === "smart-routing").version, 3);
+  assert.equal(entries.find((item:any) => item.slug === "smart-routing").version, 4);
+  const v3 = await f.request("/builtin-recipes/smart-routing/versions/3", "alice");
+  const { smartRoutingV3 } = await import("../src/catalog/smart-routing-v3.ts");
+  const previousPayload = (await v3.json()).bundle.payload;
+  assert.equal(previousPayload.source, smartRoutingV3);
+  assert.equal(previousPayload.parameterDefinitions.binance, undefined);
+  assert.equal(previousPayload.parameterDefinitions.openai.enum.includes("MY"), false);
+  const v4 = await f.request("/builtin-recipes/smart-routing/versions/4", "alice");
+  const regions = (await v4.json()).bundle.payload.parameterDefinitions.binance.enum;
+  assert(regions.includes("MY") && regions.includes("AR"));
   const v2 = await f.request("/builtin-recipes/smart-routing/versions/2", "alice");
   const { smartRoutingV2 } = await import("../src/catalog/smart-routing-v2.ts");
   assert.equal((await v2.json()).bundle.payload.source, smartRoutingV2);
@@ -101,10 +110,12 @@ test("built-in catalog is versioned, private copies are idempotent and real temp
     { source_id: source.id, required: true, selector: { mode: "all" } },
   ];
   const smart = await f.request(`/recipes/${copies["smart-routing"].id}/versions/1/preview`, "alice", "POST", {
-    inputs, params: {netflix:"JP"},
+    inputs, params: {netflix:"JP",binance:"FR"},
   });
   assert.equal(smart.status, 200, await smart.clone().text());
   const result = await smart.json();
+  assert.deepEqual(result.groups.find((g: {id:string})=>g.id==="binance").members,
+    [{kind:"node",ref:result.nodes.find((n: {region:string})=>n.region==="FR").ref}]);
   assert.deepEqual(result.groups.find((g: {id:string})=>g.id==="service-netflix").members,
     [{kind:"node",ref:result.nodes.find((n: {region:string})=>n.region==="JP").ref}]);
   const standalone = await f.request(`/recipes/${copies['select-all'].id}/versions/1/preview`, 'alice', 'POST', {inputs, params: {port: 7891}});

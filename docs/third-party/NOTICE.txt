@@ -1278,10 +1278,20 @@ Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/3aecc12b1cb28832b5f65ab64291de96568c3f236a74d646281b4491f7bcadbf.txt
 
+fast-fnv1a 1.0.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/02a83143fd5936c8921372ee86c9f04570e374e28fe7d88b0dba72eb01f6e82b.txt
+
 fdir 6.5.0 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/9a39f2aadab11a3697edd668ff2d8ad885b649737b7ab4d3bf12b34e5ada0c86.txt
+
+fnv1a52 1.0.0 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/02a83143fd5936c8921372ee86c9f04570e374e28fe7d88b0dba72eb01f6e82b.txt
 
 form-data-encoder 1.7.2 (npm)
 Declared license: MIT
@@ -1297,6 +1307,11 @@ formdata-node 4.4.1 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   license -> licenses/a1038921b5ad60cbad32c40b3fb1281b4715fa65961f4025cc6a1e72cde5f303.txt
+
+foxts 5.9.2 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/0ef51a294ba9fbb296b935590b763ee2dff3f363bd349138dfd977ef9960496b.txt
 
 framer-motion 15.0.3 (npm)
 Declared license: MIT
@@ -1465,6 +1480,11 @@ minimist 1.2.8 (npm)
 Declared license: MIT
 Targets: installed-workspace-including-development
   LICENSE -> licenses/435a6722c786b0a56fbe7387028f1d9d3f3a2d0fb615bb8fee118727c3f59b7b.txt
+
+mmdb-lib-uint8array 1.0.2 (npm)
+Declared license: MIT
+Targets: installed-workspace-including-development
+  LICENSE -> licenses/331f5f31c12db033665c0ffa64800d4d27a3a4d45438fe84e9cfb8cf0c3c7eb1.txt
 
 motion-dom 15.0.3 (npm)
 Declared license: MIT

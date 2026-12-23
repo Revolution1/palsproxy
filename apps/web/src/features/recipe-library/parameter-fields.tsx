@@ -33,16 +33,20 @@ export function ParameterFields({
   const unknown = Object.keys(value).filter(
     (name) => !Object.hasOwn(definitions, name),
   );
+  // An existing private copy keeps the parameters of its own catalog version.
+  const services = Object.keys(definitions).length === officialRouting.originalServices.length
+    ? officialRouting.originalServices
+    : officialRouting.services;
   const smart =
-    Object.keys(definitions).length === officialRouting.services.length &&
-    officialRouting.services.every((key) => {
+    Object.keys(definitions).length === services.length &&
+    services.every((key) => {
       const field = definitions[key];
       return (
         field?.type === "string" &&
         !field.description && !field.group && field.label === key &&
         !field.required &&
         field.default === undefined &&
-        JSON.stringify(field.enum) === JSON.stringify(officialRouting.regions)
+        JSON.stringify(field.enum) === JSON.stringify(services === officialRouting.originalServices ? officialRouting.originalRegions : officialRouting.regions)
       );
     })
       ? smartRoutingSchema.safeParse(value)
@@ -100,6 +104,7 @@ export function ParameterFields({
       {smart?.success ? (
         <RoutingPreferences
           value={smart.data}
+          includeExchanges={services === officialRouting.services}
           disabled={disabled}
           onChange={(routing) => onChange(routing)}
         />

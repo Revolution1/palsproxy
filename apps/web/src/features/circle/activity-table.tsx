@@ -222,7 +222,7 @@ export function ActivityTable({
                         </code>
                       </>
                     ) : (
-                      <ActivityTarget target={event.target} />
+                      <ActivityTarget target={event.target} action={event.action} />
                     )}
                   </TableCell>
                 )}

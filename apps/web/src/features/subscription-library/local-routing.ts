@@ -1,4 +1,5 @@
 import {
+  referencedServices, type RoutingRuleSets,
   recipeTemplateSchema,
   groupCompatibility,
   groupTestUrl,
@@ -268,11 +269,12 @@ export function move<T>(items: T[], from: number, to: number) {
   next.splice(to, 0, ...next.splice(from, 1));
   return next;
 }
-export function domainMatch(rules: Rule[], text: string) {
+export function domainMatch(rules: Rule[], text: string, sets?: RoutingRuleSets) {
   const host = text.trim().toLowerCase().replace(/\.$/, "");
   return rules.findIndex(
-    (r) =>
-      (r.type === "DOMAIN" || r.type === "DOMAIN-SUFFIX") &&
+    (r) => r.type === "RULE-SET" && sets
+      ? referencedServices(r.value).some(k => sets[k].domains.some(s => host === s || host.endsWith("." + s)))
+      : (r.type === "DOMAIN" || r.type === "DOMAIN-SUFFIX") &&
       (host === r.value.toLowerCase() ||
         (r.type === "DOMAIN-SUFFIX" &&
           host.endsWith("." + r.value.toLowerCase()))),

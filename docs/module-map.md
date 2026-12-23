@@ -197,6 +197,7 @@ subscription-library/base-node-count 统一列表与概览的基础配置节点�
 
 资产共享PG适配由`postgres/recipe-sharing.ts`与0029固定RPC承接，复制最终授权以`recipe-checks.ts`的发布事实进入D1/PG创建事务；D1/PG/RPC共同契约通过。资产共享由 contracts/recipe-sharing.ts → routes/recipes.ts → services/recipe-sharing.ts → repositories/recipe-sharing.ts 维护。RecipeService.persistNew 复用原上传的加密、事务、回执和 Key 新资源授权；共享复制追加最终发布状态 guard。0057 将分享修订与上传版本分开。前端 recipe-library/sharing.tsx 维护所有者分享确认，shared-list/shared-detail/shared-copy 分别处理目录、只读详情和复制表单，scope-tabs 复用目录/类型筛选。
 
+- [站点分流规则](subscriptions.md#热更新内置规则集)由 contracts/routing-rules 校验，worker/services/routing-rules 和 repositories/routing-rules 负责版本读取、激活、回退和审计。subscriptions/smart-routing 生成官方策略，template 在结构化规则原位展开引用。后台独立页面 `/admin/routing-rules` 由 circle/routing-rules 加载，自定义订阅在 subscription-library/rule-editor 引用。
 - 内置资产：contracts/recipe-builtins 定义摘要与详情；worker/catalog/recipes 保留发布版本，services/recipe-builtins 组合目录与复制，复制复用 RecipeService 的事务/加密/回执。web recipe-library/builtins 展示目录与详情；AssetCode 和 CopyRecipe 与共享资产复用。参考运行验证在 recipe-builtins.test 与 integration/recipe-builtins-browser。
 
 - PG资产删除：`postgres/recipe-lifecycle.ts`与0030承接共用RecipeLifecycleService，原子复核当前权限、订阅/发布依赖，保持版本高水位和凭据绑定删除回执；D1/PG/RPC共同契约通过。
@@ -317,7 +318,7 @@ Supabase身份RPC：`adapters/supabase-identity.ts`负责固定HTTP访问/边界
 
 治理凭据：`services/credentials.ts`/`site.ts`与`repositories/governance.ts`共享API Key/站点业务；0006_governance_credentials.sql包含governance_v1与业务事务用business_actor_v1，principal从该repository认证Key。Key创建每条命令独立receipt，D1真实会话新鲜度也在回执事务内校验。
 
-订阅抓取代理审计见 [管理审计和运行记录](source-refresh-egress-proposal.md#管理审计和运行记录)。管理变更由 `egress/object.ts` 写入配置与待写事件，`repositories/egress-audit.ts` 负责站点审计入库，`egress/history.ts` 负责补写与七天运行记录。
+订阅抓取代理后台页面 `/admin/refresh-egresses` 由 circle/refresh-egresses 加载，审计见 [管理审计和运行记录](source-refresh-egress-proposal.md#管理审计和运行记录)。管理变更由 `egress/object.ts` 写入配置与待写事件，`repositories/egress-audit.ts` 负责站点审计入库，`egress/history.ts` 负责补写与七天运行记录。
 
 活动/审计：原服务经`repositories/audit.ts`选择D1/原生PG/RPC，0007_audit_activity.sql固定audit_v1承载可见性/筛选/游标与当前目标解析，维护UTC排序键和关联字段。0102 更新 audit_v1，个人与后台均在分页前筛选结果。服务器与节点名称仅对未删除服务器的所有者解析。
 
