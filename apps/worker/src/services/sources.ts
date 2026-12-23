@@ -54,7 +54,7 @@ export class SourceService extends SourceContentService {
                 }
               : undefined,
           nodes = input.kind === "manual" ? input.nodes : imported?.nodes ?? [],
-          snapshot = await this.snapshot(id, nodes, [], imported);
+          snapshot = await this.snapshot(id, nodes, undefined, imported);
         const job =
           input.kind === "subscription_url"
             ? await this.syncJob(id, 1, undefined, true)
@@ -417,7 +417,7 @@ export class SourceService extends SourceContentService {
     const previous = await this.repo.snapshot(source.snapshot_id, id);
     if (!previous)
       throw new AppError("storage_unavailable", 503, "来源快照不可用。");
-    const {nodes: stored, rules} = snapshotContent(
+    const stored = snapshotContent(
       await unseal(
         this.env.DATA_ENCRYPTION_KEY,
         previous.sealed_nodes,
@@ -428,7 +428,7 @@ export class SourceService extends SourceContentService {
       this.p,
       id,
       revision,
-      await this.snapshot(id, nodes, stored, source, rules),
+      await this.snapshot(id, nodes, stored, source, stored.rules),
       await this.repo.plan(
         this.p,
         id,

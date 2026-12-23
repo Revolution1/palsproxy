@@ -152,6 +152,7 @@ export async function circleFixture(
             },
           },
         ],
+        external: ["*.bin"],
         bundle: true,
         format: "esm",
         platform: "browser",
@@ -161,37 +162,29 @@ export async function circleFixture(
   const { mf, db: binding } = await testDatabase(t, options, {
     host: "127.0.0.1",
     port: options.runtimePort ?? 0,
-    ...(options.scriptExecution
+    ...(bundle
       ? {
           modules: [
+            { type: "ESModule", path: "entry.js", contents: bundle.outputFiles[0].text },
             {
-              type: "ESModule",
-              path: "entry.js",
-              contents: bundle!.outputFiles[0].text,
+              type: "Data",
+              path: "server-country-ipv4.bin",
+              contents: await readFile(new URL("../../src/geoip/server-country-ipv4.bin", import.meta.url)),
             },
-            {
-              type: "CompiledWasm",
+            ...(options.scriptExecution ? [{
+              type: "CompiledWasm" as const,
               path: "refresh_tls.wasm",
               contents: await readFile(new URL("../../src/egress/refresh_tls.wasm", import.meta.url)),
-            },
-            {
-              type: "CompiledWasm",
+            }, {
+              type: "CompiledWasm" as const,
               path: "quickjs.wasm",
               contents: await readFile(
-                fileURLToPath(
-                  import.meta
-                    .resolve("@jitl/quickjs-wasmfile-release-sync/wasm"),
-                ),
+                fileURLToPath(import.meta.resolve("@jitl/quickjs-wasmfile-release-sync/wasm")),
               ),
-            },
+            }] : []),
           ],
         }
-      : {
-          modules: true,
-          script:
-            bundle?.outputFiles[0].text ??
-            'export default {fetch(){return new Response("test")}}',
-        }),
+      : { modules: true, script: 'export default {fetch(){return new Response("test")}}' }),
     serviceBindings: { ASSETS: d1RuntimeAssets },
     outboundService: options.outboundService,
     bindings,

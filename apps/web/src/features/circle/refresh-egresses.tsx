@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { EgressLogs, formatElapsed } from "./egress-history";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowUpToLine, ClipboardList, Copy, Plus, Server } from "lucide-react";
+import { ArrowUpToLine, ClipboardList, Copy, Plus } from "lucide-react";
 import {
   egressListSchema,
   egressResultSchema,
@@ -61,17 +61,13 @@ export function RefreshEgresses() {
   const online = peers?.filter((p) => p.online).length ?? 0;
   const limit = t("egress.limit", { max: formatNumber(maxRefreshEgresses) });
   return (
-    <section
-      id="refresh-egresses"
-      className="min-w-0 space-y-5 rounded-xl border bg-card p-5 sm:p-6"
-    >
-      <header className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
+    <section id="refresh-egresses" className="min-w-0 space-y-6">
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <Server size={17} aria-hidden />
+            <h1 className="text-2xl font-semibold tracking-tight">
               {t("egress.title")}
-            </h2>
+            </h1>
             {peers && peers.length > 0 && (
               <Badge variant={online ? "secondary" : "warning"}>
                 {t("egress.summary", {
@@ -198,9 +194,11 @@ export function RefreshEgresses() {
       )}
       <QueryView query={query} layout="form">
         {query.data?.items.length === 0 && (
-          <p className="text-sm text-muted-foreground">{t("egress.empty")}</p>
+          <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+            {t("egress.empty")}
+          </p>
         )}
-        <div className="divide-y xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] xl:gap-x-4">
+        <div className="divide-y rounded-xl border bg-card px-5 pb-4 empty:hidden xl:grid xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_auto] xl:gap-x-4">
           {query.data?.items.map((peer, i) => {
             const action = (action: string) => ({
               path,

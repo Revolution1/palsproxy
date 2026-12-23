@@ -394,6 +394,67 @@ test("smart routing falls back after pruning but keeps explicit regions and exac
   assert.ok(sing.groups.some(g=>g.type==="url-test"));
 });
 
+test("exchange routing stays in one region per platform across sources and admission changes", () => {
+  const us = node("US"), hk = node("HK"), jp = node("Tokyo"), sg = node("Singapore");
+  const tw = node("Taipei"), second = node("TW 2");
+  // Imported exact rules must not split account traffic from the exchange group.
+  us.upstream_routes = [{ hostname: "api.binance.com", purpose: "ai" }];
+  jp.upstream_routes = [{ hostname: "stream.bybit.com", purpose: "streaming" }];
+  const nodes = [us, hk, jp, sg, tw, second];
+  const prefs = { okx: "SG", bitget: "JP" };
+  const plan = builtinRecipe(nodes, nodes, [], [], "clash-meta", prefs);
+  const members = (id: string) => plan.groups.find(g => g.id === id)!.members;
+  const group = (id: string) => ({ kind: "group", id });
+  const point = (n: RenderNode) => ({ kind: "node", ref: recipeNodeRef(n) });
+  assert.deepEqual(members("binance"), [group("stable-TW"), group("region-TW")]);
+  assert.deepEqual(members("bybit"), members("binance"));
+  assert.deepEqual(members("stable-TW"), [point(tw), point(second)]);
+  assert.equal(plan.groups.find(g => g.id === "stable-TW")!.type, "fallback");
+  assert.deepEqual(members("okx"), [point(sg)]);
+  assert.deepEqual(members("bitget"), [point(jp)]);
+  const yaml = parse(renderMihomo(nodes, plan));
+  assert.equal(yaml.mode, "rule");
+  for (const host of ["native.binance.info", "stream.binance.info", "nbstream.binance.info", "static.bscdnweb.com"]) {
+    const first = plan.rules.find(rule => rule.type === "MATCH" ||
+      (rule.type === "DOMAIN" && host === rule.value) ||
+      (rule.type === "DOMAIN-SUFFIX" && host.endsWith("." + rule.value)));
+    assert.deepEqual(first?.policy, group("binance"));
+  }
+  for (const [id, count, ...examples] of [
+    ["binance", 45, "binance.net", "binanceapi.com", "bnbstatic.com", "bsappapi.cc",
+      "binancezh.link", "bnappzh.com", "saasexch.com", "bmwweb.solutions"],
+    ["okx", 8, "okex.com", "okx-dns1.com", "okx.com.cdn.cloudflare.net"],
+    ["bybit", 16, "bybit.com", "bytick.com", "bybit.ada.support", "bybitglobal.com", "byapps.net"],
+    ["bitget", 5, "bitget.com", "bitget.site", "img.bgstatic.com"],
+  ] as const) {
+    const suffixes = plan.rules.flatMap(r => r.type === "DOMAIN-SUFFIX" && r.policy.kind === "group" &&
+      r.policy.id === id ? [r.value] : []);
+    assert.equal(suffixes.length, count);
+    assert.equal(new Set(suffixes).size, count);
+    for (const value of examples) assert(suffixes.includes(value), value);
+    for (const other of ["binance.us", "bybit.eu", "bybit.kz", "bnbchain.org", "oklink.com",
+      "cdn.cloudflare.net", "bgstatic.com", "ada.support", "appsflyersdk.com"])
+      assert(!suffixes.some(s => other === s || other.endsWith("." + s)));
+  }
+  assert(!yaml.rules.some((s: string) => /api\.binance\.com|stream\.bybit\.com|binance\.us/.test(s)));
+  assert.match(renderSubscription("surge", nodes, plan), /DOMAIN-SUFFIX,binance\.com,G-binance Binance/);
+  const sing = builtinRecipe(nodes, nodes, [], [], "sing-box", prefs);
+  assert(!sing.groups.some(g => g.type === "fallback"));
+  assert.deepEqual(sing.groups.find(g => g.id === "binance")!.members, [group("region-TW")]);
+  const pruned = builtinRecipe([us, hk, jp], nodes, [], [], "clash-meta", prefs);
+  assert.deepEqual(pruned.groups.find(g => g.id === "binance")!.members, [point(jp)]);
+  assert.deepEqual(pruned.rules.find(r => r.type === "DOMAIN-SUFFIX" && r.value === "okx.com")?.policy,
+    { kind: "builtin", name: "REJECT" });
+  const noPreferred = builtinRecipe([hk, us]);
+  assert.deepEqual(noPreferred.rules.find(r => r.type === "DOMAIN-SUFFIX" && r.value === "binance.com")?.policy, group("default"));
+  const restricted = { ...tw, blocked_hostnames: ["api.binance.com"] };
+  assert.match(renderMihomo([restricted]), /DOMAIN,api\.binance\.com,REJECT/);
+  const owner = { ...sg, source_purposes: [{ name: "Private", suffix: "binance.com" }] };
+  const owned = builtinRecipe([owner, tw]);
+  assert.deepEqual(owned.rules.filter(r => r.type === "DOMAIN-SUFFIX" && r.value === "binance.com"),
+    [{ type: "DOMAIN-SUFFIX", value: "binance.com", policy: group(owned.groups.find(g => g.name === "Private")!.id) }]);
+});
+
 test("smart routing keeps service endpoints together without capturing unrelated tenants", () => {
   const rules = builtinRecipe([node("US 1")]).rules;
   const group = (v:string) => rules.find(r=>r.type!=="MATCH" && r.value===v)?.policy;

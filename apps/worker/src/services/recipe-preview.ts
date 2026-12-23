@@ -102,7 +102,7 @@ export class RecipePreviewService {
           undefined,
           undefined,
           undefined,
-          { custom, target, inputs: parsed.data.inputs },
+          { sets: prepared.ruleBook.sets, custom, target, inputs: parsed.data.inputs },
         ).catch((error) => {
           if (error instanceof RecipeError)
             throw new AppError(
@@ -115,6 +115,7 @@ export class RecipePreviewService {
           throw error;
         })
       : undefined;
+    const fallbacks: string[] = [];
     const builtin =
       compiled?.plan ??
       builtinRecipe(
@@ -123,7 +124,7 @@ export class RecipePreviewService {
         routeIssues,
         prepared.purposeSources,
         target,
-        parsed.data.routing,
+        parsed.data.routing, prepared.ruleBook.sets, fallbacks,
       );
     const redacted = this.validateRender(target, prepared.nodes, builtin, undefined, {
       dns: parsed.data.routing?.dns, appendNodeId: parsed.data.routing?.append_node_id,
@@ -134,6 +135,8 @@ export class RecipePreviewService {
     );
     const response = configurationPreviewSchema.parse({
       state: "preview",
+      rules_revision: prepared.ruleBook.revision,
+      ...(!custom && { default_services: fallbacks }),
       ...(parsed.data.include_redacted_config && redacted.length <= 262144
         ? { redacted_config: redacted }
         : {}),
@@ -201,7 +204,7 @@ export class RecipePreviewService {
         script?.bundle.payload,
         parsed.data.params,
         parsed.data.script_params,
-        { custom: parsed.data.custom, target, inputs: parsed.data.inputs },
+        { sets: prepared.ruleBook.sets, custom: parsed.data.custom, target, inputs: parsed.data.inputs },
       );
     } catch (error) {
       if (error instanceof RecipeError && (recipe.kind === "script" || script))

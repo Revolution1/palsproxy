@@ -8,7 +8,7 @@ import type { SourceSyncJob } from "../repositories/source-sync.ts";
 import {
   SourceContentService,
   headerNames,
-  type StoredNode,
+  snapshotContent,
 } from "./source-content.ts";
 import { sourceIdentities } from "./source-identities.ts";
 import { seal, unseal } from "../crypto/secrets.ts";
@@ -48,13 +48,13 @@ export async function executeSourceSync(
   const previous = await content.repo.snapshot(source.snapshot_id, id);
   if (!previous)
     throw new AppError("storage_unavailable", 503, "来源快照不可用。");
-  const stored = JSON.parse(
+  const stored = snapshotContent(
     await unseal(
       content.env.DATA_ENCRYPTION_KEY,
       previous.sealed_nodes,
       JSON.stringify(["source", id, previous.id]),
     ),
-  ) as StoredNode[];
+  );
   const sameURL = url === oldURL;
   if (
     sameURL &&

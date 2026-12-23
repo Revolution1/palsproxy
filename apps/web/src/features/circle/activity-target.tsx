@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/button";
 import { MemberDetails } from "./member-details";
 
 type Target = z.infer<typeof activityTargetSchema>;
-function destination(target: Target) {
+function destination(target: Target, action: string) {
   switch (target.kind) {
     case "source":
       return "/sources/" + target.id;
@@ -40,17 +40,23 @@ function destination(target: Target) {
     case "invitation":
       return "/admin/invites";
     case "site":
-      return "/admin/site";
+      return action === "site.routing_rules_updated" ? "/admin/routing-rules" : "/admin/site";
     case "member":
       return null;
   }
 }
 
-export function ActivityTarget({ target }: { target: Target | null }) {
+export function ActivityTarget({
+  target,
+  action,
+}: {
+  target: Target | null;
+  action: string;
+}) {
   const { t } = useTranslation();
   const [memberOpen, setMemberOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const href = target && destination(target);
+  const href = target && destination(target, action);
   const name =
     target?.name ??
     (target

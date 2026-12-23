@@ -94,10 +94,10 @@ export class SubscriptionConfigurationService {
             template ? script?.bundle.payload : undefined,
             (saved.template ?? saved.script)?.params,
             saved.script?.params,
-            { custom: saved.routing?.custom, target, inputs: saved.inputs },
+            { sets: prepared.ruleBook.sets, custom: saved.routing?.custom, target, inputs: saved.inputs },
           )
         : undefined;
-      const recipe = compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, saved.routing);
+      const recipe = compiled?.plan ?? filteredBuiltinRecipe(nodes, prepared.nodes, prepared.purposeSources, target, saved.routing, prepared.ruleBook.sets);
       yaml = renderRedactedSubscription(
         target,
         nodes,

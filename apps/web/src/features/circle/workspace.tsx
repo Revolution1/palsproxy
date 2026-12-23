@@ -40,6 +40,8 @@ import {
   LayoutDashboard,
   ClipboardList,
   Network,
+  ListFilter,
+  Waypoints,
   Gauge,
   ShieldCheck,
   Megaphone,
@@ -88,6 +90,8 @@ const Account = lazy(pages["/settings/account"]);
 const Invitations = lazy(pages["/invitations"]);
 const Operations = lazy(pages["/admin/operations"]);
 const SourceGovernance = lazy(pages["/admin/resources"]);
+const RoutingRulesPage = lazy(pages["/admin/routing-rules"]);
+const RefreshEgresses = lazy(pages["/admin/refresh-egresses"]);
 const UsageSettings = lazy(pages["/admin/limits"]);
 const AccessSettings = lazy(pages["/admin/access"]);
 const Notices = lazy(pages["/notices"]);
@@ -131,6 +135,8 @@ const adminNavGroups = [
     label: "shell.adminResources",
     items: [
       ["/admin/resources", "governance.title", Network],
+      ["/admin/routing-rules", "hotRules.title", ListFilter],
+      ["/admin/refresh-egresses", "egress.title", Waypoints],
       ["/admin/limits", "usageSettings.title", Gauge],
       ["/admin/operations", "operations.title", Activity],
       ["/admin/audit", "adminAudit.title", ClipboardList],
@@ -155,7 +161,12 @@ const WorkspaceContext = createContext<Props | null>(null);
 function WorkspaceRoute() {
   const props = useContext(WorkspaceContext)!;
   return (
-    <UnsavedChangesProvider preservesForms={preservesSubscriptionDraft}>
+    <UnsavedChangesProvider
+      preservesForms={(from, to) =>
+        (from.pathname === "/admin/routing-rules" && to.pathname === from.pathname) ||
+        preservesSubscriptionDraft(from, to)
+      }
+    >
       <WorkspaceLayout {...props} />
     </UnsavedChangesProvider>
   );
@@ -191,7 +202,7 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
   const manager = session.member.role !== "member";
   const admin = location.pathname.startsWith("/admin");
   const layout =
-    /\/(new|site|limits|access|account)$/.test(location.pathname) ||
+    /\/(new|site|routing-rules|limits|access|account)$/.test(location.pathname) ||
     location.search.includes("tab=settings")
       ? "form"
       : /^\/(sources|machines|subscriptions)\//.test(location.pathname)
@@ -265,7 +276,10 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
       <Link className="brand" to="/subscriptions">
         <Brand />
       </Link>
-      <nav aria-label={t(admin ? "shell.adminNav" : "shell.mainNav")}>
+      <nav
+        className={admin ? "admin-nav" : undefined}
+        aria-label={t(admin ? "shell.adminNav" : "shell.mainNav")}
+      >
         {navGroups.map((group) => (
           <div className="nav-group" key={group.label}>
             <p>{t(group.label)}</p>
@@ -458,6 +472,26 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
                     element={
                       manager ? (
                         <SourceGovernance />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin/routing-rules"
+                    element={
+                      manager ? (
+                        <RoutingRulesPage />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
+                    path="/admin/refresh-egresses"
+                    element={
+                      manager ? (
+                        <RefreshEgresses />
                       ) : (
                         <Navigate replace to="/subscriptions" />
                       )

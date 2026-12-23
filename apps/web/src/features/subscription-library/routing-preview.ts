@@ -71,7 +71,7 @@ export function serviceCandidates(plan: RoutingPreview, key: keyof SmartRouting)
   const id = ["gaming", "netflix", "disney", "youtube"].includes(key)
     ? "service-" + key
     : key;
-  const fallback = !groups.has(id) && usesDefaultGroup(plan.rules, key);
+  const fallback = !groups.has(id) && (plan.default_services?.includes(key) ?? usesDefaultGroup(plan.rules, key));
   visit(fallback ? "default" : id);
   return { fallback, nodes: plan.nodes.filter((n) => refs.has(n.ref)) };
 }

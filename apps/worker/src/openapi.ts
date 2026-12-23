@@ -18,7 +18,7 @@ import {recipeSharingInputSchema,recipeCopyInputSchema} from "@palsproxy/contrac
 import {activityResultSchema, activityObjectSchema, recipePreviewInputSchema, builtinPreviewInputSchema} from "@palsproxy/contracts";
 import {sourceNodeRequests,sourceNodeResponseNames,} from '@palsproxy/contracts';
 import {sourceSharingRequests,sourceSharingResponseNames,} from '@palsproxy/contracts';
-import {recipeCreateSchema,recipeBundleSchema,recipeApplicationInputSchema,recipeResponseNames} from "@palsproxy/contracts";
+import {routingRulesInputSchema,recipeCreateSchema,recipeBundleSchema,recipeApplicationInputSchema,recipeResponseNames} from "@palsproxy/contracts";
 import { nodeDNSCheckInputSchema } from "@palsproxy/contracts";
 import { agentPresenceSchema } from "@palsproxy/contracts";
 import { nodeStateSchema, nodeProvisionUpdateSchema, nodeProvisionSchema, nodeArchiveSchema } from "@palsproxy/contracts";
@@ -156,6 +156,7 @@ const requests: Record<string, unknown> = Object.fromEntries(
  configureCertificateRenewal:certificateRenewalInputSchema,startAutomaticCertificate:automaticCertificateInputSchema,ackAgentCertificateReceived:agentCertificateReceivedSchema,createCertificateTask:certificateTaskCreateSchema,submitAgentCertificateCSR:certificateSigningRequestSchema,
  previewRecipeVersion:recipePreviewInputSchema,
  previewBuiltinSubscription:builtinPreviewInputSchema,
+ previewRoutingRules:routingRulesInputSchema,updateRoutingRules:routingRulesInputSchema,
  copyBuiltinRecipe:recipeCopyInputSchema,setRecipeSharing:recipeSharingInputSchema,copyRecipeShare:recipeCopyInputSchema,
  applyRecipeVersion:recipeApplicationInputSchema,createRecipe:recipeCreateSchema,appendRecipeVersion:recipeBundleSchema,
     reportAgentPresence:agentPresenceSchema,
@@ -290,6 +291,8 @@ export const openapi = {
           schema: { type: "string", format: "uuid" },
         });
       if (op.path.includes("{slug}")) parameters.push({in:"path",name:"slug",required:true,schema:{type:"string",pattern:"^[a-z][a-z0-9-]{0,63}$"}});
+      if (op.id === "getBuiltinRecipe" || op.id === "copyBuiltinRecipe")
+        parameters.push({in:"query",name:"rules",required:false,schema:{type:"string",enum:["active"]},description:"Include a snapshot of current site rules for the latest official smart routing script. Omit to get the original fixed version."});
       if (op.id === "listRecipeShares" || op.id === "listBuiltinRecipes") parameters.push({in:"query",name:"kind",required:false,schema:{type:"string",enum:["template","script"]}});
       if (op.id === "listRecipeDependencies") parameters.push({in:"query",name:"version",required:false,schema:{type:"integer",minimum:1},description:"按固定版本筛选本人订阅。"});
       if (op.id === "listRecipes") parameters.push({in:"query",name:"kind",required:false,schema:{type:"string",enum:["template","script"]}});
@@ -368,7 +371,7 @@ export const openapi = {
           "deleteGroup",
           "previewGroupChange",
           "setGroupMembers",
-          "updateSiteSettings",
+          "updateSiteSettings", "updateRoutingRules", "previewRoutingRules",
           "updateSourceGovernance",
           "updateUsagePolicy",
           "updateStorageRetention",
@@ -521,6 +524,9 @@ export const openapi = {
           ...(op.id === "previewSubscriptionConfiguration" ? {description:"Render a redacted preview of the caller’s own current subscription using currently available sources and the bound personal assets. On a format-blocked 409, error.incompatible lists excluded names and protocols after rechecking access. Select another format. This read does not consume distribution capacity."} : {}),
           ...(op.id === "appendRecipeVersion" ? {description:"Append an immutable version. If-Match uses the asset revision returned by private list/version reads, not the content version or latest_version. Version numbers are never reused after deletion."} : {}),
           ...(op.id === "deleteRecipeVersion" ? {description:"Delete only an unbound, unshared fixed version. If-Match uses asset revision; Idempotency-Key is required. The last version must be removed through whole-asset deletion. Other versions and subscription bindings remain unchanged."} : {}),
+          ...(op.id === "getRoutingRules" ? {description:"Active built-in service rules. Managers also receive the previous snapshot. Custom and template rules can reference builtin:exchanges or builtin:<service> using RULE-SET."} : {}),
+          ...(op.id === "previewRoutingRules" ? {description:"Manager only. Validate a replacement or rollback and compare sets with previous. No write. Use the original If-Match for activation."} : {}),
+          ...(op.id === "updateRoutingRules" ? {description:"Manager only. Atomically replace the service rules or roll back one revision. Effective on the next generation."} : {}),
           ...(op.id === "copyBuiltinRecipe" ? {description:"Create a private copy of the selected built-in version for the current member. Existing subscriptions keep their bindings."} : {}),
           ...(op.id === "copyRecipeShare" ? {description:"Copy the currently published version into a private asset owned by the caller. If-Match is the sharing revision. Replaying a completed copy checks current access to the copy, even after publication is withdrawn."} : {}),
           ...(op.id === "setRecipeSharing" ? {description:"Owner-only explicit publication of a fixed version. published_version=null withdraws future access; independent copies remain. If-Match is the sharing revision. Uploading does not change sharing."} : {}),

@@ -9,18 +9,21 @@ import type {
 } from "@palsproxy/contracts";
 
 import { regionHint } from "./smart-routing.ts";
+export { nodeLabelRegion } from "./node-region.ts";
 
 type SourceFacts = {
   name: string;
   metadata?: NodeMetadata;
   upstream_groups?: string[];
   observed_region?: string;
+  ip_region?: string;
 };
 
 // Resolve against the current snapshot. Never persist a guess as an owner override.
 export function sourceRegion(node: SourceFacts) {
   return regionHint({
     node,
+    ip_region: node.ip_region,
     upstream_groups: node.upstream_groups,
     region: node.metadata?.region ?? node.observed_region,
     region_source: node.metadata?.region ? "declared" : "agent",

@@ -187,7 +187,7 @@ test("admin can open Add server before naming a fetch proxy", async (t) => {
   t.after(() => browser.close());
   const context = await spaContext(browser, f, origin, "zh-CN", "owner");
   const page = await context.newPage();
-  await page.goto(origin + "/#/admin/site");
+  await page.goto(origin + "/#/admin/refresh-egresses");
   const panel = page.locator("#refresh-egresses");
   const add = panel.getByRole("button", { name: "添加服务器" });
   await add.click();

@@ -1,60 +1,43 @@
 import type {
-  RecipePlan,
+  RecipePlan, RoutingRuleSets,
   SmartRouting,
   SubscriptionTarget,
 } from "@palsproxy/contracts";
 import type { RecipeInputNode } from "./recipe.ts";
 
-// These are hints about the exit, never proof of reachability or a service entitlement.
-const places: Record<string, string> = {
-  US: "美国|美國|美西|美东|洛杉矶|洛杉磯|硅谷|西雅图|纽约|圣何塞|USA|United States|Los Angeles|Seattle|New York|San Jose",
-  CN: "中国大陆|中國大陸|大陆|内地|北京|上海|广州|深圳|China|Mainland",
-  HK: "香港|Hong Kong|HongKong|HKG",
-  MO: "澳门|澳門|Macau",
-  TW: "台湾|台灣|台北|臺灣|Taiwan|Taipei",
-  SG: "新加坡|狮城|Singapore|SIN|SGP",
-  JP: "日本|东京|東京|大阪|Japan|Tokyo|Osaka|NRT",
-  KR: "韩国|韓國|首尔|Korea|Seoul",
-  GB: "英国|英國|伦敦|UK|London|United Kingdom",
-  DE: "德国|法兰克福|Germany|Frankfurt",
-  FR: "法国|巴黎|France|Paris",
-  CA: "加拿大|多伦多|Canada|Toronto",
-  AU: "澳大利亚|澳洲|悉尼|Australia|Sydney",
-  NL: "荷兰|Amsterdam|Netherlands",
-  IN: "印度|India",
-  RU: "俄罗斯|Russia",
-  BR: "巴西|Brazil",
-  TR: "土耳其|Turkey",
-  TH: "泰国|Thailand",
-  VN: "越南|Vietnam",
-};
-const patterns = Object.entries(places).map(([code, names]) => {
-  const parts = names.split("|");
-  const english = parts.filter((n) => /^[A-Z]/.test(n));
-  return [
-    code,
-    new RegExp(
-      [
-        ...parts.filter((n) => !english.includes(n)),
-        `(?:^|[^a-z])(?:${[code, ...english].join("|")})(?![a-z])`,
-      ].join("|"),
-      "i",
-    ),
-  ] as const;
-});
-export function inferRegion(name: string): string | undefined {
-  const text = name.normalize("NFKC").replace(/\bCN2(?:GIA|GT)?\b/gi, " ");
-  const matches = new Set<string>();
-  for (const [flag] of text.matchAll(/\p{Regional_Indicator}{2}/gu))
-    matches.add(
-      [...flag]
-        .map((c) => String.fromCharCode(c.codePointAt(0)! - 0x1f1e6 + 65))
-        .join(""),
-    );
-  for (const [code, pattern] of patterns)
-    if (pattern.test(text)) matches.add(code);
-  return matches.size === 1 ? [...matches][0] : undefined;
-}
+import { nodeLabelRegion } from "./node-region.ts";
+export { inferRegion } from "./node-region.ts";
+
+// Only dedicated sites, APIs and asset hosts. Regional products such as
+// Binance.US and shared infrastructure keep their own routing.
+const exchanges = {
+  binance: [
+    "Binance", "binance.com", "binance.vision", "bnbstatic.com", "binance.info",
+    "bscdnweb.com", "binanceapi.com", "bsappapi.com", "bsappapi.cc", "bnappweb.black",
+    "bntrace.com", "binance.me", "binancecnt.com", "nftstatic.com", "binance.net",
+    "binance.cc", "binance.co", "binance.cloud", "binance.im", "binancefuture.com",
+    "binanceru.net", "bmwweb.solutions", "bnappzh.co", "bnappzh.com", "bnappzh.mobi",
+    "bnbzh.ac", "binancezh.be", "binancezh.biz", "binancezh.cc", "binancezh.co",
+    "binancezh.com", "binancezh.info", "binancezh.ink", "binancezh.kim",
+    "binancezh.link", "binancezh.live", "binancezh.mobi", "binancezh.net",
+    "binancezh.pro", "binancezh.sh", "binancezh.top", "saasexch.cc", "saasexch.co",
+    "saasexch.com", "saasexch.info", "saasexch.io",
+  ],
+  okx: [
+    "OKX", "okx.com", "okex.com", "okx-dns.com", "okx-dns1.com", "okx-dns2.com",
+    "okx.ac", "okx.cab", "okx.com.cdn.cloudflare.net",
+  ],
+  bybit: [
+    "Bybit", "bybit.com", "bytick.com", "byapis.com", "byapps.net", "bybitglobal.com",
+    "bybit-global.com", "bycsi.com", "bycbe.com", "byabcde.com", "bybdc6.com",
+    "bybit.biz", "bybit.cloud", "bybit.org", "byd3c3.com", "bymj.io",
+    "bybit.ada.support",
+  ],
+  bitget: [
+    "Bitget", "bitget.com", "bitgetapp.com", "bitgetapps.com", "bitget.site",
+    "img.bgstatic.com",
+  ],
+} as const;
 
 const services = {
   openai: [
@@ -120,6 +103,7 @@ const services = {
     "microsoft365.com", "office.net", "msauth.net", "msftauth.net",
   ],
   telegram: ["Telegram", "telegram.org", "t.me", "telegram.me", "telegram-cdn.org", "telegra.ph", "telesco.pe"],
+  ...exchanges,
 } as const;
 // Official Telegram DC prefixes, https://core.telegram.org/resources/cidr.txt.
 // Keep the native clients on the same outlet as the web client.
@@ -149,9 +133,21 @@ const preferred = [
   "IN",
   "BR",
 ];
+// Region order is a routing preference, not an eligibility list.
+const exchangePreferred = ["TW", ...preferred.filter(code => code !== "US" && code !== "TW")];
+
+export const defaultRuleSets = Object.fromEntries(
+  (Object.keys(services) as Service[]).map(key => [key, {
+    domains: services[key].slice(1),
+    networks: key === "telegram" ? telegramNetworks : [],
+    regions: Object.hasOwn(exchanges, key) ? exchangePreferred
+      : ["openai", "claude", "gemini", "sensitive"].includes(key) ? preferred : [],
+  }]),
+) as RoutingRuleSets;
 
 export function regionHint(node: Pick<RecipeInputNode, "region" | "region_source" | "upstream_groups"> & {
   node: { name: string };
+  ip_region?: string;
 }) {
   if (node.region === null) return {}; // The original name was already classified before aliases.
   if (node.region)
@@ -159,32 +155,23 @@ export function regionHint(node: Pick<RecipeInputNode, "region" | "region_source
       region: node.region,
       region_source: node.region_source ?? ("declared" as const),
     };
-  const upstream = new Set(
-    node.upstream_groups?.map(inferRegion).filter(Boolean),
-  );
-  const region =
-    upstream.size === 1
-      ? [...upstream][0]
-      : upstream.size
-        ? undefined
-        : inferRegion(node.node.name);
-  return region
-    ? {
-        region,
-        region_source: upstream.size
-          ? ("upstream" as const)
-          : ("inferred" as const),
-      }
-    : {};
+  const hint = nodeLabelRegion(node.node.name, node.upstream_groups);
+  if (hint === undefined && node.ip_region)
+    return { region: node.ip_region, region_source: "geoip" as const };
+  return hint ?? {};
 }
 
-function serviceKey(domain: string) {
-  return (Object.keys(services) as Service[]).find((key) =>
-    services[key].some(
-      (suffix, i) =>
-        i > 0 && (domain === suffix || domain.endsWith("." + suffix)),
+function serviceKey(domain: string, sets: RoutingRuleSets, keys = Object.keys(services) as Service[]) {
+  return keys.find((key) =>
+    sets[key].domains.some(
+      suffix => domain === suffix || domain.endsWith("." + suffix),
     ),
   );
+}
+
+const exchangeKeys = Object.keys(exchanges) as (keyof typeof exchanges)[];
+export function isExchangeDestination(domain: string, sets = defaultRuleSets) {
+  return serviceKey(domain, sets, exchangeKeys) !== undefined;
 }
 
 // The preview must follow the generated policy, including after admission
@@ -198,12 +185,12 @@ export function usesDefaultGroup(
       rule.type === "DOMAIN-SUFFIX" &&
       rule.policy.kind === "group" &&
       rule.policy.id === "default" &&
-      serviceKey(rule.value) === key,
+      serviceKey(rule.value, defaultRuleSets) === key,
   );
 }
 
-export function autoServiceHint(domain: string, prefs?: SmartRouting) {
-  const key = serviceKey(domain);
+export function autoServiceHint(domain: string, prefs?: SmartRouting, sets = defaultRuleSets) {
+  const key = serviceKey(domain, sets);
   return key && key !== "apple" && key !== "microsoft" && key !== "telegram" && !prefs?.[key];
 }
 
@@ -211,14 +198,15 @@ export function eligibleHint(
   domain: string,
   region: string | undefined,
   prefs?: SmartRouting,
+  sets = defaultRuleSets,
 ) {
-  const key = serviceKey(domain);
+  const key = serviceKey(domain, sets);
   if (!key || key === "apple" || key === "microsoft" || key === "telegram")
     return true;
   if (prefs?.[key]) return region === prefs[key];
   return (
     !["openai", "claude", "gemini", "sensitive"].includes(key) ||
-    (!!region && preferred.includes(region))
+    (!!region && sets[key].regions.includes(region))
   );
 }
 
@@ -229,6 +217,8 @@ export function smartRouting(
   rules: RecipePlan["rules"],
   target: SubscriptionTarget,
   prefs: SmartRouting = {},
+  sets = defaultRuleSets,
+  fallbacks?: string[],
 ) {
   const all = groups[0].members.slice();
   const regions = new Map<string, Policy[]>();
@@ -293,7 +283,8 @@ export function smartRouting(
     rules.flatMap((r) => (r.type === "DOMAIN-SUFFIX" ? [r.value] : [])),
   );
   for (const key of Object.keys(services) as Service[]) {
-    const [name, ...domains] = services[key];
+    const [name] = services[key];
+    const { domains, networks, regions: order } = sets[key];
     const requested =
       key === "apple" || key === "microsoft" || key === "telegram"
         ? undefined
@@ -307,9 +298,10 @@ export function smartRouting(
       key === "openai" ||
       key === "claude" ||
       key === "gemini" ||
-      key === "sensitive"
+      key === "sensitive" ||
+      Object.hasOwn(exchanges, key)
     ) {
-      const code = requested ?? preferred.find((c) => regions.has(c));
+      const code = requested ?? order.find((c) => regions.has(c));
       const candidates = code ? (regions.get(code) ?? []) : [];
       const manual = code && byRegion.get(code);
       const options =
@@ -343,10 +335,9 @@ export function smartRouting(
         ]);
       else policy = fallback;
     }
-    if (key === "telegram") {
-      for (const value of telegramNetworks)
-        rules.push({ type: value.includes(":") ? "IP-CIDR6" : "IP-CIDR", value, policy });
-    }
+    if (policy === daily) fallbacks?.push(key);
+    for (const value of networks)
+      rules.push({ type: value.includes(":") ? "IP-CIDR6" : "IP-CIDR", value, policy });
     for (const value of domains) {
       const labels = value.split(".");
       if (!labels.some((_, i) => exact.has(labels.slice(i).join("."))))

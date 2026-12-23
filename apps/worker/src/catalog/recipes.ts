@@ -1,5 +1,6 @@
 import { smartRoutingV1 } from "./smart-routing-v1.ts";
 import { smartRoutingV3 } from "./smart-routing-v3.ts";
+import { smartRoutingV4 } from "./smart-routing-v4.ts";
 import { smartRoutingV2 } from "./smart-routing-v2.ts";
 import { officialRouting, builtinRecipeSchema, z } from "@palsproxy/contracts";
 /** Published versions are immutable. Add a version; never edit existing code in place. */
@@ -10,7 +11,8 @@ export const builtinRecipes = z
       ...[
         { version: 1, source: smartRoutingV1 },
         { version: 2, source: smartRoutingV2 },
-        { version: officialRouting.version, source: smartRoutingV3 },
+        { version: 3, source: smartRoutingV3 },
+        { version: officialRouting.version, source: smartRoutingV4 },
       ].map(({ version, source }) => ({
         slug: officialRouting.slug,
         version,
@@ -23,9 +25,9 @@ export const builtinRecipes = z
           sdk_version: "1", target: "clash-meta",
           payload: { kind: "script", language: "javascript", source,
             parameterDefinitions: Object.fromEntries(
-              officialRouting.services.map(key =>
+              (version < 4 ? officialRouting.originalServices : officialRouting.services).map(key =>
                 [key, { label: key, type: "string", minLength: 2, maxLength: 2,
-                  enum: [...officialRouting.regions] }]),
+                  enum: [...(version < 4 ? officialRouting.originalRegions : officialRouting.regions)] }]),
             ),
           },
         },

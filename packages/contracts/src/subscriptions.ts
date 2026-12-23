@@ -65,16 +65,23 @@ export const subscriptionTemplateSchema = z
     version: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
   })
   .strict();
+const originalServices = ["openai","claude","gemini","netflix","disney","youtube","sensitive","gaming"] as const;
+import { exchangeServices as exchanges } from "./routing-rules.ts";
+const originalRegions = ["US","JP","SG","GB","CA","AU","DE","FR","KR","TW","NL","IN","BR","HK","MO","CN","TH","VN","TR","RU"] as const;
 export const officialRouting = {
-  slug: "smart-routing", version: 3,
-  services: ["openai","claude","gemini","netflix","disney","youtube","sensitive","gaming"],
-  regions: ["US","JP","SG","GB","CA","AU","DE","FR","KR","TW","NL","IN","BR","HK","MO","CN","TH","VN","TR","RU"],
+  slug: "smart-routing", version: 4,
+  originalServices, exchanges,
+  services: [...originalServices, ...exchanges],
+  originalRegions,
+  regions: [...originalRegions, "MY", "AR", "ID", "PH", "NZ", "AE", "ZA", "MX", "ES", "IT", "CH", "SE"],
 } as const;
 export const smartRoutingSchema = z.object({
   openai: nodeRegionSchema.optional(), claude: nodeRegionSchema.optional(),
   gemini: nodeRegionSchema.optional(), sensitive: nodeRegionSchema.optional(),
   netflix: nodeRegionSchema.optional(), disney: nodeRegionSchema.optional(),
   youtube: nodeRegionSchema.optional(), gaming: nodeRegionSchema.optional(),
+  binance: nodeRegionSchema.optional(), okx: nodeRegionSchema.optional(),
+  bybit: nodeRegionSchema.optional(), bitget: nodeRegionSchema.optional(),
 }).strict();
 export type SmartRouting = z.infer<typeof smartRoutingSchema>;
 // Groups are local to this subscription. Omitted rules inherit the pinned template.

@@ -1,5 +1,5 @@
 import type {
-  SmartRouting,
+  SmartRouting, RoutingRuleSets,
   ClientDns,
   RecipePlan,
   SubscriptionTarget,
@@ -10,7 +10,7 @@ import {
   routeDestinationText,
   parseDestinationText,
 } from "@palsproxy/contracts/destination-text";
-import { autoServiceHint, eligibleHint, regionHint, smartRouting } from "./smart-routing.ts";
+import { defaultRuleSets, autoServiceHint, eligibleHint, isExchangeDestination, regionHint, smartRouting } from "./smart-routing.ts";
 import { upstreamPurpose, upstreamPurposes } from "./upstream-purposes.ts";
 import type { RecipeInputNode, recipeContext } from "./recipe.ts";
 import type { RenderNode } from "./render.ts";
@@ -130,6 +130,8 @@ export function builtinRecipe(
   ),
   target: SubscriptionTarget = "clash-meta",
   routing?: SmartRouting & { dns?: ClientDns },
+  sets = defaultRuleSets,
+  fallbacks?: string[],
 ): RecipePlan {
   const nodes = input.map((node) => ({ ref: recipeNodeRef(node) }));
   const groups: RecipePlan["groups"] = [
@@ -179,6 +181,9 @@ export function builtinRecipe(
     if (!node.upstream_routes?.length) continue;
     const ref = recipeNodeRef(node);
     for (const route of node.upstream_routes ?? []) {
+      // Keep login, API and market data on one service policy. An imported
+      // hostname hint must not split them. Explicit owner claims still apply.
+      if (isExchangeDestination(route.hostname, sets)) continue;
       // The importer resolved this exact group membership before capping the node's label list.
       const claim = claims.get(route.hostname) ?? {
         purpose: route.purpose,
@@ -189,7 +194,7 @@ export function builtinRecipe(
       const candidate = available.get(ref);
       if (
         candidate &&
-        eligibleHint(route.hostname, regionHint(candidate).region, routing)
+        eligibleHint(route.hostname, regionHint(candidate).region, routing, sets)
       )
         claim.members.set(ref, { kind: "node", ref });
       claims.set(route.hostname, claim);
@@ -282,7 +287,7 @@ export function builtinRecipe(
       // Defer only recognized, automatic service hints to the service rules.
       // Keep explicit pins, private destinations and owner declarations strict.
       if (!claim.ownerName && "hostname" in destination &&
-          autoServiceHint(destination.hostname, routing)) continue;
+          autoServiceHint(destination.hostname, routing, sets)) continue;
       issues?.push({ ...destination, reason: "no_eligible_candidate" });
       rules.push({ ...match, policy: { kind: "builtin", name: "REJECT" } });
       continue;
@@ -304,7 +309,7 @@ export function builtinRecipe(
     }
     rules.push({ ...match, policy: { kind: "group", id } });
   }
-  smartRouting(input, groups, rules, target, routing);
+  smartRouting(input, groups, rules, target, routing, sets, fallbacks);
   // Only an explicit local MagicDNS suffix returning real IPs opts in.
   // Never bypass CGNAT for a normal public resolver or the recommended profile.
   const dns = routing?.dns;
@@ -336,6 +341,9 @@ export function builtinRecipe(
   };
 }
 
+// A personal copy can capture the current service data without changing fixed SDK versions.
+declare const siteRuleSnapshot: RoutingRuleSets | undefined;
+
 // SDK copies receive only the authorized metadata. The native entry also accepts
 // pre-admission declarations to preserve restrictions when candidates disappear.
 export default function build(ctx: ReturnType<typeof recipeContext>) {
@@ -350,5 +358,6 @@ export default function build(ctx: ReturnType<typeof recipeContext>) {
     undefined,
     ctx.target,
     ctx.params as SmartRouting,
+    typeof siteRuleSnapshot === "undefined" ? defaultRuleSets : siteRuleSnapshot,
   );
 }

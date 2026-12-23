@@ -20,7 +20,8 @@ import {
 import { serviceCandidates, type RoutingPreview } from "./routing-preview";
 
 type Service = (typeof officialRouting.services)[number];
-const commonServices: Service[] = ["openai", "netflix", "disney", "youtube"];
+const commonServices: Service[] = ["openai", "netflix", "disney", "youtube", "binance"];
+const exchanges = new Set<Service>(officialRouting.exchanges);
 
 function CandidateList({
   title,
@@ -84,24 +85,37 @@ export function RoutingPreferences({
   preview,
   pending,
   trial,
+  includeExchanges = true,
 }: {
   value?: SmartRouting;
   detail?: boolean;
   preview?: RoutingPreview;
   pending?: boolean;
   trial?: ReactNode;
+  includeExchanges?: boolean;
   disabled: boolean;
   onChange: (routing: SmartRouting) => void;
 }) {
   const { t, i18n } = useTranslation();
   const names = new Intl.DisplayNames(i18n.language, { type: "region" });
   const regions = new Set([
-    ...officialRouting.regions,
+    ...(includeExchanges ? officialRouting.regions : officialRouting.originalRegions),
+    ...(preview?.nodes.flatMap(node => node.region ?? []) ?? []),
     ...officialRouting.services.map((key) => value[key]),
   ]);
   const [more, setMore] = useState(false);
   const [inspecting, setInspecting] = useState<Service>();
-  const policy = (key: Service) => (
+  function automaticLabel(key: Service, region?: string, fallback?: boolean) {
+    if (exchanges.has(key)) {
+      if (fallback) return t("routing.exchangeDefault");
+      if (region && !value[key])
+        return t("routing.exchangeRegion", { region: names.of(region), code: region });
+      return t("routing.exchangeAuto");
+    }
+    return t(["openai", "claude", "gemini", "sensitive"].includes(key)
+      ? "routing.stable" : "routing.fast");
+  }
+  const policy = (key: Service, region?: string, fallback?: boolean) => (
     <SelectField
       id={"routing-" + key}
       value={value[key] ?? "auto"}
@@ -113,13 +127,7 @@ export function RoutingPreferences({
         onChange(next);
       }}
     >
-      <option value="auto">
-        {t(
-          ["openai", "claude", "gemini", "sensitive"].includes(key)
-            ? "routing.stable"
-            : "routing.fast",
-        )}
-      </option>
+      <option value="auto">{automaticLabel(key, region, fallback)}</option>
       {[...regions].map(
         (code) =>
           code && (
@@ -131,9 +139,12 @@ export function RoutingPreferences({
     </SelectField>
   );
   if (!detail) {
-    const groups = [
+    const groups: { title: string; keys: readonly Service[]; hint?: string }[] = [
       { title: "plans.ai", keys: ["openai", "claude", "gemini"] },
       { title: "plans.media", keys: ["netflix", "disney", "youtube"] },
+      ...(includeExchanges ? [{
+        title: "routing.exchanges", keys: officialRouting.exchanges, hint: "routing.exchangeHint",
+      }] : []),
       { title: "plans.other", keys: ["sensitive", "gaming"] },
     ];
     return (
@@ -145,17 +156,16 @@ export function RoutingPreferences({
             <legend className="mb-2 text-sm font-semibold">
               {t(group.title)}
             </legend>
-            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              {officialRouting.services
-                .filter((key) => group.keys.includes(key))
-                .map((key) => (
-                  <div key={key} className="grid min-w-0 gap-1.5">
-                    <Label htmlFor={"routing-" + key}>
-                      {t("routing." + key)}
-                    </Label>
-                    {policy(key)}
-                  </div>
-                ))}
+            {group.hint && <p className="pb-2 text-sm text-muted-foreground">{t(group.hint)}</p>}
+            <div className={`grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 ${group.keys.length === 4 ? "xl:grid-cols-4" : "xl:grid-cols-3"}`}>
+              {group.keys.map((key) => (
+                <div key={key} className="grid min-w-0 gap-1.5">
+                  <Label htmlFor={"routing-" + key}>
+                    {t("routing." + key)}
+                  </Label>
+                  {policy(key)}
+                </div>
+              ))}
             </div>
           </fieldset>
         ))}
@@ -202,7 +212,7 @@ export function RoutingPreferences({
                     {t("routing." + key)}
                   </Label>
                 </TableCell>
-                <TableCell>{policy(key)}</TableCell>
+                <TableCell>{policy(key, nodes?.[0]?.region, fallback)}</TableCell>
                 <TableCell>
                   {pending ? (
                     <div role="status">
@@ -247,6 +257,11 @@ export function RoutingPreferences({
             ))}
         </TableBody>
       </Table>
+      {rows.some(row => exchanges.has(row.key) && row.fallback) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("routing.exchangeFallback")}
+        </p>
+      )}
       {blocked.length > 0 && (
         <p role="status" className="text-sm text-destructive">
           {t("detail.blocked", {

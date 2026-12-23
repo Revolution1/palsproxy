@@ -11,6 +11,7 @@
 | 向上游贡献或发布版本 | [同步与提 PR](development.md#同步与提-pr) · [发布版本](versioning.md#准备一次发布) · [独立发布 Agent](versioning.md#独立发布-agent) · [更新部署清单](versioning.md#更新部署清单) · [生产上线](playbooks/deployment.md#上游生产分支) · [发布验收](playbooks/release-verification.md) |
 | 搭建或升级站点 | [准备 Supabase](supabase-self-hosting.md) · [版本与发布渠道](versioning.md) · [选择发布方式](self-hosting.md) · [跟随稳定部署](self-hosting.md#跟随稳定部署) · [部署 Skill](../skills/palsproxy-deploy/SKILL.md) |
 | 导入 Clash 配置、复用分组与规则 | [跨订阅复制与另存](subscriptions.md#复用和另存) · [DNS 设置](subscriptions.md#dns-设置) · [模板库](subscriptions.md#模板库) · [升级模板](subscriptions.md#升级模板) · [设计决定](decisions/0018-template-library.md) |
+| 维护站点分流、让自定义订阅跟随更新 | [热更新内置规则集](subscriptions.md#热更新内置规则集) |
 | 编写分流方案、交给 Agent 修改 | [批量编辑规则 YAML](subscriptions.md#仅编辑规则) · [方案 ID、说明与参数](subscriptions.md#给方案和参数写说明) · [脚本示例和工作流](../skills/palsproxy/references/recipes.md) |
 | 通过 API 管理订阅 | [配置凭据与发现接口](agent-api-design.md#当前实现与调用入口) · [业务 Skill](../skills/palsproxy/SKILL.md) |
 | 开发或排障 | [本地开发](development.md) · [模块地图](module-map.md) · [操作手册](playbooks/README.md) |

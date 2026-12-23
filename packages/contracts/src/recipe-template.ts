@@ -21,6 +21,13 @@ export const recipeSettingsSchema = z
       .optional(),
   })
   .strict();
+import { builtinRuleNames } from "./routing-rules.ts";
+// Site references exist only in structured input. Executable plans and scripts
+// still accept only concrete rules and the two existing client-side sets.
+const [domain, set, ...rest] = recipePlanSchema.shape.rules.element.options;
+const templateRules = z.array(z.discriminatedUnion("type", [
+  domain, set.extend({ value: z.enum([...set.shape.value.options, ...builtinRuleNames]) }), ...rest,
+])).min(1).max(2000);
 export const recipeTemplateSchema = z
   .object({
     schema_version: z.literal(1),
@@ -62,7 +69,7 @@ export const recipeTemplateSchema = z
       )
       .min(1)
       .max(100),
-    rules: recipePlanSchema.shape.rules,
+    rules: templateRules,
   })
   .strict();
 

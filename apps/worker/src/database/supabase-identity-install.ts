@@ -23,6 +23,7 @@ export async function installSupabaseIdentity(
       );
     await tx.query(
       `CREATE OR REPLACE FUNCTION public."${functionName}"(p_action TEXT,p_input JSONB,p_request_id TEXT DEFAULT NULL) RETURNS JSONB LANGUAGE SQL VOLATILE SECURITY INVOKER SET search_path TO pg_catalog SET default_transaction_isolation TO 'serializable' SET statement_timeout TO '8s' AS $$ SELECT CASE
+      WHEN p_action IN ('routing_rules_read','routing_rules_update') THEN "${schema}".routing_rules_v1(p_action,p_input,p_request_id)
       WHEN p_action='read_batch' THEN (
         SELECT jsonb_agg(CASE p_input->>'action'
           WHEN 'sources_list' THEN "${schema}".source_read_v1('sources_list',item,p_request_id)

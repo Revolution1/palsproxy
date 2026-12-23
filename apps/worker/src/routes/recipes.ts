@@ -1,7 +1,8 @@
 import { RecipeApplicationService } from "../services/recipe-application.ts";
-import { recipeApplicationInputSchema } from "@palsproxy/contracts";
+import { activeRoutingRules, changeRoutingRules } from "../services/routing-rules.ts";
+import { routingRulesInputSchema, recipeApplicationInputSchema } from "@palsproxy/contracts";
 import {RecipeLifecycleService} from "../services/recipe-lifecycle.ts";
-import { listBuiltinRecipes, readBuiltinRecipe, copyBuiltinRecipe } from "../services/recipe-builtins.ts";
+import { listBuiltinRecipes, builtinSnapshot, copyBuiltinRecipe } from "../services/recipe-builtins.ts";
 import { RecipeSharingService } from "../services/recipe-sharing.ts";
 import {recipeSharingInputSchema,recipeCopyInputSchema} from "@palsproxy/contracts";
 import { RecipeCatalogService } from "../services/recipe-catalog.ts";
@@ -78,9 +79,20 @@ recipeRoutes.get('/recipe-shares',async c=>c.json(await new RecipeSharingService
 recipeRoutes.get('/recipe-shares/:id',async c=>c.json(await new RecipeSharingService(c.env,await businessPrincipal(c,'authenticated')).read(id(c))));
 recipeRoutes.post('/recipe-shares/:id/copies',async c=>c.json(await new RecipeSharingService(c.env,await businessPrincipal(c,'authenticated')).copy(id(c),revision(c),await body(c,recipeCopyInputSchema),c.req.header('Idempotency-Key')),201));
 
+recipeRoutes.get("/routing-rules", async c => {
+  const p = await businessPrincipal(c, "authenticated");
+  return c.json(await activeRoutingRules(c.env, p.role !== "member"));
+});
+recipeRoutes.post("/admin/routing-rules/preview", limit, async c => c.json(
+  await changeRoutingRules(c.env, await businessPrincipal(c, "authenticated"), revision(c), await body(c, routingRulesInputSchema), true),
+));
+recipeRoutes.put("/admin/routing-rules", limit, async c => c.json(
+  await changeRoutingRules(c.env, await businessPrincipal(c, "authenticated"), revision(c), await body(c, routingRulesInputSchema), false),
+));
+
 recipeRoutes.get('/builtin-recipes',async c=>{await businessPrincipal(c,'authenticated');return c.json(listBuiltinRecipes(c.req.query('kind')));});
-recipeRoutes.get('/builtin-recipes/:slug/versions/:version',async c=>{await businessPrincipal(c,'authenticated');const raw=c.req.param('version');if(!/^[1-9][0-9]*$/.test(raw)||!Number.isSafeInteger(Number(raw)))throw new AppError('invalid_input',400,'版本号无效。');return c.json(readBuiltinRecipe(c.req.param('slug'),Number(raw)));});
-recipeRoutes.post('/builtin-recipes/:slug/copies',limit,async c=>c.json(await copyBuiltinRecipe(c.env,await businessPrincipal(c,'authenticated'),c.req.param('slug'),await body(c,recipeCopyInputSchema),c.req.header('Idempotency-Key')),201));
+recipeRoutes.get('/builtin-recipes/:slug/versions/:version',async c=>{await businessPrincipal(c,'authenticated');const raw=c.req.param('version');if(!/^[1-9][0-9]*$/.test(raw)||!Number.isSafeInteger(Number(raw)))throw new AppError('invalid_input',400,'版本号无效。');return c.json(await builtinSnapshot(c.env,c.req.param('slug'),Number(raw),c.req.query('rules')==='active'));});
+recipeRoutes.post('/builtin-recipes/:slug/copies',limit,async c=>c.json(await copyBuiltinRecipe(c.env,await businessPrincipal(c,'authenticated'),c.req.param('slug'),await body(c,recipeCopyInputSchema),c.req.header('Idempotency-Key'),c.req.query('rules')==='active'),201));
 
 recipeRoutes.get('/recipes/:id/deletion',async c=>c.json(await new RecipeLifecycleService(c.env,await businessPrincipal(c,'authenticated')).preview(id(c))));
 recipeRoutes.delete('/recipes/:id',async c=>c.json(await new RecipeLifecycleService(c.env,await businessPrincipal(c,'authenticated')).remove(id(c),revision(c),c.req.header('Idempotency-Key'))));

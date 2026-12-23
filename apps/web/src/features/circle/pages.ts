@@ -31,6 +31,10 @@ export const pages = {
     import("./source-governance").then((m) => ({
       default: m.SourceGovernance,
     })),
+  "/admin/routing-rules": () =>
+    import("./routing-rules").then((m) => ({ default: m.RoutingRulesPage })),
+  "/admin/refresh-egresses": () =>
+    import("./refresh-egresses").then((m) => ({ default: m.RefreshEgresses })),
   "/admin/limits": () =>
     import("./usage-settings").then((m) => ({ default: m.UsageSettings })),
   "/admin/access": () =>

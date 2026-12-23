@@ -3,6 +3,7 @@ export { routeDestinationText, parseDestinationText };
 import ipaddr from "ipaddr.js";
 import { z } from "zod";
 
+export const regionSourceSchema = z.enum(["declared", "agent", "upstream", "inferred", "geoip"]);
 export const nodeRegionSchema = z
   .string()
   .trim()
@@ -18,7 +19,7 @@ export const routeHostnameSchema = z.string().trim().toLowerCase().max(253).rege
 );
 // Require the network address itself. This keeps a mistyped host from silently widening a route.
 const cidrSchema = z.union([z.cidrv4(), z.cidrv6()]);
-const routeNetworkSchema = z.string().trim().pipe(cidrSchema)
+export const routeNetworkSchema = z.string().trim().pipe(cidrSchema)
   .transform((value, ctx) => {
     const [address, bits] = ipaddr.parseCIDR(value);
     const network = value.includes(":") ? ipaddr.IPv6.networkAddressFromCIDR(value) : ipaddr.IPv4.networkAddressFromCIDR(value);

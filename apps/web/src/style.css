@@ -285,6 +285,17 @@ form label:not([data-slot="label"]):first-child {
   font-weight: 650;
 }
 .nav-group a[aria-current="page"] > svg { color: var(--info); }
+.sidebar .admin-nav .nav-group {
+  margin: 12px 0;
+}
+.sidebar .admin-nav .nav-group > p {
+  margin-bottom: 4px;
+}
+.sidebar .admin-nav .nav-group a {
+  min-height: 38px;
+  padding-block: 8px;
+  margin-block: 2px;
+}
 .sidebar-bottom {
   margin-top: auto;
   padding-top: 15px;

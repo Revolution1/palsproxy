@@ -19,6 +19,7 @@ export async function sourceRefreshRuntime(t: TestContext, env: Bindings) {
       fileURLToPath(new URL("../../src/entry-supabase.ts", import.meta.url)),
     ],
     conditions: ["workerd"],
+    external: ["*.bin"],
     bundle: true,
     format: "esm",
     platform: "browser",
@@ -50,6 +51,11 @@ export async function sourceRefreshRuntime(t: TestContext, env: Bindings) {
         type: "ESModule",
         path: "entry.js",
         contents: bundle.outputFiles[0].text,
+      },
+      {
+        type: "Data",
+        path: "server-country-ipv4.bin",
+        contents: await readFile(new URL("../../src/geoip/server-country-ipv4.bin", import.meta.url)),
       },
       {
         type: "CompiledWasm",

@@ -1,3 +1,5 @@
+import { activeRoutingRules } from "./routing-rules.ts";
+import { expandBuiltinRules } from "@palsproxy/subscriptions/template";
 import { clientUsage, exhaustedProfile } from "../domain/client-usage.ts";
 import { policy, usage } from "../domain/subscription-quota.ts";
 import { refreshPeriods } from "../repositories/subscription-period.ts";
@@ -142,6 +144,7 @@ export class SubscriptionDownload {
       if (!usage(live).exhausted)
         throw new AppError("revision_conflict", 409, "额度已改变，请刷新。");
       const info = clientUsage(live, [], format);
+      const { sets } = await activeRoutingRules(this.env);
       let rules = routing?.custom?.rules;
       if (!rules && !script) {
         if (!template)
@@ -151,7 +154,7 @@ export class SubscriptionDownload {
             undefined,
             declarations,
             format,
-            routing,
+            routing, sets,
           ).rules;
         else if (template.kind === "template") {
           const parsed = recipeTemplateSchema.safeParse(
@@ -170,7 +173,7 @@ export class SubscriptionDownload {
         info,
         text:
           (info.comments ?? "") +
-          exhaustedProfile(format, this.env.APP_ORIGIN, rules),
+          exhaustedProfile(format, this.env.APP_ORIGIN, rules && expandBuiltinRules(rules, sets)),
       };
     }
     try {
@@ -183,14 +186,14 @@ export class SubscriptionDownload {
         template || script || routing?.custom
           ? {
               deterministic: !script && (!template || template.kind === "template"),
-              compile: (nodes) => compileStoredRecipe(
+              compile: (nodes, sets) => compileStoredRecipe(
                 this.env,
                 template ?? script,
                 nodes,
                 template ? script : undefined,
                 template ? templateParams : scriptParams,
                 scriptParams,
-                { custom: routing?.custom, target: requestedTarget ?? target, inputs },
+                { sets, custom: routing?.custom, target: requestedTarget ?? target, inputs },
               ),
             }
           : undefined,

@@ -1,3 +1,4 @@
+import { addEntryRegions, type EntryRegions } from "../geoip/index.ts";
 import { safeSnapshot } from "../repositories/source-catalog.ts";
 import type { UpstreamUsage } from "@palsproxy/contracts";
 import { validateVlessClientKeys } from "../crypto/vless-encryption.ts";
@@ -29,8 +30,9 @@ export const headerNames = (headers?: SourceUpstreamHeaders) =>
 
 export type StoredNode = ManualNode & { id: string };
 
-// Rules belong to the encrypted snapshot, never to the shared safe_nodes projection.
-export function snapshotContent(plaintext: string): { nodes: StoredNode[]; rules: SourceRenameRule[] } {
+// Rename rules and the per-address cache stay out of the shared projection.
+export type SnapshotContent = { nodes: StoredNode[]; rules: SourceRenameRule[]; geoip?: EntryRegions };
+export function snapshotContent(plaintext: string): SnapshotContent {
   const data = JSON.parse(plaintext);
   return Array.isArray(data) ? { nodes: data, rules: [] } : data;
 }
@@ -61,7 +63,7 @@ export class SourceContentService<
   async snapshot(
     sourceId: string,
     nodes: ManualNode[],
-    previous: StoredNode[] = [],
+    previous: SnapshotContent = { nodes: [], rules: [] },
     metadata?: (Pick<ReturnType<typeof parseSubscription>, "upstreamGroups" | "upstreamRoutes" | "upstreamPolicies"> & { originalNames?: string[] }) | Pick<Source, "nodes" | "upstream_policies" | "snapshot_id">,
     rules: SourceRenameRule[] = [],
   ) {
@@ -71,7 +73,7 @@ export class SourceContentService<
     const identity = ({ name: _name, id: _id, ...connection }: StoredNode) =>
       JSON.stringify(connection);
     const previousByConnection = new Map<string, StoredNode[]>();
-    for (const node of previous) {
+    for (const node of previous.nodes) {
       const key = identity(node);
       const matches = previousByConnection.get(key) ?? [];
       matches.push(node);
@@ -119,26 +121,26 @@ export class SourceContentService<
         return i === undefined ? [] : [i];
       }),
     }));
+    const rows = stored.map(({ id, name, protocol }, index) => {
+      const original = upstream?.originalNames?.[index] ?? name;
+      const old = previousById.get(id);
+      const groups = upstream?.upstreamGroups?.get(original) ?? old?.upstream_groups;
+      const routes = upstream?.upstreamRoutes?.get(original) ?? old?.upstream_routes;
+      return {
+        id, name, protocol,
+        ...(groups?.length ? { upstream_groups: groups } : {}),
+        ...(routes?.length ? { upstream_routes: routes } : {}),
+      };
+    });
+    const geoip = await addEntryRegions(rows, stored, previous);
     return {
       id,
       sealed_nodes: await seal(
         this.env.DATA_ENCRYPTION_KEY,
-        JSON.stringify(rules.length ? { nodes: stored, rules } : stored),
+        JSON.stringify(rules.length || geoip ? { nodes: stored, rules, geoip } : stored),
         JSON.stringify(["source", sourceId, id]),
       ),
-      safe_nodes: safeSnapshot(
-        stored.map(({ id, name, protocol }, index) => {
-          const original = upstream?.originalNames?.[index] ?? name;
-          const old = previousById.get(id);
-          const groups = upstream?.upstreamGroups?.get(original) ?? old?.upstream_groups;
-          const routes = upstream?.upstreamRoutes?.get(original) ?? old?.upstream_routes;
-          return {
-            id, name, protocol,
-            ...(groups?.length ? { upstream_groups: groups } : {}),
-            ...(routes?.length ? { upstream_routes: routes } : {}),
-          };
-        }), policies,
-      ),
+      safe_nodes: safeSnapshot(rows, policies),
     };
   }
   async readHeaders(id: string, sealed: string | null) {

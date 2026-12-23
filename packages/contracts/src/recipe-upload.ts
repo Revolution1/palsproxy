@@ -94,6 +94,9 @@ export const recipeOperations = [
  {id:'deleteRecipeVersion',method:'DELETE',path:'/api/v1/recipes/{id}/versions/{version}',authentication:'session_or_key'},
  {id:'previewRecipeDeletion',method:'GET',path:'/api/v1/recipes/{id}/deletion',authentication:'session_or_key'},
  {id:'deleteRecipe',method:'DELETE',path:'/api/v1/recipes/{id}',authentication:'session_or_key'},
+ {id:'getRoutingRules',method:'GET',path:'/api/v1/routing-rules',authentication:'session_or_key'},
+ {id:'previewRoutingRules',method:'POST',path:'/api/v1/admin/routing-rules/preview',authentication:'session_or_key'},
+ {id:'updateRoutingRules',method:'PUT',path:'/api/v1/admin/routing-rules',authentication:'session_or_key'},
  {id:'listBuiltinRecipes',method:'GET',path:'/api/v1/builtin-recipes',authentication:'session_or_key'},
  {id:'getBuiltinRecipe',method:'GET',path:'/api/v1/builtin-recipes/{slug}/versions/{version}',authentication:'session_or_key'},
  {id:'copyBuiltinRecipe',method:'POST',path:'/api/v1/builtin-recipes/{slug}/copies',authentication:'session_or_key'},
@@ -130,7 +133,9 @@ export const recipeOperations = [
     authentication: "session_or_key",
   },
 ] as const;
-export const recipeResponseNames = {previewRecipeApplication:"RecipeApplicationPreview",applyRecipeVersion:"Ok",previewRecipeVersionDeletion:'RecipeDeletion',deleteRecipeVersion:'RecipeVersionDeleted',previewRecipeDeletion:'RecipeDeletion',deleteRecipe:'Ok',listBuiltinRecipes:'BuiltinRecipes',getBuiltinRecipe:'BuiltinRecipe',copyBuiltinRecipe:'RecipeVersion',getRecipeSharing:'RecipeSharing',setRecipeSharing:'Ok',listRecipeShares:'RecipeShares',getRecipeShare:'RecipeShareContent',copyRecipeShare:'RecipeVersion',
+export const recipeResponseNames = {
+ getRoutingRules:"RoutingRules",previewRoutingRules:"RoutingRules",updateRoutingRules:"RoutingRules",
+ previewRecipeApplication:"RecipeApplicationPreview",applyRecipeVersion:"Ok",previewRecipeVersionDeletion:'RecipeDeletion',deleteRecipeVersion:'RecipeVersionDeleted',previewRecipeDeletion:'RecipeDeletion',deleteRecipe:'Ok',listBuiltinRecipes:'BuiltinRecipes',getBuiltinRecipe:'BuiltinRecipe',copyBuiltinRecipe:'RecipeVersion',getRecipeSharing:'RecipeSharing',setRecipeSharing:'Ok',listRecipeShares:'RecipeShares',getRecipeShare:'RecipeShareContent',copyRecipeShare:'RecipeVersion',
  listRecipeVersions:"RecipeVersions",listRecipeDependencies:"RecipeDependencies",
  previewRecipeVersion:"RecipePreview",
   listRecipes: "Recipes",

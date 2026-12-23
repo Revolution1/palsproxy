@@ -13,7 +13,10 @@ import {
   Network,
   FileCode2,
 } from "lucide-react";
-import { customRoutingSchema } from "@palsproxy/contracts";
+import { useCircleQuery } from "../circle/hooks";
+import { QueryView } from "../circle/common";
+import { formatNumber } from "../../i18n";
+import { builtinRuleNames, routingRulesSchema, referencedServices, customRoutingSchema } from "@palsproxy/contracts";
 import { SelectField } from "../../components/fields";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
@@ -46,6 +49,28 @@ import {
   type Rule,
   type Policy,
 } from "./local-routing";
+
+function ruleLabel(name: string) {
+  if (name === "gfwlist") return "rulePacks.gfwRow";
+  if (name === "proxy-servers") return "rulePacks.servers";
+  if (name === "builtin:exchanges") return "hotRules.exchanges";
+  return "routing." + name.slice("builtin:".length);
+}
+function RuleSetInfo({name}: {name:string}) {
+  const { t } = useTranslation();
+  const query = useCircleQuery("/routing-rules", routingRulesSchema);
+  const data = query.data;
+  const entries = data ? referencedServices(name).flatMap(k=>[...data.sets[k].domains,...data.sets[k].networks]) : [];
+  return <QueryView query={query}>
+    {data && <div className="space-y-1 text-sm text-muted-foreground">
+      <p>{t("hotRules.follow")}</p>
+      <details>
+        <summary className="cursor-pointer">{t("hotRules.contents",{version:formatNumber(data.revision),count:entries.length})}</summary>
+        <div className="max-h-36 overflow-auto break-all font-mono text-xs whitespace-pre-wrap">{entries.join("\n")}</div>
+      </details>
+    </div>}
+  </QueryView>;
+}
 
 type Props = {
   plan: Plan;
@@ -127,7 +152,7 @@ export function RuleDialog({
                 ? "draftEditor.routeHint"
                 : indices.length
                   ? "composer.affected"
-                  : "composer.paste",
+                  : type === "RULE-SET" ? "hotRules.insert" : "composer.paste",
               {
                 count: indices.length,
               },
@@ -138,7 +163,12 @@ export function RuleDialog({
               <SelectField
                 value={type}
                 aria-label={t("composer.condition")}
-                onChange={(e) => setType(e.target.value as Rule["type"])}
+                onChange={(e) => {
+                  const next = e.target.value as Rule["type"];
+                  if (next === "RULE-SET") setText("builtin:exchanges");
+                  else if (type === "RULE-SET") setText("");
+                  setType(next);
+                }}
               >
                 {[
                   "DOMAIN",
@@ -146,10 +176,10 @@ export function RuleDialog({
                   "IP-CIDR",
                   "IP-CIDR6",
                   "GEOIP",
-                  ...(original?.type === "RULE-SET" ? ["RULE-SET"] : []),
+                  "RULE-SET",
                 ].map((v) => (
                   <option value={v} key={v}>
-                    {v}
+                    {v === "RULE-SET" ? t("hotRules.type") : v}
                   </option>
                 ))}
               </SelectField>
@@ -159,6 +189,7 @@ export function RuleDialog({
                   value={text}
                   onChange={(e) => setText(e.target.value)}
                 >
+                  {builtinRuleNames.map(name => <option value={name} key={name}>{t(ruleLabel(name))}</option>)}
                   <option value="gfwlist">GFWList</option>
                   <option value="proxy-servers">
                     {t("rulePacks.servers")}
@@ -172,6 +203,7 @@ export function RuleDialog({
                   aria-invalid={!!text && !parsed.success}
                 />
               )}
+              {type === "RULE-SET" && text.startsWith("builtin:") && <RuleSetInfo name={text}/>}
               {!!text && !parsed.success && (
                 <p className="text-sm text-destructive" role="alert">
                   {t("composer.badRule")}
@@ -278,12 +310,16 @@ export function RuleList({
   const [yaml, setYaml] = useState(false);
   const [editing, setEditing] = useState<number[]>();
   const [host, setHost] = useState("");
-  const match = domainMatch(plan.rules, host);
+  const catalog = useCircleQuery("/routing-rules", routingRulesSchema, "", undefined, {
+    enabled: plan.rules.some(r => r.type === "RULE-SET" && r.value.startsWith("builtin:")),
+  });
+  const sets = catalog.isError ? undefined : catalog.data?.sets;
+  const match = domainMatch(plan.rules, host, sets);
   const uncertain =
     !!host &&
     plan.rules
       .slice(0, match < 0 ? -1 : match)
-      .some((r) => r.type === "RULE-SET");
+      .some((r) => r.type === "RULE-SET" && (!sets || !r.value.startsWith("builtin:")));
   const effective = uncertain
     ? undefined
     : plan.rules[match < 0 ? plan.rules.length - 1 : match];
@@ -359,7 +395,7 @@ export function RuleList({
           onChange={(e) => {
             const value = e.target.value;
             setHost(value);
-            const found = domainMatch(plan.rules, value);
+            const found = domainMatch(plan.rules, value, sets);
             if (found >= 0) setPage(Math.floor(found / size));
           }}
         />
@@ -479,11 +515,7 @@ export function RuleList({
                     {!last && (
                       <div>
                         {r.type === "RULE-SET"
-                          ? t(
-                              r.value === "gfwlist"
-                                ? "rulePacks.gfwRow"
-                                : "rulePacks.servers",
-                            )
+                          ? t(ruleLabel(r.value))
                           : r.value}
                       </div>
                     )}

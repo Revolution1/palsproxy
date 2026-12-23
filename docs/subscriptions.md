@@ -396,19 +396,71 @@ GET /api/v1/subscriptions/{id}/source-updates，读取当前成员本人订阅�
 
 导出含 VLESS 节点的 Surge 或 Surge (macOS) 配置需要 [Surge Mac 6.12.0+ 或 iOS 6.0.0+](https://manual.nssurge.com/policies/vless.html)。两种格式共用原生协议实现。支持 TCP、WebSocket、HTTPUpgrade、TLS gRPC 和 XHTTP，支持 TCP 上的 REALITY 与 Vision。关闭 UDP、H2、明文 gRPC、ECH、普通多路复用和 XHTTP 分离下载的 VLESS 节点会列入不兼容清单。
 
+## 热更新内置规则集
+
+在「管理后台 → 资源与运行 → 内置规则集」选择服务，编辑域名后缀和 IP 网段。列表显示每个服务的域名和网段总数。切换服务或在手机上返回列表会保留草稿，可连续编辑多个服务。AI、TikTok 和各交易所还可以设置自动选择的地区优先级。点「预览变更」核对所有增删和顺序变化，点「确认启用」生效。站点所有者和管理员可以修改。版本冲突时须重新载入并核对，避免覆盖其他管理员的改动。保留上一版，可先预览再回退。回退产生新版本。
+
+官方智能分流和明确引用规则集的订阅会在下一次生成时使用新版本。刷新原订阅链接并重建连接即可，无需重新创建订阅或发布面板。已经下发的配置不会自行变化。旧的逐条规则保持原样，个人脚本副本保留复制时的数据。更改算法、服务种类、客户端格式或内置 MMDB 仍随面板发布。
+
+### 在自定义订阅中引用
+
+在「添加规则 → 匹配条件」选择「内置规则集 · RULE-SET」，选「全部交易所」或单个服务，查看当前版本和条目，再选本订阅的出口。添加后检查顺序，保留更具体的例外在前面。原有的同类后缀需要手动核对，去掉重复项后才能跟随将来的删除。规则集只提供目的地，不改变出口组或增添节点。
+
+例如，已有「办公」出口组时，可以在规则 YAML 中写入下面三行。实际订阅中要保留自己的兜底和例外。
+
+```yaml
+rules:
+  - 'DOMAIN,local.example.invalid,DIRECT'
+  - 'RULE-SET,builtin:exchanges,办公'
+  - 'MATCH,日常出口'
+```
+
+`builtin:exchanges` 合并币安、OKX、Bybit、Bitget。也可以用 `builtin:binance`、`builtin:okx`、`builtin:bybit` 或 `builtin:bitget` 分别选出口。其余单项名为 `builtin:` 加服务键，完整列表见 `GET /api/v1/routing-rules` 的 `sets`。服务端在引用位置展开具体规则，预览、来源准入裁剪后的重新生成、后台检查和完整配置下载使用相同的展开逻辑。指定组没有可用节点且配置了 `on_empty: reject` 时，相关规则改走 REJECT。展开后仍受 2,000 条规则和客户端格式限制。仅节点列表的输出不带规则。
+
+### 用 API 维护站点规则
+
+读取当前版本后，保留所有服务，提交 `{"sets": ...}` 到 `POST /api/v1/admin/routing-rules/preview`，使用带双引号的当前修订号作为 `If-Match`。比较响应中的 `sets` 和 `previous`。预览不写库，确认后用原修订号和相同请求体调用 `PUT /api/v1/admin/routing-rules`。也可用 `{"rollback":true}` 预览并回退。写入在同一事务中检查管理员身份和修订号，记录审计事件。普通成员只能读取当前数据。
+
+每组需要 1 到 512 个域名后缀、至多 128 个网络地址规范的 CIDR，不能使用默认路由。地区顺序最多 32 个不重复的两位代码。不支持地区优先级的服务保留空数组。跨组和组内都不允许重复或重叠的服务域名和网段。全站上限为 1,000 条匹配项、规范化 JSON 30,000 字符。只接受服务匹配数据及地区顺序，不接受节点信息、外部 URL 或可执行代码。
+
+部署这项功能时需要先应用 D1 0153 或 PostgreSQL 0113 迁移，Supabase 同步更新 RPC。每次准备订阅读取一次站点单行记录，按修订号和内容复用已解析的数据，整次生成固定使用同一版。首次使用随面板提供的基线。生效版本和上一个版本存放在站点数据库中。仅修改站点规则时无需修改订阅记录、启动后台同步或发布新版本。
+
 ## 智能分流偏好
 
-没有绑定模板、脚本或订阅内自定义分流时，官方内置逻辑在保存、预览和下载时根据当前候选生成分组，使用它无需开启个人脚本。已保存的订阅在下次生成时也会使用此逻辑。显式绑定的资产保留原有规则。创建订阅时展开高级选项，或在订阅详情的服务分流区选择地区。AI 与 TikTok 自动选择时优先美国，若无美国节点则在优先地区中选择一个有候选的地区。多个 AI 服务可分别指定不同地区。
+没有绑定模板、脚本或订阅内自定义分流时，官方内置逻辑在保存、预览和下载时根据当前候选生成分组，使用它无需开启个人脚本。已保存的订阅在下次生成时也会使用此逻辑。显式绑定的资产保留原有规则。创建订阅时展开高级选项，或在订阅详情的服务分流区选择地区。AI 与 TikTok 自动选择时按站点规则的地区顺序查找可用节点，初始优先美国。多个 AI 服务可分别指定不同地区。
 
-自动模式下，服务没有匹配的候选节点时，规则指向本次获准的默认代理组。比如只选了一个地区未知的节点，OpenAI 和 Netflix 都沿用日常代理。指定地区后不跨区兜底，所选地区没有候选时该服务的规则指向 `REJECT`，其他服务和日常代理继续工作。节点所有者限制和来源明确声明的用途始终优先。机场导入的精确规则有可用候选时优先。自动模式下，已识别的 AI、视频和游戏等服务若没有合格的上游候选，就继续匹配该服务的智能分流规则。未识别的专用域名没有候选时仍拒绝访问。订阅额度耗尽时没有可用代理，仍按耗尽策略处理。
+自动模式下，服务没有匹配的候选节点时，规则指向本次获准的默认代理组。比如只选了一个地区未知的节点，OpenAI 和 Netflix 都沿用日常代理。指定地区后不跨区兜底，所选地区没有候选时该服务的规则指向 `REJECT`，其他服务和日常代理继续工作。节点所有者限制和来源明确声明的用途始终优先。除下文列出的交易所域名外，机场导入的精确规则有可用候选时优先。自动模式下，已识别的 AI、视频和游戏等服务若没有合格的上游候选，就继续匹配该服务的智能分流规则。未识别的专用域名没有候选时仍拒绝访问。订阅额度耗尽时没有可用代理，仍按耗尽策略处理。
 
 订阅创建、修改和内置预览接收可选字段 `routing`，例如 `{"openai":"US","claude":"JP","netflix":"JP","disney":"HK"}`。可选键还有 `gemini`、`youtube`、`sensitive`（TikTok）及 `gaming`。每项用两位地区代码，更新时传完整对象，传空对象恢复自动，省略则保留已有选择。默认模式的 Apple 和 Microsoft 组首选直连，Telegram 跟随日常组。未知地区可用于日常代理。若指定地区后出现 `REJECT`，请检查来源的地区标注或改选自动。
 
+**交易所分流**　创建订阅时打开「配置参数 → 交易所」，或在订阅详情的「服务分流」中展开「更多服务」。币安、OKX、Bybit 和 Bitget 可以分别选地区。API 使用 `routing.binance`、`routing.okx`、`routing.bybit` 和 `routing.bitget`。更新时保留原有 DNS 等其他设置。
+
+交易所的初始自动顺序从台湾、日本、新加坡开始，站点管理员可以调整。系统按生效顺序选择第一个有候选的地区，同地区的节点可作主备。刷新订阅时会重新选择。没有优先地区时使用默认组，**可能走香港或美国**。若必须固定地区，请手动选择，缺少该地区节点时会阻止对应交易所的请求。节点地区无法证明账号或服务可用，具体限制请向平台核实。
+
+初始规则中的以下域名及子域共用各自的服务策略。对公共平台只纳入表中列出的专用子域。独立地区交易所、公共链浏览器、第三方统计服务和共享 CDN 网段不在此表内。上游导入的单个主机名建议不拆分同一平台的登录、API 与行情。来源所有者的明确用途和访问限制仍然生效。
+
+| 服务 | 域名 |
+| --- | --- |
+| [币安](https://developers.binance.com/en/docs/products/spot/rest-api) | `binance.com`、`binance.vision`、`bnbstatic.com`、`binance.info`、`bscdnweb.com`、`binanceapi.com`、`bsappapi.com`、`bsappapi.cc`、`bnappweb.black`、`bntrace.com`、`binance.me`、`binancecnt.com`、`nftstatic.com`、`binance.net`、`binance.cc`、`binance.co`、`binance.cloud`、`binance.im`、`binancefuture.com`、`binanceru.net`、`bmwweb.solutions`、`bnappzh.co`、`bnappzh.com`、`bnappzh.mobi`、`bnbzh.ac`、`binancezh.be`、`binancezh.biz`、`binancezh.cc`、`binancezh.co`、`binancezh.com`、`binancezh.info`、`binancezh.ink`、`binancezh.kim`、`binancezh.link`、`binancezh.live`、`binancezh.mobi`、`binancezh.net`、`binancezh.pro`、`binancezh.sh`、`binancezh.top`、`saasexch.cc`、`saasexch.co`、`saasexch.com`、`saasexch.info`、`saasexch.io` |
+| [OKX](https://www.okx.com/docs-v5/en/) | `okx.com`、`okex.com`、`okx-dns.com`、`okx-dns1.com`、`okx-dns2.com`、`okx.ac`、`okx.cab`、`okx.com.cdn.cloudflare.net` |
+| [Bybit](https://bybit-exchange.github.io/docs/v5/guide) | `bybit.com`、`bytick.com`、`byapis.com`、`byapps.net`、`bybitglobal.com`、`bybit-global.com`、`bycsi.com`、`bycbe.com`、`byabcde.com`、`bybdc6.com`、`bybit.biz`、`bybit.cloud`、`bybit.org`、`byd3c3.com`、`bymj.io`、`bybit.ada.support` |
+| [Bitget](https://www.bitget.com/docs/classic/rest-api) | `bitget.com`、`bitgetapp.com`、`bitgetapps.com`、`bitget.site`、`img.bgstatic.com` |
+
+移动端请使用规则模式，更新并启用订阅后重建连接。以币安为例，登录、行情与资源连接可能分别使用 `native.binance.info`、`nbstream.binance.info` 和 `static.bscdnweb.com`。在连接详情中核对命中后缀和最终节点。若显示 GLOBAL，检查模式。若显示 MATCH，检查当前启用的规则表、客户端覆写和订阅更新时间。移动端域名还参考了社区维护的 [Binance](https://github.com/v2fly/domain-list-community/blob/master/data/binance)、[OKX](https://github.com/v2fly/domain-list-community/blob/master/data/okx)、[Bybit](https://github.com/v2fly/domain-list-community/blob/master/data/bybit) 清单，以及 [ACL4SSR](https://github.com/ACL4SSR/ACL4SSR/blob/master/Clash/Ruleset/Crypto.list)、[blackmatrix7](https://github.com/blackmatrix7/ios_rule_script/blob/master/rule/Clash/Binance/Binance.list) 和 [Bitget 下载页](https://www.bitget.com/download)。这里只列出用于分流的域名，不能作为登录或信任清单。
+
 默认服务规则包含 ChatGPT 的专用资源、Gemini IDE 接口、YouTube API、iCloud 内容和 Microsoft 365 登录等域名。Telegram 组同时覆盖[官方公布的服务网段](https://core.telegram.org/resources/cidr.txt)。这些规则内置在版本中，无需客户端另行下载。混合用途的公共云和共享登录服务不会因为某个应用需要它们就整体跟随该应用。
 
-地区按来源人工标注、Cloudflare 观察到的 Agent 连接地区、上游分组、原始节点名称的顺序判断。国旗、地名和代码均属推断，冲突时不猜测。Agent 的控制面连接、节点的入口与实际出口可能不同。地区不保证服务支持或流媒体解锁。测速和切换由客户端执行，测速请求使用 https://www.gstatic.com/generate_204 。Mihomo 和 Surge 支持同区备用，sing-box 使用稳定的手动选择组。手动指定服务地区后不会从其他地区补足。
+地区按来源人工标注、Cloudflare 观察到的 Agent 连接地区、上游分组、原始节点名称、入口 IP 的顺序判断。国旗、地名和代码均属推断。同一层出现多个地区时保留未知。订阅流量与到期提示不用于推断。可以在来源里标注已确认的实际出口，清除标注后恢复自动判断。
 
-订阅编辑页和模板库共用官方脚本 `smart-routing` v3。旧版 v1、v2 仍可按版本读取，已复制的个人脚本保留原逻辑。在官方脚本卡片点“查看源码”可只读查看 JavaScript，点“配置参数”可设置服务地区，点“复制并自定义”可保存个人副本并在新标签页打开。复制不改变当前订阅，也不提交未保存的表单。
+导入、刷新或编辑来源时，系统只为缺少地区线索的公网 IPv4 地址查库。域名不做 DNS 查询，IPv6 节点仍可通过标注、Agent、分组和名称判断。预览的 `region_source` 为 `geoip` 时显示「入口 IP 推断」。来源节点的 `ip_region` 只提供两位地区代码。
+
+同一来源的加密快照保留上次查库结果。每次先重新判断分组和名称，再按 IPv4 地址和数据库版本复用结果。换序、改名或换端口不会使旧结果串到别的地址。相同地址只查一次，库中没有记录的地址也会复用「未知」。查询出错时保留其他有效结果，下次刷新再试。
+
+[IPv4 国家库](https://github.com/sapics/ip-location-db)作为 Worker 二进制模块随面板发布。只有遇到未缓存的地址才加载。不会向第三方提交节点地址，也无需客户端下载这份库。更新时用上游 `server-country-ipv4.mmdb` 替换 `apps/worker/src/geoip/server-country-ipv4.bin`，核对发布摘要，同步修改 [版本摘要](../apps/worker/src/geoip/index.ts) 和 [NOTICE](../NOTICE.md)。下次生成来源快照时自动使用新版本。客户端 GEOIP 目的地址规则仍使用客户端自己的数据库。
+
+Agent 的控制面连接、节点的入口与实际出口可能不同。地区不保证服务支持或流媒体解锁。测速和切换由客户端执行，测速请求使用 https://www.gstatic.com/generate_204 。Mihomo 和 Surge 支持同区备用，sing-box 使用稳定的手动选择组。手动指定服务地区后不会从其他地区补足。
+
+订阅编辑页和模板库共用官方脚本 `smart-routing` v4。官方最新版的源码展示和复制会带上当前站点规则快照。旧版 v1、v2、v3 仍可按版本读取，已复制的个人脚本保留原逻辑。在官方脚本卡片点“查看源码”可只读查看 JavaScript，点“配置参数”可设置服务地区，点“复制并自定义”可保存个人副本并在新标签页打开。复制不改变当前订阅，也不提交未保存的表单。
 
 Worker 静态导入官方脚本的分流函数。模板库源码由同一入口打包，个人副本使用 Mihomo SDK v1，收到的是已授权的节点元数据。官方入口还会接收分发裁剪前的路由声明及目标客户端。个人副本可通过 API 修改并在支持隔离执行的部署中试运行，显式应用后独立维护。
 
@@ -551,7 +603,7 @@ rules:
   - 'MATCH,美国主备'
 ```
 
-支持 DOMAIN、DOMAIN-SUFFIX、IP-CIDR、IP-CIDR6、GEOIP 和 MATCH。也可粘贴不含 `rules:` 的 YAML 列表。每条规则可附 512 字符以内的注释。行尾注释会整理到该规则上方，顺序调整时随规则移动。保存时写入 `routing.custom.rules[].comment`，不会下发给客户端或带入另存的个人方案。不要填写凭证。
+支持 DOMAIN、DOMAIN-SUFFIX、IP-CIDR、IP-CIDR6、GEOIP、RULE-SET 和 MATCH。也可粘贴不含 `rules:` 的 YAML 列表。每条规则可附 512 字符以内的注释。行尾注释会整理到该规则上方，顺序调整时随规则移动。保存时写入 `routing.custom.rules[].comment`，不会下发给客户端或带入另存的个人方案。不要填写凭证。
 
 「应用到草稿」回到表格，仍可撤销、预览。点「保存并更新」后才会修改订阅。原模板和脚本保持只读。
 

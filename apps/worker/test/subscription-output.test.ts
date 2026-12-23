@@ -256,10 +256,10 @@ test("only deterministic recipes reuse a render and admission changes force a fr
   const calls: number[] = [];
   const generate = (deterministic: boolean) => f.output.generate(inputs, "192.0.2.1", false, undefined, {
     deterministic,
-    compile(nodes) {
+    compile(nodes, sets) {
       calls.push(nodes.length);
       return compileStoredRecipe(f.env, undefined, nodes, undefined, {}, {}, {
-        target: "clash-meta", inputs,
+        target: "clash-meta", inputs, sets,
         custom: {
           groups: [{ id: "daily", name: "Daily", type: "select", members: [{ kind: "nodes" }] }],
           rules: [{ type: "MATCH", policy }],

@@ -24,6 +24,7 @@ import {nodeHealthSchema} from "./node-health.ts";
 import {machineFleetSchema} from "./machine-fleet.ts";
 import {trafficSchema,machineUsageSummarySchema} from "./machine-usage.ts";
 import {recipeDeletionSchema,recipeVersionDeletedSchema} from "./recipe-lifecycle.ts";
+import {routingRulesSchema} from "./routing-rules.ts";
 import {builtinRecipeSchema,builtinRecipesSchema} from "./recipe-builtins.ts";
 import {recipeSharingSchema,recipeSharesSchema,recipeShareContentSchema} from "./recipe-sharing.ts";
 import {resourceHistorySchema} from "./resource-history.ts";
@@ -276,6 +277,7 @@ export const createResponseJsonSchemas = () => ({
   MachineCertificates:z.toJSONSchema(machineCertificatesSchema),
   RecipePreview:z.toJSONSchema(recipePreviewSchema),
   ConfigurationPreview:z.toJSONSchema(configurationPreviewSchema),
+  RoutingRules:z.toJSONSchema(routingRulesSchema),
   BuiltinRecipe:z.toJSONSchema(builtinRecipeSchema),BuiltinRecipes:z.toJSONSchema(builtinRecipesSchema),
   RecipeVersionDeleted:z.toJSONSchema(recipeVersionDeletedSchema),
   RecipeDeletion:z.toJSONSchema(recipeDeletionSchema),
