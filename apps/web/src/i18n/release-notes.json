@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.1.12",
+    "zh-CN": [
+      "管理员可在「资源与运行 → 内置规则集」编辑、预览和回退分流规则，更新域名、网段和地区优先级无需重新发布面板。订阅抓取代理也移到了「资源与运行」。",
+      "自定义订阅可引用单个服务或全部交易所的规则集，自行选择出口和顺序。官方智能分流和引用规则集的订阅在下次刷新时获取变更。已有逐条规则保持原样。",
+      "扩充币安、OKX、Bybit 和 Bitget 的域名覆盖。改进节点名称和上游分组的地区识别，用内置 IPv4 国家库辅助判断，并复用上次识别结果。",
+      "升级前请应用 D1 0153 或 PostgreSQL 0113 迁移。使用 Supabase 的站点还需更新 RPC。Agent 保持 v0.1.4。"
+    ],
+    "en": [
+      "Administrators can edit, review and roll back built-in rule sets under Resources & operations. Changes to domains, networks and region priorities no longer require a panel release. Subscription fetch proxies have moved to the same section.",
+      "Custom subscriptions can reference one service or all exchanges and choose their own outbound policy and rule order. Smart routing and subscriptions with references pick up changes on the next refresh. Existing individual rules stay unchanged.",
+      "Expanded domain coverage for Binance, OKX, Bybit and Bitget. Region detection now recognizes more node names and upstream groups, uses a bundled IPv4 country database as a fallback and reuses previous lookup results.",
+      "Apply D1 migration 0153 or PostgreSQL migration 0113 before upgrading. Supabase sites must also refresh the RPC. Keep Agent v0.1.4."
+    ]
+  },
+  {
     "version": "0.1.11",
     "zh-CN": [
       "站点设置显示订阅抓取代理的连接时间、最近抓取结果与耗时。点击「添加服务器」后再填写名称，更新记录改为按需展开。",

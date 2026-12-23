@@ -6,7 +6,7 @@ PalsProxy 原创代码和文档采用 [MIT 许可证](../LICENSE)。第三方组
 
 标准 Agent 可执行文件包含 SagerNet、Mieru 等 GPL 组件，整体按 [GPL-3.0-or-later](../apps/agent/COPYING) 分发。源码包和二进制包中的 LICENSE 对应原创部分，COPYING 提供 GPL 全文。网页和 Worker 使用由 Mieru v3.39.0 生成的[共享描述文件](../packages/contracts/src/generated/README.md)，其[原始许可](../packages/contracts/src/generated/mieru-pattern-LICENSE)随网页告知一同提供。发布含 GPL 组件的构建时请同时提供对应版本源码。
 
-当前清单覆盖开发和构建依赖，记录 371 个版本与 576 份去重文本，包级告知缺失 0 个。macOS arm64 的 `@img/sharp-libvips-darwin-arm64@1.3.4` 仍为部分归因。该原生构建工具不随 Linux Agent 或网页分发。清单不能代替具体产物和第三方权利核对。
+当前清单覆盖开发和构建依赖，记录 375 个版本与 579 份去重文本，包级告知缺失 0 个。macOS arm64 的 `@img/sharp-libvips-darwin-arm64@1.3.4` 仍为部分归因。该原生构建工具不随 Linux Agent 或网页分发。清单不能代替具体产物和第三方权利核对。
 
 完整构建提供网页 `/licenses.txt`、含告知的 Agent 二进制归档、同版本 `palsproxy-agent-source.tar.gz` 和 SHA256SUMS。源码包内含本地补丁、vendor 和独立编译脚本。镜像分发必须保留每个版本的源码。业务 Skill 归档包含项目许可及声明。重建清单请使用与清单一致的 macOS arm64 环境和 go.mod 指定的工具链，其他平台安装的可选原生依赖会不同。
 
