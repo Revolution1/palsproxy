@@ -16,6 +16,28 @@ for (const provider of ["postgres", "supabase_rpc"] as const) {
     { timeout: 360000 },
     async (t) => {
       const { env } = await identityDatabase(t, provider);
+      if (provider === "postgres") {
+        await env.PG!.transaction(async (tx) => {
+          // A schema owner can mask missing invoker grants on Supabase.
+          if (
+            !(await tx.first(
+              "SELECT 1 FROM pg_roles WHERE rolname='service_role'",
+            ))
+          )
+            return;
+          await tx.query("SET LOCAL ROLE service_role");
+          assert.deepEqual(
+            await tx.first(
+              `SELECT routing_rules_v1('routing_rules_read','{}')->>'revision' AS revision,
+                      has_table_privilege('routing_rules','INSERT, DELETE') AS extra`,
+            ),
+            { revision: "1", extra: false },
+          );
+          await tx.query(
+            "UPDATE routing_rules SET revision=revision WHERE false",
+          );
+        });
+      }
       const email = "admin@example.invalid";
       await initialize(
         instanceStore(env),
