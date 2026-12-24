@@ -6,6 +6,10 @@ import { postgresDatabase } from "../apps/worker/src/adapters/postgres-driver.ts
 import { migratePostgres } from "../apps/worker/src/database/postgres-migrations.ts";
 import { backupSite } from "./site-backup.mjs";
 
+function failure(upgradeReason, message) {
+  return Object.assign(new Error(message), { upgradeReason });
+}
+
 export function databaseTarget(origin, url) {
   const project = new URL(origin).hostname.split(".")[0],
     db = new URL(url);
@@ -25,7 +29,8 @@ export function databaseTarget(origin, url) {
         db.username.endsWith("." + project))
     )
   )
-    throw Error(
+    throw failure(
+      "database_target",
       "Expected the same Supabase project and TLS direct or session connection",
     );
 }
@@ -81,7 +86,7 @@ export async function upgradeDatabase({
             sha256 !== migrations[i].sha256,
         )
       )
-        throw Error("Migration history differs");
+        throw failure("migration_history", "Migration history differs");
       const rpc = await tx.first(
         `SELECT pg_get_functiondef(oid) AS definition,proacl::text AS acl,pg_get_userbyid(proowner) AS owner,
  obj_description(oid,'pg_proc') AS marker,prosrc AS body,
@@ -91,7 +96,7 @@ export async function upgradeDatabase({
         [signature],
       );
       if (!rpc || rpc.marker !== "palsproxy identity v1 " + schema || !rpc.acl)
-        throw Error("Unverified RPC ownership");
+        throw failure("rpc_ownership", "Unverified RPC ownership");
       return {
         pending: rows.length !== migrations.length,
         rpc,
@@ -101,7 +106,11 @@ export async function upgradeDatabase({
   }
   const initial = await inspect();
   if (initial.pending || initial.change) {
-    if (automatic) throw Error("Database changes require a manual upgrade");
+    if (automatic)
+      throw failure(
+        "manual_database",
+        "Database changes require a manual upgrade",
+      );
     await report("backup");
     const sha = await backup(initial.rpc);
     await report("migrating", sha);
@@ -143,8 +152,10 @@ export async function prepareDatabase({
     SITE_BACKUP_KEY: secret,
     SITE_BACKUP_BUCKET: bucket,
   } = secrets;
+  if (!URL.canParse(url) || !URL.canParse(origin))
+    throw failure("database_target", "Missing or invalid database target");
   databaseTarget(origin, url);
-  if (!ca) throw Error("Missing TLS root");
+  if (!ca) throw failure("database_ca", "Missing TLS root");
   const db = postgresDatabase({
     url,
     ca,

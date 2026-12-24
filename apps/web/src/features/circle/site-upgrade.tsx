@@ -164,6 +164,12 @@ export default function Updates() {
                 <p>
                   {t("siteUpgrade.db")} · {t("siteUpgrade." + receipt.database)}
                 </p>
+                {receipt.reason && (
+                  <p className="break-words">
+                    {t("siteUpgrade.reason." + receipt.reason)}{" "}
+                    <code className="text-xs">{receipt.reason}</code>
+                  </p>
+                )}
                 {receipt.backup_sha256 && (
                   <p className="break-all font-mono text-xs">
                     {t("siteUpgrade.digest")} · {receipt.backup_sha256}

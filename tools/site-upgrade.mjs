@@ -17,8 +17,18 @@ import { prepareDatabase } from "./site-database.mjs";
 import { samePair } from "../packages/contracts/src/recommendations.ts";
 import {
   buildEventSchema,
+  upgradeFailureSchema,
   upgradeReceiptSchema,
 } from "../packages/contracts/src/site-upgrade.ts";
+
+export function failureReason(error, step) {
+  const known = upgradeFailureSchema.safeParse(error?.upgradeReason);
+  if (known.success) return known.data;
+  if (step === "backup") return "backup";
+  if (["migrating", "rpc", "checking"].includes(step)) return "database";
+  if (["switching", "verifying"].includes(step)) return "cutover";
+  return "build";
+}
 
 export function review(data, { source, target }, bytes, automatic = false) {
   const record = approvedRecord(data, target.deployment_sha256);
@@ -35,7 +45,9 @@ export function review(data, { source, target }, bytes, automatic = false) {
         d.deployment_sha256 === source.deployment_sha256 && samePair(d, source),
     )
   )
-    throw Error("Unverified site upgrade");
+    throw Object.assign(Error("Unverified site upgrade"), {
+      upgradeReason: "release",
+    });
   return checkFollow(record, bytes, source);
 }
 
@@ -137,11 +149,12 @@ async function main() {
   }
   clean();
   let receipt;
-  async function report(action, backup_sha256, worker) {
+  async function report(action, backup_sha256, worker, reason) {
     const event = buildEventSchema.parse({
       build,
       tool_commit,
       action,
+      reason,
       id: receipt?.id ?? reconcile,
       backup_sha256,
     });
@@ -155,7 +168,10 @@ async function main() {
       body: JSON.stringify({ ...event, worker_version: worker }),
       signal: AbortSignal.timeout(15000),
     });
-    if (!response.ok) throw Error("Missing approval");
+    if (!response.ok)
+      throw Object.assign(Error("Missing approval"), {
+        upgradeReason: "approval",
+      });
     const data = await response.json();
     const next = upgradeReceiptSchema.parse(data.receipt);
     if (
@@ -182,6 +198,7 @@ async function main() {
     return;
   }
   let switching = false;
+  let preparingDatabase = false;
   try {
     await prove("source");
     const snapshot = productionLock(plan.target.deployment_commit);
@@ -238,7 +255,8 @@ async function main() {
             await prove("source");
           }
           await guard();
-          if (plan.source.panel.commit !== plan.target.panel.commit)
+          if (plan.source.panel.commit !== plan.target.panel.commit) {
+            preparingDatabase = true;
             await prepareDatabase({
               base: target.base,
               origin: env.INSTANCE_SUPABASE_URL,
@@ -255,7 +273,8 @@ async function main() {
                   { cwd: root, stdio: "pipe", timeout: 120000 },
                 ),
             });
-          else await report("checking");
+            preparingDatabase = false;
+          } else await report("checking");
           await guard();
           await report("switching", undefined, plan.source.worker_version);
           switching = true;
@@ -275,14 +294,21 @@ async function main() {
       return;
     }
     throw Error("Unconfirmed cutover");
-  } catch {
+  } catch (error) {
+    const reason = failureReason(
+      error,
+      preparingDatabase && receipt.step === "preparing"
+        ? "checking"
+        : receipt.step,
+    );
+    console.error("Site upgrade stopped · " + reason);
     if (!switching) {
       try {
-        await report("failed", undefined, await prove("source"));
+        await report("failed", undefined, await prove("source"), reason);
       } catch {
-        await report("unknown");
+        await report("unknown", undefined, undefined, reason);
       }
-    } else await report("unknown");
+    } else await report("unknown", undefined, undefined, reason);
     throw Error("Upgrade stopped");
   }
 }

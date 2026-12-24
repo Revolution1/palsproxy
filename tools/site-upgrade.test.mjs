@@ -4,6 +4,7 @@ import { checkInstall } from "./site-install.mjs";
 import assert from "node:assert/strict";
 import {
   apiRelease,
+  buildEventSchema,
   recommendationsSchema,
   upgradePlanSchema,
   recommendationsURL,
@@ -19,8 +20,8 @@ import {
   expire,
   advance,
 } from "../apps/worker/src/adapters/site-upgrade.ts";
-import { serving, review } from "./site-upgrade.mjs";
-import { databaseTarget } from "./site-database.mjs";
+import { serving, review, failureReason } from "./site-upgrade.mjs";
+import { databaseTarget, prepareDatabase } from "./site-database.mjs";
 import { agentFiles } from "./release.mts";
 import { describeDeployment } from "./recommendations.mjs";
 
@@ -232,6 +233,42 @@ test("a browser install needs the exact reviewed manifest and SQL", () => {
   checkInstall(accepted, catalog.recommended, bytes, sql);
   assert.throws(() => review(catalog, plan, bytes, true));
 });
+test("upgrade failures preserve actionable codes without forwarding raw errors", async (t) => {
+  const { env, owner } = fixture(t);
+  const { receipt } = await siteUpgrade(env, owner, plan);
+  const send = (action, reason) =>
+    reportBuild(
+      env,
+      "Bearer " + env.SITE_UPGRADE_TOKEN,
+      buildEventSchema.parse({
+        action,
+        reason,
+        build,
+        tool_commit,
+        worker_version,
+        id: receipt.id,
+      }),
+    );
+  await send("claim");
+  const origin = "https://abcdefghijklmnopqrst.supabase.co";
+  await assert.rejects(
+    prepareDatabase({
+      origin,
+      secrets: {
+        SITE_DATABASE_URL:
+          "postgresql://test:test@db.abcdefghijklmnopqrst.supabase.co/postgres",
+      },
+    }),
+    (error) => failureReason(error, "preparing") === "database_ca",
+  );
+  assert.equal(
+    failureReason(new Error("raw provider text"), "backup"),
+    "backup",
+  );
+  assert.throws(() => send("failed", "raw provider text"));
+  await send("failed", "database_ca");
+  assert.equal((await siteUpgrade(env, owner)).receipt.reason, "database_ca");
+});
 test("one owner approval pins a build, rejects a stale claim and survives a lost cutover receipt", async (t) => {
   const f = fixture(t),
     { env, owner } = f;
@@ -286,9 +323,10 @@ test("one owner approval pins a build, rejects a stale claim and survives a lost
   await assert.rejects(event("switching"), { status: 409 });
   f.revoked = false;
   await event("switching");
-  await event("unknown");
+  await event("unknown", { reason: "cutover" });
   const pending = await siteUpgrade(env, owner);
   assert.equal(pending.status, "busy");
+  assert.equal(pending.receipt.reason, "cutover");
   assert.equal(pending.receipt.database, "verified");
   await assert.rejects(event("claim"), { status: 409 });
   const recovery = { build: crypto.randomUUID() };

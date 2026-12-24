@@ -101,6 +101,7 @@ test("owner sees manual fallback, confirms once, reopens progress and stops on u
     const receipt = data.receipt!;
     receipt.step = "switching";
     receipt.state = "unknown";
+    receipt.reason = "cutover";
     receipt.database = "verified";
     await reopened
       .getByRole("button", {
@@ -110,6 +111,9 @@ test("owner sees manual fallback, confirms once, reopens progress and stops on u
       .click();
     await reopened
       .getByText(en ? "Outcome unconfirmed" : "结果待核实", { exact: false })
+      .waitFor();
+    await reopened
+      .getByText(en ? /Could not confirm the switch/ : /未确认版本切换结果/)
       .waitFor();
     assert.equal(
       await reopened

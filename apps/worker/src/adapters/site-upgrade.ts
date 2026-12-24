@@ -45,6 +45,7 @@ export function expire(r: UpgradeReceipt, now: number): UpgradeReceipt {
   return {
     ...r,
     state: r.step === "queued" ? "failed" : "unknown",
+    reason: "expired",
     updated_at: r.expires_at,
   };
 }
@@ -61,11 +62,11 @@ export function advance(
   if (action === "inspect" || (state !== "running" && state !== "unknown"))
     return null;
   const next = { ...r, updated_at: now };
-  if (action === "unknown") return { ...next, state: "unknown" };
-  if (action === "failed") return { ...next, state: "failed" };
+  if (action === "unknown" || action === "failed")
+    return { ...next, state: action, reason: e.reason ?? r.reason };
   if (action === "succeeded")
     return step === "verifying" || (state === "unknown" && step === "switching")
-      ? { ...next, state: "succeeded" }
+      ? { ...next, state: "succeeded", reason: undefined }
       : null;
   if (state !== "running") return null;
   if (action === "claim")
@@ -223,7 +224,10 @@ async function runCommand(
     } catch {
       /* A lost hook response authorizes no build. */
     }
-    if (!build) receipt.state = "failed";
+    if (!build) {
+      receipt.state = "failed";
+      receipt.reason = "trigger";
+    }
     await storage.transaction(async (tx) => {
       const current = await tx.get<Slot>("upgrade");
       if (current?.receipt.id === receipt.id)

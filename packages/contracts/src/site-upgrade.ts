@@ -29,9 +29,26 @@ export const patchPolicySchema = z.strictObject({
   revision: z.uuid().nullable(),
 });
 export type PatchPolicy = z.infer<typeof patchPolicySchema>;
+// Only stable codes cross the build boundary. Never send provider or process output.
+export const upgradeFailureSchema = z.enum([
+  "trigger",
+  "expired",
+  "approval",
+  "release",
+  "database_target",
+  "database_ca",
+  "migration_history",
+  "rpc_ownership",
+  "manual_database",
+  "backup",
+  "database",
+  "cutover",
+  "build",
+]);
 export const upgradeReceiptSchema = z.strictObject({
   id: z.uuid(),
   automatic: z.boolean().optional(),
+  reason: upgradeFailureSchema.optional(),
   plan: upgradePlanSchema,
   step: z.enum(upgradeSteps),
   state: z.enum(["running", "failed", "unknown", "succeeded"]),
@@ -62,24 +79,27 @@ export const siteUpgradeSchema = z.strictObject({
 export type SiteUpgrade = z.infer<typeof siteUpgradeSchema>;
 
 // Private build protocol. No provider URLs, logs, commands or credentials in receipts.
-export const buildEventSchema = z.strictObject({
-  build: z.uuid(),
-  worker_version: z.uuid().optional(),
-  tool_commit: commit,
-  action: z.enum([
-    "claim",
-    "backup",
-    "migrating",
-    "rpc",
-    "checking",
-    "switching",
-    "verifying",
-    "failed",
-    "unknown",
-    "succeeded",
-    "inspect",
-  ]),
-  id: z.uuid().optional(),
-  backup_sha256: sha.optional(),
-});
+export const buildEventSchema = z
+  .strictObject({
+    build: z.uuid(),
+    worker_version: z.uuid().optional(),
+    tool_commit: commit,
+    action: z.enum([
+      "claim",
+      "backup",
+      "migrating",
+      "rpc",
+      "checking",
+      "switching",
+      "verifying",
+      "failed",
+      "unknown",
+      "succeeded",
+      "inspect",
+    ]),
+    id: z.uuid().optional(),
+    reason: upgradeFailureSchema.optional(),
+    backup_sha256: sha.optional(),
+  })
+  .refine((e) => !e.reason || e.action === "failed" || e.action === "unknown");
 export type BuildEvent = z.infer<typeof buildEventSchema>;
