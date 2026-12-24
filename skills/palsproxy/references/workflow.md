@@ -322,7 +322,7 @@ Site DNS authority is internal and exact-node; it does not appear in member DNS 
 
 自动补丁需要站点所有者单独授权持续更新及每天的 UTC 维护窗口。单次升级授权只限本次。用 `getSiteUpgrade` 读取当前策略，再按[站点升级字段](fields.md#站点升级)调用 `setAutomaticPatches`，保存后重读核对。发生冲突先核对最新设置，不能覆盖其他更改。
 
-检查站点升级只读 `getSiteUpgrade`。只有所有者明确授权本次目标且状态为 ready 时才调用 `startSiteUpgrade`。冲突、断线或请求超时后先重新读取回执，不能盲目重放。状态 unknown 时停止并从站点外核对构建和流量。面板上线后单独检查 Agent 进度。
+先用 `getAvailableUpdate` 查看可用版本，再用 `getSiteUpgrade` 查看本站策略或计划。上游站点按用户明确授权选择操作。仅预先允许时用 `setReleasePolicy`，要求立即升级时核对[生产目标和修订](fields.md#站点升级)后用 `startUpstreamBuild`，不得把两种授权互换。只有所有者明确授权本次目标且状态为 ready 时才调用 `startSiteUpgrade`。冲突、断线或请求超时后先重新读取回执，不能盲目重放。状态 unknown 时停止并从站点外核对构建和流量。面板上线后单独检查 Agent 进度。
 
 仅在有管理权限且用户明确要求恢复时，读取 `getSiteAgentRollout`，核对准备失败原因已排除、`state=paused`、`reason=staging` 且含 `paused_at`。调用 `resumeAgentRollout`（`POST /admin/agent-rollout/resume`），正文原样提交本次读取的 `{target,paused_at}`。遇 409 或结果未知先重新读取，不自动重放。恢复后只有原机器先重试，继续核对心跳。回退、超时、运行异常或缺少暂停时间时，保留暂停并报告需修复后发布更高版本。
 

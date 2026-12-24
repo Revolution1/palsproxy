@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
+  upstreamRequestSchema,
   releasePolicySchema,
   releaseVersionSchema,
   patchPolicySchema,
@@ -18,7 +19,30 @@ import {
   reportBuild,
 } from "../services/site-upgrade.ts";
 
+import {
+  availableUpdate,
+  startUpstreamBuild,
+} from "../services/available-update.ts";
+
 export const upgradeRoutes = new Hono<AppEnv>();
+upgradeRoutes.get("/admin/site-upgrade/available", async (c) => {
+  c.header("Cache-Control", "private, no-store");
+  return c.json(
+    await availableUpdate(c.env, await businessPrincipal(c, "authenticated")),
+  );
+});
+upgradeRoutes.post(
+  "/admin/site-upgrade/upstream",
+  bodyLimit({ maxSize: 512 }),
+  async (c) =>
+    c.json(
+      await startUpstreamBuild(
+        c.env,
+        await businessPrincipal(c, "authenticated"),
+        await body(c, upstreamRequestSchema),
+      ),
+    ),
+);
 upgradeRoutes.get("/admin/site-upgrade", async (c) =>
   c.json(await siteUpgrade(c.env, await businessPrincipal(c, "authenticated"))),
 );
@@ -65,7 +89,14 @@ buildCallback.get("/release-allowed", async (c) => {
   c.header("Cache-Control", "no-store");
   const v = releaseVersionSchema.safeParse(c.req.query("version"));
   if (!v.success) return c.body(null, 400);
-  return c.json({ allowed: await permitsRelease(c.env, v.data) });
+  return c.json({
+    allowed: await permitsRelease(
+      c.env,
+      v.data,
+      c.req.header("PalsProxy-Build"),
+      c.req.header("PalsProxy-Deployment"),
+    ),
+  });
 });
 buildCallback.post("/site-upgrade", bodyLimit({ maxSize: 1024 }), async (c) => {
   c.header("Cache-Control", "no-store");

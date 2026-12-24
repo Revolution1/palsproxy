@@ -1,6 +1,9 @@
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import {
   apiRelease,
+  newer,
+  type UpstreamRequest,
+  type UpstreamBuild,
   z,
   type ReleasePolicy,
   type UpgradeReceipt,
@@ -9,7 +12,11 @@ import {
   type PatchPolicy,
 } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
-import { inspectUpgrade, enabled } from "../services/upgrade-plan.ts";
+import {
+  inspectUpgrade,
+  enabled,
+  deployHook,
+} from "../services/upgrade-plan.ts";
 import { AuthService, nowSeconds } from "../services/auth.ts";
 import { credentialStore } from "../repositories/governance.ts";
 import { activeRoutingRules } from "../services/routing-rules.ts";
@@ -36,7 +43,38 @@ function permits(schedule: Schedule | undefined, p: Approval, now: number) {
   );
 }
 type Slot = { receipt: UpgradeReceipt; approval?: Approval; build?: string };
+type ManualBuild = UpstreamRequest & {
+  started_at: number;
+  approval: Pick<Principal, "id" | "hash" | "kind">;
+  // undefined while submitting, null on failure. Never send the build ID to clients.
+  build?: string | null;
+};
+function buildStatus(job?: ManualBuild): UpstreamBuild | undefined {
+  if (!job || newer(apiRelease, job.version)) return;
+  const { version, started_at } = job;
+  const state =
+    version === apiRelease
+      ? "succeeded"
+      : job.build === null
+        ? "failed"
+        : Date.now() - started_at >= 30 * 60_000
+          ? "expired"
+          : "running";
+  return { version, started_at, state };
+}
 type Command =
+  | {
+      action: "trigger";
+      input: UpstreamRequest;
+      approval: ManualBuild["approval"];
+    }
+  | {
+      action: "permitted";
+      version: string;
+      build: string;
+      deployment: string;
+      revision: string | null;
+    }
   | { action: "channel"; policy: ReleasePolicy }
   | { action: "read" }
   | { action: "policy"; owner: string; policy: PatchPolicy }
@@ -156,18 +194,105 @@ export async function patchAlarm(storage: DurableObjectStorage, env: Bindings) {
   });
 }
 
+async function triggerHook(url: string, reuseQueued: boolean) {
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      redirect: "manual",
+      signal: AbortSignal.timeout(10000),
+    });
+    const data = (await response.json()) as {
+      success: boolean;
+      result?: { build_uuid: string; already_exists?: boolean };
+    };
+    if (
+      response.ok &&
+      data.success === true &&
+      (reuseQueued || !data.result?.already_exists)
+    ) {
+      return z.uuid().safeParse(data.result?.build_uuid).data;
+    }
+  } catch {
+    // No confirmed build identifier means no authorization, even on timeout.
+  }
+}
+
 async function runCommand(
   storage: DurableObjectStorage,
   env: Bindings,
   cmd: Command,
 ) {
   const conflict = () => new Response(null, { status: 409 });
+  if (cmd.action === "trigger") {
+    const hook = env.PP_UPSTREAM_DEPLOY_HOOK;
+    const { input, approval } = cmd;
+    if (
+      !hook ||
+      !deployHook(hook) ||
+      !newer(input.version, apiRelease) ||
+      !(await authorized(env, approval))
+    )
+      return conflict();
+    const job: ManualBuild = {
+      ...input,
+      revision: crypto.randomUUID(),
+      started_at: Date.now(),
+      approval,
+    };
+    const reserved = await storage.transaction(async (tx) => {
+      const policy = await tx.get<ReleasePolicy>("channel");
+      if (
+        !policy ||
+        policy.mode !== "manual" ||
+        policy.revision !== input.revision ||
+        (input.version.includes("-") &&
+          (policy.channel !== "preview" ||
+            !/-rc\.[1-9]\d*$/.test(input.version))) ||
+        buildStatus(await tx.get<ManualBuild>("manualBuild"))?.state ===
+          "running"
+      )
+        return false;
+      // Consume the revision before the external POST. A retry can never reuse it.
+      await tx.put("channel", {
+        ...policy,
+        approved: null,
+        revision: job.revision,
+      });
+      await tx.put("manualBuild", job);
+      return true;
+    });
+    if (!reserved) return conflict();
+    const build = await triggerHook(hook, true);
+    await storage.transaction(async (tx) => {
+      const active = await tx.get<ManualBuild>("manualBuild");
+      if (active?.revision === job.revision)
+        await tx.put("manualBuild", { ...job, build: build ?? null });
+    });
+    return Response.json({ ok: true });
+  }
+  if (cmd.action === "permitted") {
+    const job = await storage.get<ManualBuild>("manualBuild");
+    if (
+      !job ||
+      job.revision !== cmd.revision ||
+      job.version !== cmd.version ||
+      job.build !== cmd.build ||
+      job.deployment !== cmd.deployment ||
+      buildStatus(job)?.state !== "running" ||
+      !(await authorized(env, job.approval))
+    )
+      return Response.json(false);
+    return Response.json(
+      (await storage.get<ReleasePolicy>("channel"))?.revision === job.revision,
+    );
+  }
   if (cmd.action === "channel") {
     const next = { ...cmd.policy, revision: crypto.randomUUID() };
     const saved = await storage.transaction(async (tx) => {
       const old = await tx.get<ReleasePolicy>("channel");
       if ((old?.revision ?? null) !== cmd.policy.revision) return false;
       await tx.put("channel", next);
+      await tx.put("manualBuild", null);
       return true;
     });
     return saved ? Response.json(next) : conflict();
@@ -255,27 +380,7 @@ async function runCommand(
       });
       return current ? Response.json(current) : conflict();
     }
-    let build: string | undefined;
-    try {
-      const response = await fetch(env.SITE_UPGRADE_HOOK!, {
-        method: "POST",
-        redirect: "manual",
-        signal: AbortSignal.timeout(10000),
-      });
-      const data = (await response.json()) as {
-        success: boolean;
-        result?: { build_uuid: string; already_exists?: boolean };
-      };
-      if (
-        response.ok &&
-        data.success &&
-        !data.result?.already_exists &&
-        z.uuid().safeParse(data.result?.build_uuid).success
-      )
-        build = data.result!.build_uuid;
-    } catch {
-      /* A lost hook response authorizes no build. */
-    }
+    const build = await triggerHook(env.SITE_UPGRADE_HOOK!, false);
     if (!build) {
       receipt.state = "failed";
       receipt.reason = "trigger";
@@ -291,6 +396,7 @@ async function runCommand(
   if (cmd.action === "read")
     return Response.json({
       channel: await storage.get<ReleasePolicy>("channel"),
+      build: buildStatus(await storage.get<ManualBuild>("manualBuild")),
       receipt: slot ? expire(slot.receipt, Date.now()) : null,
       policy: (await storage.get<Schedule>("patch"))?.policy ?? off,
     });

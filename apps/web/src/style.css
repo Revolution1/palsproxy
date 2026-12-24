@@ -263,8 +263,17 @@ form label:not([data-slot="label"]):first-child {
   color: #868686;
   margin: 0 12px 9px;
 }
+.admin-entry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.admin-entry > a:first-child {
+  flex: 1;
+  min-width: 0;
+}
 .nav-group a,
-.sidebar-bottom > a {
+.admin-entry > a:first-child {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -276,7 +285,7 @@ form label:not([data-slot="label"]):first-child {
   color: #6d6d6d;
 }
 .nav-group a:hover,
-.sidebar-bottom > a:hover {
+.admin-entry > a:first-child:hover {
   background: #f7f7f7;
 }
 .nav-group a.active {

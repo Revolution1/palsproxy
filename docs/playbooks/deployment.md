@@ -42,6 +42,15 @@
 
 4. Workers Builds 的提交应等于 `/release.json` 中的 `deployment_commit`。将 `deployment_sha256` 与该提交中清单文件的 SHA-256 比对。分别核对 `commit`、`agent_commit` 和两个组件的正式版提交，再做[线上验收](#线上验收)。生产分支指针只说明构建目标，需确认流量实际切换。失败时在 Workers Builds 重试同一生产提交，重复推送相同提交不会触发新构建。修复部署工具或清单走新 PR，只有组件变化时需要相应的新版本。禁止移动标签、强推或本地直传。
 
+### 上游站点立即升级
+
+适用于由上游 `production` 管理的个人站点。自托管站点继续使用[独立升级流程](../self-hosting.md#站点所有者确认升级)。
+
+1. 在已连接 Git 的 Worker 的 Settings → Builds → Deploy Hooks 中为 `production` 创建[专用 Hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/)。仅在该 Worker 的 Settings → Variables and Secrets 中将完整 URL 作为运行时 Secret `PP_UPSTREAM_DEPLOY_HOOK` 保存。不要放入构建变量、Git、页面或日志。不要复用自托管的 `SITE_UPGRADE_HOOK`。确认站点和生产构建脚本都已支持此功能。
+2. 所有者在「版本与更新」选择「手动确认」并保存。若只发布了标签，仍需按本手册把验收通过的目标推进生产分支。正式版须有对应的清单提交，RC 须对应候选标签。页面可以先允许该版本等待推送，或等生产分支就绪后点「立即升级」。检查到的最新发布与当前生产目标不符时不会启动构建。
+3. 点击后重新核对公开发布、生产提交及设置修订。Cloudflare 接收 Hook 后，只有返回的构建编号、确切提交、版本和所有者凭据都通过检查才可放行。构建使用 [Workers Builds 内置变量](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)；无需额外的管理 API 令牌。关闭页面后可返回查看，若撤销许可，已越过最后检查的切流仍可能完成。
+4. 页面每 10 秒回读服务版本，30 分钟后未确认上线则许可过期。构建记录仍以 Cloudflare 为准。若触发失败、结果不确定或超时，先核对实际版本和构建记录。切勿盲目重试。页面检测到新版本后仍按[线上验收](#线上验收)复核流量和业务。移除时撤销未完成的许可并删除 Hook 和对应 Secret。
+
 ### 个人站点试用
 
 先完成[一次性配置和候选演练](release-verification.md#个人站点验收)。只对主动开启试用的上游站点生效。首次试用须从当前稳定清单对应的线上版本开始，后续可切换到同一目标版本的更高候选号。保持 `pp.lock.json` 与生产分支一致。切流前按上文第 1、2 步核对原站点、备份、迁移和回退兼容性，按候选提交判断数据库要求。演练不会更新真实数据库。
