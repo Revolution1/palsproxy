@@ -151,6 +151,7 @@ test("approval follows the latest rehearsal for this exact published candidate",
 import { requireOwner, verifyServingTrial } from "./confirm-trial.mjs";
 import {
   personalBuild,
+  verifyProductionBuild,
   trialTarget,
   followsRelease,
   checkUpstreamRelease,
@@ -191,6 +192,33 @@ test("only deliberate fresh owner dispatch can confirm; trial cannot be a fork o
   );
   assert.throws(() => trialTarget({ custom: true, lock }, tag, version));
   assert.throws(() => trialTarget({ lock }, tag, lock.panel.version));
+});
+
+test("a production hook without a push SHA still needs a build UUID and the exact upstream checkout", () => {
+  const branch = {
+    WORKERS_CI_BRANCH: "production",
+    INSTANCE_BRANCH: "production",
+  };
+  const hook = { ...branch, WORKERS_CI_BUILD_UUID: crypto.randomUUID() };
+  const other = "b".repeat(40);
+  const check = (env, checkout = commit, remote = commit) =>
+    verifyProductionBuild(commit, env, checkout, remote);
+  check({ ...branch, WORKERS_CI_COMMIT_SHA: commit });
+  check(hook);
+  check({ ...hook, WORKERS_CI_COMMIT_SHA: "" });
+  assert.throws(() => check(branch), /UUID/);
+  assert.throws(
+    () => check({ ...hook, WORKERS_CI_BUILD_UUID: "invalid" }),
+    /UUID/,
+  );
+  assert.throws(
+    () => check({ ...hook, WORKERS_CI_COMMIT_SHA: other }),
+    /differs/,
+  );
+  assert.throws(() => check({ ...hook, WORKERS_CI_BRANCH: "main" }), /branch/);
+  assert.throws(() => check({ ...hook, INSTANCE_BRANCH: "main" }), /branch/);
+  assert.throws(() => check(hook, other), /production head/);
+  assert.throws(() => check(hook, commit, other), /production head/);
 });
 
 test("new stable installs skip live reads; only identical rebuilds skip upgrade approval", async () => {
