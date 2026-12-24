@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.1.15",
+    "zh-CN": [
+      "站点所有者可以从首页「管理后台」旁的新版本提示进入「版本与更新」，核对当前版本和可用更新。",
+      "上游站点使用手动确认时，可以预先允许指定版本。配置专用 Deploy Hook 且生产分支就绪后，还可以在站内立即触发构建并查看进度。",
+      "自托管指南和部署 Skill 补充了无仓库安装、升级与恢复步骤。单文件安装器和独立升级服务仍待云端验收，自动补丁默认关闭。",
+      "从 v0.1.14 升级无需数据库迁移或 RPC 更新，Agent 保持 v0.1.4。"
+    ],
+    "en": [
+      "Site owners can open Version and updates from the update notice next to Admin on the home page to compare installed and available versions.",
+      "Upstream sites in manual mode can preapprove a version. With a dedicated deploy hook and a ready production branch, owners can also start a build and track its progress in the panel.",
+      "The self-hosting guide and deployment skill now cover installation, upgrades and recovery without a Git repository. The standalone installer and private updater still await cloud validation. Automatic patches are off by default.",
+      "Upgrading from v0.1.14 requires no database migration or RPC update. Agent stays at v0.1.4."
+    ]
+  },
+  {
     "version": "0.1.14",
     "zh-CN": [
       "上游站点所有者可在「版本与更新」选择仅正式版或同时接收预览版，并选择自动升级或手动确认。",
