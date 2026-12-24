@@ -17,7 +17,8 @@ export async function identityDatabase(
   provider: "d1" | "postgres" | "supabase_rpc",
   lifecycleOptions: {
     preserve?: () => boolean;
-    fromRelease?: "0.1.1";
+    postgresThrough?: number;
+    fromRelease?: "0.1.1" | "0.1.11" | "0.1.12";
   } = {},
 ) {
   const env: Bindings = {
@@ -30,8 +31,15 @@ export async function identityDatabase(
     APP_ORIGIN: "https://palsproxy.example.test",
   };
   if (provider === "d1") {
+    if (
+      lifecycleOptions.fromRelease &&
+      lifecycleOptions.fromRelease !== "0.1.1"
+    )
+      throw Error("No D1 fixture for this release.");
     const { db, upgrade } = await testDatabase(t, {
-      migrationsThrough: lifecycleOptions.fromRelease ? "0145_account_sessions.sql" : undefined,
+      migrationsThrough: lifecycleOptions.fromRelease
+        ? "0145_account_sessions.sql"
+        : undefined,
     });
     env.DB = db as unknown as Bindings["DB"];
     return {
@@ -159,17 +167,22 @@ export async function identityDatabase(
       await db.dispose();
     }
   });
-  await migratePostgres(
-    db,
-    lifecycleOptions.fromRelease ? migrations.slice(0, 103) : migrations,
-  );
+  const through = lifecycleOptions.fromRelease
+    ? { "0.1.1": 103, "0.1.11": 112, "0.1.12": 113 }[
+        lifecycleOptions.fromRelease
+      ]
+    : lifecycleOptions.postgresThrough ?? migrations.length;
+  if (through < 1 || through > migrations.length)
+    throw Error("Unknown PostgreSQL baseline");
+  await migratePostgres(db, migrations.slice(0, through));
   created = true;
+  const testFunction = () =>
+    "palsproxy_identity_test_" +
+    crypto.randomUUID().replaceAll("-", "").slice(0, 16) +
+    "_v1";
   if (provider === "supabase_rpc") {
     const project = decodeURIComponent(new URL(url).username).split(".")[1];
-    rpcFunction =
-      "palsproxy_identity_test_" +
-      crypto.randomUUID().replaceAll("-", "").slice(0, 16) +
-      "_v1";
+    rpcFunction = testFunction();
     const folder = "work/identity-rpc-test/" + schema;
     await mkdir(folder, { recursive: true, mode: 0o700 });
     rpcManifestPath = folder + "/rpc-resources.json";
@@ -219,6 +232,11 @@ export async function identityDatabase(
   return {
     env,
     upgrade: () => migratePostgres(db, migrations),
+    installRpc: async () => {
+      rpcFunction ??= testFunction();
+      await installSupabaseIdentity(db, rpcFunction);
+      return rpcFunction;
+    },
     scoped: async <T>(work: (env: Bindings) => Promise<T>) => {
       const connection = connect();
       try {

@@ -42,6 +42,7 @@ export const pages = {
   "/notices": () => import("./notices").then((m) => ({ default: m.Notices })),
   "/admin": () =>
     import("./admin-overview").then((m) => ({ default: m.AdminOverview })),
+  "/admin/updates": () => import("./site-upgrade"),
   "/admin/site": () =>
     import("./settings").then((m) => ({ default: m.SiteSettings })),
 };

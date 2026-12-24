@@ -1,4 +1,5 @@
 import { isSupabaseProject } from "../apps/worker/src/adapters/supabase-project.ts";
+import { canUpgrade } from "../packages/contracts/src/recommendations.ts";
 // Workers Builds supplies the connected name or script tag to Wrangler.
 // Never infer a production target from the repository name or an unrelated project.
 export async function inheritWorker(
@@ -223,7 +224,7 @@ export function applySite(config, site) {
 
 // Live state is a guard, never a version selector. Accept an exact retry as well
 // as the reviewed starting pair, including the original combined PP releases.
-export async function checkDeploymentTarget(origin, lock, request = fetch) {
+export async function checkDeploymentTarget(origin, lock, request = fetch, record) {
   async function read(path) {
     const res = await request(new URL(path, origin), {
       redirect: "error",
@@ -238,11 +239,6 @@ export async function checkDeploymentTarget(origin, lock, request = fetch) {
     read("/api/v1/capabilities"),
     read("/downloads/agent/release.json"),
   ]);
-  const matches = (pair) =>
-    panel.version === pair.panel.version &&
-    panel.commit === pair.panel.commit &&
-    agent.version === pair.agent.version &&
-    agent.commit === pair.agent.commit;
   if (
     panel.dirty !== false ||
     panel.channel !== "stable" ||
@@ -251,9 +247,10 @@ export async function checkDeploymentTarget(origin, lock, request = fetch) {
     api.bundled_agent_version !== panel.agent_version ||
     agent.version !== panel.agent_version ||
     agent.commit !== (panel.agent_commit ?? panel.commit) ||
-    (!matches(lock.from) && !matches(lock))
+    !canUpgrade({panel,agent},lock,record)
   )
     throw Error(
-      "Live panel, Worker and Agent must agree with the starting or target pair in pp.lock.json",
+      "Live panel, Worker and Agent must agree with a verified starting or target pair",
     );
+  return {panel,agent};
 }

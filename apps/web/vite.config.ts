@@ -1,3 +1,4 @@
+import { browserSQL, installerPath } from "../../tools/browser-install.mts";
 import { openAPIAssets } from "../../tools/openapi-assets.mts";
 import { webNotices } from "../../tools/web-notices.mts";
 import { fileURLToPath } from "node:url";
@@ -27,6 +28,7 @@ export default defineConfig({
     {
       name: "palsproxy-release",
       generateBundle() {
+        this.emitFile({ type: "asset", fileName: installerPath, source: browserSQL() });
         for (const asset of openAPIAssets()) this.emitFile(asset);
         this.emitFile({ type: "asset", fileName: "licenses.txt", source: webNotices() });
         this.emitFile({

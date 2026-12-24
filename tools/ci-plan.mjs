@@ -34,6 +34,13 @@ export function checks(files) {
     /^(?:README[^/]*|CONTRIBUTING|SECURITY|docs\/.+)\.md$/.test(file.path) &&
     !file.path.startsWith("docs/third-party");
   if (files.length && files.every(docs)) return [{ kind: "docs" }];
+  if (
+    files.some(
+      (file) => file.path === "pp.recommended.json" && file.status === "M",
+    ) &&
+    files.every((file) => docs(file) || file.path === "pp.recommended.json")
+  )
+    return [{ kind: "recommendation" }];
 
   if (
     files.length &&

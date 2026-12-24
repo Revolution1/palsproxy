@@ -3,7 +3,7 @@ import { siteSchema } from "@palsproxy/contracts";
 import { useCircleQuery } from "./hooks";
 import { QueryView } from "./common";
 import { SiteEditor } from "./site-editor";
-export function SiteSettings() {
+export function SiteSettings({ owner = false }: { owner?: boolean }) {
   const { t } = useTranslation();
   const query = useCircleQuery("/admin/site", siteSchema);
   return (
@@ -17,7 +17,7 @@ export function SiteSettings() {
         </p>
       </header>
       <QueryView query={query} layout="form">
-        {query.data && <SiteEditor site={query.data} />}
+        {query.data && <SiteEditor site={query.data} owner={owner} />}
       </QueryView>
     </section>
   );

@@ -1,5 +1,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { isDeepStrictEqual, parseArgs } from "node:util";
+import { parseArgs } from "node:util";
+import {
+  checkFollow,
+  selectDeployment,
+  upstreamRecommendations,
+} from "./recommendations.mjs";
 import { git } from "./release.mts";
 import {
   component,
@@ -13,18 +18,23 @@ import {
 } from "./deployment.mjs";
 
 const {
-  values: { panel, agent, from, follow },
+  values: { panel, agent, from, follow, check },
 } = parseArgs({
   options: {
     panel: { type: "string" },
     agent: { type: "string" },
     from: { type: "string" },
     follow: { type: "string" },
+    check: { type: "boolean" },
   },
 });
-if ([panel, agent, follow].filter(Boolean).length !== 1 || (from && !agent))
+if (
+  [panel, agent, follow].filter(Boolean).length !== 1 ||
+  (from && !agent) ||
+  (check && !follow)
+)
   throw Error(
-    "Select --panel vX.Y.Z, --agent agent-vX.Y.Z or --follow production|<full commit>",
+    "Select --panel vX.Y.Z, --agent agent-vX.Y.Z or --follow recommended|<full commit> [--check]",
   );
 const path = follow ? sitePath : lockPath;
 const previous = existsSync(path) ? parseLock(readFileSync(path)) : undefined;
@@ -35,22 +45,21 @@ if (!follow && existsSync(sitePath))
 if (from && previous) throw Error("--from is only for the first deployment");
 let bytes;
 if (follow) {
-  const snapshot = productionLock(follow);
+  const record = selectDeployment(upstreamRecommendations(), follow);
+  const snapshot = productionLock(record.deployment_commit);
   bytes = snapshot.bytes;
-  const target = parseLock(bytes);
-  if (
-    previous &&
-    !isDeepStrictEqual(previous, target) &&
-    !isDeepStrictEqual(target.from, {
-      panel: previous.panel,
-      agent: previous.agent,
-    })
-  )
-    throw Error(
-      "Apply the earlier deployment first. Check the panel and Agent versions.",
-    );
+  const target = checkFollow(record, bytes, previous);
   await checkReleases(target);
   console.log("Upstream production commit", snapshot.commit);
+  console.log("Manifest SHA-256", record.deployment_sha256);
+  console.log(
+    "Panel source after build",
+    "work/agent-panel-" + target.panel.commit,
+  );
+  if (!previous)
+    console.log(
+      "No site lock yet. Check the live starting versions before upgrading an existing site.",
+    );
 } else {
   let current;
   if (previous) {
@@ -75,9 +84,13 @@ if (follow) {
   bytes = Buffer.from(JSON.stringify(next, null, 2) + "\n");
 }
 const lock = parseLock(bytes);
-writeFileSync(path, bytes);
+if (!check) writeFileSync(path, bytes);
 console.log(
-  follow ? "pp.site.lock.json" : "pp.lock.json",
+  check
+    ? "Verified without writing"
+    : follow
+      ? "pp.site.lock.json"
+      : "pp.lock.json",
   "PP",
   lock.panel.version,
   "Agent",

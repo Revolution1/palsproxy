@@ -96,6 +96,7 @@ const UsageSettings = lazy(pages["/admin/limits"]);
 const AccessSettings = lazy(pages["/admin/access"]);
 const Notices = lazy(pages["/notices"]);
 const AdminOverview = lazy(pages["/admin"]);
+const Updates = lazy(pages["/admin/updates"]);
 const Site = lazy(pages["/admin/site"]);
 type Props = {
   session: z.infer<typeof sessionSchema>;
@@ -202,7 +203,7 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
   const manager = session.member.role !== "member";
   const admin = location.pathname.startsWith("/admin");
   const layout =
-    /\/(new|site|routing-rules|limits|access|account)$/.test(location.pathname) ||
+    /\/(new|site|updates|routing-rules|limits|access|account)$/.test(location.pathname) ||
     location.search.includes("tab=settings")
       ? "form"
       : /^\/(sources|machines|subscriptions)\//.test(location.pathname)
@@ -227,6 +228,7 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
         path.startsWith(base + "/")),
   );
   const secondary: Record<string, string> = {
+    "/admin/updates": "siteUpgrade.title",
     "/login": "auth.returnTitle",
     "/join": "auth.returnTitle",
     "/activity": "circle.activity",
@@ -582,10 +584,20 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
                     element={<Navigate replace to="/circle?tab=groups" />}
                   />
                   <Route
+                    path="/admin/updates"
+                    element={
+                      session.member.role === "owner" ? (
+                        <Updates />
+                      ) : (
+                        <Navigate replace to="/subscriptions" />
+                      )
+                    }
+                  />
+                  <Route
                     path="/admin/site"
                     element={
                       manager ? (
-                        <Site />
+                        <Site owner={session.member.role === "owner"} />
                       ) : (
                         <Navigate replace to="/subscriptions" />
                       )

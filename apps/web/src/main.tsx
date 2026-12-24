@@ -13,7 +13,9 @@ import {
 } from "./components/arc/toast-stack/toast-stack";
 import "./style.css";
 const demo = import.meta.env.DEV && import.meta.env.MODE !== "live";
-const page = demo ? import("./demo-app") : import("./pages/instance");
+const page = /^\/install(?:\/site)?\/?$/.test(location.pathname)
+  ? import("./features/instance/install")
+  : demo ? import("./demo-app") : import("./pages/instance");
 const Application = lazy(() => page);
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },

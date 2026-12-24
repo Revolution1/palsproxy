@@ -1,3 +1,4 @@
+import { newer } from "@palsproxy/contracts";
 import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import type {
   MachineHeartbeat,
@@ -46,22 +47,7 @@ export type Decision = {
 
 // Both arguments have passed releaseVersionSchema. Compare the project's
 // restricted SemVer grammar without rounding numeric identifiers.
-export function newer(a: string, b: string) {
-  const parts = (v: string) => {
-    const [major, minor, patch, stage, n] = v.split(/[.-]/);
-    return [
-      major,
-      minor,
-      patch,
-      stage === "preview" ? "0" : stage === "rc" ? "1" : "2",
-      n ?? "0",
-    ].map(BigInt);
-  };
-  const left = parts(a),
-    right = parts(b);
-  const i = left.findIndex((x, i) => x !== right[i]);
-  return i >= 0 && left[i] > right[i];
-}
+export { newer };
 
 // Pure transition inside one storage transaction. Timeouts never free a slot
 // for the same release. A later target must wait for an in-flight trial.

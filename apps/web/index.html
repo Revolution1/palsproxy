@@ -10,7 +10,7 @@
   <title>PalsProxy</title>
   <script>
     // Start before module download. Never persist a response or fetch an arbitrary hash.
-    if ("%MODE%" !== "development") {
+    if ("%MODE%" !== "development" && !/^\/install(?:\/site)?\/?$/.test(location.pathname)) {
       const read = (path, headers) => fetch("/api/v1" + path, {
         headers, cache: "no-store", credentials: "same-origin", redirect: "error",
         signal: AbortSignal.timeout(15000)

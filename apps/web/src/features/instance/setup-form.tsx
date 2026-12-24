@@ -1,3 +1,4 @@
+import { RecommendedRelease } from "./recommended-release";
 import { HousePlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { errorKey } from "../../i18n";
@@ -97,6 +98,9 @@ export function SetupForm() {
           {t(busy ? "setup.busy" : "setup.submit")}
         </Button>
       </form>
+      <div className="mt-4 border-t pt-4">
+        <RecommendedRelease />
+      </div>
     </section>
   );
 }

@@ -10,6 +10,12 @@
 - `getAgentRollout`（`GET /machines/{id}/rollout`）返回 `target`、`state` 和可选的 `reason`。阶段有 `waiting` 等待许可、`offered` 已放行、`trial` 试运行、`current` 已达目标版本、`disabled` 未启用或不适用、`unavailable` 暂不可查、`paused` 已暂停。暂停原因有 `staging` 准备失败、`health` 运行检查失败、`rollback` 回退、`timeout` 确认超时。
 - `getSiteAgentRollout`（`GET /admin/agent-rollout`）仅站点所有者或管理员可读。共享许可的 `waiting` 也可能表示所有机器均已更新。准备失败可能带有 `detail`（清单、下载、校验、归档、版本、配置或本机存储）和 `paused_at`（Unix 毫秒）。保留时间戳原值。
 
+## 站点升级
+
+仅站点所有者可调用 `getSiteUpgrade`（`GET /admin/site-upgrade`）。`current` 为实际服务组合，`plan` 是可确认计划或 null，`receipt` 是最近任务及数据库进度。只有取得明确升级授权后才能用 `startSiteUpgrade`（`POST /admin/site-upgrade`）原样提交计划。不能传 Hook、下载地址、命令、SQL 或密钥。
+
+仅所有者可用 `setAutomaticPatches`（`PUT /admin/site-upgrade/patches`）。读取 `getSiteUpgrade.patch_policy`，用其中的 `revision`（首次为 null）和 `hour_utc`（0–23 的整数为每天一小时窗口的 UTC 起点，null 关闭）提交。没有策略字段时请核对站点配置。`manual_reason` 说明手动处理原因，`patch_eligible` 表示当前推荐路径是否允许自动补丁，`receipt.automatic` 标识由维护窗口触发的任务。`receipt.reason` 是可选的脱敏失败码。遇到 `manual_database` 时需要人工检查数据库或 RPC 变更。`unknown` 状态下即使已有原因也须先核对实际流量。
+
 ## Refresh egresses
 
 管理员读取的 `items` 按优先级返回，每项有 `id/name/enabled/paired/online/last_success_at`。写操作 `action=add` 需要唯一的 `name`，其他操作 `rotate/disable/enable/promote/remove` 需要设备 `id`。仅添加和重新配对返回一次性 `pairing.id/code/expires_at`，十分钟内有效。重新配对会断开旧设备并撤销旧凭据。成员可见的 URL 来源字段 `remote.refresh_route` 为只读的 `direct` 或 `cn`，不包含设备信息。

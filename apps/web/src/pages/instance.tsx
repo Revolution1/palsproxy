@@ -46,6 +46,7 @@ export default function InstancePage() {
     return (
       <section className="instance-page panel">
         <p role="alert">{t(errorKey(start.error))}</p>
+        <a className="underline" href="/install/site">{t("installer.check")}</a>
         <Button onClick={() => void start.refetch()}>
           {t("common.retry")}
         </Button>

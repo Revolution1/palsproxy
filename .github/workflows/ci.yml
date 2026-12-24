@@ -67,6 +67,22 @@ jobs:
         if: matrix.kind != 'go'
       - run: pnpm install --frozen-lockfile
         if: matrix.kind != 'go'
+      - name: Check recommendations against production manifests
+        if: github.repository == 'Revolution1/palsproxy' && (matrix.kind == 'build' || matrix.kind == 'recommendation')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null &&
+             git diff --quiet "$BASE_SHA" HEAD -- pp.recommended.json tools/recommendations.mjs tools/recommend-deployment.mjs packages/contracts/src/recommendations.ts; then
+            exit 0
+          fi
+          flags=()
+          if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then flags+=(--unshallow); fi
+          git fetch --no-tags "${flags[@]}" origin refs/heads/production:refs/remotes/origin/production
+          pnpm deployment:recommend --verify
+      - name: Test recommendation and upgrade checks
+        if: matrix.kind == 'recommendation'
+        run: node --test tools/recommendations.test.mjs tools/worker-settings.test.mjs tools/release.test.mjs
       - name: Test an independent shard
         if: matrix.kind == 'test'
         run: |
@@ -77,6 +93,9 @@ jobs:
         run: |
           node tools/export-skill.mjs
           node --test tools/*.test.mjs apps/worker/test/skill-artifact.test.ts
+      - name: Test PostgreSQL upgrades and RPC permissions
+        if: matrix.kind == 'build' || matrix.kind == 'panel'
+        run: bash tools/test-postgres-release.sh
       - name: Check source builds
         if: matrix.kind == 'build' || matrix.kind == 'panel' || matrix.kind == 'web'
         run: |
@@ -87,6 +106,11 @@ jobs:
             pnpm build:web
           fi
           pnpm check:worker
+      - name: Install the browser SQL asset on an empty TLS database
+        if: matrix.kind == 'build' || matrix.kind == 'panel'
+        env:
+          PALSPROXY_TEST_BUILT_SQL: "1"
+        run: bash tools/test-postgres-release.sh --install
       - name: Test the web app and its cross-package consumers
         if: matrix.kind == 'web'
         run: |

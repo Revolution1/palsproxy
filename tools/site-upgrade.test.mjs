@@ -1,0 +1,433 @@
+import test from "node:test";
+import { createHash } from "node:crypto";
+import { checkInstall } from "./site-install.mjs";
+import assert from "node:assert/strict";
+import {
+  apiRelease,
+  buildEventSchema,
+  recommendationsSchema,
+  upgradePlanSchema,
+  recommendationsURL,
+} from "../packages/contracts/src/index.ts";
+import {
+  savePatchPolicy,
+  siteUpgrade,
+  reportBuild,
+} from "../apps/worker/src/services/site-upgrade.ts";
+import {
+  handleUpgrade,
+  patchAlarm,
+  expire,
+  advance,
+} from "../apps/worker/src/adapters/site-upgrade.ts";
+import { serving, review, failureReason } from "./site-upgrade.mjs";
+import { databaseTarget, prepareDatabase } from "./site-database.mjs";
+import { agentFiles } from "./release.mts";
+import { describeDeployment } from "./recommendations.mjs";
+
+const component = (version, c) => ({ version, commit: c.repeat(40) });
+const pair = {
+  panel: component(apiRelease, "a"),
+  agent: component("0.1.4", "b"),
+};
+const old = { ...pair, panel: component("0.0.1", "c") };
+const start = {
+  ...pair,
+  from: old,
+  deployment_commit: "d".repeat(40),
+  deployment_sha256: "1".repeat(64),
+  verified_from: [],
+};
+const bytes = JSON.stringify({
+  schema: 1,
+  from: pair,
+  panel: component("99.0.0", "f"),
+  agent: pair.agent,
+  sha256: Object.fromEntries(agentFiles.map((name) => [name, "2".repeat(64)])),
+});
+const target = {
+  ...describeDeployment({ commit: "e".repeat(40), bytes }),
+  site_upgrade_from: [pair],
+};
+const catalog = {
+  schema: 1,
+  recommended: target.deployment_commit,
+  deployments: [target, start],
+};
+const tool_commit = "0".repeat(40),
+  worker_version = crypto.randomUUID(),
+  build = crypto.randomUUID();
+const agent = { ...pair.agent, channel: "stable" };
+const panel = {
+  ...pair.panel,
+  channel: "stable",
+  dirty: false,
+  agent_version: agent.version,
+  agent_commit: agent.commit,
+  deployment_commit: tool_commit,
+  deployment_sha256: start.deployment_sha256,
+};
+const plan = upgradePlanSchema.parse({
+  source: {
+    ...pair,
+    tool_commit,
+    worker_version,
+    deployment_sha256: start.deployment_sha256,
+  },
+  previous: null,
+  target: {
+    panel: target.panel,
+    agent: target.agent,
+    deployment_commit: target.deployment_commit,
+    deployment_sha256: target.deployment_sha256,
+  },
+});
+function fixture(t, upstream = catalog) {
+  const slots = new Map();
+  let alarm,
+    hooks = 0,
+    revoked = false;
+  const storage = {
+    get: async (k) => structuredClone(slots.get(k)),
+    put: async (k, v) => slots.set(k, structuredClone(v)),
+    setAlarm: async (value) => {
+      alarm = value;
+    },
+    deleteAlarm: async () => {
+      alarm = undefined;
+    },
+    transaction: (fn) => fn(storage),
+  };
+  const env = {
+    APP_ORIGIN: "https://example.invalid",
+    SITE_UPGRADE_HOOK:
+      "https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/synthetic",
+    SITE_UPGRADE_TOKEN: "9".repeat(64),
+    DATABASE_PROVIDER: "postgres",
+    BUNDLED_AGENT_VERSION: agent.version,
+    PP_VERSION: { id: worker_version },
+    PG_IDENTITY_RPC: {
+      call: async (action) =>
+        action === "site_upgrade_owner"
+          ? !revoked
+          : action === "key_lookup"
+            ? {
+                data: revoked
+                  ? null
+                  : {
+                      member_id: "one",
+                      id: "key",
+                      role: "owner",
+                      created_at: 1,
+                    },
+              }
+            : { revision: 1, active_rules: null, previous_rules: null },
+    },
+    ASSETS: {
+      fetch: async (r) =>
+        Response.json(r.url.includes("/agent/") ? agent : panel),
+    },
+    BACKGROUND_RUNNER: {
+      idFromName: (v) => v,
+      get: () => ({
+        fetch: (url, init) =>
+          handleUpgrade(storage, env, new Request(url, init)),
+      }),
+    },
+  };
+  t.mock.method(globalThis, "fetch", async (url) => {
+    if (url === recommendationsURL) return Response.json(upstream);
+    assert.equal(url, env.SITE_UPGRADE_HOOK);
+    hooks++;
+    return Response.json({ success: true, result: { build_uuid: build } });
+  });
+  const owner = { role: "owner", kind: "key", id: "one", hash: "test-hash" };
+  return {
+    env,
+    owner,
+    storage,
+    get hooks() {
+      return hooks;
+    },
+    get alarm() {
+      return alarm;
+    },
+    set revoked(v) {
+      revoked = v;
+    },
+  };
+}
+test("daily approval never authorizes maintenance, another owner or a disabled window", async (t) => {
+  const next = apiRelease.replace(/\d+$/, (n) => String(Number(n) + 1));
+  const patch = { ...target, panel: component(next, "f") };
+  const data = { ...catalog, deployments: [patch, start] };
+  const f = fixture(t, data),
+    { env, owner, storage } = f;
+  const disabled = { hour_utc: null, revision: null };
+  assert.deepEqual((await siteUpgrade(env, owner)).patch_policy, disabled);
+  await assert.rejects(
+    savePatchPolicy(env, { ...owner, role: "admin" }, disabled),
+    { status: 403 },
+  );
+  const now = Date.UTC(2026, 0, 1, 7, 1);
+  t.mock.method(Date, "now", () => now);
+  let saved = await savePatchPolicy(env, owner, { ...disabled, hour_utc: 8 });
+  assert.equal(f.alarm, Date.UTC(2026, 0, 1, 8));
+  await assert.rejects(savePatchPolicy(env, owner, disabled), { status: 409 });
+  await patchAlarm(storage, env);
+  assert.equal(f.hooks, 0);
+  saved = await savePatchPolicy(env, owner, { ...saved, hour_utc: 7 });
+  await patchAlarm(storage, env);
+  assert.equal(f.hooks, 0);
+  assert.equal(
+    recommendationsSchema.safeParse({
+      ...catalog,
+      deployments: [{ ...target, automatic_patch_from: [pair] }, start],
+    }).success,
+    false,
+  );
+  patch.automatic_patch_from = [pair];
+  f.revoked = true;
+  await patchAlarm(storage, env);
+  assert.equal(f.hooks, 0);
+  f.revoked = false;
+  await patchAlarm(storage, env);
+  await patchAlarm(storage, env);
+  assert.equal(f.hooks, 1);
+  const { receipt } = await siteUpgrade(env, owner);
+  assert.equal(receipt.automatic, true);
+  const event = (action) =>
+    reportBuild(env, "Bearer " + env.SITE_UPGRADE_TOKEN, {
+      action,
+      id: receipt.id,
+      build,
+      tool_commit,
+      worker_version,
+    });
+  await event("claim");
+  await assert.rejects(event("backup"), { status: 409 });
+  await event("checking");
+  await savePatchPolicy(env, owner, { ...saved, hour_utc: null });
+  await assert.rejects(event("switching"), { status: 409 });
+  assert.equal(f.alarm, undefined);
+});
+test("a browser install needs the exact reviewed manifest and SQL", () => {
+  const sql = "SELECT 1;";
+  const accepted = {
+    ...catalog,
+    deployments: [
+      {
+        ...target,
+        browser_install_sha256: createHash("sha256").update(sql).digest("hex"),
+      },
+      start,
+    ],
+  };
+  assert.throws(() => checkInstall(catalog, catalog.recommended, bytes, sql));
+  assert.throws(() =>
+    checkInstall(accepted, catalog.recommended, bytes, sql + " "),
+  );
+  assert.throws(() =>
+    checkInstall(accepted, catalog.recommended, bytes + " ", sql),
+  );
+  checkInstall(accepted, catalog.recommended, bytes, sql);
+  assert.throws(() => review(catalog, plan, bytes, true));
+});
+test("upgrade failures preserve actionable codes without forwarding raw errors", async (t) => {
+  const { env, owner } = fixture(t);
+  const { receipt } = await siteUpgrade(env, owner, plan);
+  const send = (action, reason) =>
+    reportBuild(
+      env,
+      "Bearer " + env.SITE_UPGRADE_TOKEN,
+      buildEventSchema.parse({
+        action,
+        reason,
+        build,
+        tool_commit,
+        worker_version,
+        id: receipt.id,
+      }),
+    );
+  await send("claim");
+  const origin = "https://abcdefghijklmnopqrst.supabase.co";
+  await assert.rejects(
+    prepareDatabase({
+      origin,
+      secrets: {
+        SITE_DATABASE_URL:
+          "postgresql://test:test@db.abcdefghijklmnopqrst.supabase.co/postgres",
+      },
+    }),
+    (error) => failureReason(error, "preparing") === "database_ca",
+  );
+  assert.equal(
+    failureReason(new Error("raw provider text"), "backup"),
+    "backup",
+  );
+  assert.throws(() => send("failed", "raw provider text"));
+  await send("failed", "database_ca");
+  assert.equal((await siteUpgrade(env, owner)).receipt.reason, "database_ca");
+});
+test("one owner approval pins a build, rejects a stale claim and survives a lost cutover receipt", async (t) => {
+  const f = fixture(t),
+    { env, owner } = f;
+  await assert.rejects(siteUpgrade(env, { ...owner, role: "admin" }), {
+    status: 403,
+  });
+  const preview = await siteUpgrade(env, owner);
+  assert.deepEqual(preview.plan, plan);
+  assert.equal(
+    upgradePlanSchema.safeParse({ ...plan, sql: "example" }).success,
+    false,
+  );
+  await assert.rejects(
+    siteUpgrade(env, owner, {
+      ...plan,
+      source: { ...plan.source, worker_version: crypto.randomUUID() },
+    }),
+    { status: 409 },
+  );
+  const started = await siteUpgrade(env, owner, plan);
+  assert.ok(!JSON.stringify(started).includes(owner.hash));
+  await assert.rejects(siteUpgrade(env, owner, plan), { status: 409 });
+  assert.equal(f.hooks, 1);
+  const { id } = started.receipt;
+  const event = (action, fields = {}) =>
+    reportBuild(env, "Bearer " + env.SITE_UPGRADE_TOKEN, {
+      id,
+      build,
+      tool_commit,
+      action,
+      worker_version,
+      ...fields,
+    });
+  await assert.rejects(reportBuild(env, "Bearer wrong", { action: "claim" }), {
+    status: 403,
+  });
+  await assert.rejects(event("claim", { build: crypto.randomUUID() }), {
+    status: 409,
+  });
+  await assert.rejects(event("claim", { tool_commit: "f".repeat(40) }), {
+    status: 409,
+  });
+  await event("claim");
+  await assert.rejects(event("claim"), { status: 409 });
+  await assert.rejects(event("switching"), { status: 409 });
+  await event("backup");
+  await assert.rejects(event("migrating"), { status: 409 });
+  await event("migrating", { backup_sha256: "7".repeat(64) });
+  await event("rpc");
+  await event("checking");
+  f.revoked = true;
+  await assert.rejects(event("switching"), { status: 409 });
+  f.revoked = false;
+  await event("switching");
+  await event("unknown", { reason: "cutover" });
+  const pending = await siteUpgrade(env, owner);
+  assert.equal(pending.status, "busy");
+  assert.equal(pending.receipt.reason, "cutover");
+  assert.equal(pending.receipt.database, "verified");
+  await assert.rejects(event("claim"), { status: 409 });
+  const recovery = { build: crypto.randomUUID() };
+  await event("inspect", recovery);
+  await event("failed", recovery);
+  assert.equal((await siteUpgrade(env, owner)).plan.previous, id);
+  await assert.rejects(siteUpgrade(env, owner, plan), { status: 409 });
+  assert.equal(expire(started.receipt, Infinity).state, "failed");
+  assert.equal(
+    expire({ ...started.receipt, step: "checking" }, Infinity).state,
+    "unknown",
+  );
+});
+test("Agent-only release skips migrations and requires a final verification", () => {
+  const agentPlan = {
+    ...plan,
+    target: {
+      ...plan.target,
+      panel: pair.panel,
+      agent: component("1.0.0", "9"),
+    },
+  };
+  let receipt = {
+    plan: agentPlan,
+    state: "running",
+    step: "preparing",
+    database: "unchecked",
+  };
+  const next = (action) => advance(receipt, { action }, Date.now());
+  assert.equal(next("backup"), null);
+  receipt = next("checking");
+  assert.equal(receipt.database, "skipped");
+  receipt = next("switching");
+  assert.equal(next("succeeded"), null);
+  receipt = next("verifying");
+  receipt = next("succeeded");
+  assert.equal(receipt.state, "succeeded");
+  assert.equal(next("failed"), null);
+});
+test("build checks approval, live digest, exact traffic and project", async () => {
+  assert.equal(review(catalog, plan, bytes).panel.commit, target.panel.commit);
+  assert.throws(() =>
+    review(
+      {
+        ...catalog,
+        deployments: [{ ...target, site_upgrade_from: undefined }, start],
+      },
+      plan,
+      bytes,
+    ),
+  );
+  assert.throws(() =>
+    review(
+      {
+        ...catalog,
+        deployments: [{ ...target, withdrawn: { en: "test" } }, start],
+      },
+      plan,
+      bytes,
+    ),
+  );
+  const env = {
+    INSTANCE_NAME: "test",
+    INSTANCE_ORIGIN: "https://example.invalid",
+    CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+    CLOUDFLARE_API_TOKEN: "synthetic",
+  };
+  const latest = { ...panel };
+  const version = { percentage: 100, version_id: worker_version };
+  const request = async (url) =>
+    Response.json(
+      {
+        "/release.json": latest,
+        "/api/v1/capabilities": {
+          release: latest.version,
+          bundled_agent_version: agent.version,
+        },
+        "/downloads/agent/release.json": agent,
+        "/api/v1/system/status": { initialized: true },
+      }[new URL(url).pathname] ?? {
+        success: true,
+        result: {
+          deployments: [
+            { created_on: new Date().toISOString(), versions: [version] },
+          ],
+        },
+      },
+    );
+  assert.equal((await serving(env, plan, request)).side, "source");
+  version.percentage = 50;
+  await assert.rejects(serving(env, plan, request));
+  version.percentage = 100;
+  version.version_id = crypto.randomUUID();
+  Object.assign(latest, target.panel);
+  await assert.rejects(serving(env, plan, request));
+  latest.deployment_sha256 = target.deployment_sha256;
+  assert.equal((await serving(env, plan, request)).side, "target");
+  assert.throws(() =>
+    databaseTarget(
+      "https://abcdefghijklmnopqrst.supabase.co",
+      "postgresql://test:test@db.example.invalid/postgres",
+    ),
+  );
+});

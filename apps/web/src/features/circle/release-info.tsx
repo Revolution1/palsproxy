@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { RecommendedRelease } from "../instance/recommended-release";
 import { History, ChevronRight } from "lucide-react";
 import {
   Dialog,
@@ -20,7 +22,7 @@ const releaseSchema = capabilitiesSchema
   .pick({ release: true, uploaded_at: true })
   .strip();
 
-export function ReleaseInfo() {
+export function ReleaseInfo({ owner = false }: { owner?: boolean }) {
   const { t, i18n } = useTranslation();
   const { data, isPending, isError } = useCircleQuery(
     "/capabilities",
@@ -79,6 +81,15 @@ export function ReleaseInfo() {
           </dd>
         </div>
       </dl>
+      <RecommendedRelease />
+      {owner && (
+        <Button asChild variant="outline" className="w-full">
+          <Link to="/admin/updates">
+            {t("siteUpgrade.title")}
+            <ChevronRight aria-hidden className="ml-auto" />
+          </Link>
+        </Button>
+      )}
       {build.agent_version && <RolloutControl />}
       {isError && (
         <p role="status" className="text-warning">

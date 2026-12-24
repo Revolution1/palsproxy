@@ -11,7 +11,9 @@ description: 安装、自托管、升级、验证、排障、备份恢复或卸�
 
 ## 获取版本
 
-使用用户指定的可信源码，默认上游为 https://github.com/Revolution1/palsproxy 。在干净目录核实选定提交。升级优先从上游 production 的 pp.lock.json 历史选择与本站起点匹配、已通过上线验收的提交。记录完整 SHA、清单摘要以及面板和 Agent 各自的版本与提交。核实两个组件已正式发布。新装可选择完整 PP 发行，或支持新装的面板升级清单。按清单中面板提交核对数据库迁移、RPC 和文档。保留现有工作区及未提交改动。
+使用用户指定的可信源码，默认上游为 https://github.com/Revolution1/palsproxy 。新装和升级先运行 `pnpm deployment:prepare --follow recommended --check`，读取上游 main 的 pp.recommended.json。记录推荐的生产提交、清单 SHA-256 及面板和 Agent 的版本、提交。推荐暂停、记录缺失、网络失败、版本撤回或起点未经验证时保留原站点，禁止用 Latest、主分支源码或生产分支头替代。核对实际运行的面板、API 和 Agent，首次接管不能凭仓库推断现网版本。
+
+确认目标后按 docs/self-hosting.md 使用 `pnpm deployment:prepare --follow <已核对的完整生产提交>` 固定本站清单。需要提交时按用户授权范围执行，不向上游提交本站清单。切换前复核原目标，变更需重新确认。跨版只走明确登记的 verified_from 组合，保留相同 Agent。表迁移逐项应用，按清单指定的面板检出目录核对迁移、RPC 和文档。保留现有工作区及未提交改动。
 
 用户只要求升级 Agent 时，按 docs/versioning.md 的“固定面板滚动升级”执行。选择只变更 Agent 的清单，保留现网面板提交、数据库和 RPC。自定义仓库按 docs/self-hosting.md 的“跟随稳定部署”更新 pp.site.lock.json，先核对隔离面板目录下的下载包和版本信息。首次跟随找不到清单时停止，禁止切换到 main 代替生产提交。
 

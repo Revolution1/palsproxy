@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "recommended": "89ade9f68af89a2a6d7a690de2b3e9f413380829",
+  "deployments": [
+    {
+      "panel": {
+        "version": "0.1.13",
+        "commit": "6001ca10c5ab7d528eb4e800f6dee9692f030a97"
+      },
+      "agent": {
+        "version": "0.1.4",
+        "commit": "6ad8c73ac59cf290e73e84a384ce2785764fe1a6"
+      },
+      "deployment_commit": "89ade9f68af89a2a6d7a690de2b3e9f413380829",
+      "deployment_sha256": "ec66750cd4a732388befde9e0a3e7d2e05b5df51e5349c8775ddac218fd48e71",
+      "from": {
+        "panel": {
+          "version": "0.1.12",
+          "commit": "a247b66f1dfb7e58f942d5659b46f15c6e6b7592"
+        },
+        "agent": {
+          "version": "0.1.4",
+          "commit": "6ad8c73ac59cf290e73e84a384ce2785764fe1a6"
+        }
+      },
+      "verified_from": []
+    },
+    {
+      "panel": {
+        "version": "0.1.12",
+        "commit": "a247b66f1dfb7e58f942d5659b46f15c6e6b7592"
+      },
+      "agent": {
+        "version": "0.1.4",
+        "commit": "6ad8c73ac59cf290e73e84a384ce2785764fe1a6"
+      },
+      "deployment_commit": "d9ec45f8f458ea58e930bad9481b4e9018423831",
+      "deployment_sha256": "7f3f383fe4142cf773a76df8806ea923e9e5a94c66685b1c808664949a35795c",
+      "from": {
+        "panel": {
+          "version": "0.1.11",
+          "commit": "5bc174968b0c02029fd89ee3f3d1dea3c591760d"
+        },
+        "agent": {
+          "version": "0.1.4",
+          "commit": "6ad8c73ac59cf290e73e84a384ce2785764fe1a6"
+        }
+      },
+      "verified_from": [],
+      "withdrawn": {
+        "zh-CN": "Supabase 站点可能无法读取分流规则、预览或下载订阅。请升级至 v0.1.13 或经验证的后续版本并应用迁移 0114。",
+        "en": "Supabase sites may fail to read rules, preview or download subscriptions. Upgrade to v0.1.13 or a verified later version and apply migration 0114."
+      }
+    }
+  ]
+}
