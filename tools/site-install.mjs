@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { git } from "./release.mts";
 import { buildPanel } from "./build-with-agent.mjs";
 import { deploy } from "./deploy.mjs";
-import { productionLock, lockedTarget } from "./deployment.mjs";
+import {
+  productionLock,
+  lockedTarget,
+  workersBuildCommit,
+} from "./deployment.mjs";
 import {
   verifySnapshot,
   selectDeployment,
@@ -26,11 +30,7 @@ export function checkInstall(data, commit, bytes, sql) {
 
 async function install() {
   const [commit, ...rest] = process.argv.slice(2);
-  const {
-    WORKERS_CI_BRANCH,
-    WORKERS_CI_COMMIT_SHA,
-    INSTANCE_BRANCH = "main",
-  } = process.env;
+  const { WORKERS_CI_BRANCH, INSTANCE_BRANCH = "main" } = process.env;
   if (
     rest.length ||
     !commit?.match(/^[a-f0-9]{40}$/) ||
@@ -38,10 +38,11 @@ async function install() {
     INSTANCE_BRANCH === "production"
   )
     throw Error("Expected a dedicated site branch");
+  const checkout = workersBuildCommit(process.env, git("rev-parse", "HEAD"));
   const { bytes } = productionLock(commit);
   function verify(sql) {
     if (
-      WORKERS_CI_COMMIT_SHA !== git("rev-parse", "HEAD") ||
+      checkout !== git("rev-parse", "HEAD") ||
       git("status", "--porcelain", "--untracked-files=normal")
     )
       throw Error("Unexpected template");

@@ -32,7 +32,7 @@ import type { AppEnv } from "./types.ts";
 import { systemRoutes } from "./routes/system.ts";
 import { SubscriptionPreviewFormatError } from "./services/subscription-errors.ts";
 import { UpstreamHttpError } from "./adapters/source-fetch.ts";
-import { AppError, usageConstraintError, governanceConstraintError } from "./services/errors.ts";
+import { AppError, ReleaseRateLimitError, usageConstraintError, governanceConstraintError } from "./services/errors.ts";
 import { diagnosticRoutes } from "./routes/diagnostics.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { circleRoutes } from "./routes/circle.ts";
@@ -138,6 +138,7 @@ app.onError((originalError, c) => {
   if (known && ["usage_budget_exceeded", "database_write_budget_exceeded"].includes(error.code))
     c.header("Retry-After", String(86400 - Math.floor(Date.now() / 1000) % 86400));
   if (known && error.code === "script_busy") c.header("Retry-After", "1");
+  if (error instanceof ReleaseRateLimitError) c.header("Retry-After", String(error.retryAfter));
   return c.json(
     {
       error: {
@@ -148,7 +149,9 @@ app.onError((originalError, c) => {
         ...(error instanceof SubscriptionPreviewFormatError ? { incompatible: error.incompatible } : {}),
         ...(error instanceof UpstreamHttpError ? { upstream_status: error.upstreamStatus } : {}),
         next_action:
-          error instanceof UpstreamHttpError
+          known && error.code.startsWith("release_check_")
+            ? error.message
+            : error instanceof UpstreamHttpError
             ? (error.retryable ? "请稍后重试上游下载。" : "请向服务商核对订阅地址与服务器下载权限。")
             : known && error.code === "traffic_range_too_large"
             ? "缩短查询时间范围后重试。"

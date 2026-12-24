@@ -1,5 +1,4 @@
 import { join } from "node:path";
-import { buildEventSchema } from "../packages/contracts/src/site-upgrade.ts";
 import { newer } from "../packages/contracts/src/release.ts";
 import { candidateVersion } from "./candidate.mts";
 import {
@@ -8,7 +7,7 @@ import {
   upstreamRepo,
 } from "./candidate-gate.mjs";
 import { git, panelVersion, root } from "./release.mts";
-import { deployment } from "./deployment.mjs";
+import { deployment, workersBuildCommit } from "./deployment.mjs";
 
 // Only the opted-in upstream Workers Builds branch can serve a trial.
 // The committed lock continues to identify the previous stable pair.
@@ -105,16 +104,7 @@ export function verifyProductionBuild(commit, env, checkout, remote) {
     throw Error(
       "Trial checkout must match the current upstream production head",
     );
-  // A branch hook may have no push SHA. Keep the build identity mandatory
-  // in that case, and never ignore a contradictory commit.
-  if (env.WORKERS_CI_COMMIT_SHA) {
-    if (env.WORKERS_CI_COMMIT_SHA !== commit)
-      throw Error("Workers Builds commit differs from the trial checkout");
-  } else if (
-    !buildEventSchema.shape.build.safeParse(env.WORKERS_CI_BUILD_UUID).success
-  ) {
-    throw Error("Trial without a push SHA requires a Workers Builds UUID");
-  }
+  workersBuildCommit(env, checkout);
 }
 
 export async function verifyTrial(target, preview) {

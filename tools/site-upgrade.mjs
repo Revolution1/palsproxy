@@ -6,7 +6,11 @@ import { isDeepStrictEqual } from "node:util";
 import { git, root, verifyBuild } from "./release.mts";
 import { buildPanel } from "./build-with-agent.mjs";
 import { deploy } from "./deploy.mjs";
-import { productionLock, lockedTarget } from "./deployment.mjs";
+import {
+  productionLock,
+  lockedTarget,
+  workersBuildCommit,
+} from "./deployment.mjs";
 import {
   approvedRecord,
   checkFollow,
@@ -84,7 +88,6 @@ async function main() {
     INSTANCE_ORIGIN: origin,
     INSTANCE_BRANCH: branch,
     WORKERS_CI_BUILD_UUID: build,
-    WORKERS_CI_COMMIT_SHA: tool_commit,
     SITE_RECONCILE_ID: reconcile,
   } = env;
   if (
@@ -98,6 +101,7 @@ async function main() {
     !env.SITE_UPGRADE_TOKEN?.match(/^[a-f0-9]{64}$/)
   )
     throw Error("Missing site binding");
+  const tool_commit = workersBuildCommit(env, git("rev-parse", "HEAD"));
   const secrets = {};
   for (const name of Object.keys(env))
     if (name.startsWith("SITE_")) {

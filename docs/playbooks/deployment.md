@@ -51,7 +51,15 @@
 3. 点击后重新核对公开发布、生产提交及设置修订。Cloudflare 接收 Hook 后，只有返回的构建编号、确切提交、版本和所有者凭据都通过检查才可放行。构建使用 [Workers Builds 内置变量](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)；无需额外的管理 API 令牌。关闭页面后可返回查看，若撤销许可，已越过最后检查的切流仍可能完成。
 4. 页面每 10 秒回读服务版本，30 分钟后未确认上线则许可过期。构建记录仍以 Cloudflare 为准。若触发失败、结果不确定或超时，先核对实际版本和构建记录。切勿盲目重试。页面检测到新版本后仍按[线上验收](#线上验收)复核流量和业务。移除时撤销未完成的许可并删除 Hook 和对应 Secret。
 
-排查 RC 构建时，先核对 Workers Builds 的分支和检出提交。若没有 `WORKERS_CI_COMMIT_SHA`，构建必须提供有效的 `WORKERS_CI_BUILD_UUID`。若有提交号，它必须与检出提交一致。两种情况都要核对上游 `production`、最新候选标签和演练结果。不要在构建设置中手填提交号或构建编号。若已确认构建失败且仍显示运行中，撤销本次许可后从站内重新发起，Cloudflare 的 Retry 不会获得新的站内许可。
+**站内校验失败时**，先查看错误码。发现版本时读取短期缓存，点击升级时重新读取 GitHub。启用 GitHub 登录且已配置 OAuth App 的上游站点在服务端使用[应用的公开数据额度](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#primary-rate-limits-for-oauth-apps)核对发布、分支和标签。未配置时使用匿名查询。以下错误都发生在触发 Hook 之前，不消耗本次许可。
+
+| 错误码 | 处理方式 |
+| --- | --- |
+| `release_check_rate_limited` | GitHub 返回 429，或 403 附带限流标记。等待接口的 `Retry-After` 秒数后再试。 |
+| `release_check_denied` | GitHub 拒绝请求。核对 OAuth App 配置，单凭 403 不能确定是限流。 |
+| `release_check_unavailable` | 网络、响应或版本数据暂不可用，稍后重新检查。 |
+
+**RC 构建失败时**，先核对 Workers Builds 的分支和实际检出提交。按分支触发时，`WORKERS_CI_COMMIT_SHA` 可能为分支名。仅当它与当前分支同名或为空，且有有效的 `WORKERS_CI_BUILD_UUID` 时，才允许使用 Git 检出的完整提交号代替。收到冲突的提交号时停止。始终核对上游 `production`、最新候选标签和演练结果。不要在构建设置中手填提交号或构建编号。若已确认构建失败且仍显示运行中，撤销本次许可后从站内重新发起，Cloudflare 的 Retry 不会获得新的站内许可。
 
 ### 个人站点试用
 

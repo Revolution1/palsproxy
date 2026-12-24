@@ -19,6 +19,21 @@ export class AppError extends Error {
   }
 }
 
+export class ReleaseRateLimitError extends AppError {
+  readonly retryAfter: number;
+  constructor(headers: Headers) {
+    super("release_check_rate_limited", 429, "GitHub 已限制版本查询频率，未触发构建。请稍后重试。", true);
+    const delay = Number(headers.get("retry-after"));
+    const reset = headers.get("x-ratelimit-remaining") === "0"
+      ? Number(headers.get("x-ratelimit-reset")) - Math.floor(Date.now() / 1000)
+      : 0;
+    this.retryAfter = Math.max(
+      Number.isSafeInteger(delay) && delay > 0 ? delay : 0,
+      Number.isSafeInteger(reset) && reset > 0 ? reset : 0,
+    ) || 60;
+  }
+}
+
 export function historyRangeTooLarge() {
   return new AppError(
     "traffic_range_too_large",

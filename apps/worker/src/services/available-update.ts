@@ -12,13 +12,14 @@ import {
   type ReleasePolicy,
 } from "@palsproxy/contracts";
 import type { Bindings } from "../types.ts";
-import { AppError } from "./errors.ts";
+import { githubReady } from "../auth/config.ts";
+import { AppError, ReleaseRateLimitError } from "./errors.ts";
 import type { Principal } from "./principal.ts";
 import { releasePolicy, upstream, requestBuild } from "./site-upgrade.ts";
 import { deployHook, verifiedSource } from "./upgrade-plan.ts";
 
-const releases =
-  "https://api.github.com/repos/Revolution1/palsproxy/releases?per_page=30";
+const repoAPI = "https://api.github.com/repos/Revolution1/palsproxy/";
+const releases = repoAPI + "releases?per_page=30";
 
 // Latest points to the accepted deployment and can lag a published panel.
 // Only the version is used here. Never accept links or assets from release metadata.
@@ -48,11 +49,24 @@ export function publishedPanel(
   return best;
 }
 
-async function fetchPublic(url: string, fresh = false) {
+// Only the owner's uncached confirmation uses the OAuth app's public-data
+// quota. Discovery, raw files, redirects and deploy hooks never get this header.
+type Confirmation = { authorization?: string };
+function confirmation(env: Bindings): Confirmation {
+  if (env.AUTH_GITHUB_ENABLED === "false" || !githubReady(env)) return {};
+  const credentials =
+    env.GITHUB_CLIENT_ID!.trim() + ":" + env.GITHUB_CLIENT_SECRET!.trim();
+  return { authorization: "Basic " + btoa(credentials) };
+}
+
+async function fetchPublic(url: string, fresh?: Confirmation) {
   const options = {
     headers: {
       "User-Agent": "PalsProxy-Update-Check",
       Accept: "application/json",
+      ...(fresh?.authorization && url.startsWith(repoAPI)
+        ? { Authorization: fresh.authorization }
+        : {}),
     },
     redirect: "manual" as const,
     signal: AbortSignal.timeout(6000),
@@ -66,15 +80,34 @@ async function fetchPublic(url: string, fresh = false) {
         }),
   };
   const response = await fetch(url, options);
+  if (fresh && !response.ok) {
+    const { status, headers } = response;
+    if (
+      status === 429 ||
+      (status === 403 &&
+        (headers.get("x-ratelimit-remaining") === "0" ||
+          headers.has("retry-after")))
+    )
+      throw new ReleaseRateLimitError(headers);
+    if (status === 401 || status === 403)
+      throw new AppError(
+        "release_check_denied",
+        503,
+        "GitHub 拒绝了版本核对请求，未触发构建。请检查站点的 GitHub OAuth App 配置。",
+      );
+  }
   if (!response.ok) throw Error("Update check failed");
   return response;
 }
 
-async function readPublic(url: string, fresh = false) {
+async function readPublic(url: string, fresh?: Confirmation) {
   return (await fetchPublic(url, fresh)).json();
 }
 
-async function discoverPanel(channel: ReleasePolicy["channel"], fresh = false) {
+async function discoverPanel(
+  channel: ReleasePolicy["channel"],
+  fresh?: Confirmation,
+) {
   let best: string | null = null;
   // Bound Worker subrequests. An incomplete scan cannot establish the latest version.
   for (let page = 1; page <= 12; page++) {
@@ -89,11 +122,10 @@ async function discoverPanel(channel: ReleasePolicy["channel"], fresh = false) {
 
 // A deploy hook always builds the tip of its configured branch. A Release alone
 // is not deployable. Pin the discovered production commit again at confirmation.
-async function productionTarget(version: string, fresh: boolean) {
+async function productionTarget(version: string, fresh?: Confirmation) {
   const tip = async (ref: string) => {
     const list = await readPublic(
-      "https://api.github.com/repos/Revolution1/palsproxy/commits?per_page=1&sha=" +
-        ref,
+      repoAPI + "commits?per_page=1&sha=" + ref,
       fresh,
     );
     const sha = Array.isArray(list) && list[0]?.sha;
@@ -135,14 +167,17 @@ export async function startUpstreamBuild(
     throw new AppError("revision_conflict", 409, "升级设置已变化。");
   let deployment;
   try {
-    const version = await discoverPanel(policy.channel, true);
+    const fresh = confirmation(env);
+    const version = await discoverPanel(policy.channel, fresh);
     if (version === input.version)
-      deployment = await productionTarget(version, true);
-  } catch {
+      deployment = await productionTarget(version, fresh);
+  } catch (error) {
+    if (error instanceof AppError) throw error;
     throw new AppError(
-      "storage_unavailable",
+      "release_check_unavailable",
       503,
-      "无法核对生产版本，请稍后重试。",
+      "暂时无法从 GitHub 核对生产版本，未触发构建。请稍后重试。",
+      true,
     );
   }
   if (deployment !== input.deployment)
@@ -168,7 +203,7 @@ export async function availableUpdate(
         ...(version &&
         mode === "manual" &&
         deployHook(env.PP_UPSTREAM_DEPLOY_HOOK)
-          ? { deployment: await productionTarget(version, false) }
+          ? { deployment: await productionTarget(version) }
           : {}),
       };
     }

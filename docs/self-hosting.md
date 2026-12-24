@@ -256,6 +256,8 @@ PP_UPDATER_DEPLOY_TOKEN="$PP_UPDATER_DEPLOY_TOKEN" node installer.mjs "$action" 
 2. 在 [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) 设置站点分支。使用 Node 24、仓库锁定的 pnpm 和冻结依赖。只用 `pnpm site:upgrade` 作为部署命令。不要串接默认 Wrangler 发布命令。构建需有 Git、tar、与服务端兼容的 pg_dump 和 pg_restore，并可用 TLS 连接目标项目。缺工具、无法隔离密钥或超出构建时限时保留手动流程。
 3. 配置下表的变量及秘密。建立指向同一分支的 [Deploy Hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/)。Hook 返回的编号必须与当前构建的 `WORKERS_CI_BUILD_UUID` 一致。普通推送、重试旧构建、合并到已有排队任务或收不到 Hook 回执都不会授权部署。
 
+按分支构建时，Cloudflare 可能把分支名写入 `WORKERS_CI_COMMIT_SHA`。安装和升级工具会核对分支及构建编号，并锁定实际检出的 Git 提交。构建期间更换提交或提供冲突的 SHA 都会中止操作。请勿手工覆盖这些内置变量。
+
 | 位置 | 配置 |
 | --- | --- |
 | Worker Secret | `SITE_UPGRADE_HOOK` 只放本站 Hook URL，`SITE_UPGRADE_TOKEN` 使用本站独有的 32 随机字节小写十六进制 |

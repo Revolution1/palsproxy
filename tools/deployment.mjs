@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { newer } from "../packages/contracts/src/release.ts";
+import { buildEventSchema } from "../packages/contracts/src/site-upgrade.ts";
 import {
   agentFiles,
   checkVersion,
@@ -18,6 +19,20 @@ export const lockPath = join(root, "pp.lock.json");
 // An independent site can pin a production snapshot without modifying upstream files.
 export const sitePath = join(root, "pp.site.lock.json");
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+// A branch-triggered Workers Build can report the branch in the SHA field.
+// Pin the real checkout once. Never use a branch name in an upgrade receipt.
+export function workersBuildCommit(env, checkout) {
+  const { WORKERS_CI_BRANCH: branch, WORKERS_CI_COMMIT_SHA: reported } = env;
+  if (!branch || !/^[a-f0-9]{40}$/.test(checkout))
+    throw Error("Expected a Workers Builds branch and full checkout SHA");
+  if (reported === checkout) return checkout;
+  if (reported && (reported !== branch || /^[a-f0-9]{40}$/i.test(reported)))
+    throw Error("Workers Builds commit differs from the checkout");
+  if (!buildEventSchema.shape.build.safeParse(env.WORKERS_CI_BUILD_UUID).success)
+    throw Error("Branch builds without a push SHA require a Workers Builds UUID");
+  return checkout;
+}
 
 function exactKeys(value, keys) {
   if (!value || !isDeepStrictEqual(Object.keys(value).sort(), [...keys].sort()))

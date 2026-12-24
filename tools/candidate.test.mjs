@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { candidateFile, candidateVersion } from "./candidate.mts";
 import { latestCandidate, requireAcceptance } from "./candidate-gate.mjs";
-import { parseLock } from "./deployment.mjs";
+import { parseLock, workersBuildCommit } from "./deployment.mjs";
 import currentLock from "../pp.lock.json" with { type: "json" };
 
 const lock = {
@@ -206,6 +206,14 @@ test("a production hook without a push SHA still needs a build UUID and the exac
   check({ ...branch, WORKERS_CI_COMMIT_SHA: commit });
   check(hook);
   check({ ...hook, WORKERS_CI_COMMIT_SHA: "" });
+  const byName = { ...hook, WORKERS_CI_COMMIT_SHA: "production" };
+  check(byName);
+  assert.throws(() => check(byName, commit, other), /production head/);
+  assert.throws(() => check({ ...byName, WORKERS_CI_BUILD_UUID: "" }), /UUID/);
+  assert.throws(
+    () => check({ ...hook, WORKERS_CI_COMMIT_SHA: "main" }),
+    /differs/,
+  );
   assert.throws(() => check(branch), /UUID/);
   assert.throws(
     () => check({ ...hook, WORKERS_CI_BUILD_UUID: "invalid" }),
@@ -219,6 +227,32 @@ test("a production hook without a push SHA still needs a build UUID and the exac
   assert.throws(() => check({ ...hook, INSTANCE_BRANCH: "main" }), /branch/);
   assert.throws(() => check(hook, other), /production head/);
   assert.throws(() => check(hook, commit, other), /production head/);
+});
+
+test("dedicated branch builds pin the real checkout and reject conflicting refs", () => {
+  const env = {
+    WORKERS_CI_BUILD_UUID: crypto.randomUUID(),
+    WORKERS_CI_BRANCH: "site",
+    WORKERS_CI_COMMIT_SHA: "site",
+  };
+  assert.equal(workersBuildCommit(env, commit), commit);
+  assert.throws(() => workersBuildCommit(env, "site"), /full checkout/);
+  for (const reported of ["HEAD", "other", "b".repeat(40)]) {
+    assert.throws(
+      () =>
+        workersBuildCommit({ ...env, WORKERS_CI_COMMIT_SHA: reported }, commit),
+      /differs/,
+    );
+  }
+  const sha = "b".repeat(40);
+  assert.throws(
+    () =>
+      workersBuildCommit(
+        { ...env, WORKERS_CI_BRANCH: sha, WORKERS_CI_COMMIT_SHA: sha },
+        commit,
+      ),
+    /differs/,
+  );
 });
 
 test("new stable installs skip live reads; only identical rebuilds skip upgrade approval", async () => {
