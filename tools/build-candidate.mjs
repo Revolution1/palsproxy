@@ -20,48 +20,44 @@ import { checkCandidate } from "./candidate-gate.mjs";
 
 const {
   positionals,
-  values: { publish, bundle, accept, test },
+  values: { publish, bundle, ci, test },
 } = parseArgs({
   allowPositionals: true,
   options: {
     test: { type: "boolean" },
     publish: { type: "boolean" },
     bundle: { type: "boolean" },
-    accept: { type: "boolean" },
+    ci: { type: "boolean" },
   },
 });
-if (
-  positionals.length !== 1 ||
-  (publish && accept) ||
-  (test && (publish || accept))
-)
+if (positionals.length !== 1 || (publish && ci) || (test && (publish || ci)))
   throw Error(
-    "Usage: pnpm release:rc vX.Y.Z-rc.N [--bundle] [--test | --publish]",
+    "Usage: pnpm release:rc vX.Y.Z-rc.N [--bundle] [--test | --publish | --ci]",
   );
 const tag = positionals[0];
 const version = candidateVersion(tag, panelVersion);
 const commit = git("rev-parse", "HEAD");
 if (git("status", "--porcelain", "--untracked-files=all"))
   throw Error("Start from a clean source checkout");
-const origin = publish || accept ? git("remote", "get-url", "origin") : "";
+const origin = publish || ci ? git("remote", "get-url", "origin") : "";
 if (
-  (publish || accept) &&
+  (publish || ci) &&
   !/^(?:https:\/\/github\.com\/|git@github\.com:)Revolution1\/palsproxy(?:\.git)?$/.test(
     origin,
   )
 )
   throw Error("Expected upstream origin");
-if (accept) {
+if (ci) {
   if (
     process.env.GITHUB_ACTIONS !== "true" ||
     process.env.GITHUB_REF !== "refs/tags/" + tag ||
     process.env.GITHUB_SHA !== commit
   )
-    throw Error("Only dispatch acceptance on the candidate tag");
-  checkCandidate(
+    throw Error("Only rehearse a published candidate on its tag");
+  await checkCandidate(
     "Revolution1/palsproxy",
     { commit, version, agent_version: bundle ? agentVersion : null },
-    "accept",
+    "ci",
   );
 }
 mkdirSync(join(root, "work"), { recursive: true, mode: 0o700 });
@@ -115,20 +111,19 @@ try {
       throw Error("Candidate OpenAPI version mismatch");
   }
   run("pnpm", ["check:worker"], { env: buildEnv });
-  run(process.execPath, [
-    "tools/github-release.mjs",
-    ...(bundle ? [] : ["--panel"]),
-    ...(publish ? ["--publish"] : []),
-  ]);
-  if (test)
+  run(
+    process.execPath,
+    [
+      "tools/github-release.mjs",
+      ...(bundle ? [] : ["--panel"]),
+      ...(publish ? ["--publish"] : []),
+    ],
+    { env: publish ? env : buildEnv },
+  );
+  if (test || ci)
     run("bash", ["tools/test-postgres-release.sh", "--candidate"], {
       env: buildEnv,
     });
-  if (accept)
-    run(process.execPath, [
-      "--test",
-      "apps/worker/test/integration/candidate-cloud.ts",
-    ]);
 } finally {
   rmSync(base, { recursive: true, force: true });
 }

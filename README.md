@@ -99,6 +99,7 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 | --- | --- |
 | 在本地发布，按需手动升级 | [部署 Skill](skills/palsproxy-deploy/SKILL.md) · [本地按版本发布](docs/self-hosting.md#本地按版本发布) |
 | 自己控制推送和自动发布 | [Fork + Workers Builds](docs/self-hosting.md#fork-与已有实例) |
+| 了解无需 Git 仓库的安装实验 | [本机网页授权](docs/self-hosting.md#本机网页授权)（尚未开放） |
 | 在 Cloudflare 创建开发预览副本 | [首次安装](docs/self-hosting.md#首次安装) |
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)

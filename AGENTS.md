@@ -11,6 +11,7 @@
 | 开发、同步或提 PR | 从最新 `origin/main` 开工作分支，按[开发流程](docs/development.md#同步与提-pr)核对差异。提 PR 以 `main` 为目标，报告检查状态，保留待审核。 |
 | 合并 PR | 仅在获授权、审核完成且当前提交的 `verify` 通过后合入 `main`。禁止用 `[skip ci]` 跳过检查。 |
 | 发布版本 | 按[版本与发布](docs/versioning.md#准备一次发布)确定版本、双语说明、标签和产物。发布到 GitHub 后核实 Release，保留现有生产版本。 |
+| 上游个人站点试用 | 仅在获授权并按[试用部署](docs/playbooks/deployment.md#个人站点试用)开启的站点，将 `production` 快进到通过主线 `verify` 和候选演练的最新 RC 提交。保留原稳定清单和 Agent，核实 Workers Builds、流量及业务。试用确认不授权正式发布或推荐。 |
 | 上游生产部署 | 只允许按[生产分支流程](docs/playbooks/deployment.md#上游生产分支)将 `production` 快进到已通过主线 `verify` 的 `main` 提交。`pp.lock.json` 必须锁定已正式发布的面板和 Agent，核实两个组件的标签、提交和附件摘要。清单直接进入 Git，无需单独打标签或发版。核查 Workers Builds、流量和[线上验收](docs/playbooks/deployment.md#线上验收)。 |
 
 一次明确授权可覆盖多个步骤。若目标组件尚未正式发布，说明缺少的组件版本和发布授权。禁止从开发工作区直接上传上游 Worker、用自托管命令绕过发布流程、在 `production` 开发或合并 PR、强推或移动已发布标签。失败时按[回退流程](docs/playbooks/deployment.md#回退与结束)处理。

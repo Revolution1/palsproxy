@@ -1,11 +1,7 @@
 import { verifyBuild } from "./release.mts";
 import { approvedRecord, upstreamRecommendations } from "./recommendations.mjs";
-import {
-  checkCommitted,
-  checkReleases,
-  checkTags,
-  deployment,
-} from "./deployment.mjs";
+import { checkCommitted, checkReleases, checkTags } from "./deployment.mjs";
+import { buildTarget, personalBuild, verifyTrial } from "./site-trial.mjs";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -18,6 +14,8 @@ import {
   configureProject,
   inheritWorker,
   configureLogin,
+  configureOrigin,
+  validateInstallSecrets,
   validateInstance,
 } from "./worker-settings.mjs";
 import { parseArgs } from "node:util";
@@ -69,7 +67,9 @@ export async function deploy(args, upgrade) {
     );
   const settings = local ? readJson(args.instance) : process.env;
   const { INSTANCE_NAME } = settings;
-  const target = upgrade?.target ?? deployment(args.locked);
+  const target = upgrade?.target ?? (await buildTarget(args.locked, dry));
+  if (target?.trial && (local || upgrade))
+    throw Error("Trials require upstream Workers Builds");
   const release = verifyBuild(target);
   const siteRecord =
     target?.custom && (local || !dry)
@@ -190,22 +190,7 @@ export async function deploy(args, upgrade) {
     if (process.platform !== "win32" && statSync(secrets).mode & 0o077)
       throw new Error("Install secrets must be private (chmod 600)");
     const data = readJson(secrets);
-    const keys = ["DATA_ENCRYPTION_KEY", "SETUP_SECRET", "SUPABASE_SECRET_KEY"];
-    if (config.vars.AUTH_GITHUB_ENABLED === "true")
-      keys.push("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET");
-    if (
-      !data ||
-      Object.keys(data).length !== keys.length ||
-      keys.some((k) => typeof data[k] !== "string" || !data[k].trim()) ||
-      !data.SUPABASE_SECRET_KEY.startsWith("sb_secret_") ||
-      !/^[a-f0-9]{64}$/.test(data.DATA_ENCRYPTION_KEY) ||
-      data.SETUP_SECRET.length < 32 ||
-      data.SETUP_SECRET.length > 256 ||
-      data.SETUP_SECRET === data.DATA_ENCRYPTION_KEY
-    )
-      throw new Error(
-        "Invalid first-install secrets. Check keys for the selected login mode.",
-      );
+    validateInstallSecrets(config.vars, data);
   }
   const scripts = settings.INSTANCE_SCRIPT_EXECUTION_ENABLED;
   if (scripts !== undefined) {
@@ -221,22 +206,7 @@ export async function deploy(args, upgrade) {
   )
     throw new Error("Worker name differs from the connected Worker");
 
-  const origin = new URL(config.vars.APP_ORIGIN);
-  if (
-    origin.protocol !== "https:" ||
-    origin.port ||
-    origin.origin !== config.vars.APP_ORIGIN ||
-    origin.hostname.endsWith(".example.com") ||
-    !/^[a-z0-9][a-z0-9-]*$/.test(config.name)
-  )
-    throw new Error("Configure a Worker name and canonical HTTPS APP_ORIGIN");
-  if (!origin.hostname.endsWith(".workers.dev")) {
-    config.workers_dev = false;
-    config.routes = [{ pattern: origin.hostname, custom_domain: true }];
-  } else if (!origin.hostname.startsWith(config.name + ".")) {
-    throw new Error("Worker name does not match workers.dev origin");
-  }
-
+  const origin = configureOrigin(config);
   // Use this deployment's verified assets, never a binding from a prior release.
   config.vars.BUNDLED_AGENT_VERSION = release.agent_version ?? "";
   for (const name of ["AGENT_NOTIFICATIONS_ENABLED", "AGENT_ROLLOUT_ENABLED"]) {
@@ -259,9 +229,18 @@ export async function deploy(args, upgrade) {
         "Agent rollout needs an existing site with automatic updates enabled and unchanged settings",
       );
   }
-  if (target && activeRevision !== undefined) {
-    await checkDeploymentTarget(origin, target.lock, fetch, siteRecord);
-  }
+  const personal = !local && !upgrade && !target?.custom && personalBuild();
+  if (personal && !activeRevision)
+    throw Error("Trial requires an existing connected site");
+  const checkLive = () =>
+    checkDeploymentTarget(
+      origin,
+      target.lock,
+      fetch,
+      siteRecord,
+      personal ? target.info : undefined,
+    );
+  if (target && activeRevision !== undefined) await checkLive();
   const changed = Object.keys(config.vars).filter(
     (key) => previous[key] !== config.vars[key],
   );
@@ -309,7 +288,11 @@ export async function deploy(args, upgrade) {
   try {
     run("deploy", "--dry-run");
     if (!dry) {
-      if (upgrade?.install) {
+      if (target?.trial) {
+        await verifyTrial(target, false);
+        verifyBuild(target);
+        await checkLive();
+      } else if (upgrade?.install) {
         upgrade.verify();
         await inheritWorker(
           config,

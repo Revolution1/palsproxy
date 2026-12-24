@@ -43,6 +43,7 @@ test("browser SQL installs an empty project exactly once and binds an active own
       },
     });
   const installed = run();
+  if (installed.error) throw installed.error;
   assert.equal(installed.status, 0, installed.stderr.slice(-560));
   assert.match(installed.stdout, /PalsProxy ready/);
   const db = postgresDatabase({

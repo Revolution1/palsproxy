@@ -157,6 +157,7 @@ export function verifyAgent(
 }
 
 export function verifyBuild(target?: {
+  trial?: string;
   base: string;
   info: ReturnType<typeof buildInfo> & {
     agent_commit: string;
@@ -183,16 +184,18 @@ export function verifyBuild(target?: {
   if (
     target &&
     (git("-C", base, "rev-parse", "HEAD") !== expected.commit ||
-      git("-C", base, "status", "--porcelain", "--untracked-files=normal"))
+      (!target.trial &&
+        git("-C", base, "status", "--porcelain", "--untracked-files=normal")))
   )
     throw Error("The pinned panel checkout has changed");
+  if (target?.trial) checkDerivedFiles(base, target.trial);
   if (expected.agent_version)
     verifyAgent(
       assetDir(base),
       {
         version: expected.agent_version,
         commit: target?.info.agent_commit ?? expected.commit,
-        channel: expected.channel,
+        channel: target?.trial ? "stable" : expected.channel,
       },
       true,
       target?.lock.sha256,

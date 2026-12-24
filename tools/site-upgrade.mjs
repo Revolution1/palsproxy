@@ -12,7 +12,7 @@ import {
   checkFollow,
   upstreamRecommendations,
 } from "./recommendations.mjs";
-import { checkDeploymentTarget } from "./worker-settings.mjs";
+import { checkDeploymentTarget, servingVersion } from "./worker-settings.mjs";
 import { prepareDatabase } from "./site-database.mjs";
 import { samePair } from "../packages/contracts/src/recommendations.ts";
 import {
@@ -52,44 +52,8 @@ export function review(data, { source, target }, bytes, automatic = false) {
 }
 
 export async function serving(env, plan, request = fetch) {
-  const {
-    INSTANCE_NAME: name,
-    INSTANCE_ORIGIN: origin,
-    CLOUDFLARE_ACCOUNT_ID: account,
-    CLOUDFLARE_API_TOKEN: token,
-  } = env;
-  if (
-    !/^[a-f0-9]{32}$/i.test(account) ||
-    !/^[a-z0-9][a-z0-9-]*$/.test(name) ||
-    !token
-  )
-    throw Error("Missing site");
-  const response = await request(
-    "https://api.cloudflare.com/client/v4/accounts/" +
-      account +
-      "/workers/scripts/" +
-      name +
-      "/deployments",
-    {
-      headers: { Authorization: "Bearer " + token },
-      redirect: "error",
-      signal: AbortSignal.timeout(15000),
-    },
-  );
-  const data = await response.json();
-  if (!response.ok || !data.success) throw Error("Cannot verify traffic");
-  if (
-    data.result.deployments.some(
-      (d) => !Number.isFinite(Date.parse(d.created_on)),
-    )
-  )
-    throw Error("Unknown deployment order");
-  const latest = data.result.deployments.sort(
-    (a, b) => Date.parse(b.created_on) - Date.parse(a.created_on),
-  )[0];
-  if (latest?.versions?.length !== 1 || latest.versions[0].percentage !== 100)
-    throw Error("Unconfirmed traffic");
-  const worker = latest.versions[0].version_id;
+  const worker = await servingVersion(env, request);
+  const origin = env.INSTANCE_ORIGIN;
   const live = await checkDeploymentTarget(
     origin,
     { ...plan.target, from: plan.source },

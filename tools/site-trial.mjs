@@ -1,0 +1,74 @@
+import { join } from "node:path";
+import { newer } from "../packages/contracts/src/release.ts";
+import { candidateVersion } from "./candidate.mts";
+import {
+  checkCandidate,
+  productionHead,
+  upstreamRepo,
+} from "./candidate-gate.mjs";
+import { git, panelVersion, root } from "./release.mts";
+import { deployment } from "./deployment.mjs";
+
+// Only the opted-in upstream Workers Builds branch can serve a trial.
+// The committed lock continues to identify the previous stable pair.
+export function trialTarget(target, tag, version) {
+  if (!target || target.custom || !newer(version, target.lock.panel.version))
+    throw Error("A trial requires a newer panel and the upstream stable lock");
+  const commit = target.info.deployment_commit;
+  return {
+    ...target,
+    trial: tag,
+    info: {
+      ...target.info,
+      version: candidateVersion(tag, version),
+      commit,
+      channel: "preview",
+    },
+    base: join(root, "work", "trial-" + commit + "-" + tag),
+  };
+}
+
+export function personalBuild(env = process.env) {
+  return (
+    env.WORKERS_CI_BRANCH === "production" &&
+    env.INSTANCE_BRANCH === "production" &&
+    env.PP_TRIAL_ENABLED === "true"
+  );
+}
+
+export async function verifyTrial(target, preview) {
+  const commit = target.info.deployment_commit;
+  if (
+    !preview &&
+    (!personalBuild() ||
+      process.env.WORKERS_CI_COMMIT_SHA !== commit ||
+      productionHead() !== commit)
+  )
+    throw Error("Expected the current personal production build");
+  const tag = await checkCandidate(
+    upstreamRepo,
+    { version: panelVersion, commit },
+    "trial",
+  );
+  if (target.trial && target.trial !== tag) throw Error("Candidate changed");
+  return tag;
+}
+
+export async function buildTarget(explicit, preview = false) {
+  const target = deployment(explicit);
+  const expected = process.env.PP_PREFLIGHT_RC_TAG;
+  if (expected && (!explicit || !preview || process.env.WORKERS_CI_BRANCH))
+    throw Error("Trial preflight is offline only");
+  if (
+    !expected &&
+    (!personalBuild() ||
+      target?.custom ||
+      target?.lock.panel.version === panelVersion)
+  )
+    return target;
+  if (!target || target.custom || git("status", "--porcelain"))
+    throw Error("Expected clean upstream deployment checkout");
+  const tag = await verifyTrial(target, preview);
+  if (expected && tag !== expected) throw Error("Wrong trial tag");
+  return trialTarget(target, tag, panelVersion);
+}

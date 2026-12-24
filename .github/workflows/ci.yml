@@ -34,6 +34,9 @@ jobs:
         run: node tools/ci-plan.mjs >> "$GITHUB_OUTPUT"
 
   checks:
+    permissions:
+      contents: read
+      attestations: read
     needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -71,18 +74,20 @@ jobs:
         if: github.repository == 'Revolution1/palsproxy' && (matrix.kind == 'build' || matrix.kind == 'recommendation')
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null &&
-             git diff --quiet "$BASE_SHA" HEAD -- pp.recommended.json tools/recommendations.mjs tools/recommend-deployment.mjs packages/contracts/src/recommendations.ts; then
+             git diff --quiet "$BASE_SHA" HEAD -- pp.recommended.json pp.worker-update.json tools/worker-approval.mjs packages/contracts/src/worker-update.ts tools/recommendations.mjs tools/recommend-deployment.mjs packages/contracts/src/recommendations.ts; then
             exit 0
           fi
           flags=()
           if [[ "$(git rev-parse --is-shallow-repository)" == true ]]; then flags+=(--unshallow); fi
           git fetch --no-tags "${flags[@]}" origin refs/heads/production:refs/remotes/origin/production
           pnpm deployment:recommend --verify
+          pnpm deployment:worker --verify
       - name: Test recommendation and upgrade checks
         if: matrix.kind == 'recommendation'
-        run: node --test tools/recommendations.test.mjs tools/worker-settings.test.mjs tools/release.test.mjs
+        run: node --test tools/worker-update.test.mjs tools/site-upgrade.test.mjs tools/recommendations.test.mjs tools/worker-settings.test.mjs tools/release.test.mjs
       - name: Test an independent shard
         if: matrix.kind == 'test'
         run: |

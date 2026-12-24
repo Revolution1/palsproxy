@@ -5,6 +5,13 @@ cd "$(git rev-parse --show-toplevel)"
 repo=Revolution1/palsproxy
 fail() { echo "$*" >&2; exit 1; }
 commit=$(git rev-parse --verify HEAD)
+unset PP_PREFLIGHT_RC_TAG
+if [[ $# != 0 ]]; then
+  [[ $# == 2 && $1 == --trial && $2 =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]*$ ]] || fail "Expected --trial vX.Y.Z-rc.N"
+  export PP_PREFLIGHT_RC_TAG="$2"
+elif ! node -e 'process.exit(require("./package.json").version === require("./pp.lock.json").panel.version ? 0 : 1)'; then
+  fail "Stable preflight requires a matching panel lock. Use --trial for a rehearsed RC."
+fi
 check_checkout() {
   for url in "$(git remote get-url origin)" "$(git remote get-url --push origin)"; do
     case "$url" in
@@ -20,10 +27,13 @@ check_checkout() {
   git fetch --quiet origin refs/heads/main:refs/remotes/origin/main refs/heads/production:refs/remotes/origin/production
   git merge-base --is-ancestor "$commit" origin/main || fail "Commit is not on main"
   git merge-base --is-ancestor origin/production "$commit" || fail "Production cannot fast-forward"
+  if [[ -n "${PP_PREFLIGHT_RC_TAG:-}" ]]; then
+    git diff --quiet origin/production "$commit" -- pp.lock.json || fail "Trial must preserve the stable lock"
+  fi
 }
 
 check_checkout
-# The local preview needs no CI credentials or production secrets.
+# Trial preflight also checks GitHub rehearsal evidence. No Worker credentials required.
 pnpm build --locked
 pnpm run deploy --locked --dry-run
 

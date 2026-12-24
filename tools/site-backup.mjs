@@ -28,7 +28,7 @@ function key(hex) {
     throw Error("Missing off-site backup key");
   return Buffer.from(hex, "hex");
 }
-async function checksum(path) {
+export async function checksum(path) {
   const sha = createHash("sha256");
   for await (const chunk of createReadStream(path)) sha.update(chunk);
   return sha.digest("hex");
@@ -75,6 +75,7 @@ export async function unpackBackup(file, dir, secret, expected) {
 export async function backupSite(
   { url, ca, schema, secret, bucket, plan, id, rpc },
   store,
+  rehearse,
 ) {
   key(secret);
   if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(bucket ?? ""))
@@ -134,8 +135,9 @@ export async function backupSite(
     await store("put", object, file);
     await store("get", object, copy);
     const verify = mkdtempSync(join(dir, "check-"));
-    if ((await unpackBackup(copy, verify, secret, digest)).id !== id)
-      throw Error("Wrong backup");
+    const recovered = await unpackBackup(copy, verify, secret, digest);
+    if (recovered.id !== id) throw Error("Wrong backup");
+    if (rehearse) await rehearse(verify, recovered);
     return digest;
   } finally {
     rmSync(dir, { recursive: true, force: true });

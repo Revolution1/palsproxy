@@ -12,7 +12,7 @@
 | --- | --- |
 | PP 产品版本 | 根目录 `package.json` 的 `version`，对应 `/api/v1/capabilities` 的 `release` 和 OpenAPI 的 `info.version` |
 | 当前面板构建 | 站点 `/release.json` 的 `commit`、`channel`、`dirty`、`built_at`、`version` 和 `agent_version` |
-| Git 部署清单 | 锁定构建的 `/release.json` 中，`deployment_commit` 是本站构建提交，`deployment_sha256` 是实际使用的清单摘要。面板和 Agent 代码分别看 `commit`、`agent_commit` |
+| Git 部署清单 | 锁定构建的 `/release.json` 中，`deployment_commit` 是本站构建提交（官方预编译包使用上游部署提交），`deployment_sha256` 是实际使用的清单摘要。面板和 Agent 代码分别看 `commit`、`agent_commit` |
 | Agent 程序版本 | `apps/agent/release.json` 的 `version`。打包后按站点 `/downloads/agent/release.json` 的 `version`、`channel`、`commit` 和分架构 `sha256` 核对 |
 | 自动升级阶段 | 本机所有者查询 `getAgentRollout`，区分等待、已放行、试运行和暂停原因 |
 | 实际运行的 Agent | `getMachine` 的 `heartbeat.agent_version`、`heartbeat.auto_update`、`heartbeat.last_update` 和 `last_received_at` |
@@ -42,6 +42,7 @@
 
 - 开发分支与没有本站清单的 Workers Builds `main` 默认从源码构建 Preview。可以单独检出稳定组件标签构建。仅构建页面用 `pnpm build:web`，此时 `agent_version` 为 `null`，部署会关闭升级提示。
 - `production` 分支的 `pnpm run build` 和 `pnpm run deploy` 自动读取 Git 中的 `pp.lock.json`。使用分离 HEAD 或在开发分支预检清单时，两个命令都加 `--locked`。清单缺失或组件校验失败时停止，不切换到源码或 Latest。
+- 上游个人站点可显式开启[候选试用](playbooks/deployment.md#个人站点试用)，仅在试用期间从已演练的候选提交构建面板，继续使用清单内的稳定 Agent。
 - 自托管用户默认按[推荐记录](../pp.recommended.json)在自己的仓库[按需同步](self-hosting.md#跟随稳定部署)一份 `pp.site.lock.json`。该文件存在时优先于上游清单，在本站任意构建分支上生效。构建机需访问 GitHub，节点仍只向配对站点请求安装包和升级许可。
 - `pnpm run deploy` 将本次校验通过的 `agent_version` 写入 `BUNDLED_AGENT_VERSION`。本站只向逐台获准的机器发送 `PalsProxy-Agent-Version`。自定义部署应保留机器请求和响应中的 `PalsProxy-*` 头及通知接口的 WebSocket Upgrade。见[开关和升级顺序](self-hosting.md#发布开关)。
 
@@ -63,13 +64,13 @@
 
 下例假设根版本和更新记录首项为 `0.1.14`。始终使用同一干净提交和锁定依赖。保留历史标签和 `pp.lock.json` 锁定的提交，避免浅克隆遗漏升级基线。
 
-1. **本地试跑**。运行 `pnpm release:rc v0.1.14-rc.1 --test`。临时副本只改根版本和更新记录首项，构建后自动清理。不加选项只预览和打包。测试需要 Docker 和 OpenSSL，覆盖空库、清单指定的稳定版和 v0.1.12 的数据库升级。不会生成云端验收记录。
-2. **发布候选**。获授权后将 `v0.1.14-rc.1` 标签指向通过主线检查的提交并推送。运行 `pnpm release:rc v0.1.14-rc.1 --publish`。只创建 GitHub 预发布。已有正式标签的版本不能再发候选。
-3. **隔离验收**。按[验收手册](playbooks/release-verification.md#隔离候选验收)准备环境。获授权后运行 `gh workflow run candidate.yml --ref v0.1.14-rc.1`。同一提交发生网络故障可重跑。代码有修改需再次合入主线并用下个序号。
-4. **晋级前核对**。在原提交执行 `pnpm build:web` 和 `pnpm release:panel --check-rc`。只读检查数值序号最大的远端候选、预发布状态、提交、主线检查和最近一次对应的云端任务及验收步骤。记录自验收完成起有效 7 天，超时重新跑验收。缺失、排队、失败、跳过或出现新候选都会阻止晋级。
-5. **正式发布**。获授权后在同一提交创建并推送 `v0.1.14`，检出正式标签重新构建，执行 `pnpm release:panel --publish`。发布命令再次检查验收结果。清单更新与生产切流另行进行。
+1. **发布候选**。需要本地排查时可先运行 `pnpm release:rc v0.1.14-rc.1 --test`，需要 Docker 和 OpenSSL。获授权后将候选标签指向通过主线检查的提交并推送，运行 `pnpm release:rc v0.1.14-rc.1 --publish` 创建 GitHub 预发布。候选只派生根版本和双语更新记录首项，不改稳定清单。
+2. **演练**。运行 `gh workflow run candidate.yml --ref v0.1.14-rc.1`，留空 `confirm`。Actions 在临时 PostgreSQL 里验证空库和升级。失败先修复，源码有变需合入主线并递增候选号。
+3. **试用**。按[个人站点验收](playbooks/release-verification.md#个人站点验收)完成一次性配置。获授权后按[试用部署](playbooks/deployment.md#个人站点试用)将 `production` 快进到演练通过的同一提交。试用期间继续使用已发布的 Agent 和原有订阅。核实线上流量、登录、原链接和心跳。
+4. **确认**。试用满意后由仓库所有者运行 `gh workflow run candidate.yml --ref v0.1.14-rc.1 -f confirm=v0.1.14-rc.1`。工作流只读检查站点。确认不会自动发版。每次重新演练后都要重新确认。
+5. **正式发布**。在原提交执行 `pnpm build:web` 和 `pnpm release:panel --check-rc`。获授权后在同一提交创建并推送 `v0.1.14`，检出正式标签重新构建，执行 `pnpm release:panel --publish`。发布命令再次核对最新候选、主线检查、试用分支和两次验收。随后单独[更新部署清单](#更新部署清单)，快进并验收正式版，最后更新推荐版本和 Latest。
 
-完整 PP 的候选命令加 `--bundle`，工作流加 `-f bundle=true`，正式版使用 `pnpm build` 和 `pnpm release:github`。验收覆盖面板业务和随附包的构建检查，节点安装与逐台升级仍须独立验收。
+完整 PP 的候选命令加 `--bundle`，演练工作流加 `-f bundle=true`，正式版使用 `pnpm build` 和 `pnpm release:github`。Actions 检查随附包，个人站点始终保留原稳定 Agent。新 Agent 安装和逐台升级仍须独立验收。
 
 ### 更新推荐版本
 
@@ -88,6 +89,76 @@
 4. 发现问题时用 `pnpm deployment:recommend --withdraw <生产提交> --zh "中文原因与处理办法" --en "English reason and remedy"` 准备撤回 PR。撤回当前推荐会暂停默认安装和升级，不会改标签、删除 Release、改写本站清单或切换现网。不要删除历史记录。修复版本仍可明确允许从问题版本升级。
 
 `deployment_commit` 指向上游生产历史中的清单提交，`deployment_sha256` 对应该提交原始 `pp.lock.json` 的字节。实际部署用本站提交标识构建，面板和 Agent 分别核对其版本与提交。UI 仅在用户发起检查时显示建议，部署前从 Git 再次核对。旧版工具、手动绕过本站清单的操作不会自动获得这些检查。
+
+## 官方预编译安装包
+
+[打包工具](../tools/site-package.mjs)从上游 `main` 读取当前有效的推荐记录，校验生产历史中的原始清单、正式标签和两个 Release。只接受推荐中的稳定组合。上游试用期间仍可为上一个推荐组合制作安装包。推荐暂停、撤回或构建期间切换目标都会停止打包。
+
+### 本地构建与验包
+
+在有完整 Git 历史和锁定依赖的上游开发副本运行。使用项目指定的 Node、pnpm、Go、Bash 和 tar。加 `--test` 需要 Docker 与 OpenSSL，会额外启动一次性 TLS PostgreSQL，使用**解包后的**迁移程序连续执行两次并核对 RPC 权限。再用本地 workerd 加载解包后的模块和静态资源，验证两种架构的 Agent 下载、登录与订阅下载。常规构建只读取公开发布信息，在临时副本内构建，不发布 Worker 或写入实例数据库。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm deployment:package --test
+```
+
+默认在 `work/packages/` 写出 `palsproxy-v<面板版本>-agent-v<Agent版本>-<清单SHA256>.tar.gz` 、同名 `.sha256` 文件及同一前缀的 `-installer.mjs`。单独开发安装器时运行 `pnpm build:installer`，输出到 `work/installer/installer.mjs`，内含依赖和许可告知。文件名绑定组件组合和原始清单，外部校验文件绑定本次归档字节。重建时构建时间可能变化。已经发布的文件不可覆盖。
+
+| 包内路径 | 作用 |
+| --- | --- |
+| `manifest.json`、`pp.lock.json` | 格式版本、Wrangler 版本、稳定版身份、逐文件字节数与 SHA-256，以及上游原始清单 |
+| `modules/`、`wrangler.template.jsonc` | 预编译 Worker、WASM、GeoIP 二进制和无实例凭据的配置模板。保留 DO、定时任务和静态资源绑定 |
+| `assets/` | 网页、OpenAPI、许可告知、Skill、两种架构的 Agent 及对应源码、抓取代理和安装脚本 |
+| `apps/worker/tools/postgres-migrate.mjs`、`packages/database/postgres/migrations/` | 同一面板提交的 PostgreSQL 迁移工具、RPC 安装逻辑与历史 SQL。保留原相对路径 |
+| `updater/` | 可选的独立升级 Worker 与不含密钥的配置模板 |
+| `README.md`、`verify.mjs` | 预检说明与可独立运行的包内完整性检查 |
+
+预编译包使用 Wrangler 的 `--minify`，解包后用 `--no-bundle` 核对各模块字节。tar 对同摘要、同权限的文件使用硬链接，打包演练检查实际解包结果，离线验包仍按每个路径核对摘要。抓取代理构建使用 `-buildvcs=false`，避免只改面板提交号就改变两个大文件。来源仍由面板提交、清单和归档证明记录。Go 工具链、依赖或源码变化仍可能改变文件。各阶段数据见[体积基线](release-and-upgrade.md#体积优化的基线)。
+
+此包的 `assets/release.json` 中 `deployment_commit` 指向已验收的上游部署提交。构建工具所在的提交由工作流来源证明记录。预编译包不写入站点域名、云账号或密钥。解包后的校验和部署预检无需 Git、业务源码、Go 或业务依赖安装。仍需 Node 24 和清单指定的 Wrangler。请勿直接用占位模板上线。
+
+### 发布和下载验证
+
+在推荐记录合入并核对主线 `verify` 后运行 [Prebuilt site](../.github/workflows/site-package.yml)。仅选择上游 `main`。留空 `publish` 会运行数据库演练并保留 7 天测试产物，不写 Release。首次正式发布前先用此模式复核文件、许可证、路径隐私及权限。
+
+单文件安装器内嵌[本机授权向导](self-hosting.md#本机网页授权)、品牌图和许可。构建时不传入 OAuth 应用配置。发布前按[验证手册](playbooks/testing.md#双数据库定向验证)检查安装器。网页新装只接受正式推荐中已审核的 SQL 摘要，不能用本次构建自行生成摘要来启用。附件签署与网页云端验收分别记录。
+
+[云端升级任务](self-hosting.md#云端备份与迁移)只接受 `site_upgrade_from` 中的兼容面板起点。登记前还要在授权的隔离环境确认私有 R2、恢复、RPC、部分提交和切流，记录真实资源消耗。预编译工作流只模拟云端操作，不生成准入记录。不得将需要数据库或 RPC 变化的路径加入自动补丁。
+
+只有在获准发布附件后，仓库所有者才能在新运行中将 `publish` 填为当前推荐的完整 **部署提交**。工作流在只读任务构建和验包，用临时 TLS PostgreSQL、Wrangler dry-run 与模拟云接口[演练安装器](../apps/worker/test/integration/site-installer.mjs)，再由独立任务确认主线及推荐未变，为归档、安装器和独立升级包生成 [GitHub 构建来源证明](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)，上传至对应的正式面板 Release，复核附件摘要。若 Release 已锁定、同名附件已存在或部分上传失败，停止核对，禁止覆盖。不会新建标签、移动 Latest、改变推荐记录或部署站点。
+
+下载者先核实推荐仍然有效，文件名中的面板、Agent 和完整清单摘要均与该记录一致。从对应面板 Release 下载包和校验文件，在只含这一组文件的目录中执行以下命令。来源证明验证失败时不得运行归档内程序。测试包没有正式来源证明。
+
+```bash
+set -euo pipefail
+files=(palsproxy-*.tar.gz)
+test "${#files[@]}" = 1
+archive=${files[0]}
+gh attestation verify "$archive" --repo Revolution1/palsproxy \
+  --signer-workflow Revolution1/palsproxy/.github/workflows/site-package.yml \
+  --source-ref refs/heads/main --deny-self-hosted-runners
+shasum -a 256 "$archive" | cmp - "$archive.sha256"
+mkdir site
+tar -xzf "$archive" -C site
+cd site
+node verify.mjs
+node apps/worker/tools/postgres-migrate.mjs --supabase-identity-function palsproxy_identity_v1
+wrangler deploy --config wrangler.template.jsonc --no-bundle --dry-run
+```
+
+核对输出清单摘要与推荐记录。上面的 SQL 命令只列出全部迁移，无法判断现网待执行差异。[单文件安装器](self-hosting.md#无仓库安装器)会独立校验下载的归档。正式签署、云端上传与线上升级仍待验收。正式建站继续使用[自托管指南](self-hosting.md)。
+
+### 核准独立 Worker 升级
+
+**默认关闭。** 预编译包中 `updater/` 包含独立 Worker 和无凭据的配置模板。工作流还会生成 `palsproxy-<清单SHA256>-worker.gz`，在本地 workerd 演练，并在获准发布附件时为它单独生成来源证明。该文件是 gzip 压缩的 multipart 数据，包含 Worker 模块、完整静态路径表、资源行为和小文件。资源 ID 与 Wrangler 一致，单个超过 2 MiB 的静态文件须已在该站点存在。保留原有 Agent、两种架构的下载路径和许可。若[静态资源上传会话](https://developers.cloudflare.com/workers/static-assets/direct-upload/)要求补传缺失的大文件，终止本次升级，改用完整安装器。
+
+1. 按正常流程正式发布、验收并推荐目标组合。先确认起点和目标都是已支持独立升级的正式面板，Agent 相同。仅在实际演练通过后记录 `site_upgrade_from`。该字段本身不会开放独立升级。
+2. 逐项复核代码及数据语义，确认不改数据库、公开 RPC、基础设施、绑定、定时任务、权限或节点协议，新旧代码都能处理运行期间的数据。机械检查只覆盖列出的目录和文件。使用隔离测试站验证真实授权撤销、版本切换、回执丢失、健康失败回退、链接及 Free 限额。未完成前保持 [pp.worker-update.json](../pp.worker-update.json) 为 `null`。
+3. 验收通过后在完整仓库运行 `pnpm deployment:worker --from <起点的40位部署提交>`。工具核对稳定 Release、附件摘要和 GitHub 来源证明，将一组起点、目标清单摘要和更新包 SHA-256 写入该文件。单独审查合入，CI 用 `pnpm deployment:worker --verify` 复核。此记录不会触发部署，所有者确认时再次锁定更新包摘要。
+4. 暂停时将该文件恢复为 `null`。切换推荐或撤回相关组合时在同一 PR 清空旧记录。已有安装器仍使用原推荐格式。主站与升级器均需看到有效推荐及对应准入记录，切流前再次检查。已提交的切流不会被远程撤回自动逆转。
+
+开发时用 `pnpm build:updater` 输出到 `work/updater/`。用户接入与故障处理见[独立升级 Worker](self-hosting.md#独立升级-worker)。升级器本身和绑定的升级始终由站点所有者单独管理，不允许自我替换。
 
 ## 独立发布 Agent
 

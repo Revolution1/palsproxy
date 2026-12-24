@@ -15,11 +15,12 @@ openssl req -new -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=localhost \
   -keyout "$dir/server.key" -out "$dir/supabase-ca.crt" \
   -config <(printf '[req]\ndistinguished_name=dn\nx509_extensions=ext\n[dn]\n[ext]\nsubjectAltName=IP:127.0.0.1\nbasicConstraints=critical,CA:TRUE\n')
 
+image=$(cd "$(dirname "$0")" && node --input-type=module -e 'import {image} from "./cloud-restore.mjs"; console.log(image)')
 password=$(openssl rand -hex 24)
 cid=$(POSTGRES_PASSWORD="$password" docker run --rm -d --log-driver none \
   --tmpfs /var/lib/postgresql/data:rw,noexec,nosuid,size=384m \
   -e POSTGRES_PASSWORD --publish 127.0.0.1::5432 \
-  postgres:17.11-alpine@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73)
+  "$image")
 port=$(docker port "$cid" 5432/tcp | awk -F: '/^127\.0\.0\.1:/{print $2}')
 [[ "$port" =~ ^[0-9]+$ ]]
 export PALSPROXY_TEST_POSTGRES_ENV="$dir/database.env"
@@ -43,13 +44,40 @@ ALTER SYSTEM SET ssl_key_file='/tmp/server.key';
 ALTER SYSTEM SET ssl=on;
 SELECT pg_reload_conf();
 SQL
-if [[ ${1:-} == --install ]]; then
+if [[ ${1:-} == --installer ]]; then
+  docker exec "$cid" createdb -U postgres cloud_test
+  docker exec "$cid" createdb -U postgres restore_test
+  node apps/worker/test/integration/site-installer.mjs "$2" "$3"
+elif [[ ${1:-} == --package ]]; then
+  # Only use the archive produced by this build, never an unverified download.
+  for pass in 1 2; do
+    node "$2/apps/worker/tools/postgres-migrate.mjs" --env-file "$PALSPROXY_TEST_POSTGRES_ENV" \
+      --supabase-identity-function palsproxy_identity_v1 --apply |
+      node -e '
+        const r = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+        if (!r.rpc_installed || !r.version || r.applied !== (process.argv[1] === "1" ? r.version : 0))
+          throw Error("Unexpected packaged migration result");
+        console.log("Verified packaged database", r.version, "applied", r.applied);
+      ' "$pass"
+  done
+  docker exec -i "$cid" psql -Xq -v ON_ERROR_STOP=1 -U postgres <<'SQL'
+SET ROLE service_role;
+DO $check$
+BEGIN
+  IF public.palsproxy_identity_v1('routing_rules_read','{}'::jsonb)->>'revision' IS NULL
+     OR has_function_privilege('anon','public.palsproxy_identity_v1(text,jsonb,text)','EXECUTE')
+     OR has_function_privilege('authenticated','public.palsproxy_identity_v1(text,jsonb,text)','EXECUTE')
+  THEN RAISE EXCEPTION 'Unexpected packaged RPC permissions'; END IF;
+END $check$;
+SQL
+  node apps/worker/test/integration/prebuilt-panel.mjs "$2"
+elif [[ ${1:-} == --install ]]; then
   node --test apps/worker/test/integration/browser-sql.mjs
 elif [[ ${1:-} == --upgrade ]]; then
   docker exec "$cid" createdb -U postgres restore_test
   node --test apps/worker/test/integration/site-database.mjs
 elif [[ ${1:-} == --candidate ]]; then
-  node apps/worker/test/integration/candidate-cloud.ts --local
+  node --test apps/worker/test/integration/candidate-rehearsal.ts
 else
   node --test apps/worker/test/integration/postgres-release.ts
 fi

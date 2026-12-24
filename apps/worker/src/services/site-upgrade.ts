@@ -33,13 +33,40 @@ export async function siteUpgrade(
 ): Promise<SiteUpgrade> {
   if (p.role !== "owner")
     throw new AppError("forbidden", 403, "仅站点所有者可操作。");
-  const { receipt, policy } = env.BACKGROUND_RUNNER
+  let { receipt, policy } = env.BACKGROUND_RUNNER
     ? await send<{ receipt: UpgradeReceipt | null; policy: PatchPolicy }>(env, {
         action: "read",
       })
     : { receipt: null, policy: null };
+  if (
+    !confirm &&
+    receipt?.state === "unknown" &&
+    receipt.plan.worker_sha256 &&
+    env.SITE_UPDATER &&
+    Date.now() - receipt.updated_at >= 90000
+  ) {
+    try {
+      const res = await env.SITE_UPDATER.fetch(
+        new Request("https://updater.internal/inspect", {
+          method: "POST",
+          body: JSON.stringify({ id: receipt.id, plan: receipt.plan }),
+          signal: AbortSignal.timeout(15000),
+        }),
+      );
+      if (res.ok)
+        receipt = (
+          await send<{ receipt: UpgradeReceipt }>(env, { action: "read" })
+        ).receipt;
+    } catch {
+      /* Keep the existing lock while traffic cannot be proven. */
+    }
+  }
   const result = await inspectUpgrade(env, receipt);
-  if (policy && ((enabled(env) && result.current) || policy.hour_utc !== null))
+  if (
+    policy &&
+    ((!env.SITE_UPDATER && enabled(env) && result.current) ||
+      policy.hour_utc !== null)
+  )
     result.patch_policy = policy;
   if (!confirm) return result;
   if (!result.plan || JSON.stringify(result.plan) !== JSON.stringify(confirm))
@@ -84,7 +111,7 @@ export async function savePatchPolicy(
   if (
     !env.BACKGROUND_RUNNER ||
     (policy.hour_utc !== null &&
-      (!enabled(env) || !(await verifiedSource(env))))
+      (env.SITE_UPDATER || !enabled(env) || !(await verifiedSource(env))))
   )
     conflict();
   return send<PatchPolicy>(env, { action: "policy", policy, owner: p.id });

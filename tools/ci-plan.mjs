@@ -36,9 +36,15 @@ export function checks(files) {
   if (files.length && files.every(docs)) return [{ kind: "docs" }];
   if (
     files.some(
-      (file) => file.path === "pp.recommended.json" && file.status === "M",
+      (file) =>
+        ["pp.recommended.json", "pp.worker-update.json"].includes(file.path) &&
+        file.status === "M",
     ) &&
-    files.every((file) => docs(file) || file.path === "pp.recommended.json")
+    files.every(
+      (file) =>
+        docs(file) ||
+        ["pp.recommended.json", "pp.worker-update.json"].includes(file.path),
+    )
   )
     return [{ kind: "recommendation" }];
 

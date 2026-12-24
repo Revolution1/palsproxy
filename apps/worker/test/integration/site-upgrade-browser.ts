@@ -20,6 +20,7 @@ test("owner sees manual fallback, confirms once, reopens progress and stops on u
     worker_version: crypto.randomUUID(),
   };
   const plan = {
+    worker_sha256: "5".repeat(64),
     source,
     previous: null,
     target: {
@@ -65,10 +66,9 @@ test("owner sees manual fallback, confirms once, reopens progress and stops on u
           id: crypto.randomUUID(),
           state: "running",
           step: "checking",
-          database: "installed",
+          database: "unchanged",
           updated_at: Date.now(),
           expires_at: Date.now() + 60000,
-          backup_sha256: "a".repeat(64),
         };
       }
       await route.fulfill({ json: data });
@@ -78,13 +78,16 @@ test("owner sees manual fallback, confirms once, reopens progress and stops on u
       name: en ? "Confirm upgrade" : "确认升级",
     });
     await confirm.waitFor();
+    await page
+      .getByText(en ? /three health checks/ : /连续三次健康检查/)
+      .waitFor();
     assert.match(
       await page.locator("header.topbar").innerText(),
       en ? /Versions and updates/ : /版本与更新/,
     );
     if (process.env.PALSPROXY_UI_AUDIT === "1")
       await page.screenshot({
-        path: "work/upgrade-1224/confirm-" + lang + ".png",
+        path: "work/step8/confirm-" + lang + ".png",
         fullPage: true,
       });
     await confirm.click();
@@ -102,7 +105,7 @@ test("owner sees manual fallback, confirms once, reopens progress and stops on u
     receipt.step = "switching";
     receipt.state = "unknown";
     receipt.reason = "cutover";
-    receipt.database = "verified";
+    receipt.database = "unchanged";
     await reopened
       .getByRole("button", {
         name: en ? "Refresh status" : "刷新状态",
@@ -110,7 +113,7 @@ test("owner sees manual fallback, confirms once, reopens progress and stops on u
       })
       .click();
     await reopened
-      .getByText(en ? "Outcome unconfirmed" : "结果待核实", { exact: false })
+      .getByRole("heading", { name: en ? /Outcome unconfirmed/ : /结果待核实/ })
       .waitFor();
     await reopened
       .getByText(en ? /Could not confirm the switch/ : /未确认版本切换结果/)
@@ -128,9 +131,20 @@ test("owner sees manual fallback, confirms once, reopens progress and stops on u
     );
     if (process.env.PALSPROXY_UI_AUDIT === "1")
       await reopened.screenshot({
-        path: "work/upgrade-1224/unknown-" + lang + ".png",
+        path: "work/step8/unknown-" + lang + ".png",
         fullPage: true,
       });
+    await reopened.getByText(en ? /After 90 seconds/ : /满 90 秒/).waitFor();
+    receipt.state = "failed";
+    await reopened
+      .getByRole("button", {
+        name: en ? "Refresh status" : "刷新状态",
+        exact: true,
+      })
+      .click();
+    await reopened
+      .getByText(en ? /original version was verified/ : /已核实原版本仍在服务/)
+      .waitFor();
     assert.equal(posts, 1);
     await context.close();
   }

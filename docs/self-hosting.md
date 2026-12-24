@@ -4,6 +4,108 @@
 
 推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。首次安装先[核对推荐版本](#跟随稳定部署)，再用对应面板初始化 Supabase 并发布。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
 
+## 无仓库安装器
+
+**目前仅完成本地演练。** 正式附件、GitHub 来源证明及新账号云端流程尚待验收。未开放前请用[现行命令行指南](supabase-self-hosting.md)。以下步骤供附件发布后使用，适用于独立的 Supabase 站点。不要用它操作上游站点、迁移 D1 或并行运行其他部署流程。
+
+默认在你的电脑上运行。需要在受控云端任务手动执行含数据库变更的升级，见[云端备份与迁移](#云端备份与迁移)。无需建仓库、安装 Git、克隆源码或编译。电脑只在部署时需要在线。仍需 [GitHub CLI](https://cli.github.com/) 读取发布信息和验证来源，Wrangler 访问自己的 Cloudflare 账号。数据库直连凭据保存在本机，升级不读取首次安装的密钥文件。
+
+### 取得可信安装器
+
+准备 macOS 或 Linux、Node.js 24、GNU tar 或 bsdtar、支持 `gh attestation verify` 的 GitHub CLI 和指定版本的 Wrangler。升级面板还要安装不低于数据库主版本的 `pg_dump` 与 `pg_restore`。先运行 `gh auth login` 和 `wrangler login`。也可通过当前终端提供 `CLOUDFLARE_API_TOKEN`。不要将令牌写入命令或实例文件。
+
+在[推荐记录](../pp.recommended.json)中找到 `recommended` 指向的部署。从该面板的[正式 Release](https://github.com/Revolution1/palsproxy/releases)下载 `palsproxy-v<面板版本>-agent-v<Agent版本>-<deployment_sha256>-installer.mjs`，**先核对文件名和来源证明，再运行**。仅在空目录中保存这一个附件，以下使用 Bash。推荐暂停或撤回、附件缺失、校验失败时停止。
+
+```bash
+set -euo pipefail
+files=(palsproxy-*-installer.mjs)
+test "${#files[@]}" = 1
+gh attestation verify "${files[0]}" --repo Revolution1/palsproxy \
+  --signer-workflow Revolution1/palsproxy/.github/workflows/site-package.yml \
+  --source-ref refs/heads/main --deny-self-hosted-runners
+cp "${files[0]}" installer.mjs
+node installer.mjs --help
+DIR="$HOME/.palsproxy-panel"
+```
+
+### 新装或升级
+
+- **新装**先[准备云账号和空闲域名](supabase-self-hosting.md#1-申请账号并准备域名)，用空白 Supabase 项目和未使用的 Worker 名。执行 `node installer.mjs init "$DIR" github`，也可选择 `password` 或 `both`。按[实例文件表](supabase-self-hosting.md#2-准备本地环境)补齐三份文件和 CA 证书，安全备份。无需运行源码版命令。执行 `node installer.mjs install "$DIR"` 预检。
+- **升级**先暂停该站点的其他部署入口。使用原有目录执行 `node installer.mjs upgrade "$DIR"`。从其他流程接管时可自行准备权限 0700 的目录，只放原站的 `instance.json`、`migration.env`（均为 0600）与 `supabase-ca.crt`。保留原账号、Worker 名、站点地址、Supabase 项目及加密密钥。升级继承线上登录设置，不执行 `init`。只更新 Agent 时跳过数据库，要求站点已启用 Agent 更新。
+
+安装器会完整解包到临时目录，请确保该目录支持硬链接。手动验包也要保留全部路径，避免漏掉按摘要下载的 Agent。
+
+安装器自动下载推荐包，检查 Release 摘要、来源证明、内部文件和允许的升级起点。按照预检输出匹配 Wrangler 的确切版本。检查 Worker、域名、数据库项目与新旧版本后，在**同一命令**追加 `--apply <预检显示的完整部署提交>`。推荐变更时重新预检。预检不改云端，正式执行过程中请保持终端开启。
+
+成功后，新站按[初始化和验证](supabase-self-hosting.md#5-初始化和验证)使用原 `SETUP_SECRET` 绑定所有者。旧站检查原登录、订阅链接与 Agent 心跳。已是推荐版本时升级不会重复部署。
+
+### 中断与恢复
+
+- 新装已写库但尚未创建 Worker 时，保留 `install.pending` 和原配置，排除问题后重新预检。只有同一安装、未初始化的库才能续跑。若 Worker 已出现，先核对线上版本、流量与所有者绑定，不再用首次密钥覆盖。
+- 升级面板前会在私有目录生成加密的 `<编号>.bin` 和 `.bin.sha256`，回读并校验后才执行迁移。单独安全保管 `backup.key`。同目录中的文件不能抵御整台电脑丢失或失陷。把备份和密钥分开转存。
+- 上传超时或验收失败时先查 Cloudflare 当前版本、流量、`/release.json` 和数据库状态。切回 Worker 不会撤销迁移。需要恢复时运行 `node installer.mjs unpack "$DIR" <编号>.bin`，在新建的 `.bin.restore` 目录获得明文 `schema.dump`、RPC 定义和权限等 `metadata.json`。按[恢复手册](playbooks/backup-and-recovery.md)先在隔离库验证，单独恢复 public RPC 和权限，妥善清理明文。安装器不会自动回灌或删库。
+
+## 本机网页授权
+
+**实验功能，尚未开放给普通用户。** 这是单文件安装器里的本机页面，适用于隔离账号验收。仍需在电脑上启动安装器并配置专用 OAuth 应用，无需创建 Git 仓库。现有 `/install` 仍是独立的 Git 部署流程。
+
+### 验收准备
+
+先完成[无仓库安装器](#无仓库安装器)的来源验证，使用同样的 Node、gh 和 Wrangler 环境。选用专用测试账号和空白项目。应用配置只放本机的受保护环境中，不提交、不打进安装器、不放到上游站点。**撤销 Supabase 授权可能影响该应用在同一组织的其他连接**，不要复用其他业务的应用。按需配置一种或两种模式。
+
+| 平台 | 注册和本机环境变量 |
+| --- | --- |
+| [Cloudflare](https://developers.cloudflare.com/fundamentals/oauth/create-an-oauth-client/) | 使用授权码、S256 PKCE 和令牌端点认证 `none`，回调 `http://127.0.0.1:18647/oauth/cloudflare`。配置 `PP_CF_CLIENT_ID`。根据实际 OAuth scopes 清单填写 Workers Scripts 写入权限 ID 到 `PP_CF_WRITE_SCOPE`（新装）或只读权限 ID 到 `PP_CF_READ_SCOPE`（接管）。每次仅申请一项，两个入口共用应用时不要把写入设为必选。若无匹配权限或回调不被接受就停止。 |
+| [Supabase](https://supabase.com/docs/guides/integrations/build-a-supabase-oauth-integration) | 回调 `http://127.0.0.1:18647/oauth/supabase`。使用支持单项目授权的独立应用。新装应用注册 `projects:read`、`database:write`，配置 `PP_SUPABASE_INSTALL_ID` 和 `PP_SUPABASE_INSTALL_SECRET`。接管应用只注册 `projects:read`，配置 `PP_SUPABASE_ADOPT_ID` 和 `PP_SUPABASE_ADOPT_SECRET`。项目选择仍在私测，缺少该能力时停止。 |
+
+### 使用流程
+
+1. 暂停其他部署，执行 `node installer.mjs web "$DIR"`，指定尚未创建的私有目录。打开终端给出的一次性本机地址，不转发链接或端口。安装器先核对正式推荐、附件摘要和来源证明。没有与推荐记录 `browser_install_sha256` 一致的包内 `install/palsproxy.sql` 时禁止新装。
+2. 选择模式并授权目标 Cloudflare 账号和唯一 Supabase 项目。核对页面上的权限、账号 ID、Worker 名称、站点地址和项目。浏览器只访问本机和授权页面。令牌交换和云 API 请求由本机处理。OAuth 令牌仅驻留在本次进程中。
+3. **新装**使用账号已开通的 `workers.dev` 子域。准备站点 GitHub 登录应用，回调为站点地址加 `/api/v1/auth/github/callback`。输入该应用的 ID、密钥和 Supabase 的 `sb_secret_` 运行密钥。预检会检查同名 Worker、项目状态、既有 PalsProxy schema 和 RPC，并执行 Wrangler dry-run。仍需自己确认这是专用空项目。核对版本和提交，确认后先保存 `instance.json` 和 `install.json`，再通过 Supabase 管理 API 执行已核对的初始化事务。校验 Data API 后发布 Worker，检查版本、流量和初始化状态。按页面链接打开新站，使用私有目录中 `install.json` 的 `SETUP_SECRET` 绑定所有者，加密备份该目录。
+4. **接管**使用原站地址，支持原有自定义域名。检查已初始化的正式站点、现有密钥绑定、项目、登录设置和流量，确认时复核。仅在本机创建 `instance.json`，不会创建 Worker、更换密钥、执行 SQL、安装升级器或切换流量。保留原有恢复资料。后续面板升级仍需按[升级流程](#新装或升级)准备数据库凭据和证书。
+
+### 中断与撤权
+
+确认前可以取消。关闭标签页不会立即撤权，可在终端按 Ctrl+C。完成、取消、失败退出和 15 分钟会话超时会尝试撤销已获取的授权。已经确认的写入会先等待结果。若进程被强制关闭、回调中断或撤权未确认，请检查两家平台的应用授权并手动移除，核对旧令牌已失效。撤权不会删除上传的 Worker、运行密钥或数据。
+
+如果确认后中断，保留新目录与原密钥，先核对 schema、迁移账本、RPC、Worker 版本和流量。网页安装不生成命令行的续跑标记。已写库时禁止重新初始化或自动删库，先在隔离环境按[恢复手册](playbooks/backup-and-recovery.md)核对可恢复性。
+
+## 云端备份与迁移
+
+**仅供隔离验收，尚未开放正式站点。** 适用于已部署的独立 Supabase 站点。所有者在自己控制的一次性云端任务里运行已核验的单文件安装器。无需站点代码仓库，无需让个人电脑一直在线。仍需自行准备受信任的任务环境，并人工确认每次升级。没有配置云端任务时继续使用[本地升级](#新装或升级)。
+
+普通 Worker 无法运行原生数据库工具。面板和独立升级 Worker 都不持有迁移凭据或备份密钥。不要把真实站点配置传给上游 Actions、第三方共享任务、PR 或预览构建。上游预编译工作流只使用合成数据演练。
+
+### 准备一次性任务
+
+1. 暂停其他部署入口和自动补丁，确认原站已初始化、单版本承载全部流量，站点外保有原数据加密密钥及恢复资料。仅选择正式推荐中 `site_upgrade_from` 明确允许的兼容起点，Agent 保持不变。需要停写、旧版本不兼容或涉及基础设施变更时走专项维护。
+2. 使用[核验过的安装器](#取得可信安装器)、对应 Wrangler、PostgreSQL 客户端和可运行 Linux 容器的专用 Docker 环境。预先拉取[恢复工具锁定的镜像](../tools/cloud-restore.mjs)。当前演练目标为 PostgreSQL 17，容器内数据和解包临时空间合计限 1 GiB。任务工作盘还需要容纳明文归档、密文与回读副本。使用受保护的临时盘，任务结束销毁，禁止缓存或上传工作目录。
+3. 在面板所在 Cloudflare 账户创建独立私有 R2 桶，关闭 r2.dev，不绑定自定义域名，也不通过 Worker 对外提供对象。按恢复需求设置保留策略。提供独立的备份令牌，须能读取桶的公开访问设置、上传并下载对象。部署用 `CLOUDFLARE_API_TOKEN` 由任务秘密注入，不能与备份令牌复用。
+4. 任务启动时从站点所有者的秘密管理器把以下文件挂载到 `$DIR`。目录权限 0700，文件 0600。任务应按站点串行执行，关闭自动重试。
+
+| 文件 | 内容 |
+| --- | --- |
+| `instance.json`、`migration.env`、`supabase-ca.crt` | [原站升级配置](#新装或升级)，数据库连接必须匹配项目，使用直连或会话池及验证完整证书的 TLS |
+| `backup.env` | 分两行设置 `SITE_BACKUP_BUCKET` 和 `SITE_BACKUP_TOKEN` |
+| `backup.key` | 单独生成并在站外备份的随机 32 字节密钥，64 位小写十六进制。不得使用站点数据密钥。此模式不临时生成密钥 |
+
+### 预检和确认
+
+在任务里执行 `node installer.mjs cloud "$DIR"`。检查原站地址、当前与目标版本、部署提交、备份桶和迁移版本。预检不会写入 R2、数据库或 Worker。确认后从受保护的手动任务输入提供预检给出的 64 位计划摘要，再执行以下命令。
+
+```sh
+node installer.mjs cloud "$DIR" --apply "$PLAN_SHA256"
+```
+
+不得自动把预检输出传给下一步。摘要用于绑定站点配置、服务版本、目标包、备份桶、备份密钥、账本和 RPC，任务执行权限由所有者的云端环境控制。计划变化时重新预检。
+
+安装器先锁定数据库升级会话，使用 `pg_dump` 备份业务 schema，另存公开 RPC 定义、归属和权限。加密后上传到 `site-upgrades/<编号>.bin`，再下载并在禁网临时容器实际恢复。它会核对完整迁移账本，以服务角色读取站点，检查有效所有者，并验证匿名和普通登录角色不能执行管理 RPC。**请在独立的私有记录中保留恢复点文件名和 SHA-256。**
+
+恢复通过后才运行包内迁移和 RPC 安装。切流前再次读取 R2 对象，复查账本、权限、推荐和线上起点。上传回执丢失时只观察实际流量和版本，不重复发布。成功后还需检查登录、原订阅和 Agent 心跳。
+
+若确认后中断，先查看服务版本、恢复点及数据库现状。迁移和 RPC 分属两个事务，前者可能已经提交。仅在明确尚未切换且原站兼容时重新预检。不要直接重复发布或覆盖数据库。站点不可用时按[站外恢复演练](playbooks/backup-and-recovery.md#云备份站外恢复演练)验证恢复点。
+
 ## 本地按版本发布
 
 先[选择 Preview 或 Stable](versioning.md#选择渠道)。完整发行可以直接按下文构建。在分离 HEAD 下使用上游生产清单时，给构建和部署命令都加 `--locked`。管理后台「站点设置 → 版本信息」可核对当前构建。
@@ -75,6 +177,28 @@
 **目前只在本地演练，尚未开放任何线上组合。** 老站先按[跟随稳定部署](#跟随稳定部署)手动接入含此功能的稳定面板和部署工具。保留数据库、加密密钥、域名、登录设置和原订阅链接。使用 D1、预览版、自定义面板、无法确认起点或需要停写的站点继续走手动流程。
 
 站点所有者打开「站点设置 → 版本信息 → 版本与更新」。核对当前版本、目标版本和影响，点一次「确认升级」即可关页，稍后回到同一页查看。执行前和关键写入前重新检查原授权。退出登录、撤销密钥或失去权限都会阻止后续受保护步骤。Agent 逐台切换另看服务器页面。
+
+### 独立升级 Worker
+
+**仅完成本地演练，云端尚未开放。** 已经用[无仓库安装器](#无仓库安装器)部署受支持面板的站点，可在以下条件满足后接入。旧面板必须先手动升级到支持此流程的正式版。每个站点独立配置一次，后续由所有者在「版本与更新」确认，无需本地电脑或 Git 仓库参与。
+
+仅接受明确开放的预编译面板升级。原 Agent、数据库、公开 RPC、基础设施和站点配置均须保持不变。涉及迁移、Agent 更新、缺少可复用的大文件或不符合已验证路径时，使用[完整安装器](#无仓库安装器)升级。从旧构建首次升级时，即使抓取代理源码相同，旧二进制内的提交标记也可能造成摘要不同。这时使用完整安装器，后续版本可复用摘要相同的资源。此入口不接受自动补丁或定时授权。
+
+#### 首次接入
+
+先在独立测试站演练。不要连接上游站点。确保没有正在运行或结果待核实的任务，关闭自动补丁和其他发布入口，移除原 `SITE_UPGRADE_HOOK`。同一站点只能启用一个入口。
+
+1. 按[发布和下载验证](versioning.md#发布和下载验证)核实正式包来源、摘要与包内文件。将包内 `updater/` 复制到私有目录，单独保留 `worker.mjs`、`wrangler.jsonc`。使用包中指定版本的 Wrangler。保留 `workers_dev` 和 `preview_urls` 为关闭状态，不添加公开路由。
+2. 在配置副本中将 `name` 改成未占用的升级 Worker 名。将 `services` 中 `PANEL` 的 `service` 及 `vars.PANEL_NAME` 均改成原面板 Worker 名，`vars.ACCOUNT_ID` 填该账号，`vars.PANEL_ORIGIN` 填原 HTTPS 地址，不加结尾斜杠。核对 Wrangler 登录账号与目标。保留独立 SQLite Durable Object 绑定。
+3. 创建权限为 0600 的私有 JSON 文件 `updater-secrets.json`，只填两个字段。`DEPLOY_TOKEN` 是独立 Cloudflare API 令牌，需能读取目标 Worker 设置和部署、上传资源与版本及切换流量。只授予对应账号必要的 Workers Scripts 权限，注意账号级令牌可能影响同账号其他脚本。`SITE_UPGRADE_TOKEN` 由密码管理器生成 32 字节随机值，编码为 64 位小写十六进制，仅用于本站回执。升级器不需要数据库连接、Supabase 密钥、OAuth 凭据或数据加密密钥。
+4. 在副本目录运行 `wrangler deploy --config wrangler.jsonc --dry-run`。确认绑定和名称后再执行 `wrangler deploy --config wrangler.jsonc --secrets-file updater-secrets.json`。在面板 Worker 添加相同的 `SITE_UPGRADE_TOKEN` Secret 和名为 `SITE_UPDATER` 的[服务绑定](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/)，目标为刚创建的升级 Worker。**不要把 DEPLOY_TOKEN 放到面板**。若控制台改动产生新版本，先确认单一版本承载全部流量。
+5. 打开「版本与更新」。无匹配组合时保留当前站点。可升级时核对版本、影响与允许的回退范围，点击一次确认。页面可以关闭。退出登录、撤销本人 API Key 或失去所有者权限会阻止尚未获准的切换。流量切换已经提交后，不再通过退出登录取消。
+
+#### 异常与撤销
+
+- 新版连续三次健康检查失败时，只在本次部署仍独占流量且部署记录未变化的条件下尝试[切回原版本](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)。不会修改数据库或强制覆盖别的部署。切回后核对原链接、登录、节点心跳。
+- 结果不明时禁止再次升级。先查看 Cloudflare Deployments，核对版本、流量和任务编号。进入待核实状态满 90 秒后刷新页面，会比对实际部署及站点响应，只修正回执。分流、出现第三个版本或凭据失效时继续暂停。若站点无法打开，可直接在 Cloudflare 核对并回退到兼容的旧版本，再刷新状态。
+- 紧急停用时先撤销 `DEPLOY_TOKEN`，已提交的请求仍需核实结果。日常移除时先完成所有回执，再解绑 `SITE_UPDATER`，撤销独立令牌及回执密钥。不要在任务未完成时删除 Durable Object。
 
 ### 配置独立构建
 

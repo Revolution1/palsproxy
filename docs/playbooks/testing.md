@@ -132,6 +132,16 @@ packed-usage、derived-usage与agent-usage-storage验证原批次不可变、未
 
 站点确认升级的专项验证使用 `node --test tools/site-upgrade.test.mjs`、`bash tools/test-postgres-release.sh --upgrade` 和构建后的 `node --test apps/worker/test/integration/site-upgrade-browser.ts`。数据库演练需在 PATH 提供 PostgreSQL 17 或更新客户端、tar，使用临时测试库和本地对象副本测试备份损坏、恢复到空库、迁移中断、补装 RPC 和只读复查。浏览器用真实本地登录验证权限和手动入口，再模拟升级回执验证确认与重开。以上不提供云端验收证据。
 
+本机网页授权运行 `node --test tools/web-installer.test.mjs`、`pnpm build:installer` 和 `node apps/worker/test/integration/web-installer.mjs`。浏览器使用项目 Playwright，已有 Chrome 可通过 `PALSPROXY_CHROME_BIN` 指定。桌面新装、手机接管、取消、重复提交与跨站拒绝使用合成数据和本机回调，外部导航由测试拦截。数据库事务和所有者绑定另用上面的 `--install` 验证。真实账号验收按[本机网页授权](../self-hosting.md#本机网页授权)，只使用获授权的隔离资源。核对回环地址能否注册、授权范围、Wrangler 上传、SQL 长度与事务、登录和单版本流量，验证中途撤权阻止写入、完成后旧令牌失效、接管前后原链接和版本不变。模拟通过不能作为云端验收。
+
+[云端迁移演练](../../apps/worker/test/fixtures/cloud-upgrade.mjs)复用预编译工作流的 `bash tools/test-postgres-release.sh --installer work/packages/*.tar.gz work/packages/*-installer.mjs`，参数必须是同批构建并核验过的归档和安装器。面板升级使用临时 TLS PostgreSQL、实际包内迁移与禁网 Docker 恢复。以合成站点验证并发拒绝、备份损坏、无有效所有者、迁移完成但切流前恢复点失效、丢失上传回执和独立恢复命令。R2 和流量接口均为模拟。另在已获授权的独立资源验证真实 R2 私有访问、令牌权限、恢复成本、旧版兼容性、单版本流量和故障恢复。未通过时不得开放推荐路径。
+
+`pnpm deployment:package --test` 验证归档去重、离线清单及迁移，并用[解包后的面板](../../apps/worker/test/integration/prebuilt-panel.mjs)实际访问两种架构的默认与摘要路径，核验登录、创建来源、订阅和下载。记录第二次 Wrangler dry-run 的 gzip、静态路径合计、归档、冷下载与更新包字节。
+
+独立升级另跑 `node --test tools/worker-update.test.mjs`。用本次构建产生的归档，在新的私有目录解出 `updater/`，按 [Prebuilt site 工作流](../../.github/workflows/site-package.yml) 运行 `independent-update.mjs`。本地 workerd 使用实际更新包，Cloudflare、GitHub、面板及流量都是模拟响应。验收覆盖只认已核准摘要、授权撤回、禁止迁移、切换结果不明时不重放写入、原版回退和第三方变更保护。真实站点开放前另验收 CPU、内存、子请求、DO 读写与流量。每次最多 8 个上传批次、12 MiB 压缩体积、25 MiB 解压体积，失败关闭。记录完整安装器回退路径。
+
+测量增量时，可给 `independent-update.mjs` 追加第三个参数，指向上次解包的 `assets/` 或同配置的旧版 `dist/`。省略时模拟平台已有全部大文件、缺少全部小文件。指定时按内容 ID 计算缺失项，大文件缺失则停止。分别记录更新包下载、创建上传会话、资源上传和提交版本的请求体字节。只读对照目录，不改变版本准入。
+
 在仓库根目录运行 `bash tools/test-postgres-release.sh`，需要已安装项目依赖、本地 Docker 和 OpenSSL。脚本创建启用 TLS 的临时 PostgreSQL 17 容器，只监听本机随机端口，退出时清理。无需配置外部测试库、Supabase 密钥或 Wrangler 登录。此检查在 CI 的 `panel` 或 `build` 任务中运行一次，独立于 `pnpm test`。
 
 [升级用例](../../apps/worker/test/integration/postgres-release.ts)按迁移文件还原空库、v0.1.11 和 v0.1.12 的数据库结构，使用当前代码写入合成数据。在 0113 上先复现库所有者可读、服务角色得到 `42501`。升级后检查原会话、公共 RPC 的执行权限、服务角色保存和回退规则，以及重复迁移和安装 RPC 后保留的数据。这里直接调用 PostgreSQL 函数，未运行旧版 Worker 或 Supabase Data API，云端验收另行执行。
