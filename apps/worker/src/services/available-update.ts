@@ -48,7 +48,7 @@ export function publishedPanel(
   return best;
 }
 
-async function readPublic(url: string, fresh = false) {
+async function fetchPublic(url: string, fresh = false) {
   const options = {
     headers: {
       "User-Agent": "PalsProxy-Update-Check",
@@ -67,7 +67,24 @@ async function readPublic(url: string, fresh = false) {
   };
   const response = await fetch(url, options);
   if (!response.ok) throw Error("Update check failed");
-  return response.json();
+  return response;
+}
+
+async function readPublic(url: string, fresh = false) {
+  return (await fetchPublic(url, fresh)).json();
+}
+
+async function discoverPanel(channel: ReleasePolicy["channel"], fresh = false) {
+  let best: string | null = null;
+  // Bound Worker subrequests. An incomplete scan cannot establish the latest version.
+  for (let page = 1; page <= 12; page++) {
+    const response = await fetchPublic(releases + "&page=" + page, fresh);
+    const rows = await response.json();
+    best = publishedPanel(rows, best ?? apiRelease, channel) ?? best;
+    // Use the relation only. Never send a request to a URL supplied by the response.
+    if (!/\brel="next"/i.test(response.headers.get("link") ?? "")) return best;
+  }
+  throw Error("Incomplete release list");
 }
 
 // A deploy hook always builds the tip of its configured branch. A Release alone
@@ -118,11 +135,7 @@ export async function startUpstreamBuild(
     throw new AppError("revision_conflict", 409, "升级设置已变化。");
   let deployment;
   try {
-    const version = publishedPanel(
-      await readPublic(releases, true),
-      apiRelease,
-      policy.channel,
-    );
+    const version = await discoverPanel(policy.channel, true);
     if (version === input.version)
       deployment = await productionTarget(version, true);
   } catch {
@@ -146,11 +159,7 @@ export async function availableUpdate(
   try {
     if (upstream(env)) {
       const { channel, mode } = await releasePolicy(env);
-      const version = publishedPanel(
-        await readPublic(releases),
-        apiRelease,
-        channel,
-      );
+      const version = await discoverPanel(channel);
       return {
         source: "upstream",
         current: apiRelease,

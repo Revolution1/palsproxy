@@ -228,6 +228,37 @@ test("owner discovery uses verified paths for self-hosted sites and never trigge
   assert.equal(f.hooks, 0);
 });
 
+test("stable discovery skips pages of RCs and fails closed on incomplete release history", async (t) => {
+  const { env, owner } = fixture(t);
+  delete env.SITE_UPGRADE_HOOK;
+  env.PP_UPSTREAM_CHANNEL = "stable";
+  let fail = false;
+  globalThis.fetch.mock.mockImplementation(async (url) => {
+    const { hostname, searchParams } = new URL(url);
+    assert.equal(hostname, "api.github.com");
+    const page = Number(searchParams.get("page"));
+    if (page === 1)
+      return Response.json(
+        Array.from({ length: 30 }, (_, i) => ({
+          tag_name: "v999.1.0-rc." + (i + 1),
+          prerelease: true,
+          draft: false,
+        })),
+        { headers: { Link: '<https://example.invalid/>; rel="next"' } },
+      );
+    assert.equal(page, 2);
+    if (fail) return new Response(null, { status: 429 });
+    return Response.json([
+      { tag_name: "v999.0.0", draft: false, prerelease: false },
+    ]);
+  });
+  assert.equal((await availableUpdate(env, owner)).version, "999.0.0");
+  fail = true;
+  assert.deepEqual(await availableUpdate(env, owner), {
+    source: "unavailable",
+  });
+});
+
 test("manual upstream build is reserved once and bound to its production revision, owner and hook response", async (t) => {
   const f = fixture(t);
   const { env, owner } = f;
@@ -254,7 +285,12 @@ test("manual upstream build is reserved once and bound to its production revisio
       });
     }
     const { pathname, searchParams } = new URL(url);
-    if (pathname.endsWith("/releases"))
+    if (pathname.endsWith("/releases") && searchParams.get("page") === "1")
+      return Response.json(
+        [{ tag_name: "agent-v999.0.0", draft: false, prerelease: false }],
+        { headers: { Link: '<https://example.invalid/>; rel="next"' } },
+      );
+    if (pathname.endsWith("/releases") && searchParams.get("page") === "2")
       return Response.json([
         { tag_name: "v" + version, draft: false, prerelease: false },
       ]);
