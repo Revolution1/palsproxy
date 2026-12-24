@@ -35,6 +35,34 @@ export function personalBuild(env = process.env) {
   );
 }
 
+// There is no live endpoint on a first stable install. An exact rebuild
+// may change instance settings without changing either release.
+export async function checkUpstreamRelease(
+  revision,
+  release,
+  checkLive,
+  decide,
+) {
+  if (revision === undefined) {
+    if (release.channel !== "stable")
+      throw Error("Trial requires an existing connected site");
+    return true;
+  }
+  const { panel } = await checkLive();
+  if (
+    [
+      "channel",
+      "version",
+      "commit",
+      "deployment_sha256",
+      "agent_version",
+      "agent_commit",
+    ].every((key) => release[key] && panel[key] === release[key])
+  )
+    return true;
+  return decide();
+}
+
 // The previous Worker selects the channel. Only the first build without
 // policy support may import the old opt-in. Never fall back on HTTP errors.
 export async function followsRelease(

@@ -5,6 +5,7 @@ import {
   buildTarget,
   personalBuild,
   followsRelease,
+  checkUpstreamRelease,
   verifyTrial,
 } from "./site-trial.mjs";
 import { spawnSync } from "node:child_process";
@@ -238,15 +239,13 @@ export async function deploy(args, upgrade) {
         "Agent rollout needs an existing site with automatic updates enabled and unchanged settings",
       );
   }
-  if (personal && target.trial && !activeRevision)
-    throw Error("Trial requires an existing connected site");
   const priorChannel = previous.PP_UPSTREAM_CHANNEL;
   if (personal)
     config.vars.PP_UPSTREAM_CHANNEL =
       priorChannel ||
       (settings.PP_TRIAL_ENABLED === "true" ? "preview" : "stable");
   async function permitted() {
-    if (!personal || !activeRevision || agentOnly) return true;
+    if (agentOnly) return true;
     if (
       await followsRelease(
         origin,
@@ -263,7 +262,6 @@ export async function deploy(args, upgrade) {
     );
     return false;
   }
-  if (!dry && !(await permitted())) return;
   const checkLive = () =>
     checkDeploymentTarget(
       origin,
@@ -272,7 +270,11 @@ export async function deploy(args, upgrade) {
       siteRecord,
       personal ? target.info : undefined,
     );
-  if (target && activeRevision !== undefined) await checkLive();
+  const checkUpstream = () =>
+    checkUpstreamRelease(activeRevision, release, checkLive, permitted);
+  if (personal && !dry) {
+    if (!(await checkUpstream())) return;
+  } else if (target && activeRevision !== undefined) await checkLive();
   const changed = Object.keys(config.vars).filter(
     (key) => previous[key] !== config.vars[key],
   );
@@ -323,7 +325,6 @@ export async function deploy(args, upgrade) {
       if (target?.trial) {
         await verifyTrial(target, false);
         verifyBuild(target);
-        await checkLive();
       } else if (upgrade?.install) {
         upgrade.verify();
         await inheritWorker(
@@ -349,8 +350,7 @@ export async function deploy(args, upgrade) {
           throw Error("Upgrade must preserve the connected site");
         await upgrade.beforeDeploy();
       }
-      if (personal && !target.trial) await checkLive();
-      if (!(await permitted())) return;
+      if (personal && !(await checkUpstream())) return;
       run(
         "deploy",
         "--message",

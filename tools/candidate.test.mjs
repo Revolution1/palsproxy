@@ -149,7 +149,12 @@ test("approval follows the latest rehearsal for this exact published candidate",
 });
 
 import { requireOwner, verifyServingTrial } from "./confirm-trial.mjs";
-import { personalBuild, trialTarget, followsRelease } from "./site-trial.mjs";
+import {
+  personalBuild,
+  trialTarget,
+  followsRelease,
+  checkUpstreamRelease,
+} from "./site-trial.mjs";
 import {
   checkDeploymentTarget,
   matchesPersonalSite,
@@ -188,6 +193,50 @@ test("only deliberate fresh owner dispatch can confirm; trial cannot be a fork o
   assert.throws(() => trialTarget({ lock }, tag, lock.panel.version));
 });
 
+test("new stable installs skip live reads; only identical rebuilds skip upgrade approval", async () => {
+  const release = {
+    channel: "stable",
+    version,
+    commit,
+    agent_version: lock.agent.version,
+    agent_commit: lock.agent.commit,
+    deployment_sha256: "f".repeat(64),
+  };
+  const unexpected = () => assert.fail("unexpected live read or approval");
+  assert.equal(
+    await checkUpstreamRelease(undefined, release, unexpected, unexpected),
+    true,
+  );
+  await assert.rejects(
+    checkUpstreamRelease(
+      undefined,
+      { ...release, channel: "preview" },
+      unexpected,
+      unexpected,
+    ),
+    /existing/,
+  );
+  for (const panel of [
+    release,
+    { ...release, channel: "preview", version: tag.slice(1) },
+  ]) {
+    const live = async () => ({ panel });
+    assert.equal(
+      await checkUpstreamRelease("1", panel, live, unexpected),
+      true,
+    );
+    for (const key of Object.keys(panel))
+      assert.equal(
+        await checkUpstreamRelease(
+          "1",
+          { ...panel, [key]: "different" },
+          live,
+          () => false,
+        ),
+        false,
+      );
+  }
+});
 test("a saved channel wins over the bootstrap variable, including on retries and read failure", async () => {
   const origin = "https://example.invalid",
     info = { channel: "preview", version: "1.2.3-rc.2" };
