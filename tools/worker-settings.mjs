@@ -314,7 +314,19 @@ export function matchesPersonalSite(live, lock, target) {
   } catch {
     return false;
   }
-  if (!trial) return panel.commit === target.commit;
+  // A site may have opted out after an earlier RC of this same release.
+  // Only the verified stable lock can advance it past a skipped candidate.
+  if (!trial)
+    return (
+      panel.commit === target.commit ||
+      (target.version === lock.panel.version &&
+        target.commit === lock.panel.commit &&
+        target.agent_version === lock.agent.version &&
+        target.agent_commit === lock.agent.commit &&
+        lock.from.panel.version !== target.version &&
+        lock.from.agent.commit === agent.commit &&
+        lock.from.agent.version === agent.version)
+    );
   return (
     panel.deployment_sha256 === target.deployment_sha256 &&
     (newer(target.version, panel.version) ||

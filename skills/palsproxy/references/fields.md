@@ -14,6 +14,8 @@
 
 仅站点所有者可调用 `getSiteUpgrade`（`GET /admin/site-upgrade`）。`current` 为实际服务组合，`plan` 是可确认计划或 null，`receipt` 是最近任务及数据库进度。只有取得明确升级授权后才能用 `startSiteUpgrade`（`POST /admin/site-upgrade`）原样提交计划。不能传 Hook、下载地址、命令、SQL 或密钥。
 
+仅当 `getSiteUpgrade` 返回 `status=upstream` 和 `upstream` 时，上游站点所有者可用 `setReleasePolicy`（`PUT /admin/site-upgrade/channel`）。从 `upstream.policy` 读取 `revision`，保留该值并提交 `channel`（stable 或 preview）、`mode`（automatic 或 manual）和 `approved`（手动允许的更高面板版本号，不带 v，或 null）。自动模式必须为 null，手动模式 null 暂停。只允许用户明确选择的通道和升级方式，保存不触发构建。冲突后重读。当前版本见 `upstream.version` 和 `upstream.agent`。
+
 仅所有者可用 `setAutomaticPatches`（`PUT /admin/site-upgrade/patches`）。读取 `getSiteUpgrade.patch_policy`，用其中的 `revision`（首次为 null）和 `hour_utc`（0–23 的整数为每天一小时窗口的 UTC 起点，null 关闭）提交。没有策略字段时请核对站点配置。`manual_reason` 说明手动处理原因，`patch_eligible` 表示当前推荐路径是否允许自动补丁，`receipt.automatic` 标识由维护窗口触发的任务。`receipt.reason` 是可选的脱敏失败码。遇到 `manual_database` 时需要人工检查数据库或 RPC 变更。`unknown` 状态下即使已有原因也须先核对实际流量。
 
 ## Refresh egresses

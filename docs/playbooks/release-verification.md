@@ -17,7 +17,9 @@
 
 ### 一次性准备
 
-- 在上游个人站点的 [Workers Builds 构建变量](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) 设置 `PP_TRIAL_ENABLED=true`。保持生产分支和 `INSTANCE_BRANCH` 均为 `production`，沿用原构建和部署命令。只给这个站点启用。自托管清单不参与试用。
+- 上游个人站点由所有者进入「站点设置 → 版本信息 → 版本与更新」。发布通道默认仅正式版，可选「正式版和预览版」。自动升级跟随已授权的 `production` 推送，手动确认只允许填写的面板版本，留空暂停。保存不触发构建。若已跳过，请核对当前生产提交后在 Cloudflare 重试相同构建。退回正式通道不会降级，允许从同系列较早 RC 跟随已锁定的正式版。
+- 首次接入还没有此页面时，可在 [Workers Builds 构建变量](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) 设置 `PP_TRIAL_ENABLED=true` 引导预览通道。保留生产分支与 `INSTANCE_BRANCH` 为 `production`。接入后构建继承首次通道标记，站内保存的策略优先，后续无需维护旧开关。切勿删除标记或清空站点的 Durable Object。自托管清单、独立升级 Worker 和 Agent 更新均有各自的验收与授权。
+- 构建只读检查目标版本是否获准，切流前再次检查。读失败停止，策略跳过时保留现有流量。自动跟随不代替数据库准备、候选演练、主线检查、生产分支授权或试用确认。
 - 在上游仓库 Settings → Secrets and variables → Actions 添加仓库 Secret `PP_TRIAL_ORIGIN`，填个人站点的规范 HTTPS 地址，例如 `https://panel.example.invalid`。不带结尾斜杠、路径、查询参数或凭据。确认任务需要能从 GitHub 访问该地址。无需额外 Worker 或 Supabase 项目。
 
 ### 先演练，再试用

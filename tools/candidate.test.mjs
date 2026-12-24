@@ -149,7 +149,7 @@ test("approval follows the latest rehearsal for this exact published candidate",
 });
 
 import { requireOwner, verifyServingTrial } from "./confirm-trial.mjs";
-import { personalBuild, trialTarget } from "./site-trial.mjs";
+import { personalBuild, trialTarget, followsRelease } from "./site-trial.mjs";
 import {
   checkDeploymentTarget,
   matchesPersonalSite,
@@ -174,7 +174,7 @@ test("only deliberate fresh owner dispatch can confirm; trial cannot be a fork o
       WORKERS_CI_BRANCH: "production",
       INSTANCE_BRANCH: "production",
     }),
-    false,
+    true,
   );
   assert.equal(
     personalBuild({
@@ -188,6 +188,45 @@ test("only deliberate fresh owner dispatch can confirm; trial cannot be a fork o
   assert.throws(() => trialTarget({ lock }, tag, lock.panel.version));
 });
 
+test("a saved channel wins over the bootstrap variable, including on retries and read failure", async () => {
+  const origin = "https://example.invalid",
+    info = { channel: "preview", version: "1.2.3-rc.2" };
+  assert.equal(await followsRelease(origin, info, undefined, "true"), true);
+  assert.equal(await followsRelease(origin, info, undefined, "false"), false);
+  assert.equal(
+    await followsRelease(origin, { channel: "stable" }, undefined, "false"),
+    true,
+  );
+  const call = (allowed) => async (url, opts) => {
+    assert.equal(
+      url.href,
+      origin + "/api/internal/release-allowed?version=1.2.3-rc.2",
+    );
+    assert.equal(opts.redirect, "error");
+    assert.equal(opts.cache, "no-store");
+    return Response.json({ allowed });
+  };
+  assert.equal(
+    await followsRelease(origin, info, "preview", "true", call(false)),
+    false,
+  );
+  assert.equal(
+    await followsRelease(origin, info, "stable", "false", call(true)),
+    true,
+  );
+  await assert.rejects(
+    followsRelease(origin, info, "preview", "true", call("false")),
+  );
+  await assert.rejects(
+    followsRelease(
+      origin,
+      info,
+      "preview",
+      "true",
+      async () => new Response(null, { status: 503 }),
+    ),
+  );
+});
 test("live trial keeps the pinned Agent and only the matching stable panel can replace it", async () => {
   const digest = "1".repeat(64);
   const target = trialTarget(
@@ -223,6 +262,22 @@ test("live trial keeps the pinned Agent and only the matching stable panel can r
   await assert.rejects(checkDeploymentTarget(origin, lock, request));
   const stable = { ...target.info, channel: "stable", version };
   assert.ok(matchesPersonalSite(site, lock, stable));
+  const promoted = { ...stable, commit: "d".repeat(40) };
+  const nextLock = {
+    ...lock,
+    from: { panel: lock.panel, agent: lock.agent },
+    panel: { version, commit: promoted.commit },
+  };
+  assert.ok(matchesPersonalSite(site, nextLock, promoted));
+  assert.ok(
+    !matchesPersonalSite(site, nextLock, { ...promoted, version: "1.0.5" }),
+  );
+  assert.ok(
+    !matchesPersonalSite(site, nextLock, {
+      ...promoted,
+      agent_version: "2.0.0",
+    }),
+  );
   assert.ok(
     !matchesPersonalSite(site, lock, { ...stable, commit: "b".repeat(40) }),
   );

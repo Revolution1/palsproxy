@@ -2,6 +2,7 @@ import type { DurableObjectStorage } from "@cloudflare/workers-types";
 import {
   apiRelease,
   z,
+  type ReleasePolicy,
   type UpgradeReceipt,
   type BuildEvent,
   type UpgradePlan,
@@ -36,6 +37,7 @@ function permits(schedule: Schedule | undefined, p: Approval, now: number) {
 }
 type Slot = { receipt: UpgradeReceipt; approval?: Approval; build?: string };
 type Command =
+  | { action: "channel"; policy: ReleasePolicy }
   | { action: "read" }
   | { action: "policy"; owner: string; policy: PatchPolicy }
   | { action: "start"; plan: UpgradePlan; approval: Approval }
@@ -160,6 +162,16 @@ async function runCommand(
   cmd: Command,
 ) {
   const conflict = () => new Response(null, { status: 409 });
+  if (cmd.action === "channel") {
+    const next = { ...cmd.policy, revision: crypto.randomUUID() };
+    const saved = await storage.transaction(async (tx) => {
+      const old = await tx.get<ReleasePolicy>("channel");
+      if ((old?.revision ?? null) !== cmd.policy.revision) return false;
+      await tx.put("channel", next);
+      return true;
+    });
+    return saved ? Response.json(next) : conflict();
+  }
   if (cmd.action === "policy") {
     const policy = {
       hour_utc: cmd.policy.hour_utc,
@@ -278,6 +290,7 @@ async function runCommand(
   const slot = await storage.get<Slot>("upgrade");
   if (cmd.action === "read")
     return Response.json({
+      channel: await storage.get<ReleasePolicy>("channel"),
       receipt: slot ? expire(slot.receipt, Date.now()) : null,
       policy: (await storage.get<Schedule>("patch"))?.policy ?? off,
     });

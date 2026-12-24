@@ -2,11 +2,13 @@
   {
     "version": "0.1.14",
     "zh-CN": [
+      "上游站点所有者可在「版本与更新」选择仅正式版或同时接收预览版，并选择自动升级或手动确认。",
       "站点所有者可在设置中查看当前版本、推荐版本和升级条件。已配置升级服务且路径通过验收时，可确认升级并在重新打开页面后查看进度。",
       "安装和升级默认跟随已验收的稳定版本。候选版先经过自动演练和个人站点试用，不会自动推送给自托管站点。",
       "Supabase 站点升级前需更新身份 RPC。没有新增数据库迁移，Agent 保持 v0.1.4。"
     ],
     "en": [
+      "Upstream site owners can choose stable or preview releases and automatic or manual updates under Version and updates.",
       "Site owners can see the installed version, recommended version and upgrade requirements in Settings. On configured sites with an approved upgrade path, owners can confirm an upgrade and return later to check progress.",
       "Installation and upgrades follow verified stable releases by default. Release candidates go through automated rehearsals and a personal site trial before promotion. Self-hosted sites do not receive candidates automatically.",
       "Update the identity RPC before upgrading a Supabase site. No new database migrations are required. Keep Agent v0.1.4."

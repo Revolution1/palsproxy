@@ -1,4 +1,8 @@
 import {
+  apiRelease,
+  newer,
+  releasePolicySchema,
+  type ReleasePolicy,
   type BuildEvent,
   type SiteUpgrade,
   type UpgradePlan,
@@ -26,6 +30,60 @@ async function send<T = UpgradeReceipt | null>(env: Bindings, message: object) {
   return response.json<T>();
 }
 
+// Production builds and the self-hosted installer are distinct deployment authorities.
+function upstream(env: Bindings) {
+  return (
+    env.BACKGROUND_RUNNER &&
+    !env.SITE_UPDATER &&
+    !env.SITE_UPGRADE_HOOK &&
+    (env.PP_UPSTREAM_CHANNEL === "stable" ||
+      env.PP_UPSTREAM_CHANNEL === "preview")
+  );
+}
+
+async function releasePolicy(env: Bindings): Promise<ReleasePolicy> {
+  if (!upstream(env)) conflict();
+  const { channel } = await send<{ channel?: ReleasePolicy }>(env, {
+    action: "read",
+  });
+  return releasePolicySchema.parse(
+    channel ?? {
+      channel: env.PP_UPSTREAM_CHANNEL,
+      mode: "automatic",
+      approved: null,
+      revision: null,
+    },
+  );
+}
+
+export async function saveReleasePolicy(
+  env: Bindings,
+  p: Principal,
+  policy: ReleasePolicy,
+) {
+  if (p.role !== "owner")
+    throw new AppError("forbidden", 403, "仅站点所有者可操作。");
+  if (
+    !upstream(env) ||
+    (policy.approved && !newer(policy.approved, apiRelease))
+  )
+    conflict();
+  return send<ReleasePolicy>(env, { action: "channel", policy });
+}
+
+// Read-only decision. No release metadata, URLs or commands supplied here are
+// trusted by the builder. It independently verifies the tag, CI, lock and live pair.
+export async function permitsRelease(env: Bindings, version: string) {
+  const policy = await releasePolicy(env);
+  if (
+    version.includes("-") &&
+    (policy.channel !== "preview" || !/-rc\.[1-9]\d*$/.test(version))
+  )
+    return false;
+  if (!newer(version, apiRelease)) return false;
+  return policy.mode === "automatic" || policy.approved === version;
+}
+
 export async function siteUpgrade(
   env: Bindings,
   p: Principal,
@@ -33,6 +91,20 @@ export async function siteUpgrade(
 ): Promise<SiteUpgrade> {
   if (p.role !== "owner")
     throw new AppError("forbidden", 403, "仅站点所有者可操作。");
+  if (upstream(env)) {
+    if (confirm) conflict();
+    return {
+      status: "upstream",
+      current: null,
+      receipt: null,
+      plan: null,
+      upstream: {
+        version: apiRelease,
+        agent: env.BUNDLED_AGENT_VERSION!,
+        policy: await releasePolicy(env),
+      },
+    };
+  }
   let { receipt, policy } = env.BACKGROUND_RUNNER
     ? await send<{ receipt: UpgradeReceipt | null; policy: PatchPolicy }>(env, {
         action: "read",
