@@ -135,6 +135,12 @@ test("browser setup, recovery file, SQL integrity, takeover and owner maintenanc
         { exact: false },
       )
       .waitFor();
+    await page
+      .getByRole("link", {
+        name: en ? "Install without a Git repository" : "无仓库安装指南",
+      })
+      .waitFor();
+    await snap("standalone");
     approved = true;
     const retry = page.getByRole("button", {
       name: en ? "Check again" : "重新检查",
@@ -245,6 +251,7 @@ test("browser setup, recovery file, SQL integrity, takeover and owner maintenanc
       .locator("#patch-window")
       .getByText("03:00 – 04:00 UTC")
       .waitFor();
+    await page.getByText(en ? /Next check at/ : /下次检查时间为/).waitFor();
     await snap("window");
     assert.equal(policy.hour_utc, 3);
     const releasePath = origin + "/api/v1/admin/site-upgrade";

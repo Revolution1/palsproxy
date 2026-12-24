@@ -8,7 +8,8 @@
 | --- | --- | --- |
 | 本地开发、专项测试、批量回归、页面对照 | [测试](testing.md) | 明确通过、失败、跳过及未覆盖范围 |
 | 上游发布版本和上线 | [版本与发布](../versioning.md#准备一次发布) → [生产分支](deployment.md#上游生产分支) | 主线检查通过，线上构建对应生产分支提交，面板和 Agent 分别匹配清单锁定的正式版 |
-| 自托管构建、迁移、上传秘密、部署或回退 Worker | [部署](deployment.md) | 目标身份正确，实际版本及代表性请求已验证 |
+| 自托管构建、迁移、上传秘密、部署或回退 Worker | [部署](deployment.md#自托管部署) · [部署 Skill](../../skills/palsproxy-deploy/SKILL.md) | 目标身份正确，实际版本及代表性请求已验证 |
+| 核验无仓库安装与自动补丁 | [本地验证](testing.md#安装与升级文档验证) · [隔离验收](release-verification.md#自托管安装与更新验收) | 分开记录打包、账号接入、手动升级、自动切流和恢复证据 |
 | 登录失败、订阅异常、后台不运行、CPU/网络故障 | [线上调试](production-debugging.md) | 有受控对照支撑根因，修复与副作用已验证 |
 | Linux Agent、80/443、Mihomo/sing-box/Surge 联调 | [Agent 与客户端](agent-and-clients.md) | 真实传输、权限变化、在线与流量分别有证据 |
 | 限时真实节点连接检查、执行器与公网隧道 | [探测执行器](probe-executor.md) | 正式任务终态且临时身份清理已确认 |

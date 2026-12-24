@@ -2725,11 +2725,13 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
   takeover: {
     d1: "This site uses D1. Back up and migrate its data separately before changing database bindings.",
     unlocked: "Unverified manifest. Review any customizations and both component versions before manual takeover.",
-    configuration: "Site build unavailable. Check the protected branch, deploy hook and receipt secret.",
+    configuration: "In-site updates are unavailable. Check the private updater and receipt secret, or the deploy hook for Git builds.",
     agent: "This release changes the bundled Agent. Check the site rollout setting first.",
     path: "No verified upgrade path from this version. Keep the current deployment."
   },
   installer: {
+    standalone: "Install without a Git repository",
+    standaloneHelp: "Run the standalone installer on your computer. The optional update service is still being tested.",
     retrySQL: "Verify SQL again",
     title: "Install PalsProxy",
     check: "Check this installation",
@@ -2770,6 +2772,10 @@ sourceAliases: {unavailable:"Source unavailable",invalid:"Use a unique alias sta
     guide: "Self-hosting and takeover guide",
   },
   patch: {
+    preview: "After saving, the next check will be at {{time}}.",
+    next: "Next check at {{time}}. You can close this page.",
+    disabled: "Off. Each upgrade needs your confirmation.",
+    disable: "Save to stop scheduled checks and installations. Deployed versions will stay in place.",
     title: "Automatic patches",
     help: "Only panel patches with a verified rollback can install in this daily one-hour window. Maintenance, database changes and Agent updates still require confirmation.",
     window: "Daily maintenance window",

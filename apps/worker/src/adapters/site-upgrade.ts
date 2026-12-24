@@ -189,11 +189,7 @@ async function runCommand(
     return changed ? Response.json(policy) : conflict();
   }
   if (cmd.action === "start") {
-    if (
-      !!env.SITE_UPDATER !== !!cmd.plan.worker_sha256 ||
-      (env.SITE_UPDATER && cmd.approval.kind === "schedule")
-    )
-      return conflict();
+    if (!!env.SITE_UPDATER !== !!cmd.plan.worker_sha256) return conflict();
     const now = Date.now();
     const receipt: UpgradeReceipt = {
       id: crypto.randomUUID(),

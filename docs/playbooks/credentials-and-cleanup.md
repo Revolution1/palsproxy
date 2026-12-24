@@ -2,6 +2,13 @@
 
 用于 API Key、机器/服务令牌、SSH 临时 key 及限时环境的全生命周期。凭证种类、作用域和撤销方式先区分，不互相替代。参考 [认证](../authentication.md)、[API agent 用法](../agent-usage.md)。
 
+## 安装与升级凭据
+
+- [部署 Skill](../../skills/palsproxy-deploy/SKILL.md)在用户环境中运行。GitHub CLI 用于获取和核验发布物，Wrangler 用于安装授权，站点 API Key 用于当前成员的业务操作。不要在三者之间复用令牌。
+- [独立升级 Worker](../self-hosting.md#独立升级-worker)的专用 Cloudflare 令牌由本机 `PP_UPDATER_DEPLOY_TOKEN` 提供，部署为升级服务的 `DEPLOY_TOKEN`。该令牌可能影响同账号的其他脚本。面板只额外收到回执密钥 `SITE_UPGRADE_TOKEN` 和服务绑定。两端共享的回执密钥不能替代部署令牌。
+- [专用 Git 构建](../self-hosting.md#配置独立构建)的 `SITE_UPGRADE_HOOK` 是凭据。不要公开 Hook、日志中的 URL 或带密钥的构建配置。数据库连接串和备份秘密只用于受控任务。
+- 正常停用先关闭自动补丁并确认所有任务已结束，再解绑、撤销对应授权并核查遗留资源。发生泄露时先撤销受影响令牌或 Hook，核实已经提交的部署和流量。保留数据库及恢复所需密钥，不能因清理部署凭据而销毁恢复能力。
+
 ## 准备与使用
 
 1. 按实际操作选择最小权限与资源范围，设明确有效期。临时验收 Key 仅授予本轮对象；创建权限不自动扩大到既有资源、成员、站点或 DNS。用户已授权的同类限时 Key 不反复请求许可。

@@ -81,26 +81,26 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 
 默认配置占用 4 个定时任务名额。部署前请核对 [Workers 的请求、CPU 和定时任务限制](https://developers.cloudflare.com/workers/platform/limits/)、[Durable Objects 额度](https://developers.cloudflare.com/durable-objects/platform/pricing/)以及 [Supabase 的数据库容量和出站流量](https://supabase.com/pricing)。Supabase 免费项目连续一周无活动会暂停。新云账号的完整安装流程和免费额度下的承载能力尚未验证。
 
-推荐按[自托管指南](docs/supabase-self-hosting.md)使用[已验收的推荐组合](pp.recommended.json)部署。先初始化 Supabase 数据库，再发布 Worker，最后绑定首位所有者。默认使用 GitHub 登录。跟进开发分支请先看[渠道说明](docs/versioning.md#选择渠道)。
+**首次部署建议在本地按[推荐版本](pp.recommended.json)构建**。你需要 Cloudflare 账号和独立的 Supabase 项目。默认用 GitHub 登录，也可选择邮箱密码。部署完成后电脑可以关机。已有站点请直接看[升级步骤](#升级已有站点)，保留原数据库和密钥。
 
 ### 让 AI 助手帮你部署
 
-将下面这段话发给可以读取仓库、运行命令的 coding agent。无需预先安装 Skill，也不用 Fork 仓库。
+把这句话交给能读取仓库并运行本地命令的 AI 助手，无需提前安装 Skill。
 
-> 请在 https://github.com/Revolution1/palsproxy 读取 skills/palsproxy-deploy/SKILL.md，核对 pp.recommended.json 指定的生产提交、清单摘要和两个正式组件，推荐暂停时停止，按它在我的 Cloudflare 账户部署 PalsProxy。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
+> 请用 https://github.com/Revolution1/palsproxy 里的 skills/palsproxy-deploy 帮我安装 PalsProxy，无需 Fork。先检查旧站和推荐版本，确认目标后部署并验证。不要在聊天中显示密钥。
 
-你需要准备 Supabase 项目、完成 Cloudflare 授权、选择登录方式，并在站点上绑定首位所有者。已有站点请直接说明地址和目标版本，避免重复安装。
+已安装[部署 Skill](skills/palsproxy-deploy/SKILL.md) 时直接说「`$palsproxy-deploy` 帮我在 Cloudflare 安装 PalsProxy」即可。你在本机完成账号授权、填写并备份密钥，最后在站点绑定首位所有者。AI 可以代办其余的配置、构建、预检和验证。站点里下载的[业务 Skill](skills/palsproxy/SKILL.md)供成员操作已有站点，不包含部署工具。
 
 ### 自己选择发布方式
 
-[浏览器安装向导和自动补丁](docs/self-hosting.md#浏览器新装与接管)已完成本地演练，仍待新账号云端验收，尚未开放。
+| 我想做什么 | 需要准备什么 | 操作入口 |
+| --- | --- | --- |
+| 搭建正式站点，不建自己的远端仓库 | 电脑上拉取上游源码，按推荐清单构建 | [从零部署](docs/supabase-self-hosting.md) |
+| 通过 Git 推送发布 | 自己的仓库、受保护分支和 Workers Builds | [连接仓库](docs/self-hosting.md#fork-与已有实例) |
+| 完全不拉源码 | 单文件安装器、Node.js 24、gh、Wrangler 和 tar | [无仓库安装](docs/self-hosting.md#无仓库安装器)，仍待正式附件和云端验收 |
+| 预览开发分支 | 独立的测试数据库和 Git 仓库 | [按钮部署说明](docs/self-hosting.md#首次安装) |
 
-| 你想怎样部署 | 选择 |
-| --- | --- |
-| 在本地发布，按需手动升级 | [部署 Skill](skills/palsproxy-deploy/SKILL.md) · [本地按版本发布](docs/self-hosting.md#本地按版本发布) |
-| 自己控制推送和自动发布 | [Fork + Workers Builds](docs/self-hosting.md#fork-与已有实例) |
-| 了解无需 Git 仓库的安装实验 | [本机网页授权](docs/self-hosting.md#本机网页授权)（尚未开放） |
-| 在 Cloudflare 创建开发预览副本 | [首次安装](docs/self-hosting.md#首次安装) |
+如果要求 AI「只用单文件安装器」，它会先[核验正式附件](skills/palsproxy-deploy/references/standalone.md)。未开放、附件缺失或校验失败时会停止。浏览器向导和站内自动补丁的开放条件见[部署方式对照](docs/self-hosting.md#选择安装方式)。
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)
 
@@ -114,9 +114,13 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 
 ## 升级已有站点
 
-[跟随上游稳定部署](docs/self-hosting.md#跟随稳定部署)时，先在「站点设置 → 版本信息」检查推荐版本，或执行 `pnpm deployment:prepare --follow recommended --check`。可以按自己的节奏逐步更新，保留站点配置和密钥。
+站点所有者可在「管理后台 → 站点设置 → 版本信息」核对当前面板、随附 Agent 和推荐版本。发布新版本、更新推荐和切换你的站点是三个独立步骤。只检查版本不会部署。
 
-> 请使用 palsproxy-deploy 检查我的 PalsProxy 版本和可用更新。保留原数据库、密钥、域名、登录和脚本设置，先核对可恢复点和预检结果，再按我的授权升级并验证原订阅。
+- **本地构建或 Fork**。运行 `pnpm deployment:prepare --follow recommended --check` 核对目标，再按[已有站点升级](docs/supabase-self-hosting.md#6-后续升级)备份并预检。不要重新初始化。
+- **站内升级**。接入[独立升级 Worker](docs/self-hosting.md#独立升级-worker)或[专用 Git 构建](docs/self-hosting.md#配置独立构建)并通过云端验收后，所有者才能在「版本与更新」确认。无仓库方式无需 Deploy Hook。[自动补丁](docs/self-hosting.md#自动补丁)默认关闭，和服务器上的 Agent 自动更新分别设置。目前这两种站内升级路径都未开放。
+- **遇到失败**。先看[版本状态和处理方法](docs/self-hosting.md#查看升级状态)，保留原始密钥、数据库和订阅链接。不要重复发起结果不明的升级。
+
+> 请使用 `$palsproxy-deploy` 检查我的 PalsProxy 版本和可用更新。保留原数据库、密钥、域名、登录和脚本设置，先核对可恢复点和预检结果，再按我的授权升级并验证原订阅。
 
 ## 许可与参与
 

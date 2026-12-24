@@ -1,5 +1,17 @@
 # 模块定位
 
+## 安装和站点更新
+
+| 用户操作 | 代码与验证入口 |
+| --- | --- |
+| [请 AI 部署](../skills/palsproxy-deploy/SKILL.md) | 部署 Skill 独立运行 [get-installer.mjs](../skills/palsproxy-deploy/scripts/get-installer.mjs)。站点下载的业务 Skill 由 [export-skill.mjs](../tools/export-skill.mjs) 单独打包 |
+| [本机安装](self-hosting.md#无仓库安装器) | [打包](../tools/site-package.mjs)、[单文件入口](../tools/site-installer.mjs)、[下载校验](../tools/site-download.mjs)、[数据库准备](../tools/installer-database.mjs)、[升级服务接入](../tools/install-updater.mjs) |
+| [站内升级](self-hosting.md#查看升级状态) | [版本页面](../apps/web/src/features/circle/site-upgrade.tsx)、[API](../apps/worker/src/routes/site-upgrade.ts)、[计划](../apps/worker/src/services/upgrade-plan.ts)、[任务和维护窗口](../apps/worker/src/adapters/site-upgrade.ts) |
+| [独立升级](self-hosting.md#独立升级-worker)或[专用 Git 构建](self-hosting.md#配置独立构建) | [升级 Worker](../apps/worker/src/updater/entry.ts) 复核[包准入](../packages/contracts/src/worker-update.ts)。[Git 构建入口](../tools/site-upgrade.mjs) 使用部署回执。两者共用[任务契约](../packages/contracts/src/site-upgrade.ts) |
+| [上游推荐与发布](versioning.md#更新推荐版本) | [推荐工具](../tools/recommend-deployment.mjs)、[独立升级核准](../tools/worker-approval.mjs)、[预编译工作流](../.github/workflows/site-package.yml)及[验收手册](playbooks/release-verification.md#自托管安装与更新验收) |
+
+## 节点和业务模块
+
 [Agent 日志](agent-usage.md#查询本地详细日志)由 `apps/agent/internal/diagnostics` 管理本地 SQLite，`internal/core` 采集连接事件。`internal/control/notifications.go` 接收 WebSocket 查询，`exchange.go` 处理心跳派发，`diagnostics.go` 通过 HTTPS 回传一页。契约在 `packages/contracts/src/agent-diagnostics.ts`，Worker 的 `services/agent-diagnostics.ts` 与 `adapters/diagnostic-relay.ts` 负责授权和临时转发。页面入口在 `apps/web/src/features/machine-library/agent-logs.tsx`，筛选与等待逻辑在同目录的 `agent-diagnostics.tsx`。
 
 [逐台升级](decisions/0018-agent-notifications-rollout.md#升级许可)由 `tools/deploy.mjs` 写入随附版本与发布开关。Worker 的 `services/agent-rollout.ts` 检查心跳和配置，`adapters/agent-rollout.ts` 通过 `BACKGROUND_RUNNER` 下独立的 Durable Object 维护站点升级进度。`apps/agent/internal/update/run.go` 管理切换和确认，`packages/contracts/src/release.ts` 定义阶段和暂停原因，`agent-version.tsx` 显示本机进度。见生产验证。

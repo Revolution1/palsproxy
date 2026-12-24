@@ -2,6 +2,12 @@
 
 默认使用 GitHub 登录。部署者先按[自托管指南](supabase-self-hosting.md)配置 OAuth App。邮箱密码登录默认关闭。加入已有站点需要邀请，详见[朋友圈与权限](circle-access.md)。
 
+## 安装时的三种授权
+
+- **站点登录**。选 `github` 或 `both` 时，为站点创建 GitHub OAuth App。仅选择 `password` 时无需这个应用。已有站点修改登录方式之前，先保留一条所有者可以使用的登录路径。
+- **部署工具**。单文件安装器使用 GitHub CLI 获取和核验发布物，使用 Wrangler 操作自己的 Cloudflare 账号。即使站点只允许密码登录，也要为安装器准备这些工具。实验性的[本机网页授权](self-hosting.md#本机网页授权)还需专用云平台 OAuth 应用。
+- **后续升级**。可选的[独立升级 Worker](self-hosting.md#独立升级-worker)使用专用部署令牌。成员登录、PalsProxy API Key 和 GitHub OAuth App 均不能替代这项云平台授权。启用安装器不会默认允许自动补丁。
+
 ## 配置
 
 | Worker 配置                 | 默认         | 用途                                                            |

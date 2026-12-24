@@ -134,11 +134,7 @@ export async function siteUpgrade(
     }
   }
   const result = await inspectUpgrade(env, receipt);
-  if (
-    policy &&
-    ((!env.SITE_UPDATER && enabled(env) && result.current) ||
-      policy.hour_utc !== null)
-  )
+  if (policy && ((enabled(env) && result.current) || policy.hour_utc !== null))
     result.patch_policy = policy;
   if (!confirm) return result;
   if (!result.plan || JSON.stringify(result.plan) !== JSON.stringify(confirm))
@@ -183,7 +179,7 @@ export async function savePatchPolicy(
   if (
     !env.BACKGROUND_RUNNER ||
     (policy.hour_utc !== null &&
-      (env.SITE_UPDATER || !enabled(env) || !(await verifiedSource(env))))
+      (!enabled(env) || !(await verifiedSource(env))))
   )
     conflict();
   return send<PatchPolicy>(env, { action: "policy", policy, owner: p.id });

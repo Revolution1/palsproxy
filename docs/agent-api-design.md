@@ -9,7 +9,16 @@
 
 撤销密钥后，使用它的工具将失去访问权限。已撤销或过期的密钥可从列表删除，审计记录保留。删除接口 `DELETE /api/v1/api-keys/{id}` 仅支持本人登录会话。
 
-搭建或升级站点请使用[部署 Skill](../skills/palsproxy-deploy/SKILL.md)。服务器上运行的节点 Agent 只用配对取得的机器凭证。
+## 选择合适的助手
+
+| 任务 | 使用的入口 | 权限 |
+| --- | --- | --- |
+| 安装、接管、备份或从站点外部署 | 仓库里的[部署 Skill](../skills/palsproxy-deploy/SKILL.md)，支持[一句话安装](../README.md#让-ai-助手帮你部署) | 使用站点所有者的本机环境和云平台授权，首次建站无需 PalsProxy API Key |
+| 使用已有站点，管理来源、订阅或服务器 | 「API 与自动化」提供的[业务 Skill](../skills/palsproxy/SKILL.md) | 站点 API Key 继承当前成员的权限 |
+| 核对站内升级状态、确认允许的目标或设置维护窗口 | 业务 Skill 的[站点升级接口](../skills/palsproxy/references/fields.md#站点升级) | 仅站点所有者，须先核对站点能力和用户授权 |
+| 运行 Linux 节点、上报心跳 | [节点 Agent](agent-usage.md) | 单台机器的配对凭据 |
+
+下载的业务 Skill 不包含部署脚本。不要在站点 API、合并脚本或聊天中传入 Cloudflare 令牌、Supabase 密钥、数据库连接串或 Deploy Hook。独立实例的安装方式和验收状态见[自托管指南](self-hosting.md#选择安装方式)。
 
 成员的 API Key 继承本人当前业务权限。服务端按每次操作检查 Key 有效性、成员状态、角色、资源所有权和分享授权。密钥管理等要求近期登录的动作使用本人会话。[产品规则](product-rules.md)
 

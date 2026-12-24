@@ -45,14 +45,14 @@ export async function tick(s: State, op: Ops, save: Save) {
       )
         throw Error();
       reason = "release";
-      await op.approve();
+      await op.approve(receipt.automatic === true);
       const start = await op.traffic();
       if (start.version !== source || !(await op.probe(false))) throw Error();
       reason = "build";
       const version = await op.stage();
       await op.report("checking", source);
       reason = "release";
-      await op.approve();
+      await op.approve(receipt.automatic === true);
       const now = await op.traffic();
       if (now.version !== source || now.deployment !== start.deployment)
         throw Error();

@@ -122,7 +122,6 @@ export function operations(env: Config, job: Task) {
     const receipt = upgradeReceiptSchema.parse(data.receipt);
     if (
       receipt.id !== id ||
-      receipt.automatic ||
       JSON.stringify(receipt.plan) !== JSON.stringify(plan) ||
       (worker_version && data.worker_version !== worker_version)
     )
@@ -213,7 +212,7 @@ export function operations(env: Config, job: Task) {
     report,
     probe,
     stage,
-    approve: () => approved(plan),
+    approve: (automatic: boolean) => approved(plan, automatic),
     deploy: (version_id: string) =>
       api("/deployments", {
         strategy: "percentage",

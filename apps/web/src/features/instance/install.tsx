@@ -347,6 +347,20 @@ export default function Install() {
       <h1 className="text-2xl font-semibold tracking-tight">
         {t(own ? "installer.check" : "installer.title")}
       </h1>
+      {!own && (
+        <section className={panel}>
+          <a
+            className={link}
+            href="https://github.com/Revolution1/palsproxy/blob/main/docs/self-hosting.md#无仓库安装器"
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t("installer.standalone")}
+            <ExternalLink className="size-4" aria-hidden />
+          </a>
+          <p>{t("installer.standaloneHelp")}</p>
+        </section>
+      )}
       {check.isError ? (
         <section className={panel}>
           <p role="alert">{t("installer.unavailable")}</p>

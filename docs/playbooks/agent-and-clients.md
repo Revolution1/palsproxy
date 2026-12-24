@@ -2,7 +2,7 @@
 
 用于 Linux 测试机、managed Agent、协议及真实订阅客户端验证。配置与正式命令见 [Agent README](../../apps/agent/README.md)、[开发流程](../development.md)、[客户端兼容性](../client-compatibility.md)。
 
-只查日志或观察自动升级时，直接看[日志查询和逐台升级](#日志查询和逐台升级)，无需 SSH 或重启。
+检查面板版本、更改站点补丁窗口或排查安装请先看[站点升级状态](../self-hosting.md#查看升级状态)。只查节点日志或观察 Agent 自动升级时，直接看[日志查询和逐台升级](#日志查询和逐台升级)，无需 SSH 或重启。
 
 ## 准备与隔离
 

@@ -1,6 +1,6 @@
 ---
 name: palsproxy
-description: 在用户的 PalsProxy 站点上管理来源、分享、订阅、分流模板、成员或自建节点，查询流量与运行状态。搭建站点和升级 Worker 请使用 palsproxy-deploy。
+description: 在用户的 PalsProxy 站点上管理来源、分享、订阅、分流模板、成员或自建节点，查询流量与运行状态。站点所有者可检查站内升级和管理补丁窗口。安装站点、配置云资源或在站外部署请使用 palsproxy-deploy。
 ---
 
 # PalsProxy
@@ -19,6 +19,7 @@ description: 在用户的 PalsProxy 站点上管理来源、分享、订阅、�
 | 新建或更新订阅 | [订阅与下载](../../docs/subscriptions.md) | 按目标客户端预览，一次保存，核对默认链接 |
 | 热更新内置规则或在订阅中引用 | [规则集工作流](references/recipes.md#built-in-rule-sets) | 区分站点更新和个人订阅引用，预览差异后按修订保存 |
 | 编写模板或脚本 | [SDK 与示例](references/recipes.md) | 使用示例数据验证，隔离试运行，经用户要求才应用 |
+| 检查站内升级或设置自动补丁 | [站点版本与更新](references/workflow.md#站点版本与更新) | 仅站点所有者。先读 `getSiteUpgrade`，分清一次升级与持续授权。不要索取部署凭据 |
 | 查询 Agent 日志或升级进度 | [日志与升级](references/workflow.md#agent-日志与逐台升级) | 用 `getMachine` 读本人服务器的心跳摘要，按需用 `queryAgentDiagnostics` 查详细日志、`getAgentRollout` 查升级状态。站点管理员或所有者可核对并恢复准备失败的升级 |
 | 查询节点、流量或证书 | [上报与用量](../../docs/agent-usage.md) | 区分上报时间、实际用量和客户端连通性 |
 | 成员、邀请或站点设置 | [操作流程](references/workflow.md) | 核对当前角色、对象和保存后的状态 |
