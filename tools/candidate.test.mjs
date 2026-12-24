@@ -246,6 +246,20 @@ test("a saved channel wins over the bootstrap variable, including on retries and
     await followsRelease(origin, { channel: "stable" }, undefined, "false"),
     true,
   );
+  const build = crypto.randomUUID(),
+    deployment_commit = "a".repeat(40);
+  await followsRelease(
+    origin,
+    { ...info, deployment_commit },
+    "preview",
+    "true",
+    async (url, opts) => {
+      assert.equal(opts.headers["PalsProxy-Build"], build);
+      assert.equal(opts.headers["PalsProxy-Deployment"], deployment_commit);
+      return Response.json({ allowed: true });
+    },
+    build,
+  );
   const call = (allowed) => async (url, opts) => {
     assert.equal(
       url.href,

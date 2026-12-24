@@ -1,4 +1,4 @@
-import {siteUpgradeSchema,releasePolicySchema,patchPolicySchema} from "./site-upgrade.ts";
+import {availableUpdateSchema,siteUpgradeSchema,releasePolicySchema,patchPolicySchema} from "./site-upgrade.ts";
 import { releaseVersionSchema } from "./release.ts";
 import project from "../../../package.json" with { type: "json" };
 import { subscriptionTargetSchema } from "./subscriptions.ts";
@@ -162,6 +162,8 @@ export const implementedOperations = [
   {id:"getMachine",method:"GET",path:"/api/v1/machines/{id}",authentication:"session_or_key"},
   {id:"updateMachine",method:"PUT",path:"/api/v1/machines/{id}",authentication:"session_or_key"},
   {id:"enrollMachine",method:"POST",path:"/api/v1/agent/enroll",authentication:"machine_enrollment"},
+  {id:"startUpstreamBuild",method:"POST",path:"/api/v1/admin/site-upgrade/upstream",authentication:"session_or_key"},
+  {id:"getAvailableUpdate",method:"GET",path:"/api/v1/admin/site-upgrade/available",authentication:"session_or_key"},
   {id:"getSiteUpgrade",method:"GET",path:"/api/v1/admin/site-upgrade",authentication:"session_or_key"},
   {id:"setReleasePolicy",method:"PUT",path:"/api/v1/admin/site-upgrade/channel",authentication:"session_or_key"},
   {id:"setAutomaticPatches",method:"PUT",path:"/api/v1/admin/site-upgrade/patches",authentication:"session_or_key"},
@@ -310,6 +312,7 @@ export const createResponseJsonSchemas = () => ({
   NodeArchiveImpact:z.toJSONSchema(nodeArchiveImpactSchema),
   Nodes:z.toJSONSchema(nodesResponseSchema),
   NodeCreated:z.toJSONSchema(nodeCreatedSchema),
+  AvailableUpdate: z.toJSONSchema(availableUpdateSchema),
   SiteUpgrade: z.toJSONSchema(siteUpgradeSchema),
   ReleasePolicy: z.toJSONSchema(releasePolicySchema),
   PatchPolicy: z.toJSONSchema(patchPolicySchema),

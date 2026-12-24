@@ -6,6 +6,7 @@ export type Bindings = {
   ASSETS?: { fetch(request: Request): Promise<Response> };
   PP_VERSION?: { timestamp: string; id?: string };
   PP_UPSTREAM_CHANNEL?: string;
+  PP_UPSTREAM_DEPLOY_HOOK?: string;
   SITE_UPDATER?: { fetch(request: Request): Promise<Response> };
   SITE_UPGRADE_HOOK?: string;
   SITE_UPGRADE_TOKEN?: string;

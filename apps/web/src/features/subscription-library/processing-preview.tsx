@@ -8,6 +8,7 @@ import {
   configurationPreviewSchema,
   type SubscriptionInput,
   type SubscriptionTarget,
+  type z,
 } from "@palsproxy/contracts";
 import { api } from "../../lib/api";
 import { Badge } from "../../components/ui/badge";
@@ -96,7 +97,7 @@ export function ProcessingTrial({
     input.target ?? "clash-meta",
   );
   const primary = input.template ?? input.script;
-  const mutation = useMutation({
+  const mutation = useMutation<z.infer<typeof configurationPreviewSchema>>({
     onSuccess: () => onSuccess?.(),
     mutationFn: () => {
       if (!primary)

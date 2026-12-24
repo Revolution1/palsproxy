@@ -318,9 +318,10 @@ Site DNS authority is internal and exact-node; it does not appear in member DNS 
 
 本节只处理已部署站点的所有者操作。首次建站、配置独立升级服务或在站点外执行迁移，使用独立的 `palsproxy-deploy`。业务 API 不接收云平台部署令牌。节点 Agent 的更新另看[逐台升级](#agent-日志与逐台升级)。
 
-1. 先从当前站点的能力与 OpenAPI 确认接口。读取 `getSiteUpgrade`，区分当前版本、目标计划和最近回执。只查版本时停在读取。上游站点返回 `status=upstream`，按[发布通道字段](fields.md#站点升级)处理，不调用独立站点的升级动作。
-2. 只有 `status=ready`、计划完整且所有者明确授权该目标时，向 `startSiteUpgrade` 原样提交最新的 `plan`。不要替换版本、摘要或 `previous`。发生冲突、超时或断线后重新读回执，不能盲目重放。结果 `unknown` 时先在站点外核对实际流量。面板上线后单独核对登录、原订阅和节点心跳。
-3. 自动补丁属于单独的持续授权。所有者明确选择每日 UTC 窗口后，根据[策略字段](fields.md#站点升级)调用 `setAutomaticPatches` 并重读。只授权本次升级时保留原设置。关闭时提交当前修订与 `hour_utc: null`，不回退已部署版本。发生冲突时先重读，不能覆盖其他修改。
+1. 先从当前站点的能力与 OpenAPI 确认接口。用 `getAvailableUpdate` 检查可用版本，再用 `getSiteUpgrade` 核对本站策略、计划和最近回执。只查版本时停在读取。
+2. 上游站点返回 `status=upstream` 时，按用户授权区分预先允许和立即升级。预先允许用 `setReleasePolicy`。要求立即升级时，核对[生产目标和修订](fields.md#站点升级)后用 `startUpstreamBuild`。不要调用独立站点的升级动作。
+3. 独立站点只有 `status=ready`、计划完整且所有者明确授权该目标时，向 `startSiteUpgrade` 原样提交最新的 `plan`。不要替换版本、摘要或 `previous`。发生冲突、超时或断线后重新读回执，不能盲目重放。结果 `unknown` 时先在站点外核对实际流量。面板上线后单独核对登录、原订阅和节点心跳。
+4. 自动补丁属于单独的持续授权。所有者明确选择每日 UTC 窗口后，根据[策略字段](fields.md#站点升级)调用 `setAutomaticPatches` 并重读。只授权本次升级时保留原设置。关闭时提交当前修订与 `hour_utc: null`，不回退已部署版本。发生冲突时先重读，不能覆盖其他修改。
 
 ## Agent 日志与逐台升级
 

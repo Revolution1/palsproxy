@@ -46,6 +46,12 @@ export async function verifiedSource(env: Bindings) {
   );
 }
 
+export function deployHook(value?: string) {
+  return /^https:\/\/api\.cloudflare\.com\/client\/v4\/workers\/builds\/deploy_hooks\/[a-zA-Z0-9_-]+$/.test(
+    value ?? "",
+  );
+}
+
 export function enabled(env: Bindings) {
   return (
     env.DATABASE_PROVIDER === "postgres" &&
@@ -53,9 +59,7 @@ export function enabled(env: Bindings) {
     env.BACKGROUND_RUNNER &&
     (env.SITE_UPDATER
       ? !env.SITE_UPGRADE_HOOK
-      : /^https:\/\/api\.cloudflare\.com\/client\/v4\/workers\/builds\/deploy_hooks\/[a-zA-Z0-9_-]+$/.test(
-          env.SITE_UPGRADE_HOOK ?? "",
-        )) &&
+      : deployHook(env.SITE_UPGRADE_HOOK)) &&
     /^[0-9a-f]{64}$/.test(env.SITE_UPGRADE_TOKEN ?? "")
   );
 }
