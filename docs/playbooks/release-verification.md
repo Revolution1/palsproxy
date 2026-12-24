@@ -22,6 +22,15 @@
 - 构建只读检查目标版本是否获准，切流前再次检查。读失败停止，策略跳过时保留现有流量。自动跟随不代替数据库准备、候选演练、主线检查、生产分支授权或试用确认。
 - 在上游仓库 Settings → Secrets and variables → Actions 添加仓库 Secret `PP_TRIAL_ORIGIN`，填个人站点的规范 HTTPS 地址，例如 `https://panel.example.invalid`。不带结尾斜杠、路径、查询参数或凭据。确认任务需要能从 GitHub 访问该地址。无需额外 Worker 或 Supabase 项目。
 
+### 验证站内设置驱动的自动升级
+
+首次接入只能验证构建变量。要验证已保存的策略，选择同一目标正式版的下一候选，保留原稳定清单和 Agent。
+
+1. 所有者读取 `GET /api/v1/admin/site-upgrade`，核对 `status=upstream`、当前版本和 `upstream.policy`。自动试用要求 `channel=preview`、`mode=automatic`，并且设置已经保存（`revision` 非空）。记录设置修订，核对原 Worker 已有 `PP_UPSTREAM_CHANNEL` 绑定。保留设置和构建变量原值。
+2. 按下节发布和演练候选。确认候选提交可以使 `production` 实际前进。同一提交再打标签或重复推送不会触发分支构建。获授权后按[试用部署](deployment.md#个人站点试用)快进，观察该提交自动产生的 Workers Builds 检查。如果需要人工重试，单独记录原因与结果。
+3. 对照[构建判断](../../tools/site-trial.mjs)和[部署入口](../../tools/deploy.mjs)，核对目标版本与原版本不同。可在构建期间只观察目标版本的 `GET /api/internal/release-allowed` 状态码和时间，避免主动探测混入记录。构建分别在部署检查和切流前读取决定。日志可能缺样，HTTP 200 也可能表示跳过。
+4. 切换后复核实际流量、版本与提交、原稳定清单摘要、Agent 和设置修订。再次检查原订阅链接及新心跳。若策略跳过，核对原流量版本未变。不要用同版本配置重建或单独调用判断接口代替升级验收。
+
 ### 先演练，再试用
 
 [候选工作流](../../.github/workflows/candidate.yml)从指定的预发布标签构建，核对主线检查、GitHub 预发布、版本、OpenAPI 和 Worker 打包结果。[演练用例](../../apps/worker/test/integration/candidate-rehearsal.ts)用临时 TLS PostgreSQL 分别从空库、清单中的稳定版和 v0.1.12 迁移，验证重复执行、登录、权限拒绝、规则更新与回退、预览和原订阅链接。数据全部合成，RPC 以服务角色执行，Data API 传输由本地适配器模拟。
