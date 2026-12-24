@@ -483,7 +483,7 @@ export const openapi = {
           operationId: op.id,
           ...(op.id==="setReleasePolicy"?{description:"Owner only. Choose stable or preview for upstream production builds. Include the current revision. Manual mode may approve one exact panel version. Saving never triggers a deployment."}:{}),
           ...(op.id==="setAutomaticPatches"?{description:"Owner only. Submit current policy revision and UTC hour (0-23) or null to disable. Only explicitly rehearsed patches without database changes."}:{}),
-          ...(op.id==="startUpstreamBuild"?{description:"Owner only. Trigger one manual upstream production build for the exact discovered version, deployment commit and policy revision. Read getSiteUpgrade for status and after any uncertainty."}:{}),
+          ...(op.id==="startUpstreamBuild"?{description:"Owner only. Trigger one manual upstream production build for the exact discovered version, deployment commit and policy revision. GitHub verification failures do not trigger a build or consume the revision. Respect Retry-After for release_check_rate_limited (429). Check OAuth App settings for release_check_denied (503), or try again later for release_check_unavailable (503). Read getSiteUpgrade for status and after any uncertainty."}:{}),
           ...(op.id==="getAvailableUpdate"?{description:"Owner only. Check published panel versions in the saved upstream channel or the verified recommendation for self-hosted sites. Informational only, never starts an update."}:{}),
           ...(op.id==="getSiteUpgrade"?{description:"Owner only. Read the persistent receipt and reviewed plan. No secrets."}:{}),
           ...(op.id==="startSiteUpgrade"?{description:"Owner only. Confirm the exact current plan. Refresh on conflict."}:{}),

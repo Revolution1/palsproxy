@@ -159,17 +159,28 @@ test("owner click reaches the Worker and durable release gate for only the retur
     version = "999.0.0-rc.1",
     deployment = "b".repeat(40);
   let calls = 0;
+  let denied = true;
   const f = await circleFixture(t, {
     origin,
     backgroundRuntime: true,
+    github: { GITHUB_CLIENT_ID: "synthetic", GITHUB_CLIENT_SECRET: "example" },
     bundledAgentVersion: "1.0.0",
     upstreamBuild: {
       PP_UPSTREAM_CHANNEL: "preview",
       PP_UPSTREAM_DEPLOY_HOOK: hook,
     },
     outboundService: async (req: MiniflareRequest) => {
-      assert.equal(req.headers.has("authorization"), false);
       const url = new URL(req.url);
+      const auth = req.headers.get("authorization");
+      if (auth) {
+        assert.equal(url.hostname, "api.github.com");
+        assert.equal(auth, "Basic " + btoa("synthetic:example"));
+        if (denied)
+          return new Response(null, {
+            status: 403,
+            headers: { "x-ratelimit-remaining": "0", "retry-after": "2" },
+          });
+      }
       if (url.pathname.endsWith("/releases"))
         return Response.json([
           { tag_name: "v" + version, draft: false, prerelease: true },
@@ -202,7 +213,18 @@ test("owner click reaches the Worker and durable release gate for only the retur
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
   await page.goto(origin + "/#/admin/updates");
-  await page.getByRole("button", { name: "立即升级至 v" + version }).click();
+  const upgrade = page.getByRole("button", { name: "立即升级至 v" + version });
+  const response = page.waitForResponse((res: { url(): string }) =>
+    res.url().endsWith(path + "/upstream"),
+  );
+  await upgrade.click();
+  const limited = await response;
+  assert.equal(limited.status(), 429);
+  assert.equal(await limited.headerValue("retry-after"), "2");
+  await page.getByText(/GitHub 已限制版本查询频率/).waitFor();
+  assert.equal(calls, 0);
+  denied = false;
+  await upgrade.click();
   const running = page.getByText("正在等待 v" + version + " 上线");
   await running.waitFor();
   await page.reload();

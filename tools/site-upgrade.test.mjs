@@ -260,6 +260,60 @@ test("stable discovery skips pages of RCs and fails closed on incomplete release
   });
 });
 
+test("failed GitHub verification never consumes approval or dispatches a hook", async (t) => {
+  const { env, owner } = fixture(t);
+  env.PP_UPSTREAM_CHANNEL = "preview";
+  env.PP_UPSTREAM_DEPLOY_HOOK = env.SITE_UPGRADE_HOOK;
+  delete env.SITE_UPGRADE_HOOK;
+  const policy = await saveReleasePolicy(env, owner, {
+    mode: "manual",
+    channel: "preview",
+    approved: null,
+    revision: null,
+  });
+  const input = {
+    version: "999.0.0-rc.1",
+    deployment: "d".repeat(40),
+    revision: policy.revision,
+  };
+  const calls = [];
+  let reply;
+  globalThis.fetch.mock.mockImplementation(async (url, options) => {
+    calls.push([
+      new URL(url).hostname,
+      options.redirect,
+      options.cache,
+      new Headers(options.headers).has("authorization"),
+    ]);
+    return reply;
+  });
+  for (const [status, headers, code, delay] of [
+    [403, {}, "release_check_denied"],
+    [401, {}, "release_check_denied"],
+    [403, { "x-ratelimit-remaining": "0" }, "release_check_rate_limited", 60],
+    [403, { "retry-after": "42" }, "release_check_rate_limited", 42],
+    [429, { "retry-after": "123" }, "release_check_rate_limited", 123],
+    [503, {}, "release_check_unavailable"],
+    [302, { location: "https://example.invalid" }, "release_check_unavailable"],
+    [200, {}, "release_check_unavailable"],
+  ]) {
+    reply = new Response("private-body", { status, headers });
+    await assert.rejects(startUpstreamBuild(env, owner, input), (err) => {
+      assert.equal(err.code, code);
+      assert.equal(err.status, delay ? 429 : 503);
+      assert.equal(err.retryAfter, delay);
+      assert.ok(!err.message.includes("private-body"));
+      return true;
+    });
+    assert.deepEqual(calls.splice(0), [
+      ["api.github.com", "manual", "no-store", false],
+    ]);
+    const { upstream } = await siteUpgrade(env, owner);
+    assert.deepEqual(upstream.policy, policy);
+    assert.equal(upstream.build, undefined);
+  }
+});
+
 test("manual upstream build is reserved once and bound to its production revision, owner and hook response", async (t) => {
   const f = fixture(t);
   const { env, owner } = f;
@@ -270,11 +324,25 @@ test("manual upstream build is reserved once and bound to its production revisio
   delete env.SITE_UPGRADE_HOOK;
   env.PP_UPSTREAM_CHANNEL = "stable";
   env.PP_UPSTREAM_DEPLOY_HOOK = hook;
+  env.GITHUB_CLIENT_ID = "synthetic";
+  env.GITHUB_CLIENT_SECRET = "example";
+  const auth = "Basic " + btoa("synthetic:example");
+  const seen = new Set();
   let triggers = 0,
     ready = false,
     fail = false;
   const remote = globalThis.fetch.mock;
   remote.mockImplementation(async (url, options) => {
+    const headers = new Headers(options.headers);
+    const signed =
+      new URL(url).hostname === "api.github.com" &&
+      options.cache === "no-store";
+    assert.equal(headers.get("authorization"), signed ? auth : null);
+    if (signed) {
+      assert.equal(options.cf, undefined);
+      assert.equal(options.redirect, "manual");
+      seen.add(new URL(url).pathname.split("/").pop());
+    }
     if (url === hook) {
       triggers++;
       assert.equal(options.method, "POST");
@@ -328,6 +396,7 @@ test("manual upstream build is reserved once and bound to its production revisio
   );
   assert.equal(triggers, 0);
   const started = siteUpgradeSchema.parse(await trigger()).upstream;
+  assert.deepEqual(seen, new Set(["releases", "commits"]));
   assert.equal(started.build.state, "running");
   assert.equal(started.policy.approved, null);
   assert.ok(!JSON.stringify(started).includes(hook));
