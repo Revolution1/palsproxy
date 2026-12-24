@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { buildEventSchema } from "../packages/contracts/src/site-upgrade.ts";
 import { newer } from "../packages/contracts/src/release.ts";
 import { candidateVersion } from "./candidate.mts";
 import {
@@ -98,15 +99,33 @@ export async function followsRelease(
   throw Error("Cannot verify the site release policy");
 }
 
+export function verifyProductionBuild(commit, env, checkout, remote) {
+  if (!personalBuild(env)) throw Error("Expected personal production branch");
+  if (checkout !== commit || remote !== commit)
+    throw Error(
+      "Trial checkout must match the current upstream production head",
+    );
+  // A branch hook may have no push SHA. Keep the build identity mandatory
+  // in that case, and never ignore a contradictory commit.
+  if (env.WORKERS_CI_COMMIT_SHA) {
+    if (env.WORKERS_CI_COMMIT_SHA !== commit)
+      throw Error("Workers Builds commit differs from the trial checkout");
+  } else if (
+    !buildEventSchema.shape.build.safeParse(env.WORKERS_CI_BUILD_UUID).success
+  ) {
+    throw Error("Trial without a push SHA requires a Workers Builds UUID");
+  }
+}
+
 export async function verifyTrial(target, preview) {
   const commit = target.info.deployment_commit;
-  if (
-    !preview &&
-    (!personalBuild() ||
-      process.env.WORKERS_CI_COMMIT_SHA !== commit ||
-      productionHead() !== commit)
-  )
-    throw Error("Expected the current personal production build");
+  if (!preview)
+    verifyProductionBuild(
+      commit,
+      process.env,
+      git("rev-parse", "HEAD"),
+      productionHead(),
+    );
   const tag = await checkCandidate(
     upstreamRepo,
     { version: panelVersion, commit },
