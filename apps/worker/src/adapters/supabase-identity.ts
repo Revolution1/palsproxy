@@ -189,6 +189,7 @@ export const identityActions = [
   "policy",
   "invitation_preview",
   "owner",
+  "site_upgrade_owner",
   "password",
   "limit",
   "cleanup",

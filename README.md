@@ -81,27 +81,29 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 
 默认配置占用 4 个定时任务名额。部署前请核对 [Workers 的请求、CPU 和定时任务限制](https://developers.cloudflare.com/workers/platform/limits/)、[Durable Objects 额度](https://developers.cloudflare.com/durable-objects/platform/pricing/)以及 [Supabase 的数据库容量和出站流量](https://supabase.com/pricing)。Supabase 免费项目连续一周无活动会暂停。新云账号的完整安装流程和免费额度下的承载能力尚未验证。
 
-推荐按[自托管指南](docs/supabase-self-hosting.md)从 [最新正式版](https://github.com/Revolution1/palsproxy/releases/latest) 部署。先初始化 Supabase 数据库，再发布 Worker，最后绑定首位所有者。默认使用 GitHub 登录。跟进开发分支请先看[渠道说明](docs/versioning.md#选择渠道)。
+推荐按[自托管指南](docs/supabase-self-hosting.md)使用[已验收的推荐组合](pp.recommended.json)部署。先初始化 Supabase 数据库，再发布 Worker，最后绑定首位所有者。默认使用 GitHub 登录。跟进开发分支请先看[渠道说明](docs/versioning.md#选择渠道)。
 
 ### 让 AI 助手帮你部署
 
 将下面这段话发给可以读取仓库、运行命令的 coding agent。无需预先安装 Skill，也不用 Fork 仓库。
 
-> 请在 https://github.com/Revolution1/palsproxy 核对最新非预发布的 GitHub Release 标签和完整提交号，检出该版本，读取 skills/palsproxy-deploy/SKILL.md，按它在我的 Cloudflare 账户部署 PalsProxy。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
+> 请在 https://github.com/Revolution1/palsproxy 读取 skills/palsproxy-deploy/SKILL.md，核对 pp.recommended.json 指定的生产提交、清单摘要和两个正式组件，推荐暂停时停止，按它在我的 Cloudflare 账户部署 PalsProxy。先确认有没有旧实例，帮我选择域名和登录方式。新站点使用 docs/supabase-self-hosting.md 的 Supabase 流程，已有站点保留原数据库。使用本地按版本发布，保留升级所需配置，完成后检查网站和登录入口。不要在聊天中显示密钥。
 
 你需要准备 Supabase 项目、完成 Cloudflare 授权、选择登录方式，并在站点上绑定首位所有者。已有站点请直接说明地址和目标版本，避免重复安装。
 
 ### 自己选择发布方式
 
+[浏览器安装向导和自动补丁](docs/self-hosting.md#浏览器新装与接管)已完成本地演练，仍待新账号云端验收，尚未开放。
+
 | 你想怎样部署 | 选择 |
 | --- | --- |
 | 在本地发布，按需手动升级 | [部署 Skill](skills/palsproxy-deploy/SKILL.md) · [本地按版本发布](docs/self-hosting.md#本地按版本发布) |
 | 自己控制推送和自动发布 | [Fork + Workers Builds](docs/self-hosting.md#fork-与已有实例) |
-| 在 Cloudflare 页面引导下创建独立副本 | [首次安装](docs/self-hosting.md#首次安装) |
+| 在 Cloudflare 创建开发预览副本 | [首次安装](docs/self-hosting.md#首次安装) |
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)
 
-**数据库准备完成后再用按钮部署 Worker。** 请先在 Supabase 中创建表并安装 RPC。填写 APP_ORIGIN、SUPABASE_URL 和[五项 Worker Secrets](docs/self-hosting.md#首次安装)。按钮要求上游仓库公开且默认分支包含部署配置。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
+**按钮使用默认分支，适合预览。正式安装请走[推荐版本流程](docs/supabase-self-hosting.md#2-准备本地环境)。** 请先在 Supabase 中创建表并安装 RPC。填写 APP_ORIGIN、SUPABASE_URL 和[五项 Worker Secrets](docs/self-hosting.md#首次安装)。按钮要求上游仓库公开且默认分支包含部署配置。站点部署完成后，成员可用独立的[业务 Skill](skills/palsproxy/SKILL.md)管理订阅，无需 Cloudflare 凭证。
 
 ## 接入自建服务器
 
@@ -111,7 +113,7 @@ PalsProxy 是一个自托管的代理面板，可以聚合已有订阅，也可�
 
 ## 升级已有站点
 
-[跟随上游稳定部署](docs/self-hosting.md#跟随稳定部署)时，检查 `production` 的 `pp.lock.json`。可以按自己的节奏逐步更新，保留站点配置和密钥。
+[跟随上游稳定部署](docs/self-hosting.md#跟随稳定部署)时，先在「站点设置 → 版本信息」检查推荐版本，或执行 `pnpm deployment:prepare --follow recommended --check`。可以按自己的节奏逐步更新，保留站点配置和密钥。
 
 > 请使用 palsproxy-deploy 检查我的 PalsProxy 版本和可用更新。保留原数据库、密钥、域名、登录和脚本设置，先核对可恢复点和预检结果，再按我的授权升级并验证原订阅。
 

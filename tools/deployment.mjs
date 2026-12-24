@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { newer } from "../apps/worker/src/adapters/agent-rollout.ts";
+import { newer } from "../packages/contracts/src/release.ts";
 import {
   agentFiles,
   checkVersion,
@@ -78,6 +78,10 @@ export function deployment(explicit = false) {
   )
     return;
   const bytes = readFileSync(custom ? sitePath : lockPath);
+  return lockedTarget(bytes,custom);
+}
+
+export function lockedTarget(bytes,custom) {
   const lock = parseLock(bytes);
   const info = {
     version: lock.panel.version,

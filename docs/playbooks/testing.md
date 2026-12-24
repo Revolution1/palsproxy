@@ -128,6 +128,14 @@ packed-usage、derived-usage与agent-usage-storage验证原批次不可变、未
 
 ## 双数据库定向验证
 
+浏览器新装先运行 `bash tools/test-postgres-release.sh --install`，需要本地 Docker、OpenSSL 和 psql。在隔离 TLS PostgreSQL 中执行完整 SQL，检查账本、固定 RPC、首位所有者绑定、退出再登录和重复初始化保护。CI 的 build 和 panel 任务在构建后使用 `PALSPROXY_TEST_BUILT_SQL=1 bash tools/test-postgres-release.sh --install`，先比对实际下载文件与迁移来源，再执行文件。构建后运行 `node --test apps/worker/test/integration/install-browser.ts`，用本机 Chrome 检查中英文新装、恢复文件、错误 SQL 拦截与重试、接管和维护窗口。版本、云数据库状态和策略保存使用浏览器模拟响应。定时授权和真实数据库变更拦截由下列站点升级测试覆盖。真实新账号验收见[推荐版本](../versioning.md#更新推荐版本)。
+
+站点确认升级的专项验证使用 `node --test tools/site-upgrade.test.mjs`、`bash tools/test-postgres-release.sh --upgrade` 和构建后的 `node --test apps/worker/test/integration/site-upgrade-browser.ts`。数据库演练需在 PATH 提供 PostgreSQL 17 或更新客户端、tar，使用临时测试库和本地对象副本测试备份损坏、恢复到空库、迁移中断、补装 RPC 和只读复查。浏览器用真实本地登录验证权限和手动入口，再模拟升级回执验证确认与重开。以上不提供云端验收证据。
+
+在仓库根目录运行 `bash tools/test-postgres-release.sh`，需要已安装项目依赖、本地 Docker 和 OpenSSL。脚本创建启用 TLS 的临时 PostgreSQL 17 容器，只监听本机随机端口，退出时清理。无需配置外部测试库、Supabase 密钥或 Wrangler 登录。此检查在 CI 的 `panel` 或 `build` 任务中运行一次，独立于 `pnpm test`。
+
+[升级用例](../../apps/worker/test/integration/postgres-release.ts)按迁移文件还原空库、v0.1.11 和 v0.1.12 的数据库结构，使用当前代码写入合成数据。在 0113 上先复现库所有者可读、服务角色得到 `42501`。升级后检查原会话、公共 RPC 的执行权限、服务角色保存和回退规则，以及重复迁移和安装 RPC 后保留的数据。这里直接调用 PostgreSQL 函数，未运行旧版 Worker 或 Supabase Data API，云端验收另行执行。
+
 D1保持常规本地回归。PG身份阶段使用`test/fixtures/identity-contract.ts`的同口径契约；真实PG测试单独显式提供`PALSPROXY_TEST_POSTGRES_ENV`私密文件路径，不将连接串放命令行。只用随机项目schema，迁移前校验SHA256和归属，清理只触及自建schema。云端Hyperdrive测试须显式`PALSPROXY_TEST_HYPERDRIVE=1`，会创建/删除独立短期Worker、受限角色及Hyperdrive/公共CA；核对环境和既有授权，不误部署正式实例。
 
 Supabase可能默认OrioleDB beta；本项目迁移局部使用heap，不能以关闭FK/降低隔离绕过事务错误。Node连接成功不代表Workers能使用相同CA：当前自定义CA直连明确拒绝，云端使用已验证的Hyperdrive verify-full路径并关闭查询缓存。仅服务器确认40001/40P01终止的SQL-only事务可有限重试，未知COMMIT不重放。原文对照、失败保留、清理和验收范围见双后端批次。

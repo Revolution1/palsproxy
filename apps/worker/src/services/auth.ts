@@ -99,7 +99,10 @@ export class AuthService {
   }
   private async validateSession(token: string | undefined, snapshot?: SessionRow | null) {
     if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
-    const s = snapshot === undefined ? await this.repo.session(await digest(token), nowSeconds()) : snapshot;
+    return this.sessionByHash(await digest(token), snapshot);
+  }
+  async sessionByHash(hash: string, s?: SessionRow | null) {
+    if (s === undefined) s = await this.repo.session(hash, nowSeconds());
     if (!s) return null;
     const password = s.method === "password";
     if (
@@ -111,11 +114,11 @@ export class AuthService {
         : !this.policy.github_enabled ||
           s.policy_epoch !== this.policy.github_epoch)
     ) {
-      await this.repo.revoke(await digest(token), nowSeconds());
+      await this.repo.revoke(hash, nowSeconds());
       return null;
     }
     if (this.repo instanceof AuthRepository && (s.last_active_at ?? s.created_at) <= nowSeconds() - 900) {
-      await this.repo.touch(await digest(token), nowSeconds());
+      await this.repo.touch(hash, nowSeconds());
     }
     return s;
   }

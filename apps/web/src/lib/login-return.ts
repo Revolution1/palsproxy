@@ -4,7 +4,7 @@ const pages = new Set([
   "/machines", "/recipes", "/circle", "/automation", "/activity",
   "/settings/account", "/invitations", "/notices", "/sharing", "/domains", "/pools", "/keys",
   "/admin", "/admin/users", "/admin/invites", "/admin/invitations", "/admin/groups",
-  "/admin/site", "/admin/access", "/admin/limits", "/admin/resources",
+  "/admin/updates", "/admin/site", "/admin/access", "/admin/limits", "/admin/resources",
   "/admin/routing-rules", "/admin/refresh-egresses",
   "/admin/operations", "/admin/notices", "/admin/audit",
 ]);

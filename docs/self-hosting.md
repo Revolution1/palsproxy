@@ -2,7 +2,7 @@
 
 本文适用于独立实例。维护上游站点请走[正式发布](versioning.md#准备一次发布)和[生产分支流程](playbooks/deployment.md#上游生产分支)，不要套用本地发布命令。
 
-推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。首次安装先初始化 Supabase，再选择[在 Cloudflare 发布 Worker](#首次安装)或本地发布。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
+推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。首次安装先[核对推荐版本](#跟随稳定部署)，再用对应面板初始化 Supabase 并发布。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
 
 ## 本地按版本发布
 
@@ -10,7 +10,7 @@
 
 默认推荐[部署 Skill](../skills/palsproxy-deploy/SKILL.md)。把仓库地址和 Skill 路径交给能运行本地命令的 Agent，或直接在仓库中指定该文件。需要长期使用时可将整个 `skills/palsproxy-deploy` 目录复制到客户端的 Skills 目录。安装 Skill 本身不会部署站点。
 
-1. 用 Git 检出可信版本，安装 Node 24、pnpm 11.25.0 和[构建工具](#linux-agent-安装包)。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
+1. 先按[跟随稳定部署](#跟随稳定部署)锁定已验收的版本。安装 Node 24、pnpm 11.25.0 和[构建工具](#linux-agent-安装包)。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
 2. 按[首次安装说明](../skills/palsproxy-deploy/references/install.md)准备 Supabase，在仓库外保存实例配置和首次密钥。以下 DIR 为该目录的绝对路径。
 3. 新装预检用 `pnpm run deploy --instance "$DIR/instance.json" --install-secrets "$DIR/install.json"`。核对账号、域名、Supabase 项目和密钥备份后，追加 `--apply` 才会发布 Worker。首次预检只检查文件和打包。实际发布前检查同名 Worker 并拒绝覆盖。
 4. 升级时在目标版本重新安装依赖、构建，按[升级与恢复](#升级与恢复)核对是否需要备份、迁移数据库和更新 RPC。核实 Wrangler 登录或 CLOUDFLARE_API_TOKEN 有读取 Worker 设置的权限。再使用 `pnpm run deploy --instance "$DIR/instance.json"` 预检，确认后追加 `--apply`。不传密钥文件。切换发布方式时先停掉旧触发器。
@@ -24,9 +24,23 @@
 
 密码登录无需 GitHub OAuth App，需实测当前套餐 CPU 预算。登录方式变化需同步递增 INSTANCE_AUTH_REVISION，先确保所有者不会失去登录方式。Fork 模式同样支持这两个构建变量。以下按钮流程以默认 GitHub 方式为例。
 
+## 浏览器新装与接管
+
+**新账号尚未完成云端验收，目前没有开放浏览器新装的推荐版本。** 正式建站请先按[命令行指南](supabase-self-hosting.md)操作。下面是隔离验收和开放后的操作流程。
+
+1. 在包含向导的可信面板打开 `/install`。先核对推荐的面板和 Agent。用自己的账号创建空白 Supabase 项目，确定一个未占用的 Worker 地址。填写完整 HTTPS 站点地址，把页面生成的回调地址复制到新建的 GitHub OAuth App。
+2. 仅为新站生成恢复资料。下载的 `palsproxy-recovery.json` 是**明文**。把 `DATA_ENCRYPTION_KEY` 和 `SETUP_SECRET` 分别转存到密码管理器，核对后删除下载副本。已有站点必须保留原数据密钥。向导无需接收任何云账号密码、数据库连接串或 OAuth 密钥。
+3. 通过向导打开 [Deploy to Cloudflare](https://developers.cloudflare.com/workers/platform/deploy-buttons/)，在自己账号创建独立仓库。核对新 Worker 名、`APP_ORIGIN`、`SUPABASE_URL` 和下节的五项 Worker Secrets。使用受保护的 `main`，关闭带秘密的预览构建，清空构建命令，部署命令填向导给出的 `pnpm site:install <40 位推荐部署提交>`。默认分支只提供部署工具，实际面板和 Agent 按推荐清单构建。若无法指定命令、目标 Worker 已存在或校验失败，停止并检查资源归属。不要改用默认部署命令重试。
+4. 进入新站 `/install/site`。数据库未连通时，先核对项目地址、运行密钥和服务状态。**只有确认是新空项目**才勾选并下载校验过的 SQL。审阅后将完整文件放入该项目的 Supabase SQL Editor 执行一次。脚本在一个事务内安装迁移账本、权限和固定 RPC。发现已有同名 schema 或 RPC 会中止。若执行超时，先检查原事务和数据库，勿删表重试。
+5. 看到 `PalsProxy ready` 后回到站点点「重新检查」。用初始化密钥绑定首位所有者，退出后重新登录，验证测试订阅，再移除 Worker 上的 `SETUP_SECRET`。关闭首次部署触发器，保管仓库、站点配置和数据库备份。若希望在站内更新，另行[配置独立构建](#配置独立构建)。
+
+**接管旧站。** 先备份并核实原 Worker、路由、仓库改动、密钥、数据库、面板和 Agent。旧版本需先按[跟随稳定部署](#跟随稳定部署)手动升级一次，在原站打开 `/install/site` 并用原所有者账号进入「版本与更新」。已初始化的站点没有初始化 SQL 入口。面板会提示 D1、清单无法识别、构建配置缺失、Agent 更新未启用或没有验收路径等情况。数据库连接失败不能证明是空库。
+
 ## 首次安装
 
-1. 完成 [Supabase 指南第 1–3 步](supabase-self-hosting.md)。如果只用按钮发布，本地可跳过构建 Agent 和 Wrangler 登录，保留安装依赖、生成密钥、数据库迁移和安装 RPC。确认 `rpc_installed` 为 true。Cloudflare 按钮不会为你创建 Supabase 项目或运行 PostgreSQL 迁移。
+正式安装请按 [Supabase 自托管指南](supabase-self-hosting.md)锁定推荐组合。下方 Cloudflare 按钮创建的是默认分支副本，适合开发预览。预览请单独建库，用相同源码执行迁移，勿接入已有数据库。
+
+1. 按 [Supabase 指南](supabase-self-hosting.md)准备账号和独立项目，使用按钮副本对应的源码安装数据库。如果只用按钮发布，本地可跳过构建 Agent 和 Wrangler 登录，保留安装依赖、生成密钥、数据库迁移和安装 RPC。确认 `rpc_installed` 为 true。Cloudflare 按钮不会为你创建 Supabase 项目或运行 PostgreSQL 迁移。
 2. 确定站点地址，例如 `https://my-circle.<你的账号子域>.workers.dev`。也可以用 Cloudflare 同账号的空闲自定义域名。GitHub OAuth 回调地址为站点地址加 `/api/v1/auth/github/callback`。
 3. 点击 [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/Revolution1/palsproxy)，选择 Git 和 Cloudflare 账号。填写 Worker 名、`APP_ORIGIN`（站点 HTTPS 地址，无尾斜杠）和 `SUPABASE_URL`（项目 HTTPS 地址，无路径）。保留 postgres、supabase_rpc、identity-preview 和 off。不要把数据库连接串填进项目 URL。
 4. 将 install.json 中的 **SUPABASE_SECRET_KEY、DATA_ENCRYPTION_KEY、SETUP_SECRET、GITHUB_CLIENT_ID、GITHUB_CLIENT_SECRET** 分别填入同名 Worker Secrets。不要将秘密填入普通变量、仓库或构建命令。确认下表的构建和部署命令后发布。
@@ -54,29 +68,66 @@
 
 **面板从按成员共用凭证的版本升级到逐订阅凭证**时，先按[自建订阅凭证迁移](playbooks/subscription-access-migration.md)做预检、停机切换和验收。有自建入口的站点需要额外补齐存量订阅绑定。单独更新数据库结构或等待 Agent 自动灰度会留下无法刷新的旧订阅。
 
-生产分支推送会触发 Worker 发布。仅更新 Agent 时保留面板、数据库和 RPC。升级面板时，请在推送前记录版本、备份 Supabase 和密钥，按[第 3 步](supabase-self-hosting.md#3-创建数据库和-rpc)应用目标版本的迁移并更新 RPC。发布脚本不持有数据库密码。验证登录、原订阅、Cron 和 Agent 心跳。只有旧 Worker 仍兼容当前 SQL 结构时才可单独回滚代码。恢复数据库前停止写入并核对增量。
+使用原有 Git 自动部署时，生产分支推送会触发 Worker 发布。仅更新 Agent 时保留面板、数据库和 RPC。升级面板时，请在推送前记录版本、备份 Supabase 和密钥，按[第 3 步](supabase-self-hosting.md#3-创建数据库和-rpc)应用目标版本的迁移并更新 RPC。发布脚本不持有数据库密码。验证登录、原订阅、Cron 和 Agent 心跳。只有旧 Worker 仍兼容当前 SQL 结构时才可单独回滚代码。恢复数据库前停止写入并核对增量。
 
-### 跟随稳定部署
+## 站点所有者确认升级
 
-先在[上游 production 分支](https://github.com/Revolution1/palsproxy/tree/production)查看 `pp.lock.json`。若该分支尚无清单，保留原站点并等待首次清单上线。确认上游已经完成上线验收，记下所选提交。将 `from` 和目标的版本、提交与本站的 `/release.json` 和 `/downloads/agent/release.json` 对照。每次只换一个组件，已在目标版本的站点可以重试。预览版、跳步、降级和同版本不同提交会被拒绝。仅变更 Agent 的清单需要已有稳定站点。新装可使用完整 PP 发行，或已核对数据库要求的面板升级清单。
+**目前只在本地演练，尚未开放任何线上组合。** 老站先按[跟随稳定部署](#跟随稳定部署)手动接入含此功能的稳定面板和部署工具。保留数据库、加密密钥、域名、登录设置和原订阅链接。使用 D1、预览版、自定义面板、无法确认起点或需要停写的站点继续走手动流程。
 
-| 使用方式 | 操作 |
+站点所有者打开「站点设置 → 版本信息 → 版本与更新」。核对当前版本、目标版本和影响，点一次「确认升级」即可关页，稍后回到同一页查看。执行前和关键写入前重新检查原授权。退出登录、撤销密钥或失去权限都会阻止后续受保护步骤。Agent 逐台切换另看服务器页面。
+
+### 配置独立构建
+
+仅限已隔离的自托管站点。先在非生产环境演练下列配置。上游生产分支继续使用原发布流程。
+
+1. 仅允许信任的维护者写入本站部署仓库和受保护分支，关闭所有带秘密的预览构建。安装时的本站清单和部署程序在同一提交。该提交必须与当前面板记录的 `deployment_commit` 一致。更新部署程序时重新手动对齐。关闭旧的自动部署路径，避免推送重放旧清单。
+2. 在 [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) 设置站点分支。使用 Node 24、仓库锁定的 pnpm 和冻结依赖。只用 `pnpm site:upgrade` 作为部署命令。不要串接默认 Wrangler 发布命令。构建需有 Git、tar、与服务端兼容的 pg_dump 和 pg_restore，并可用 TLS 连接目标项目。缺工具、无法隔离密钥或超出构建时限时保留手动流程。
+3. 配置下表的变量及秘密。建立指向同一分支的 [Deploy Hook](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/)。Hook 返回的编号必须与当前构建的 `WORKERS_CI_BUILD_UUID` 一致。普通推送、重试旧构建、合并到已有排队任务或收不到 Hook 回执都不会授权部署。
+
+| 位置 | 配置 |
 | --- | --- |
-| 本地手动升级 | 检出上游 `production` 选定的完整提交，安装锁定依赖，执行 `pnpm build --locked` 和 `pnpm run deploy --locked --instance "$DIR/instance.json"`。核对预检后追加 `--apply`。 |
-| 无本地改动的 Fork | 将自己的 `production` 分支快进到选定的上游生产提交，推送后检查 Workers Builds。 |
-| 按钮副本或自定义 Fork | 首次同步含部署工具的代码并保留本站 `wrangler.jsonc` 和密钥。之后在工作分支使用下方命令更新 `pp.site.lock.json`，审查并将该文件提交到本站构建分支。 |
+| Worker Secret | `SITE_UPGRADE_HOOK` 只放本站 Hook URL，`SITE_UPGRADE_TOKEN` 使用本站独有的 32 随机字节小写十六进制 |
+| 构建变量 | `INSTANCE_BRANCH`、`INSTANCE_NAME`、`INSTANCE_ORIGIN`、`INSTANCE_SUPABASE_URL`，与已连接站点一致。不可使用上游的 production 分支。不要添加登录或实例开关覆盖项 |
+| 构建凭据 | 同一 `SITE_UPGRADE_TOKEN`，本站 Cloudflare 账户与构建令牌需能读取该 Worker 设置和部署、发布 Worker、读写独立私有备份桶。构建时必须可用 `CLOUDFLARE_ACCOUNT_ID` 与 `CLOUDFLARE_API_TOKEN` |
+| 面板升级的构建秘密 | `SITE_DATABASE_URL` 为同项目的 Supabase 直连或 Session pooler，端口 5432，库 postgres，无查询参数。`SITE_DATABASE_CA` 为 PEM 内容，`SITE_DATABASE_SCHEMA` 默认 palsproxy。仅支持标准公开函数 palsproxy_identity_v1。迁移角色需要管理所选 schema、RPC 并能验证 service_role |
+| 备份 | `SITE_BACKUP_BUCKET` 使用独立私有 R2 桶，`SITE_BACKUP_KEY` 使用另一份随机 32 字节小写十六进制密钥。把它与原数据加密密钥在站点外分别保管，设置备份保留策略。数据库和备份凭据不得写入 Worker、网页或 Git |
 
-```sh
-pnpm deployment:prepare --follow production
-pnpm build
-pnpm run deploy --dry-run
+构建读取已确认的生产清单原文，不改 Git 中的本站清单。回到手动部署前先按实际服务版本对齐清单。部署脚本核对正式标签、附件、工具提交和推荐记录，打包后先做 Wrangler dry run。面板升级只在迁移账本或 RPC 有差异时备份和写入，备份含业务 schema、账本、公开 RPC 定义、归属与授权信息。核对服务角色和公开调用权限后才切换。只更新 Agent 时不连接迁移数据库。最终核对 Cloudflare 的单一 100% 流量版本、站点初始化状态、面板、API、随附 Agent 和清单摘要。
+
+### 失败与复核
+
+- 任务占用本站唯一的持久槽位，授权有效期 30 分钟。未被认领的任务过期后可重新确认。已认领且缺少结果时暂停，查看 Workers Builds 记录和[实际流量](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/deployments/methods/list/)。核对数据库和切流结果，勿凭构建进程退出码判断。
+- 迁移与 RPC 分别提交。旧版仍正常且构建已明确失败时，排除故障后重新确认。下一次从现有账本和函数归属开始检查。每次写入前核对独立备份。记录恢复点的任务编号和 SHA-256，重新确认会替换上次页面回执。
+- 显示「结果待核实」时，先确认原构建已结束。给受保护分支的下一次构建临时设置 `SITE_RECONCILE_ID` 为页面上的任务编号，运行同一命令后移除。该模式只验证现状和补回执，不部署或迁移。混合流量、版本不符或检查失败时继续暂停。站点不可用时从 Cloudflare 站外排查，仅在旧 Worker 仍兼容且有回退授权时手动切回。禁止自动还原旧库。
+- 从私有桶取回 `site-upgrades/<任务编号>.bin`。在站点外的私有目录用 `SITE_BACKUP_KEY` 环境秘密运行 `node /path/to/tools/site-backup.mjs <备份文件> <SHA-256>`。校验后从新目录取得 `schema.dump` 和 `metadata.json`。仅在隔离库用 pg_restore 恢复并单独核对 RPC、权限与密钥。处理后安全清理明文文件。备份不得进入 Git 或公开附件。
+
+## 自动补丁
+
+默认关闭。站点接入[独立构建](#配置独立构建)后，所有者在「版本与更新」单独选择每天一小时的 UTC 维护窗口。例如 UTC 18 点对应北京时间次日 02:00 至 03:00。保存后关页或退出登录不影响授权。选择关闭即可撤销后续调度，已切换的版本不会自动降级。
+
+- 站点通过 [Durable Object 定时器](https://developers.cloudflare.com/durable-objects/api/alarms/)检查当前推荐。只允许已明确验收的起点、同一主次版本内更高的正式补丁、完全相同的 Agent。单有推荐或一键升级授权不够。
+- 构建认领和切流前检查维护窗口、授权版本及原所有者身份。需要迁移或修改 RPC 时停止，交回所有者处理。数据库检查只读。切流后的验证可能在窗口结束后完成。
+- 有未完成、失败或结果不明的任务时不再自动发起。先核对最近回执和线上版本，按上节恢复流程处理。没有可用路径时保持当前部署。
+
+## 跟随稳定部署
+
+首次安装页和「站点设置 → 版本信息」都可以点「检查推荐版本」。点击后浏览器从 GitHub 获取[推荐记录](../pp.recommended.json)，不附带登录凭据或 Referer，浏览器跨域请求可能带本站 Origin。检查不会创建站点、更新数据库或切换版本。预览版、自定义构建和无法识别的起点需要先核对实际部署。
+
+在装有当前部署工具的独立仓库中运行以下命令。第一条不会改写本站清单。核对输出的面板、Agent、完整生产提交和清单 SHA-256 后，使用同一提交固定目标。
+
+```bash
+pnpm deployment:prepare --follow recommended --check || exit 1
+printf '已核对的生产提交 '
+read -r deployment
+pnpm deployment:prepare --follow "$deployment" || exit 1
+cat pp.site.lock.json
 ```
 
-跟随命令只在执行时从上游 `production` 取清单，显示来源提交，核对正式组件和六个摘要后写入 `pp.site.lock.json`。没有清单或检查失败则保留原文件。没有自动提交或推送。也可直接从 GitHub 下载对应生产提交的 `pp.lock.json`，改名为 `pp.site.lock.json`，在自己的仓库提交单文件 PR。文件不含实例地址和密钥。
+确认内容后，只在本站仓库提交 `pp.site.lock.json`。本地执行 `pnpm build` 和 `pnpm run deploy --instance "$DIR/instance.json"` 预检。使用 Workers Builds 的站点需在推送到构建分支前完成备份、迁移和 RPC 准备。不要将本站文件提交到上游。
 
-本站清单优先于仓库中的上游清单。保留该文件即可固定面板和 Agent，后续同步工具代码不会改变版本选择。构建和部署命令保持不变，无需调整 Cloudflare 版本变量。没有 `--instance` 的本地 dry-run 只检查打包。实际发布还要求清单已提交、工作区干净，核对发布组件和现网站点。
-
-**错过多次升级时**，从[清单历史](https://github.com/Revolution1/palsproxy/commits/production/pp.lock.json)找到与本站起点一致的提交，用 `pnpm deployment:prepare --follow <完整40位提交>` 逐步跟随。每次上线验收后再继续。只接受上游生产分支历史中的提交。
+- `--follow recommended` 可直接写入推荐组合，旧命令 `--follow production` 也会选用已验收的推荐记录。推荐暂停时二者均停止。全长提交只接受记录中未撤回的生产清单。
+- 同步保留上游清单原始字节。首次跟随还没有本站清单，必须单独核对现网。后续同步检查上次锁定的起点。实际部署再次核对推荐记录、清单摘要、正式组件和本站运行中的面板、API、Agent。断网或被撤回时保留原站点。没有本站清单的旧脚本及直接跟随生产分支的流程不参与这项检查。
+- 错过版本时，只允许原始起点、明确验收过的额外起点和同一目标重试。跨版只能跳过中间面板，Agent 必须不变，SQL 迁移仍需依次执行。没有直达路径时，可按记录中的已验收组合分段更新，每步都要验证。找不到安全路径时保留原版，不要手改 `from` 或安装已撤回的版本。
 
 变更面板时，从清单 `panel.commit` 指定的源码取迁移及 RPC。只变更 Agent 时，先确认站点和机器已启用自动升级，按[逐台升级进度](versioning.md#查看逐台升级进度)验收。打算跟随开发版的 Fork 可以在没有本站清单的 `main` 上使用 Sync fork，注意同步构建分支会直接触发发布。
 

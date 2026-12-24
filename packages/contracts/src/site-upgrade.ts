@@ -1,0 +1,85 @@
+import { z } from "zod";
+import { pair } from "./recommendations.ts";
+
+const commit = z.string().regex(/^[a-f0-9]{40}$/);
+const sha = z.string().regex(/^[a-f0-9]{64}$/);
+export const upgradeSourceSchema = pair.extend({
+  worker_version: z.uuid(),
+  deployment_sha256: sha,
+  tool_commit: commit,
+});
+export const upgradePlanSchema = z.strictObject({
+  source: upgradeSourceSchema,
+  target: pair.extend({ deployment_commit: commit, deployment_sha256: sha }),
+  previous: z.uuid().nullable(),
+});
+export type UpgradePlan = z.infer<typeof upgradePlanSchema>;
+export const upgradeSteps = [
+  "queued",
+  "preparing",
+  "backup",
+  "migrating",
+  "rpc",
+  "checking",
+  "switching",
+  "verifying",
+] as const;
+export const patchPolicySchema = z.strictObject({
+  hour_utc: z.int().min(0).max(23).nullable(),
+  revision: z.uuid().nullable(),
+});
+export type PatchPolicy = z.infer<typeof patchPolicySchema>;
+export const upgradeReceiptSchema = z.strictObject({
+  id: z.uuid(),
+  automatic: z.boolean().optional(),
+  plan: upgradePlanSchema,
+  step: z.enum(upgradeSteps),
+  state: z.enum(["running", "failed", "unknown", "succeeded"]),
+  expires_at: z.int(),
+  updated_at: z.int(),
+  backup_sha256: sha.optional(),
+  database: z.enum([
+    "unchecked",
+    "unchanged",
+    "migrated",
+    "installed",
+    "verified",
+    "skipped",
+  ]),
+});
+export type UpgradeReceipt = z.infer<typeof upgradeReceiptSchema>;
+export const siteUpgradeSchema = z.strictObject({
+  current: upgradeSourceSchema.nullable(),
+  patch_policy: patchPolicySchema.optional(),
+  manual_reason: z
+    .enum(["d1", "unlocked", "configuration", "agent", "path"])
+    .optional(),
+  patch_eligible: z.boolean().optional(),
+  status: z.enum(["manual", "current", "unavailable", "ready", "busy"]),
+  plan: upgradePlanSchema.nullable(),
+  receipt: upgradeReceiptSchema.nullable(),
+});
+export type SiteUpgrade = z.infer<typeof siteUpgradeSchema>;
+
+// Private build protocol. No provider URLs, logs, commands or credentials in receipts.
+export const buildEventSchema = z.strictObject({
+  build: z.uuid(),
+  worker_version: z.uuid().optional(),
+  tool_commit: commit,
+  action: z.enum([
+    "claim",
+    "backup",
+    "migrating",
+    "rpc",
+    "checking",
+    "switching",
+    "verifying",
+    "failed",
+    "unknown",
+    "succeeded",
+    "inspect",
+  ]),
+  id: z.uuid().optional(),
+  backup_sha256: sha.optional(),
+});
+export type BuildEvent = z.infer<typeof buildEventSchema>;

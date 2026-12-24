@@ -9,6 +9,8 @@
 | 接入服务器、跟踪升级 | [安装节点 Agent](self-hosting.md#linux-agent-安装包) · [自动更新与回退](self-hosting.md#agent-自动更新与回退) · [灰度进度与暂停原因](versioning.md#查看逐台升级进度) |
 | 排查断连、查看日志 | [最近运行摘要](agent-usage.md#查看-agent-日志) · [查询本地详细日志](agent-usage.md#查询本地详细日志) · [监控与用量](agent-usage.md) |
 | 向上游贡献或发布版本 | [同步与提 PR](development.md#同步与提-pr) · [发布版本](versioning.md#准备一次发布) · [独立发布 Agent](versioning.md#独立发布-agent) · [更新部署清单](versioning.md#更新部署清单) · [生产上线](playbooks/deployment.md#上游生产分支) · [发布验收](playbooks/release-verification.md) |
+| 浏览器建站、接管与维护窗口 | [浏览器新装与接管](self-hosting.md#浏览器新装与接管) · [自动补丁](self-hosting.md#自动补丁)（待云端验收） |
+| 查看发布和升级改进进度 | [候选发布与站点升级计划](release-and-upgrade.md) |
 | 搭建或升级站点 | [准备 Supabase](supabase-self-hosting.md) · [版本与发布渠道](versioning.md) · [选择发布方式](self-hosting.md) · [跟随稳定部署](self-hosting.md#跟随稳定部署) · [部署 Skill](../skills/palsproxy-deploy/SKILL.md) |
 | 导入 Clash 配置、复用分组与规则 | [跨订阅复制与另存](subscriptions.md#复用和另存) · [DNS 设置](subscriptions.md#dns-设置) · [模板库](subscriptions.md#模板库) · [升级模板](subscriptions.md#升级模板) · [设计决定](decisions/0018-template-library.md) |
 | 维护站点分流、让自定义订阅跟随更新 | [热更新内置规则集](subscriptions.md#热更新内置规则集) |

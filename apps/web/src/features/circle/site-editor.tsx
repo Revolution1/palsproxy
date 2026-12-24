@@ -21,7 +21,13 @@ import {
 import { SelectField } from "../../components/fields";
 import { useCircleCommand } from "./hooks";
 import { Feedback } from "./common";
-export function SiteEditor({ site }: { site: z.infer<typeof siteSchema> }) {
+export function SiteEditor({
+  site,
+  owner,
+}: {
+  owner?: boolean;
+  site: z.infer<typeof siteSchema>;
+}) {
   const { t } = useTranslation();
   const { revision, ...values } = site;
   const state = useVersionedForm({ values, revision, schema: siteInputSchema });
@@ -182,7 +188,7 @@ export function SiteEditor({ site }: { site: z.infer<typeof siteSchema> }) {
               </div>
             </CollapsibleContent>
           </Collapsible>
-          <ReleaseInfo />
+          <ReleaseInfo owner={owner} />
         </div>
       </div>
     </form>

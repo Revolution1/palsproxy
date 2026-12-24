@@ -4,7 +4,9 @@ import type { DurableObjectNamespace } from "@cloudflare/workers-types";
 import type { Database } from "./database/port.ts";
 export type Bindings = {
   ASSETS?: { fetch(request: Request): Promise<Response> };
-  PP_VERSION?: { timestamp: string };
+  PP_VERSION?: { timestamp: string; id?: string };
+  SITE_UPGRADE_HOOK?: string;
+  SITE_UPGRADE_TOKEN?: string;
   AGENT_NOTIFICATIONS_ENABLED?: string;
   AGENT_ROLLOUT_ENABLED?: string;
   BUNDLED_AGENT_VERSION?: string;

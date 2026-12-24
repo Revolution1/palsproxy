@@ -320,6 +320,10 @@ Site DNS authority is internal and exact-node; it does not appear in member DNS 
 
 用 `getAgentRollout` 读取本机的[升级阶段与暂停原因](fields.md#agent-日志与升级状态)。要确认升级成功，核对目标版本、对应的 `heartbeat.last_update.code=update_installed`、配置修订和入口状态。暂停时保留原因，勿重装或反复重试。单台结果不能代表全站。
 
+自动补丁需要站点所有者单独授权持续更新及每天的 UTC 维护窗口。单次升级授权只限本次。用 `getSiteUpgrade` 读取当前策略，再按[站点升级字段](fields.md#站点升级)调用 `setAutomaticPatches`，保存后重读核对。发生冲突先核对最新设置，不能覆盖其他更改。
+
+检查站点升级只读 `getSiteUpgrade`。只有所有者明确授权本次目标且状态为 ready 时才调用 `startSiteUpgrade`。冲突、断线或请求超时后先重新读取回执，不能盲目重放。状态 unknown 时停止并从站点外核对构建和流量。面板上线后单独检查 Agent 进度。
+
 仅在有管理权限且用户明确要求恢复时，读取 `getSiteAgentRollout`，核对准备失败原因已排除、`state=paused`、`reason=staging` 且含 `paused_at`。调用 `resumeAgentRollout`（`POST /admin/agent-rollout/resume`），正文原样提交本次读取的 `{target,paused_at}`。遇 409 或结果未知先重新读取，不自动重放。恢复后只有原机器先重试，继续核对心跳。回退、超时、运行异常或缺少暂停时间时，保留暂停并报告需修复后发布更高版本。
 
 用 `queryAgentDiagnostics` [按时段查询本地详细日志](../../../docs/agent-usage.md#查询本地详细日志)。rc.5 起优先传 `wait_for_agent=false`，客户端限时建议 12 秒。若返回 `diagnostics_channel_unavailable` 或超时，可重试或传 `true` 等待重连或心跳，客户端限时建议 95 秒。rc.4 直接用等待模式。仅按用户需要查询，不轮询、持久化或转发结果。

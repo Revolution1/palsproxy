@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { checkDerivedFiles } from "./candidate.mts";
 import { releaseVersionSchema } from "../packages/contracts/src/release.ts";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -65,9 +66,11 @@ export function agentBuildInfo() {
 
 export function buildInfo(bundled: boolean) {
   const commit = git("rev-parse", "HEAD");
-  const dirty = Boolean(
-    git("status", "--porcelain", "--untracked-files=normal"),
-  );
+  const derived = process.env.PP_RC_TAG;
+  if (derived) checkDerivedFiles(root, derived);
+  const dirty =
+    !derived &&
+    Boolean(git("status", "--porcelain", "--untracked-files=normal"));
   const agent = bundled ? agentVersion : null;
   const channel = channelFor(
     panelVersion,

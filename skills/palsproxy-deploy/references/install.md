@@ -1,6 +1,8 @@
 # 首次安装
 
-在源码根目录执行 `pnpm run build`。发布后核对 /downloads/agent/ 下的 install.sh、SHA256SUMS、对应源码和两种 Linux 压缩包。用户要接入节点时，引导其在可信 HTTPS 面板生成配对令牌，复制安装命令到目标 systemd 主机的 Bash 中执行（root 或 sudo）。不要让用户把含令牌的命令贴到对话中。服务立即启动并开机自启，回到面板确认心跳。详见所选源码 docs/self-hosting.md。
+浏览器向导仍待新账号云端验收。仅在推荐记录有 `browser_install_sha256` 时按 docs/self-hosting.md 的「浏览器新装与接管」引导用户在可信面板打开 `/install`。恢复文件含明文密钥，用户自行备份并删除下载副本。部署后仅在本站 `/install/site` 检查数据库。已有项目转接管，无法读取数据库不代表可以初始化。
+
+先按自托管指南固定推荐组合，确认 pp.site.lock.json 已在独立副本中提交。在源码根目录执行 `pnpm run build`，再使用 `work/agent-panel-<面板提交>` 下的迁移工具准备数据库。发布后核对 /downloads/agent/ 下的 install.sh、SHA256SUMS、对应源码和两种 Linux 压缩包。用户要接入节点时，引导其在可信 HTTPS 面板生成配对令牌，复制安装命令到目标 systemd 主机的 Bash 中执行（root 或 sudo）。不要让用户把含令牌的命令贴到对话中。服务立即启动并开机自启，回到面板确认心跳。详见所选源码 docs/self-hosting.md。
 
 先核对站点名、地址及登录偏好，只询问缺失信息。默认用可用的 workers.dev 地址与 GitHub 登录。用户可明确选择 password 或 both。密码模式省去 OAuth 配置，但需在实际套餐上验证密码派生的 CPU 预算。保持个人脚本默认关闭。
 

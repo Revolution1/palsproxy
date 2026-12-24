@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
+import { checkCandidate } from "./candidate-gate.mjs";
 import {
   git,
   verifyBuild,
@@ -16,12 +17,13 @@ import {
 } from "./release.mts";
 
 const {
-  values: { agent: standalone, panel, publish },
+  values: { agent: standalone, panel, publish, "check-rc": checkRC },
 } = parseArgs({
   options: {
     agent: { type: "boolean" },
     panel: { type: "boolean" },
     publish: { type: "boolean" },
+    "check-rc": { type: "boolean" },
   },
 });
 if (standalone && panel) throw Error("Select one release type");
@@ -65,7 +67,9 @@ const body = [
     entry[lang].map((note) => "- " + note).join("\n"),
   ),
 ].join("\n\n");
-if (!publish) {
+if (checkRC && (publish || standalone || prerelease))
+  throw Error("Use --check-rc on an unpublished stable panel or full build");
+if (!publish && !checkRC) {
   console.log(
     "Local preview only" +
       (build.dirty ? " (uncommitted changes)" : "") +
@@ -73,12 +77,16 @@ if (!publish) {
       body,
   );
 } else {
-  if (build.dirty || (!prerelease && build.channel !== "stable"))
+  if (build.dirty || (publish && !prerelease && build.channel !== "stable"))
     throw Error("Build a clean checkout of the release tag first");
   const origin = git("remote", "get-url", "origin").match(
     /^(?:https:\/\/github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?$/,
   );
   if (!origin) throw Error("A GitHub origin is required");
+  if (checkRC) {
+    checkCandidate(origin[1], build, "promote");
+    process.exit(0);
+  }
   const ref = "refs/tags/" + tag;
   const remote = git("ls-remote", "--tags", "origin", ref, ref + "^{}").split(
     "\n",
@@ -88,6 +96,13 @@ if (!publish) {
     !remote.some((row) => row.split("\t")[0] === build.commit)
   )
     throw Error("Local and remote release tags must point to the built commit");
+  if (!standalone && (!prerelease || build.version.includes("-rc."))) {
+    if (prerelease && process.env.PP_RC_TAG !== tag)
+      throw Error(
+        "Use pnpm release:rc to derive a candidate from the stable source",
+      );
+    checkCandidate(origin[1], build, prerelease ? "publish" : "promote");
+  }
   execFileSync(
     "gh",
     [
@@ -102,7 +117,7 @@ if (!publish) {
       "--notes",
       body,
       ...(prerelease ? ["--prerelease"] : []),
-      ...(standalone ? ["--latest=false"] : []),
+      "--latest=false",
       ...(panel ? [] : agentFiles.map((file) => join(dir, file))),
     ],
     { stdio: "inherit" },

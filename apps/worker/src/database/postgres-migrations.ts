@@ -1,5 +1,7 @@
 import type { PostgresDatabase } from "./postgres.ts";
 import { AppError } from "../services/errors.ts";
+export const migrationLedger =
+  "CREATE TABLE IF NOT EXISTS palsproxy_migrations(version INTEGER PRIMARY KEY,name TEXT NOT NULL,sha256 TEXT NOT NULL,applied_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp())";
 export type PostgresMigration = {
   version: number;
   name: string;
@@ -60,9 +62,7 @@ export async function migratePostgres(
     // projects may default to experimental OrioleDB; never alter that global default.
     await tx.query("SET LOCAL default_table_access_method='heap'");
     await tx.query(`REVOKE ALL ON SCHEMA "${schema}" FROM PUBLIC`);
-    await tx.query(
-      "CREATE TABLE IF NOT EXISTS palsproxy_migrations(version INTEGER PRIMARY KEY,name TEXT NOT NULL,sha256 TEXT NOT NULL,applied_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp())",
-    );
+    await tx.query(migrationLedger);
     const applied = await tx.query<{
       version: number;
       name: string;

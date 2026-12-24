@@ -4,6 +4,7 @@ import type {
 } from "@cloudflare/workers-types";
 import { DiagnosticRelay, relayOrigin } from "./diagnostic-relay.ts";
 import type { Bindings } from "../types.ts";
+import { handleUpgrade, upgradeURL, patchAlarm } from "./site-upgrade.ts";
 import { handleRollout, rolloutURL } from "./agent-rollout.ts";
 import { backgroundLane } from "../domain/background-schedule.ts";
 import { runBackgroundTask } from "../services/background-tasks.ts";
@@ -29,7 +30,12 @@ export class BackgroundTaskRunner {
   webSocketClose(ws: Socket) {
     ws.close();
   }
+  async alarm() {
+    await patchAlarm(this.state.storage, this.env);
+  }
   async fetch(request: Request) {
+    if (request.url === upgradeURL && request.method === "POST")
+      return handleUpgrade(this.state.storage, this.env, request);
     if (request.url === rolloutURL && request.method === "POST")
       return handleRollout(this.state.storage, request);
     if (request.url.startsWith(relayOrigin + "/"))

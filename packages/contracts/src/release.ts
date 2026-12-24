@@ -41,3 +41,20 @@ export const siteRolloutSchema = rolloutStatusSchema.extend({
 });
 export type SiteRollout = z.infer<typeof siteRolloutSchema>;
 export type RolloutStatus = z.infer<typeof rolloutStatusSchema>;
+
+export function newer(a: string, b: string) {
+  const parts = (v: string) => {
+    const [major, minor, patch, stage, n] = v.split(/[.-]/);
+    return [
+      major,
+      minor,
+      patch,
+      stage === "preview" ? "0" : stage === "rc" ? "1" : "2",
+      n ?? "0",
+    ].map(BigInt);
+  };
+  const left = parts(a),
+    right = parts(b);
+  const i = left.findIndex((x, i) => x !== right[i]);
+  return i >= 0 && left[i] > right[i];
+}

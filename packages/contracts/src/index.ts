@@ -1,4 +1,6 @@
 export * from "./release.ts";
+export * from "./recommendations.ts";
+export * from "./site-upgrade.ts";
 export * from './agent-exchange.ts';
 export * from './agent-control-snapshot.ts';
 export * from './agent-telemetry.ts';

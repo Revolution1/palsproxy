@@ -1,6 +1,6 @@
 # 用 Cloudflare Workers 和 Supabase 自托管 PalsProxy
 
-适用于新建独立站点。以下示例使用 `panel.example.org` 和 GitHub 登录。你需要 Cloudflare 账号、Supabase 项目、GitHub 账号和一台能运行部署命令的电脑。发布后电脑可以关机。只有托管代理节点时才需要 Linux 服务器。
+[浏览器新装与旧站接管](self-hosting.md#浏览器新装与接管)仍待新账号云端验收。以下命令行流程适用于新建独立站点。以下示例使用 `panel.example.org` 和 GitHub 登录。你需要 Cloudflare 账号、Supabase 项目、GitHub 账号和一台能运行部署命令的电脑。发布后电脑可以关机。只有托管代理节点时才需要 Linux 服务器。
 
 首次建议用账号下的 `https://<Worker 名>.<账号子域>.workers.dev`。将全文示例站点地址替换为同一个 HTTPS 地址。也可用同一账号托管的空闲自定义域名。v0.1.0 在新云账号上的完整安装流程、真实 OAuth 和免费额度下的负载尚待实测。模板使用四条 Cron，先核对账号剩余名额和 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)。检查 [Supabase 套餐和配额](https://supabase.com/pricing)，尤其是出站流量和数据库容量。
 
@@ -22,18 +22,22 @@
 
 ## 2. 准备本地环境
 
-安装 Git、Node.js 24 或更高版本、package.json 指定的 pnpm、[Go 工具链](../apps/agent/go.mod)、Bash、tar 和 sha256sum 或 shasum。以下命令在 macOS 或 Linux 的同一个终端运行。下例仅用于独立实例。从[正式版列表](https://github.com/Revolution1/palsproxy/releases)选择稳定版，将标签填入下方提示。核对[发布版本和渠道](versioning.md#选择渠道)，记录完整提交号，全程使用同一次检出。
+安装 Git、Node.js 24 或更高版本、package.json 指定的 pnpm、[Go 工具链](../apps/agent/go.mod)、Bash、tar 和 sha256sum 或 shasum。以下命令在 macOS 或 Linux 的同一个终端运行。下例仅用于独立实例。新装默认选择[推荐记录](../pp.recommended.json)中的面板和 Agent。下列命令只在本地新建的独立副本执行，保留默认分支提供的部署工具。构建时从已锁定的正式提交取面板和 Agent。若推荐暂停或无法读取记录，先停止。
 
 ```bash
-printf '输入已核对的正式版标签 '
-read -r tag
-printf '%s\n' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || exit 1
-git clone --branch "$tag" https://github.com/Revolution1/palsproxy.git || exit 1
+git clone https://github.com/Revolution1/palsproxy.git || exit 1
 cd palsproxy || exit 1
-test "$(git rev-parse HEAD)" = "$(git rev-parse --verify "refs/tags/$tag^{commit}")" || exit 1
-git rev-parse HEAD
-pnpm install --frozen-lockfile
-pnpm build
+pnpm install --frozen-lockfile || exit 1
+pnpm deployment:prepare --follow recommended || exit 1
+cat pp.site.lock.json
+```
+
+核对上一步的清单和来源后，仅在新副本本地提交选定的组合，无需向上游推送。构建会准备对应版本的数据库工具。
+
+```bash
+git add pp.site.lock.json
+git commit -m "Pin the reviewed site deployment" -- pp.site.lock.json || exit 1
+pnpm build || exit 1
 pnpm exec wrangler login
 pnpm exec wrangler whoami
 ```
@@ -59,8 +63,9 @@ node skills/palsproxy-deploy/scripts/init-instance.mjs "$DIR" github
 ## 3. 创建数据库和 RPC
 
 ```bash
-node apps/worker/tools/postgres-migrate.ts --schema palsproxy --supabase-identity-function palsproxy_identity_v1
-node apps/worker/tools/postgres-migrate.ts --schema palsproxy --supabase-identity-function palsproxy_identity_v1 --env-file "$DIR/migration.env" --apply
+PANEL=work/agent-panel-$(node -p "require('./pp.site.lock.json').panel.commit")
+node "$PANEL/apps/worker/tools/postgres-migrate.ts" --schema palsproxy --supabase-identity-function palsproxy_identity_v1
+node "$PANEL/apps/worker/tools/postgres-migrate.ts" --schema palsproxy --supabase-identity-function palsproxy_identity_v1 --env-file "$DIR/migration.env" --apply
 ```
 
 第一条离线列出这一版本的全部迁移，不会查询目标库的待执行差异。确认目标项目后执行第二条，检查输出中 `mode` 为 `applied`、`rpc_installed` 为 true。连接失败先检查网络、密码编码和 CA 文件。不要关闭 TLS 校验。
@@ -97,7 +102,7 @@ node skills/palsproxy-deploy/scripts/verify.mjs https://panel.example.org github
 
 ## 6. 后续升级
 
-[自动发布](self-hosting.md#升级与恢复)必须在推送前完成数据库准备。本地升级先检查是否有其他自动触发器，记录原版本，备份数据库与加密密钥并确认可恢复。检出目标提交，执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。恢复原 DIR，按第 3 步用相同 schema 和 RPC 名迁移。保留原项目和域名。
+[自动发布](self-hosting.md#升级与恢复)必须在推送前完成数据库准备。本地升级先检查是否有其他自动触发器，记录原版本，备份数据库与加密密钥并确认可恢复。按[跟随稳定部署](self-hosting.md#跟随稳定部署)核对并固定目标，执行 `pnpm install --frozen-lockfile` 和 `pnpm build`。恢复原 DIR，按第 3 步用相同 schema 和 RPC 名迁移。保留原项目和域名。
 
 引入批量读取的面板依赖 RPC 的 `read_batch` 操作。即使没有待执行的表迁移，也要先用目标版本的迁移工具重新安装同名函数，确认 `rpc_installed` 为 true 后再升级面板。新函数保留原有单次读取，旧面板可以继续工作。
 
