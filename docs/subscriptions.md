@@ -392,7 +392,7 @@ GET /api/v1/subscriptions/{id}/source-updates，读取当前成员本人订阅�
 
 ### Surge
 
-同一订阅链接可在复制、二维码或下载时选择 Surge 格式，无需另建订阅。链接返回 `.conf` 托管配置并定期从原链接更新，来源访问和分发限制仍在每次获取时校验。可复用现有模板/脚本的节点选择、select 分组和域名规则，无需额外发布步骤。输出时筛除该格式不支持的协议，预览列出被排除的节点；必需来源没有兼容节点或最终为空时阻断。无法表达的高级参数、传输和无效模板引用仍阻止生成，不能擅自改变节点行为。具体范围及原生客户端验收状态见 [兼容矩阵](client-compatibility.md#surge-订阅输出)。
+同一订阅链接可在复制、二维码或下载时选择 Surge 格式，无需另建订阅。链接返回 `.conf` 托管配置并定期从原链接更新，来源访问和分发限制仍在每次获取时校验。可复用现有模板/脚本的节点选择、select 分组和域名规则，无需额外发布步骤。输出时筛除该格式不支持的协议，预览列出被排除的节点；必需来源没有兼容节点或最终为空时阻断。无法表达的高级参数、传输和无效模板引用仍阻止生成，不能擅自改变节点行为。具体范围及原生客户端验收状态见 [兼容矩阵](client-compatibility.md#节点列表与通用链接)。
 
 导出含 VLESS 节点的 Surge 或 Surge (macOS) 配置需要 [Surge Mac 6.12.0+ 或 iOS 6.0.0+](https://manual.nssurge.com/policies/vless.html)。两种格式共用原生协议实现。支持 TCP、WebSocket、HTTPUpgrade、TLS gRPC 和 XHTTP，支持 TCP 上的 REALITY 与 Vision。关闭 UDP、H2、明文 gRPC、ECH、普通多路复用和 XHTTP 分离下载的 VLESS 节点会列入不兼容清单。
 

@@ -2601,11 +2601,13 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
   takeover: {
     d1: "本站使用 D1。请先备份并单独迁移数据，勿直接替换数据库绑定。",
     unlocked: "无法确认稳定清单。请核对自定义改动、面板和 Agent，再按指南手动接管。",
-    configuration: "尚未接通站点专用构建。请检查受保护分支、部署 Hook 和回执密钥。",
+    configuration: "尚未接通站内升级。无仓库安装请检查独立升级服务和回执密钥。使用 Git 构建时请检查部署 Hook。",
     agent: "此版本更新随附的 Agent。请先检查本站的逐台更新开关。",
     path: "当前起点尚无已验收的升级路径，请保持现有部署。"
   },
   installer: {
+    standalone: "无仓库安装指南",
+    standaloneHelp: "也可以在电脑上运行单文件安装器，无需创建 Git 仓库。可选的独立升级服务仍在验收中。",
     retrySQL: "重新校验 SQL",
     title: "安装 PalsProxy",
     check: "检查本站安装",
@@ -2646,6 +2648,10 @@ sourceAliases: {unavailable:"来源不可用",invalid:"别名须唯一且以字�
     guide: "自托管与接管指南",
   },
   patch: {
+    preview: "保存后，下次检查时间为 {{time}}。",
+    next: "下次检查时间为 {{time}}。关闭页面后仍会自动检查。",
+    disabled: "已关闭。每次升级都需要你确认。",
+    disable: "保存后将停止自动检查和安装，已切换的版本会保留。",
     title: "自动安装补丁",
     help: "仅在每天选定的一小时内安装已验证可回退的面板补丁。需要维护、变更数据库或更新 Agent 时仍需确认。",
     window: "每日维护窗口",

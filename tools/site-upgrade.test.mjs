@@ -5,6 +5,7 @@ import {
   publishedPanel,
 } from "../apps/worker/src/services/available-update.ts";
 import { createHash } from "node:crypto";
+import { approved } from "../apps/worker/src/updater/package.ts";
 import { checkInstall } from "./site-install.mjs";
 import assert from "node:assert/strict";
 import {
@@ -717,12 +718,11 @@ test("private updater binds the approved digest and rechecks the owner before cu
     },
   };
   const preview = await siteUpgrade(env, owner);
-  assert.equal(preview.patch_policy, undefined);
+  assert.equal(preview.patch_policy.hour_utc, null);
   assert.equal(preview.plan.worker_sha256, gate.sha256);
-  await assert.rejects(
-    savePatchPolicy(env, owner, { hour_utc: 0, revision: null }),
-    { status: 409 },
-  );
+  assert.equal(preview.patch_eligible, false);
+  await approved(preview.plan, false);
+  await assert.rejects(approved(preview.plan, true), /Unapproved/);
   gate.sha256 = "7".repeat(64);
   await assert.rejects(siteUpgrade(env, owner, preview.plan), { status: 409 });
   gate.sha256 = preview.plan.worker_sha256;
@@ -744,4 +744,70 @@ test("private updater binds the approved digest and rechecks the owner before cu
   await assert.rejects(send("switching"), { status: 409 });
   await send("failed");
   assert.equal((await siteUpgrade(env, owner)).receipt.state, "failed");
+});
+
+test("private scheduled patches require both approvals and an active owner window", async (t) => {
+  const patch = {
+    ...target,
+    panel: component(
+      apiRelease.replace(/\d+$/, (n) => String(Number(n) + 1)),
+      "f",
+    ),
+  };
+  const gate = {
+    source: start.deployment_sha256,
+    target: patch.deployment_sha256,
+    sha256: "6".repeat(64),
+  };
+  const f = fixture(
+    t,
+    {
+      ...catalog,
+      deployments: [patch, { ...start, deployment_commit: tool_commit }],
+    },
+    gate,
+  );
+  const { env, storage, owner } = f;
+  delete env.SITE_UPGRADE_HOOK;
+  const jobs = [];
+  env.SITE_UPDATER = {
+    fetch: async (req) => {
+      jobs.push(await req.json());
+      return new Response(null, { status: 202 });
+    },
+  };
+  t.mock.method(Date, "now", () => Date.UTC(2026, 0, 1, 7, 5));
+  const policy = await savePatchPolicy(env, owner, {
+    revision: null,
+    hour_utc: 7,
+  });
+  await patchAlarm(storage, env);
+  patch.automatic_patch_from = [pair];
+  gate.source = "7".repeat(64);
+  await patchAlarm(storage, env);
+  gate.source = start.deployment_sha256;
+  f.revoked = true;
+  await patchAlarm(storage, env);
+  assert.equal(jobs.length, 0);
+  f.revoked = false;
+  await patchAlarm(storage, env);
+  await patchAlarm(storage, env);
+  assert.equal(jobs.length, 1);
+  assert.equal(f.hooks, 0);
+  const [{ id, plan }] = jobs;
+  const send = (action) =>
+    reportBuild(env, "Bearer " + env.SITE_UPGRADE_TOKEN, {
+      action,
+      id,
+      build: id,
+      tool_commit,
+      worker_version,
+    });
+  assert.equal((await send("claim")).receipt.automatic, true);
+  await approved(plan, true);
+  await send("checking");
+  delete patch.automatic_patch_from;
+  await assert.rejects(approved(plan, true), /Unapproved/);
+  await savePatchPolicy(env, owner, { ...policy, hour_utc: null });
+  await assert.rejects(send("switching"), { status: 409 });
 });

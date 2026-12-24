@@ -2,7 +2,21 @@
 
 本文适用于独立实例。维护上游站点请走[正式发布](versioning.md#准备一次发布)和[生产分支流程](playbooks/deployment.md#上游生产分支)，不要套用本地发布命令。
 
-推荐新站点先读[申请并配置 Cloudflare、Supabase 和 GitHub](supabase-self-hosting.md)。首次安装先[核对推荐版本](#跟随稳定部署)，再用对应面板初始化 Supabase 并发布。每个朋友圈独立保管数据库和密钥。默认使用 Free 配置、GitHub 登录，关闭用户脚本。尚未在新 Cloudflare 账号完成端到端验收。已有站点请按[接管与升级](../skills/palsproxy-deploy/references/maintenance.md)保留原数据库和密钥。
+## 选择安装方式
+
+新站点优先按[Supabase 自托管指南](supabase-self-hosting.md)安装推荐的正式版本。默认使用 GitHub 登录，关闭用户脚本。已有实例请先[核对升级状态](#查看升级状态)。数据库、原始加密密钥和恢复资料由站点所有者保管。
+
+| 方式 | 是否需要 Git | 谁准备数据库 | 何时使用 |
+| --- | --- | --- | --- |
+| [本地按版本发布](#本地按版本发布) | 本地使用 Git，无需 Fork | 在本机运行目标面板的迁移工具 | 当前推荐 |
+| [普通 Workers Builds](#fork-与已有实例) | 自己的仓库和构建分支 | 站点维护者在推送前处理迁移和 RPC | 已有 Git 发布流程 |
+| [单文件安装器](#无仓库安装器) | 不需要 Git，仍需 gh 验证发布物 | 安装器预检后执行 | 等待正式附件和云端验收 |
+| [安装器的本机网页](#本机网页授权) | 不需要 Git | 本机授权后调用 Supabase | 隔离实验，需专用 OAuth 应用 |
+| [站点的 /install 向导](#浏览器新装与接管) | 需要独立仓库 | 新站部署后由用户在 SQL Editor 运行已核验的 SQL | 仅限开放了浏览器安装的版本，目前未开放 |
+
+**使用 AI 助手**。可以直接把[这段安装请求](../README.md#让-ai-助手帮你部署)发给能运行命令的助手。长期使用时将整个 [`skills/palsproxy-deploy`](../skills/palsproxy-deploy) 目录放入客户端的技能目录。说明是允许本地构建，还是只接受无仓库安装。安装 Skill 本身不会创建站点，也不会授予云账号权限。
+
+**选择升级方式**。日常可沿用原来的[本地或 Git 流程](#升级与恢复)。站内升级待云端验收后才开放。无仓库站点可选[独立升级服务](#独立升级-worker)，使用 Git 的站点可选[专用构建和 Deploy Hook](#配置独立构建)。两条路径互斥。两者都不要求自托管用户配置上游试用开关。
 
 ## 无仓库安装器
 
@@ -12,9 +26,11 @@
 
 ### 取得可信安装器
 
-准备 macOS 或 Linux、Node.js 24、GNU tar 或 bsdtar、支持 `gh attestation verify` 的 GitHub CLI 和指定版本的 Wrangler。升级面板还要安装不低于数据库主版本的 `pg_dump` 与 `pg_restore`。先运行 `gh auth login` 和 `wrangler login`。也可通过当前终端提供 `CLOUDFLARE_API_TOKEN`。不要将令牌写入命令或实例文件。
+允许 AI 代办时，让助手按[无仓库步骤](../skills/palsproxy-deploy/references/standalone.md)在部署 Skill 目录执行 `node scripts/get-installer.mjs`。它会读取推荐记录并核对锁文件、目标组件、Release 附件和安装器来源证明，只下载到本机临时目录。将下文的 `installer.mjs` 换成返回的完整路径，路径加双引号，并将 `DIR` 设为站点的私有目录。跳过手动下载，直接进入[新装或升级](#新装或升级)。未取得可验证的文件时停止。
 
-在[推荐记录](../pp.recommended.json)中找到 `recommended` 指向的部署。从该面板的[正式 Release](https://github.com/Revolution1/palsproxy/releases)下载 `palsproxy-v<面板版本>-agent-v<Agent版本>-<deployment_sha256>-installer.mjs`，**先核对文件名和来源证明，再运行**。仅在空目录中保存这一个附件，以下使用 Bash。推荐暂停或撤回、附件缺失、校验失败时停止。
+手动下载和 AI 代办都需要 macOS 或 Linux、Node.js 24、GNU tar 或 bsdtar、支持 `gh attestation verify` 的 GitHub CLI 和指定版本的 Wrangler。升级面板还要安装不低于数据库主版本的 `pg_dump` 与 `pg_restore`。先运行 `gh auth login` 和 `wrangler login`。也可通过当前终端提供 `CLOUDFLARE_API_TOKEN`。不要将令牌写入命令或实例文件。
+
+**手动下载**时，在[推荐记录](../pp.recommended.json)中找到 `recommended` 指向的部署。从该面板的[正式 Release](https://github.com/Revolution1/palsproxy/releases)下载 `palsproxy-v<面板版本>-agent-v<Agent版本>-<deployment_sha256>-installer.mjs`，**先核对文件名和来源证明，再运行**。仅在空目录中保存这一个附件，以下使用 Bash。推荐暂停或撤回、附件缺失、校验失败时停止。
 
 ```bash
 set -euo pipefail
@@ -30,14 +46,18 @@ DIR="$HOME/.palsproxy-panel"
 
 ### 新装或升级
 
-- **新装**先[准备云账号和空闲域名](supabase-self-hosting.md#1-申请账号并准备域名)，用空白 Supabase 项目和未使用的 Worker 名。执行 `node installer.mjs init "$DIR" github`，也可选择 `password` 或 `both`。按[实例文件表](supabase-self-hosting.md#2-准备本地环境)补齐三份文件和 CA 证书，安全备份。无需运行源码版命令。执行 `node installer.mjs install "$DIR"` 预检。
+想在站内手动更新或定时安装补丁，可在下方 `install` 或 `upgrade` 命令中加入 [`--with-updater`](#独立升级-worker)，预检和确认都要带上。已有升级服务的站点正常升级无需再次添加此参数。只打算用电脑升级时跳过这一步。
+
+- **新装**先[准备云账号和空闲域名](supabase-self-hosting.md#1-申请账号并准备域名)，用空白 Supabase 项目和未使用的 Worker 名。执行 `node installer.mjs init "$DIR" github`，也可选择 `password` 或 `both`。按[实例文件表](supabase-self-hosting.md#实例文件表)补齐三份文件和 CA 证书，安全备份。无需运行源码版命令。执行 `node installer.mjs install "$DIR"` 预检。
 - **升级**先暂停该站点的其他部署入口。使用原有目录执行 `node installer.mjs upgrade "$DIR"`。从其他流程接管时可自行准备权限 0700 的目录，只放原站的 `instance.json`、`migration.env`（均为 0600）与 `supabase-ca.crt`。保留原账号、Worker 名、站点地址、Supabase 项目及加密密钥。升级继承线上登录设置，不执行 `init`。只更新 Agent 时跳过数据库，要求站点已启用 Agent 更新。
 
 安装器会完整解包到临时目录，请确保该目录支持硬链接。手动验包也要保留全部路径，避免漏掉按摘要下载的 Agent。
 
 安装器自动下载推荐包，检查 Release 摘要、来源证明、内部文件和允许的升级起点。按照预检输出匹配 Wrangler 的确切版本。检查 Worker、域名、数据库项目与新旧版本后，在**同一命令**追加 `--apply <预检显示的完整部署提交>`。推荐变更时重新预检。预检不改云端，正式执行过程中请保持终端开启。
 
-成功后，新站按[初始化和验证](supabase-self-hosting.md#5-初始化和验证)使用原 `SETUP_SECRET` 绑定所有者。旧站检查原登录、订阅链接与 Agent 心跳。已是推荐版本时升级不会重复部署。
+`--apply` 的值取自本次预检。不要填写面板版本号、面板源码提交或 64 位清单摘要。命令行 `install` 和 `upgrade` 使用 40 位部署提交，`cloud` 使用本次 64 位计划摘要。`web` 则在本机网页确认，不支持 `--apply` 或 `--with-updater`。
+
+成功后，新站按[初始化和验证](supabase-self-hosting.md#5-初始化和验证)使用原 `SETUP_SECRET` 绑定所有者。旧站检查原登录、订阅链接与 Agent 心跳。已是推荐版本时普通升级不会重复部署。显式首次接入升级服务会重新发布同版本面板以添加绑定。
 
 ### 中断与恢复
 
@@ -108,11 +128,11 @@ node installer.mjs cloud "$DIR" --apply "$PLAN_SHA256"
 
 ## 本地按版本发布
 
-先[选择 Preview 或 Stable](versioning.md#选择渠道)。完整发行可以直接按下文构建。在分离 HEAD 下使用上游生产清单时，给构建和部署命令都加 `--locked`。管理后台「站点设置 → 版本信息」可核对当前构建。
+正式站点使用[推荐的稳定组合](versioning.md#选择渠道)。开发预览请使用独立数据库。在分离 HEAD 下使用上游生产清单时，给构建和部署命令都加 `--locked`。管理后台「站点设置 → 版本信息」可核对当前构建。
 
-默认推荐[部署 Skill](../skills/palsproxy-deploy/SKILL.md)。把仓库地址和 Skill 路径交给能运行本地命令的 Agent，或直接在仓库中指定该文件。需要长期使用时可将整个 `skills/palsproxy-deploy` 目录复制到客户端的 Skills 目录。安装 Skill 本身不会部署站点。
+本节使用本地源码副本。可手动执行，或让[部署 Skill](../skills/palsproxy-deploy/SKILL.md)在同一台电脑上代办。
 
-1. 先按[跟随稳定部署](#跟随稳定部署)锁定已验收的版本。安装 Node 24、pnpm 11.25.0 和[构建工具](#linux-agent-安装包)。在源码根目录执行 `pnpm install --frozen-lockfile` 和 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
+1. 按[本地环境准备](supabase-self-hosting.md#2-准备本地环境)安装 Node 24、仓库指定的 pnpm 和构建工具。在独立源码副本执行 `pnpm install --frozen-lockfile`，再[锁定推荐版本](#跟随稳定部署)并执行 `pnpm build`，用 `pnpm exec wrangler whoami` 核对账号。
 2. 按[首次安装说明](../skills/palsproxy-deploy/references/install.md)准备 Supabase，在仓库外保存实例配置和首次密钥。以下 DIR 为该目录的绝对路径。
 3. 新装预检用 `pnpm run deploy --instance "$DIR/instance.json" --install-secrets "$DIR/install.json"`。核对账号、域名、Supabase 项目和密钥备份后，追加 `--apply` 才会发布 Worker。首次预检只检查文件和打包。实际发布前检查同名 Worker 并拒绝覆盖。
 4. 升级时在目标版本重新安装依赖、构建，按[升级与恢复](#升级与恢复)核对是否需要备份、迁移数据库和更新 RPC。核实 Wrangler 登录或 CLOUDFLARE_API_TOKEN 有读取 Worker 设置的权限。再使用 `pnpm run deploy --instance "$DIR/instance.json"` 预检，确认后追加 `--apply`。不传密钥文件。切换发布方式时先停掉旧触发器。
@@ -152,7 +172,7 @@ node installer.mjs cloud "$DIR" --apply "$PLAN_SHA256"
 
 ## Fork 与已有实例
 
-希望跟随上游更新时优先 Fork。新实例先完成数据库初始化，在 Cloudflare 创建 Worker 并配置上述五个 Secrets。进入 Worker → Settings → Builds → GitHub，连接自己的仓库并只启用生产分支。构建令牌需要读取目标 Worker 设置、发布和所需的域名权限。
+仅在希望通过自己的 Git 分支发布时才需要 Fork 或独立远端仓库。新实例先完成数据库初始化，在 Cloudflare 创建 Worker 并配置上述五个 Secrets。进入 Worker → Settings → Builds → GitHub，连接自己的仓库并只启用生产分支。构建令牌需要读取目标 Worker 设置、发布和所需的域名权限。
 
 | Workers Builds 设置 | 值 |
 |---|---|
@@ -172,29 +192,57 @@ node installer.mjs cloud "$DIR" --apply "$PLAN_SHA256"
 
 使用原有 Git 自动部署时，生产分支推送会触发 Worker 发布。仅更新 Agent 时保留面板、数据库和 RPC。升级面板时，请在推送前记录版本、备份 Supabase 和密钥，按[第 3 步](supabase-self-hosting.md#3-创建数据库和-rpc)应用目标版本的迁移并更新 RPC。发布脚本不持有数据库密码。验证登录、原订阅、Cron 和 Agent 心跳。只有旧 Worker 仍兼容当前 SQL 结构时才可单独回滚代码。恢复数据库前停止写入并核对增量。
 
+## 查看升级状态
+
+打开「管理后台 → 站点设置 → 版本信息 → 版本与更新」。仅站点所有者可操作。先核对当前面板、随附 Agent 与目标版本。检查推荐只会读取信息，普通成员不需要更换订阅链接。
+
+| 页面状态或现象 | 下一步 |
+| --- | --- |
+| 已是推荐版本 | 保持原部署。推荐版本可能落后于 GitHub 上最新发布的版本 |
+| 有推荐版本，但没有确认按钮 | 检查是否为支持的稳定 Supabase 站点、是否接通升级服务、当前起点是否已验收。未开放时按原部署方式手动升级 |
+| 无法获取推荐 | 核对网络和推荐是否暂停。不要改用 Latest 或自行拼装组件 |
+| 可以确认升级 | 核对影响及恢复方式后确认一次。任务开始后可关页，再打开同一页面查看回执。完成前保留原授权 |
+| 运行中、失败或结果待核实 | 暂停其他发布，核对单版本流量和最近回执。按[独立升级服务](#异常与撤销)或[Git 构建](#失败与复核)分别处理。未经核实不要重复提交或覆盖数据库 |
+| 显示发布通道 | 这是[上游站点发布策略](playbooks/deployment.md#个人站点试用)，与独立实例的自动补丁不同 |
+
+升级完成后验证实际登录、原订阅下载和[服务器心跳](agent-usage.md#查看-agent-日志)。随附 Agent 版本只说明面板提供了哪个安装包。每台服务器的实际升级结果要看[逐台进度](versioning.md#查看逐台升级进度)。
+
 ## 站点所有者确认升级
 
-**目前只在本地演练，尚未开放任何线上组合。** 老站先按[跟随稳定部署](#跟随稳定部署)手动接入含此功能的稳定面板和部署工具。保留数据库、加密密钥、域名、登录设置和原订阅链接。使用 D1、预览版、自定义面板、无法确认起点或需要停写的站点继续走手动流程。
+**目前只在本地演练，尚未开放任何线上组合。** 如果已看到推荐版本却无法确认，先[按页面状态排查](#查看升级状态)。老站先按[跟随稳定部署](#跟随稳定部署)手动接入含此功能的稳定面板和部署工具。保留数据库、加密密钥、域名、登录设置和原订阅链接。使用 D1、预览版、自定义面板、无法确认起点或需要停写的站点继续走手动流程。
 
 站点所有者打开「站点设置 → 版本信息 → 版本与更新」。核对当前版本、目标版本和影响，点一次「确认升级」即可关页，稍后回到同一页查看。执行前和关键写入前重新检查原授权。退出登录、撤销密钥或失去权限都会阻止后续受保护步骤。Agent 逐台切换另看服务器页面。
 
 ### 独立升级 Worker
 
-**仅完成本地演练，云端尚未开放。** 已经用[无仓库安装器](#无仓库安装器)部署受支持面板的站点，可在以下条件满足后接入。旧面板必须先手动升级到支持此流程的正式版。每个站点独立配置一次，后续由所有者在「版本与更新」确认，无需本地电脑或 Git 仓库参与。
+**仅完成本地演练，云端尚未开放。** 新站可在 `install` 时一并接入。已经用[无仓库安装器](#无仓库安装器)部署受支持面板的站点，可在以下条件满足后接入。旧面板必须先手动升级到支持此流程的正式版。每个站点独立配置一次，后续由所有者在「版本与更新」逐次确认，或开启[自动补丁](#自动补丁)。这两种站内操作都无需电脑在线、个人 Git 仓库或 Deploy Hook。
 
-仅接受明确开放的预编译面板升级。原 Agent、数据库、公开 RPC、基础设施和站点配置均须保持不变。涉及迁移、Agent 更新、缺少可复用的大文件或不符合已验证路径时，使用[完整安装器](#无仓库安装器)升级。从旧构建首次升级时，即使抓取代理源码相同，旧二进制内的提交标记也可能造成摘要不同。这时使用完整安装器，后续版本可复用摘要相同的资源。此入口不接受自动补丁或定时授权。
+仅接受明确开放的预编译面板升级。原 Agent、数据库、公开 RPC、基础设施和站点配置均须保持不变。涉及迁移、Agent 更新、缺少可复用的大文件或不符合已验证路径时，使用[完整安装器](#无仓库安装器)升级。已经是目标版本时，初次接入还要求线上 `deployment_commit` 与推荐部署提交相同。源码部署的本地提交可能与它不同。若预检拒绝，沿用原部署方式，不要手改版本信息。
+
+从旧构建首次升级时，即使抓取代理源码相同，旧二进制内的提交标记也可能造成摘要不同。这时使用完整安装器，后续版本可复用摘要相同的资源。
 
 #### 首次接入
 
-先在独立测试站演练。不要连接上游站点。确保没有正在运行或结果待核实的任务，关闭自动补丁和其他发布入口，移除原 `SITE_UPGRADE_HOOK`。同一站点只能启用一个入口。
+先在隔离站点演练。不要连接上游站点。已有站点先完成未决任务，关闭定时更新和其他发布入口。已接入 Hook、上游发布通道或其他升级服务时停止，不能同时运行两种升级方式。
 
-1. 按[发布和下载验证](versioning.md#发布和下载验证)核实正式包来源、摘要与包内文件。将包内 `updater/` 复制到私有目录，单独保留 `worker.mjs`、`wrangler.jsonc`。使用包中指定版本的 Wrangler。保留 `workers_dev` 和 `preview_urls` 为关闭状态，不添加公开路由。
-2. 在配置副本中将 `name` 改成未占用的升级 Worker 名。将 `services` 中 `PANEL` 的 `service` 及 `vars.PANEL_NAME` 均改成原面板 Worker 名，`vars.ACCOUNT_ID` 填该账号，`vars.PANEL_ORIGIN` 填原 HTTPS 地址，不加结尾斜杠。核对 Wrangler 登录账号与目标。保留独立 SQLite Durable Object 绑定。
-3. 创建权限为 0600 的私有 JSON 文件 `updater-secrets.json`，只填两个字段。`DEPLOY_TOKEN` 是独立 Cloudflare API 令牌，需能读取目标 Worker 设置和部署、上传资源与版本及切换流量。只授予对应账号必要的 Workers Scripts 权限，注意账号级令牌可能影响同账号其他脚本。`SITE_UPGRADE_TOKEN` 由密码管理器生成 32 字节随机值，编码为 64 位小写十六进制，仅用于本站回执。升级器不需要数据库连接、Supabase 密钥、OAuth 凭据或数据加密密钥。
-4. 在副本目录运行 `wrangler deploy --config wrangler.jsonc --dry-run`。确认绑定和名称后再执行 `wrangler deploy --config wrangler.jsonc --secrets-file updater-secrets.json`。在面板 Worker 添加相同的 `SITE_UPGRADE_TOKEN` Secret 和名为 `SITE_UPDATER` 的[服务绑定](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/)，目标为刚创建的升级 Worker。**不要把 DEPLOY_TOKEN 放到面板**。若控制台改动产生新版本，先确认单一版本承载全部流量。
-5. 打开「版本与更新」。无匹配组合时保留当前站点。可升级时核对版本、影响与允许的回退范围，点击一次确认。页面可以关闭。退出登录、撤销本人 API Key 或失去所有者权限会阻止尚未获准的切换。流量切换已经提交后，不再通过退出登录取消。
+1. 用于安装的 Wrangler 登录和用于后续更新的令牌分开保管。按 [Cloudflare 令牌指南](https://developers.cloudflare.com/fundamentals/api/get-started/create-token/)创建独立令牌，只选择目标账号的 Workers Scripts 编辑权限。它能读取配置、上传版本并[切换流量](https://developers.cloudflare.com/api/resources/workers/subresources/scripts/subresources/deployments/methods/create/)，也可能影响该账号的其他脚本。不愿授予这项长期权限时，直接用不带 `--with-updater` 的安装器逐次升级。
+2. 完成[新装或升级](#新装或升级)的准备工作。用密码管理器注入 `PP_UPDATER_DEPLOY_TOKEN` 或在本机 Bash 关闭命令跟踪后逐行执行下列预检。输入令牌时终端不会回显。不要将值写入命令历史、实例文件、面板或聊天。
+
+```bash
+set +x
+read -rsp 'Updater token: ' PP_UPDATER_DEPLOY_TOKEN
+echo
+action=install  # 已有站点改用 upgrade
+PP_UPDATER_DEPLOY_TOKEN="$PP_UPDATER_DEPLOY_TOKEN" node installer.mjs "$action" "$DIR" --with-updater
+```
+
+3. 核对本地账号配置，以及预检显示的面板、目标版本与 `<面板名>-updater`。只有预检成功后，才在上一条命令末尾追加 `--apply <完整部署提交>` 再执行。执行结束、报错或取消时都要运行 `unset PP_UPDATER_DEPLOY_TOKEN`。已是目标版本的站点只接入升级服务，跳过备份、迁移和首次安装密钥读取。
+4. 安装器先确认面板健康，再发布无公开路由的升级 Worker，自动生成本站的随机回执密钥并配置双向[服务绑定](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/)。升级 Worker 只接收 `DEPLOY_TOKEN` 与 `SITE_UPGRADE_TOKEN` 两项秘密。面板为接入绑定重新发布同版本，只增补 `SITE_UPGRADE_TOKEN`。完成后核对两端绑定、密钥名称和单版本流量。
+5. 新站绑定所有者后打开「版本与更新」。默认逐次确认，选择每日维护窗口并保存后才授权持续更新。可以关页查看后续结果。单次任务在切流前仍需有效登录或 API Key，定时任务按保存的所有者授权执行。没有允许的升级路径时保持现有版本。
 
 #### 异常与撤销
+
+- 同名升级 Worker 已存在时安装器不会接管。接入中断后先检查两个 Worker 的版本和流量、面板的 `SITE_UPDATER`、升级服务的 `PANEL` 和双方回执密钥名称。面板已发布时不要重复新装。若两端已接通，核实站内状态即可。若仅创建了升级服务，先撤销其专用令牌，确认无调用、无绑定且确为本次新建的孤立资源后清理。保留原面板并完成所有者绑定，再通过 `node installer.mjs upgrade "$DIR" --with-updater` 流程接入。不要自动删除同名资源。
 
 - 新版连续三次健康检查失败时，只在本次部署仍独占流量且部署记录未变化的条件下尝试[切回原版本](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/)。不会修改数据库或强制覆盖别的部署。切回后核对原链接、登录、节点心跳。
 - 结果不明时禁止再次升级。先查看 Cloudflare Deployments，核对版本、流量和任务编号。进入待核实状态满 90 秒后刷新页面，会比对实际部署及站点响应，只修正回执。分流、出现第三个版本或凭据失效时继续暂停。若站点无法打开，可直接在 Cloudflare 核对并回退到兼容的旧版本，再刷新状态。
@@ -228,9 +276,9 @@ node installer.mjs cloud "$DIR" --apply "$PLAN_SHA256"
 
 ## 自动补丁
 
-默认关闭。站点接入[独立构建](#配置独立构建)后，所有者在「版本与更新」单独选择每天一小时的 UTC 维护窗口。例如 UTC 18 点对应北京时间次日 02:00 至 03:00。保存后关页或退出登录不影响授权。选择关闭即可撤销后续调度，已切换的版本不会自动降级。
+**仍待云端验收，默认关闭。** 站点接入[独立升级 Worker](#独立升级-worker)或[独立构建](#配置独立构建)后，所有者在「版本与更新」单独选择每天一小时的 UTC 维护窗口。例如 UTC 18 点对应北京时间次日 02:00 至 03:00。选择后先查看按站点时区换算的下次检查时间，点「保存设置」才生效。调度按 UTC 固定，夏令时可能改变当地时间。保存后关页或退出登录不影响持续授权。选择关闭即可撤销后续调度，已切换的版本不会自动降级。
 
-- 站点通过 [Durable Object 定时器](https://developers.cloudflare.com/durable-objects/api/alarms/)检查当前推荐。只允许已明确验收的起点、同一主次版本内更高的正式补丁、完全相同的 Agent。单有推荐或一键升级授权不够。
+- 站点通过 [Durable Object 定时器](https://developers.cloudflare.com/durable-objects/api/alarms/)检查当前推荐。只允许已明确验收的起点、同一主次版本内更高的正式补丁、完全相同的 Agent。单有推荐或一键升级授权不够。无仓库升级还要求独立更新包的来源和目标清单、包摘要均获核准。升级服务在准备版本和切换流量前分别复核推荐、补丁资格和包摘要。
 - 构建认领和切流前检查维护窗口、授权版本及原所有者身份。需要迁移或修改 RPC 时停止，交回所有者处理。数据库检查只读。切流后的验证可能在窗口结束后完成。
 - 有未完成、失败或结果不明的任务时不再自动发起。先核对最近回执和线上版本，按上节恢复流程处理。没有可用路径时保持当前部署。
 
@@ -238,7 +286,7 @@ node installer.mjs cloud "$DIR" --apply "$PLAN_SHA256"
 
 已识别的自托管站点由 Worker 自动读取推荐记录，只有站点所有者会在「管理后台」旁看到适用的新版本提示。点击提示进入「版本与更新」，以页面核实的升级计划为准。「站点设置 → 版本信息」可重新检查。检查失败不会更改站点。首次安装、未识别的构建以及非所有者管理员在版本卡片中仍可手动点击「检查推荐版本」。点击后浏览器从 GitHub 获取[推荐记录](../pp.recommended.json)，不附带登录凭据或 Referer，浏览器跨域请求可能带本站 Origin。检查不会创建站点、更新数据库或切换版本。预览版、自定义构建和无法识别的起点需要先核对实际部署。
 
-在装有当前部署工具的独立仓库中运行以下命令。第一条不会改写本站清单。核对输出的面板、Agent、完整生产提交和清单 SHA-256 后，使用同一提交固定目标。
+以下命令只用于本地源码和 Git 构建方式。在装有当前部署工具的独立副本中执行。无仓库用户直接使用[单文件安装器](#新装或升级)，无需创建 `pp.site.lock.json`。第一条不会改写本站清单。核对输出的面板、Agent、完整生产提交和清单 SHA-256 后，使用同一提交固定目标。
 
 ```bash
 pnpm deployment:prepare --follow recommended --check || exit 1

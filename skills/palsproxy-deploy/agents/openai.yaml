@@ -1,4 +1,4 @@
 interface:
   display_name: "PalsProxy Deploy"
-  short_description: "Install, upgrade and verify PalsProxy on Cloudflare"
-  default_prompt: "Use $palsproxy-deploy to set up or upgrade my PalsProxy instance and verify the deployed site."
+  short_description: "Install and update PalsProxy on Cloudflare without a fork"
+  default_prompt: "Use $palsproxy-deploy to install PalsProxy without a fork. Check for an existing instance first, preview the target and verify the deployed site."

@@ -130,11 +130,9 @@ export async function inspectUpgrade(
           },
         });
         result.status = "ready";
-        result.patch_eligible =
-          !env.SITE_UPDATER &&
-          !!target.automatic_patch_from?.some((source) =>
-            samePair(source, current),
-          );
+        result.patch_eligible = !!target.automatic_patch_from?.some((source) =>
+          samePair(source, current),
+        );
       } else
         result.manual_reason =
           target &&

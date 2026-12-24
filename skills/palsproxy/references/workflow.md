@@ -314,15 +314,20 @@ Read the machine node list's `site_dns_template` and each node's nullable `site_
 
 Site DNS authority is internal and exact-node; it does not appear in member DNS connection lists and grants no arbitrary DNS writes. With operator-enabled certificate automation, follow the existing certificate task/workflow endpoints for status, resume and cancellation. The server must belong to the Key’s member. Site DNS authority remains bound to that node. The operator selects staging or production, exposed as certificate_environment in the node response. Do not infer successful certificate issuance, system trust or production deployment from configuration fields alone. Archived node records are deleted only after exact ownership checks; conflicts and unknown write outcomes require recovery rather than blind repeated writes.
 
+## 站点版本与更新
+
+本节只处理已部署站点的所有者操作。首次建站、配置独立升级服务或在站点外执行迁移，使用独立的 `palsproxy-deploy`。业务 API 不接收云平台部署令牌。节点 Agent 的更新另看[逐台升级](#agent-日志与逐台升级)。
+
+1. 先从当前站点的能力与 OpenAPI 确认接口。用 `getAvailableUpdate` 检查可用版本，再用 `getSiteUpgrade` 核对本站策略、计划和最近回执。只查版本时停在读取。
+2. 上游站点返回 `status=upstream` 时，按用户授权区分预先允许和立即升级。预先允许用 `setReleasePolicy`。要求立即升级时，核对[生产目标和修订](fields.md#站点升级)后用 `startUpstreamBuild`。不要调用独立站点的升级动作。
+3. 独立站点只有 `status=ready`、计划完整且所有者明确授权该目标时，向 `startSiteUpgrade` 原样提交最新的 `plan`。不要替换版本、摘要或 `previous`。发生冲突、超时或断线后重新读回执，不能盲目重放。结果 `unknown` 时先在站点外核对实际流量。面板上线后单独核对登录、原订阅和节点心跳。
+4. 自动补丁属于单独的持续授权。所有者明确选择每日 UTC 窗口后，根据[策略字段](fields.md#站点升级)调用 `setAutomaticPatches` 并重读。只授权本次升级时保留原设置。关闭时提交当前修订与 `hour_utc: null`，不回退已部署版本。发生冲突时先重读，不能覆盖其他修改。
+
 ## Agent 日志与逐台升级
 
 先用 `getMachine` 核对本人服务器的 `last_received_at`、`heartbeat.agent_version`、`heartbeat.auto_update` 和 `heartbeat.logs`。日志摘要来自最近一次成功上报。查询期间心跳过期时，待上报恢复再查详细记录。
 
 用 `getAgentRollout` 读取本机的[升级阶段与暂停原因](fields.md#agent-日志与升级状态)。要确认升级成功，核对目标版本、对应的 `heartbeat.last_update.code=update_installed`、配置修订和入口状态。暂停时保留原因，勿重装或反复重试。单台结果不能代表全站。
-
-自动补丁需要站点所有者单独授权持续更新及每天的 UTC 维护窗口。单次升级授权只限本次。用 `getSiteUpgrade` 读取当前策略，再按[站点升级字段](fields.md#站点升级)调用 `setAutomaticPatches`，保存后重读核对。发生冲突先核对最新设置，不能覆盖其他更改。
-
-先用 `getAvailableUpdate` 查看可用版本，再用 `getSiteUpgrade` 查看本站策略或计划。上游站点按用户明确授权选择操作。仅预先允许时用 `setReleasePolicy`，要求立即升级时核对[生产目标和修订](fields.md#站点升级)后用 `startUpstreamBuild`，不得把两种授权互换。只有所有者明确授权本次目标且状态为 ready 时才调用 `startSiteUpgrade`。冲突、断线或请求超时后先重新读取回执，不能盲目重放。状态 unknown 时停止并从站点外核对构建和流量。面板上线后单独检查 Agent 进度。
 
 仅在有管理权限且用户明确要求恢复时，读取 `getSiteAgentRollout`，核对准备失败原因已排除、`state=paused`、`reason=staging` 且含 `paused_at`。调用 `resumeAgentRollout`（`POST /admin/agent-rollout/resume`），正文原样提交本次读取的 `{target,paused_at}`。遇 409 或结果未知先重新读取，不自动重放。恢复后只有原机器先重试，继续核对心跳。回退、超时、运行异常或缺少暂停时间时，保留暂停并报告需修复后发布更高版本。
 

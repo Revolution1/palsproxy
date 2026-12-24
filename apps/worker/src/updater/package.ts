@@ -18,7 +18,7 @@ export type Update = {
   index: { assets: Record<string, Asset>; config: object; metadata: object };
 };
 
-export async function approved(plan: UpgradePlan) {
+export async function approved(plan: UpgradePlan, automatic: boolean) {
   const read = async (url: string) => {
     const r = await fetch(url, {
       redirect: "manual",
@@ -37,6 +37,8 @@ export async function approved(plan: UpgradePlan) {
   if (
     !plan.worker_sha256 ||
     !target ||
+    (automatic &&
+      !target.automatic_patch_from?.some((p) => samePair(p, plan.source))) ||
     !samePair(plan.target, target) ||
     target.deployment_commit !== plan.target.deployment_commit ||
     target.deployment_sha256 !== plan.target.deployment_sha256 ||

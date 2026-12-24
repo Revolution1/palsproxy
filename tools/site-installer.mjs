@@ -13,6 +13,7 @@ import { parseArgs, isDeepStrictEqual } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import { verifyRestore } from "./cloud-restore.mjs";
 import { cloudBackup } from "./cloud-backup.mjs";
+import { prepareUpdater } from "./install-updater.mjs";
 import { runWizard } from "./web-installer.mjs";
 import { createInstance } from "../skills/palsproxy-deploy/scripts/init-instance.mjs";
 import { samePair } from "../packages/contracts/src/recommendations.ts";
@@ -37,12 +38,14 @@ import {
 const help = `PalsProxy • Node 24 / gh / Wrangler / tar
   node installer.mjs web DIR  (local OAuth preview / 本机网页授权实验)
   node installer.mjs init DIR [github|password|both]
-  node installer.mjs install DIR [--apply DEPLOYMENT_SHA]
-  node installer.mjs upgrade DIR [--apply DEPLOYMENT_SHA]
+  node installer.mjs install DIR [--with-updater] [--apply DEPLOYMENT_SHA]
+  node installer.mjs upgrade DIR [--with-updater] [--apply DEPLOYMENT_SHA]
   node installer.mjs cloud DIR [--apply PLAN_SHA256]  (manual / 人工确认)
   node installer.mjs rehearse DIR BACKUP.bin  (cloud restore test / 云备份恢复演练)
   node installer.mjs unpack DIR BACKUP.bin
 
+--with-updater requires a separate PP_UPDATER_DEPLOY_TOKEN. Choose a schedule later in Version & updates.
+可选 --with-updater 需要独立的 PP_UPDATER_DEPLOY_TOKEN。自动补丁默认关闭，所有者可在「版本与更新」开启。
 Preview first. Confirm in the wizard or use --apply to write. Keep DIR private and backed up.
 先预检，在向导中确认或追加 --apply 与预检给出的值。请加密备份私有目录。
 web requires dedicated OAuth apps and a new directory / 网页实验需要专用 OAuth 应用和未创建的目录。
@@ -178,7 +181,8 @@ async function healthy(site, settings, token, worker, install, request) {
       (await servingVersion(
         { ...settings, CLOUDFLARE_API_TOKEN: token },
         request,
-      ))
+      )) &&
+    current
   );
 }
 
@@ -194,11 +198,14 @@ export async function runSite({
   database = prepareLocalDatabase,
   webInstall,
   cloud = false,
+  updaterToken,
   beforeDeploy,
   progress = console.log,
 }) {
   const { dir, record } = site;
   if (cloud && (install || webInstall)) throw Error();
+  const attach = updaterToken !== undefined;
+  if (attach && (cloud || webInstall)) throw Error();
   if (!cloud && apply !== undefined && apply !== record.deployment_commit)
     throw Error("Recommendation changed");
   const settings =
@@ -220,9 +227,14 @@ export async function runSite({
     record.agent.version,
     record.deployment_commit,
   );
-  if (live && samePair(live, site.lock)) {
-    console.log("Already current / 已是推荐版本");
-    return;
+  const current = live && samePair(live, site.lock);
+  if (current) {
+    if (!attach) {
+      console.log("Already current / 已是推荐版本");
+      return;
+    }
+    if (live.panel.deployment_commit !== record.deployment_commit)
+      throw Error("Unknown deployment");
   }
   let secrets;
   if (install) {
@@ -232,22 +244,25 @@ export async function runSite({
       JSON.parse(readPrivate(join(home, "install.json")));
     validateInstallSecrets(config.vars, secrets);
   }
-  async function recheck() {
+  function verifyFiles() {
     site.recheck();
-    const fresh = await inspect();
-    if (!isDeepStrictEqual(fresh, state)) throw Error("Site changed");
     if (!isDeepStrictEqual(checkContents(dir, record).manifest, site.manifest))
       throw Error("Package changed during installation");
   }
+  async function recheck() {
+    verifyFiles();
+    const fresh = await inspect();
+    if (!isDeepStrictEqual(fresh, state)) throw Error("Site changed");
+  }
   const file = join(dir, "instance.jsonc");
-  function deploy(write) {
+  function deploy(write, keys = secrets) {
     const args = ["deploy", "--no-bundle", "--config", file];
     if (!write) args.push("--dry-run");
     writeFileSync(file, JSON.stringify(config), { mode: 0o600, flag: "wx" });
     const secretFile = join(tmp, "install.json");
     try {
-      if (write && install) {
-        writeFileSync(secretFile, JSON.stringify(secrets), {
+      if (write && keys) {
+        writeFileSync(secretFile, JSON.stringify(keys), {
           mode: 0o600,
           flag: "wx",
         });
@@ -265,6 +280,56 @@ export async function runSite({
   if (!run(tmp, ["--version"]).split(/\s+/).includes(site.manifest.wrangler))
     throw Error("Wrong Wrangler");
   deploy(false);
+  const connect = attach
+    ? await prepareUpdater({
+        site,
+        tmp,
+        config,
+        token,
+        deployToken: updaterToken,
+        request,
+        run,
+        progress,
+        install,
+      })
+    : undefined;
+  const version = () =>
+    servingVersion({ ...settings, CLOUDFLARE_API_TOKEN: token }, request);
+  async function verify(previous) {
+    for (let i = 0; i < 6; i++) {
+      if (i) await sleep(3000);
+      const id = await healthy(
+        site,
+        settings,
+        token,
+        previous,
+        install,
+        request,
+      ).catch(() => false);
+      if (id) return id;
+    }
+    throw Error("Unverified deployment");
+  }
+  async function connectPanel(id) {
+    verifyFiles();
+    await connect(id, async (service, keys) => {
+      verifyFiles();
+      if ((await version()) !== id) throw Error("Site changed");
+      config.services = [service];
+      config.keep_vars = true;
+      deploy(true, keys);
+      await verify(id);
+    });
+  }
+  if (current) {
+    if (!apply)
+      return console.log(
+        "Connect updater only / 仅接入升级服务，确认后追加 --apply",
+        record.deployment_commit,
+      );
+    await recheck();
+    return connectPanel(state.worker);
+  }
   const recovery = cloud
     ? cloudBackup({
         home,
@@ -361,29 +426,15 @@ export async function runSite({
       );
     }
     progress("Checking deployed site / 正在核实线上站点");
-    for (let i = 0; i < 6; i++) {
-      if (i) await sleep(3000);
-      if (
-        await healthy(
-          site,
-          settings,
-          token,
-          state.worker,
-          install,
-          request,
-        ).catch(() => false)
-      ) {
-        if (install && existsSync(join(home, "install.pending")))
-          unlinkSync(join(home, "install.pending"));
-        console.log(
-          install
-            ? "Bind the owner with SETUP_SECRET / 请打开站点完成所有者绑定"
-            : "Verified / 已验证线上版本，请检查登录和原订阅",
-        );
-        return;
-      }
-    }
-    throw Error("Unverified deployment");
+    const id = await verify(state.worker);
+    if (install && existsSync(join(home, "install.pending")))
+      unlinkSync(join(home, "install.pending"));
+    if (connect) await connectPanel(id);
+    console.log(
+      install
+        ? "Bind the owner with SETUP_SECRET / 请打开站点完成所有者绑定"
+        : "Verified / 已验证线上版本，请检查登录和原订阅",
+    );
   } finally {
     await recovery?.close();
   }
@@ -399,11 +450,15 @@ export async function main(argv = process.argv.slice(2), assets) {
   try {
     const {
       positionals,
-      values: { apply, help: show },
+      values: { apply, help: show, "with-updater": withUpdater },
     } = parseArgs({
       args: argv,
       allowPositionals: true,
-      options: { help: { type: "boolean" }, apply: { type: "string" } },
+      options: {
+        "with-updater": { type: "boolean" },
+        help: { type: "boolean" },
+        apply: { type: "string" },
+      },
     });
     if (show || !argv.length) return console.log(help);
     const [mode, path, extra] = positionals;
@@ -421,6 +476,13 @@ export async function main(argv = process.argv.slice(2), assets) {
       ].includes(mode)
     )
       throw Error();
+    if (withUpdater && !["install", "upgrade"].includes(mode)) throw Error();
+    const updaterToken = withUpdater
+      ? process.env.PP_UPDATER_DEPLOY_TOKEN
+      : undefined;
+    delete process.env.PP_UPDATER_DEPLOY_TOKEN;
+    if (withUpdater && !updaterToken)
+      throw Error("Separate updater token required");
     const home = resolve(path);
     if (mode === "init" && apply === undefined)
       return createInstance(home, extra);
@@ -483,6 +545,7 @@ export async function main(argv = process.argv.slice(2), assets) {
         site,
         install: mode === "install",
         cloud: mode === "cloud",
+        updaterToken,
         apply,
         token,
         progress,
@@ -493,6 +556,22 @@ export async function main(argv = process.argv.slice(2), assets) {
   } catch (error) {
     // Never forward raw CLI, network or database errors. They can contain credentials.
     const reason = [
+      [
+        "Separate updater token",
+        "Provide a separate PP_UPDATER_DEPLOY_TOKEN / 需要单独的升级令牌，不能复用安装凭据",
+      ],
+      [
+        "Updater occupied",
+        "Updater name in use / 升级服务名已占用，未覆盖，请核对原绑定和流量",
+      ],
+      [
+        "Incompatible updater target",
+        "Check existing deployment settings / 请核对目标账号、已有升级绑定或发布通道",
+      ],
+      [
+        "Updater unverified",
+        "Verify both Workers / 请核实两个 Worker 的绑定、密钥名称和流量，勿直接重发",
+      ],
       [
         "Unverified deployment",
         "Unknown cutover / 切流结果待核实，请检查服务版本、流量和数据库，禁止直接重发",
@@ -526,6 +605,10 @@ export async function main(argv = process.argv.slice(2), assets) {
       [
         "This project already",
         "Existing site data / 数据库已有站点，请保留原密钥并核对项目",
+      ],
+      [
+        "Unknown deployment",
+        "Check the deployment manifest / 线上部署与推荐清单不匹配，请核对版本来源",
       ],
       ["Site changed", "Site changed / 站点已变化，请停止其他部署再预检"],
       ["Site not ready", "Check owner setup / 请核对站点状态与所有者绑定"],

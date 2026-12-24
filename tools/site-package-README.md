@@ -8,9 +8,13 @@ Extract the whole archive with GNU tar or bsdtar on a filesystem supporting hard
 
 请用 GNU tar 或 bsdtar 在支持硬链接的文件系统上完整解包。校验前需保留 Agent 的默认和摘要两条下载路径。
 
-The optional `updater/` is a separate, private Worker. Only connect it to a supported panel after cloud acceptance. Never put its deployment token on the panel. A packaged updater does not enable a site or authorize a version change.
+This archive contains the prebuilt site. The standalone installer is a separate `-installer.mjs` release asset. Use the [deployment Skill](https://github.com/Revolution1/palsproxy/tree/main/skills/palsproxy-deploy) or follow the [installer guide](https://github.com/Revolution1/palsproxy/blob/main/docs/self-hosting.md#无仓库安装器) to verify it. Use `install` for an empty site and `upgrade` for an existing site. Preview before applying. Never reuse first-install secrets for an upgrade.
 
-`updater/` 是独立的私有 Worker。仅在云端验收后按[接入指南](https://github.com/Revolution1/palsproxy/blob/main/docs/self-hosting.md#独立升级-worker)绑定受支持的面板。部署令牌只放在升级 Worker。随包提供的文件不会自行启用升级或切换版本。
+本归档包含预编译站点。单文件安装器是同一正式版本下独立的 `-installer.mjs` 附件。可由[部署 Skill](https://github.com/Revolution1/palsproxy/tree/main/skills/palsproxy-deploy) 或按[安装器指南](https://github.com/Revolution1/palsproxy/blob/main/docs/self-hosting.md#无仓库安装器)校验。空站用 `install`，原站用 `upgrade`。先预检再确认，升级不再上传首次安装密钥。
+
+Use `--with-updater` once to connect the service with a separate `PP_UPDATER_DEPLOY_TOKEN`. No Git repository or Deploy Hook is required. Automatic patches are off until the owner saves a maintenance window. The optional `updater/` is a separate, private Worker. Only connect it to a supported panel after cloud acceptance. Never put its deployment token on the panel. A packaged updater does not enable a site or authorize a version change.
+
+首次接入时为安装器单独提供 `PP_UPDATER_DEPLOY_TOKEN`，使用 `--with-updater`。不需要个人 Git 仓库或 Deploy Hook。自动补丁默认关闭，需由所有者保存维护窗口。`updater/` 是独立的私有 Worker。仅在云端验收后按[接入指南](https://github.com/Revolution1/palsproxy/blob/main/docs/self-hosting.md#独立升级-worker)绑定受支持的面板。部署令牌只放在升级 Worker。随包提供的文件不会自行启用升级或切换版本。
 
 ## Offline checks / 离线预检
 

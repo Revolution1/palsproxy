@@ -126,6 +126,14 @@ packed-usage、derived-usage与agent-usage-storage验证原批次不可变、未
 
 写入保护专项使用真实workerd/SQLite DO并发预占和D1 meta，不只测内存计数。必须从SPA启动验证普通池熔断后仍可打开管理员恢复页面：system/status也是恢复依赖。修改保留间隔时使用绝对时间桶，验证快→慢切换无长期停摆；并将DO自身请求/行写成本纳入Agent容量，勿只看D1。原记录见数据库预算批次。
 
+## 安装与升级文档验证
+
+从 README、[自托管入口](../self-hosting.md#选择安装方式)和两套 Skill 分别走一遍。核对路径、标题锚点、命令参数与开放状态。站点的 `/install`、安装器的 `web` 和命令行 `install` 使用不同授权与建库步骤。检查文档中的示例不含真实凭据。
+
+- 修改[业务 Skill](../../skills/palsproxy/SKILL.md)或随包用户文档时执行 `node tools/export-skill.mjs` 和 `node --test apps/worker/test/skill-artifact.test.ts`。核对在线目录、压缩包和文件清单一致。只引用包内存在的相对路径。
+- [部署 Skill](../../skills/palsproxy-deploy/SKILL.md)不从面板分发。复制该目录到独立位置，检查脚本、相对引用及来源证明。运行 `node --test tools/site-package.test.mjs tools/site-upgrade.test.mjs tools/worker-update.test.mjs` 覆盖推荐撤回、附件缺失、摘要变化、安装器接入和维护窗口。可信正式附件缺失时应在执行前停止。
+- 浏览器回归先构建网页，再执行 `node --test --test-concurrency=1 apps/worker/test/integration/install-browser.ts apps/worker/test/integration/site-upgrade-browser.ts`。详细的数据库演练和模拟云接口见下节。它们不能替代[真正的云端授权和切流验收](release-verification.md#自托管安装与更新验收)。
+
 ## 双数据库定向验证
 
 浏览器新装先运行 `bash tools/test-postgres-release.sh --install`，需要本地 Docker、OpenSSL 和 psql。在隔离 TLS PostgreSQL 中执行完整 SQL，检查账本、固定 RPC、首位所有者绑定、退出再登录和重复初始化保护。CI 的 build 和 panel 任务在构建后使用 `PALSPROXY_TEST_BUILT_SQL=1 bash tools/test-postgres-release.sh --install`，先比对实际下载文件与迁移来源，再执行文件。构建后运行 `node --test apps/worker/test/integration/install-browser.ts`，用本机 Chrome 检查中英文新装、恢复文件、错误 SQL 拦截与重试、接管和维护窗口。版本、云数据库状态和策略保存使用浏览器模拟响应。定时授权和真实数据库变更拦截由下列站点升级测试覆盖。真实新账号验收见[推荐版本](../versioning.md#更新推荐版本)。

@@ -22,10 +22,23 @@ function Versions({ pair }: { pair: VersionPair }) {
   );
 }
 function PatchSettings({ policy }: { policy: PatchPolicy }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const command = useCircleCommand(patchPolicySchema);
   const [hour, setHour] = useState(String(policy.hour_utc ?? "off"));
   const changed = hour !== String(policy.hour_utc ?? "off");
+  const date = siteDateTimeFormat(i18n.language, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+  const next = new Date();
+  if (hour !== "off") {
+    if (next.getUTCHours() >= Number(hour))
+      next.setUTCDate(next.getUTCDate() + 1);
+    next.setUTCHours(Number(hour), 0, 0, 0);
+  }
   const time = (h: number) => String(h % 24).padStart(2, "0") + ":00";
   return (
     <section className="space-y-3 rounded-xl border bg-card p-5">
@@ -65,6 +78,13 @@ function PatchSettings({ policy }: { policy: PatchPolicy }) {
           {t("patch.save")}
         </Button>
       </div>
+      <p className="text-muted-foreground" role="status">
+        {hour === "off"
+          ? t(changed ? "patch.disable" : "patch.disabled")
+          : t(changed ? "patch.preview" : "patch.next", {
+              time: date.format(next),
+            })}
+      </p>
       <Feedback error={command.error} />
     </section>
   );

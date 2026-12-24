@@ -68,7 +68,7 @@ test("changed bytes and missing shared assets cannot create a version", async ()
   );
   assert.deepEqual(calls, ["/assets-upload-session"]);
 });
-function fixture() {
+function fixture(automatic = false) {
   let state = {
     phase: "queued",
     tries: 0,
@@ -96,6 +96,7 @@ function fixture() {
     async report(action) {
       events.push(action);
       return {
+        automatic,
         state: "running",
         step: action === "claim" ? "preparing" : "switching",
         expires_at: Date.now() + 10000,
@@ -121,12 +122,15 @@ function fixture() {
   };
 }
 test("withdrawal after staging prevents the traffic write", async () => {
-  const f = fixture();
-  f.op.approve = async () => {
+  const f = fixture(true);
+  const approvals = [];
+  f.op.approve = async (automatic) => {
+    approvals.push(automatic);
     if (f.events.includes("checking")) throw Error();
   };
   await f.run();
   await f.run();
+  assert.deepEqual(approvals, [true, true]);
   assert.deepEqual(f.posts, []);
   assert.equal(f.events.at(-1), "failed");
 });

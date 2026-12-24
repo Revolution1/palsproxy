@@ -9,6 +9,9 @@
 | 本地 Wrangler/Miniflare D1 | [本地备份恢复](../local-backup.md) | 应用数据库文件，恢复到全新目标 |
 | Cloudflare 远程 D1 | [部署](deployment.md) 与供应商对应恢复流程 | 本地 CLI 不能替代云端恢复，先确认可恢复点及影响 |
 | Supabase HTTPS RPC / PostgreSQL | 本页“PostgreSQL基本备份恢复” | 原生工具只用于运维；恢复后重新安装固定RPC入口 |
+| 单文件安装器的本机备份 | [中断与恢复](../self-hosting.md#中断与恢复) | 保留加密文件、独立摘要、备份密钥和原数据密钥，解包到隔离目录 |
+| 云端任务的 R2 备份 | [站外恢复演练](#云备份站外恢复演练) | 确认密文和独立摘要对应同一次任务，先验证临时恢复 |
+| 站内任务的流量和回执 | [独立升级 Worker](../self-hosting.md#异常与撤销) · [专用 Git 构建](../self-hosting.md#失败与复核) | 独立升级不会创建数据库备份。先核对实际流量，版本回退不能撤销数据库变更 |
 | Agent 用量队列/身份 | [队列恢复](../local-backup.md#agent-用量队列恢复)、[Agent README](../../apps/agent/README.md) | 同一面板/机器绑定；停止写入后快照 |
 | Owner 被登录策略锁出 | [访问恢复](../access-recovery.md) | 优先正式 Owner API；仅按授权的最后手段恢复策略 |
 

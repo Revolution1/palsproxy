@@ -5,6 +5,35 @@ import {
   canUpgrade,
   samePair,
 } from "../packages/contracts/src/recommendations.ts";
+export async function readWorker(
+  account,
+  token,
+  request,
+  path,
+  allowMissing = false,
+) {
+  const response = await request(
+    `https://api.cloudflare.com/client/v4/accounts/${account}/workers/${path}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+    },
+  );
+  const body = await response.json().catch(() => null);
+  if (
+    allowMissing &&
+    response.status === 404 &&
+    body?.errors?.some((e) => e.code === 10007)
+  )
+    return null;
+  if (!response.ok || !body?.success || !body.result)
+    throw new Error(
+      `Cannot read Worker ${path} (HTTP ${response.status}). Check the build token's Workers read access.`,
+    );
+  return body.result;
+}
+
 // Workers Builds supplies the connected name or script tag to Wrangler.
 // Never infer a production target from the repository name or an unrelated project.
 export async function inheritWorker(
@@ -24,28 +53,8 @@ export async function inheritWorker(
     throw new Error("INSTANCE_NAME conflicts with the connected Worker");
   if (!/^[a-f0-9]{32}$/i.test(account) || !token)
     throw new Error("Missing Cloudflare account or API token");
-  async function get(path, allowMissing = false) {
-    const response = await request(
-      `https://api.cloudflare.com/client/v4/accounts/${account}/workers/${path}`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        redirect: "error",
-        signal: AbortSignal.timeout(15000),
-      },
-    );
-    const body = await response.json().catch(() => null);
-    if (
-      allowMissing &&
-      response.status === 404 &&
-      body?.errors?.some((e) => e.code === 10007)
-    )
-      return null;
-    if (!response.ok || !body?.success || !body.result)
-      throw new Error(
-        `Cannot read Worker ${path} (HTTP ${response.status}). Check the build token's Workers read access.`,
-      );
-    return body.result;
-  }
+  const get = (path, allowMissing) =>
+    readWorker(account, token, request, path, allowMissing);
 
   let name = connected || explicit;
   if (!name && tag) {
