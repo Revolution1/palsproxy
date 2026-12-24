@@ -1,7 +1,13 @@
 import { verifyBuild } from "./release.mts";
 import { approvedRecord, upstreamRecommendations } from "./recommendations.mjs";
 import { checkCommitted, checkReleases, checkTags } from "./deployment.mjs";
-import { buildTarget, personalBuild, verifyTrial } from "./site-trial.mjs";
+import {
+  buildTarget,
+  personalBuild,
+  followsRelease,
+  checkUpstreamRelease,
+  verifyTrial,
+} from "./site-trial.mjs";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -127,6 +133,10 @@ export async function deploy(args, upgrade) {
     return { ...settings, CLOUDFLARE_API_TOKEN: token };
   }
 
+  const personal =
+    !!target && !local && !upgrade && !target.custom && personalBuild();
+  // Request the persistent bootstrap binding when inheriting the connected Worker.
+  if (personal) config.vars.PP_UPSTREAM_CHANNEL = "";
   let activeRevision;
   if (local && secrets && dry) {
     config.name = INSTANCE_NAME;
@@ -229,9 +239,29 @@ export async function deploy(args, upgrade) {
         "Agent rollout needs an existing site with automatic updates enabled and unchanged settings",
       );
   }
-  const personal = !local && !upgrade && !target?.custom && personalBuild();
-  if (personal && !activeRevision)
-    throw Error("Trial requires an existing connected site");
+  const priorChannel = previous.PP_UPSTREAM_CHANNEL;
+  if (personal)
+    config.vars.PP_UPSTREAM_CHANNEL =
+      priorChannel ||
+      (settings.PP_TRIAL_ENABLED === "true" ? "preview" : "stable");
+  async function permitted() {
+    if (agentOnly) return true;
+    if (
+      await followsRelease(
+        origin,
+        release,
+        priorChannel,
+        settings.PP_TRIAL_ENABLED,
+      )
+    )
+      return true;
+    console.log(
+      "Site release policy: skipping v" +
+        release.version +
+        "; keeping the serving version",
+    );
+    return false;
+  }
   const checkLive = () =>
     checkDeploymentTarget(
       origin,
@@ -240,7 +270,11 @@ export async function deploy(args, upgrade) {
       siteRecord,
       personal ? target.info : undefined,
     );
-  if (target && activeRevision !== undefined) await checkLive();
+  const checkUpstream = () =>
+    checkUpstreamRelease(activeRevision, release, checkLive, permitted);
+  if (personal && !dry) {
+    if (!(await checkUpstream())) return;
+  } else if (target && activeRevision !== undefined) await checkLive();
   const changed = Object.keys(config.vars).filter(
     (key) => previous[key] !== config.vars[key],
   );
@@ -291,7 +325,6 @@ export async function deploy(args, upgrade) {
       if (target?.trial) {
         await verifyTrial(target, false);
         verifyBuild(target);
-        await checkLive();
       } else if (upgrade?.install) {
         upgrade.verify();
         await inheritWorker(
@@ -317,6 +350,7 @@ export async function deploy(args, upgrade) {
           throw Error("Upgrade must preserve the connected site");
         await upgrade.beforeDeploy();
       }
+      if (personal && !(await checkUpstream())) return;
       run(
         "deploy",
         "--message",

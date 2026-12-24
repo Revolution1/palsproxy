@@ -52,7 +52,7 @@
 bash tools/preflight-production.sh --trial v0.1.14-rc.1
 ```
 
-预检只构建并运行 dry-run。获试用部署授权后才推送同一提交到 `production`，禁止强推。Workers Builds 校验候选和演练，使用试用面板及原 Agent。若未开启开关，构建仍使用稳定清单，不能据此确认试用。核对 `/release.json` 的 `channel` 为 `preview`、版本含对应候选号、`commit` 和 `deployment_commit` 均为该提交、清单摘要及 Agent 未变。完成[个人站点验收](release-verification.md#个人站点验收)后由所有者确认。
+预检只构建并运行 dry-run。获试用部署授权后才推送同一提交到 `production`，禁止强推。Workers Builds 校验候选和演练，使用试用面板及原 Agent。若站内通道或手动确认未允许这个版本，部署会跳过并保留原有流量。不能只凭构建成功确认试用。核对 `/release.json` 的 `channel` 为 `preview`、版本含对应候选号、`commit` 和 `deployment_commit` 均为该提交、清单摘要及 Agent 未变。完成[个人站点验收](release-verification.md#个人站点验收)后由所有者确认。
 
 正式发布后保持试用开关开启，合入只更新稳定清单的 PR，按上方常规预检和快进流程部署。当前线上试用面板的源码提交必须与新清单中的正式面板一致。恢复稳定版并核验后可关闭开关。试用提交不可作为推荐记录。
 

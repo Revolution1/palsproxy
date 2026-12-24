@@ -1,6 +1,6 @@
 import { backendAllows } from "./database/backend-capabilities.ts";
 import type { Bindings } from "./types.ts";
-import { patchPolicySchema,upgradePlanSchema, resumeRolloutSchema, bootHeader, notificationsHeader, updateAckHeader, candidateHeader, logQueryHeader, diagnosticAnswerSchema, diagnosticQuerySchema, agentVersionHeader, releaseVersionSchema, subscriptionTargetSchema } from "@palsproxy/contracts";
+import { releasePolicySchema,patchPolicySchema,upgradePlanSchema, resumeRolloutSchema, bootHeader, notificationsHeader, updateAckHeader, candidateHeader, logQueryHeader, diagnosticAnswerSchema, diagnosticQuerySchema, agentVersionHeader, releaseVersionSchema, subscriptionTargetSchema } from "@palsproxy/contracts";
 import {agentTelemetrySchema} from '@palsproxy/contracts';
 import {operationStateSchema} from "@palsproxy/contracts";
 import {sourceAttentionReasonSchema} from "@palsproxy/contracts";
@@ -73,7 +73,7 @@ const jsonResponse = (description: string, name: string) => ({
   },
 });
 const responseNames: Record<string, string> = {
- setAutomaticPatches:"PatchPolicy", getSiteUpgrade:"SiteUpgrade", startSiteUpgrade:"SiteUpgrade",
+ setReleasePolicy:"ReleasePolicy",setAutomaticPatches:"PatchPolicy", getSiteUpgrade:"SiteUpgrade", startSiteUpgrade:"SiteUpgrade",
  getSiteAgentRollout:"SiteAgentRollout",
  resumeAgentRollout:"SiteAgentRollout",
  getAgentRollout:"AgentRollout",
@@ -182,6 +182,7 @@ const requests: Record<string, unknown> = Object.fromEntries(
     createMachine: machineInputSchema,
     updateMachine: machineInputSchema,
     enrollMachine: machineEnrollmentInputSchema,
+    setReleasePolicy: releasePolicySchema,
     setAutomaticPatches: patchPolicySchema,
     startSiteUpgrade: upgradePlanSchema,
     resumeAgentRollout: resumeRolloutSchema,
@@ -479,6 +480,7 @@ export const openapi = {
         ...paths[op.path],
         [op.method.toLowerCase()]: {
           operationId: op.id,
+          ...(op.id==="setReleasePolicy"?{description:"Owner only. Choose stable or preview for upstream production builds. Include the current revision. Manual mode may approve one exact panel version. Saving never triggers a deployment."}:{}),
           ...(op.id==="setAutomaticPatches"?{description:"Owner only. Submit current policy revision and UTC hour (0-23) or null to disable. Only explicitly rehearsed patches without database changes."}:{}),
           ...(op.id==="getSiteUpgrade"?{description:"Owner only. Read the persistent receipt and reviewed plan. No secrets."}:{}),
           ...(op.id==="startSiteUpgrade"?{description:"Owner only. Confirm the exact current plan. Refresh on conflict."}:{}),

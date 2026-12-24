@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import {
+  releasePolicySchema,
+  releaseVersionSchema,
   patchPolicySchema,
   upgradePlanSchema,
   buildEventSchema,
@@ -9,6 +11,8 @@ import type { AppEnv } from "../types.ts";
 import { body } from "./input.ts";
 import { businessPrincipal } from "./business.ts";
 import {
+  saveReleasePolicy,
+  permitsRelease,
   savePatchPolicy,
   siteUpgrade,
   reportBuild,
@@ -17,6 +21,18 @@ import {
 export const upgradeRoutes = new Hono<AppEnv>();
 upgradeRoutes.get("/admin/site-upgrade", async (c) =>
   c.json(await siteUpgrade(c.env, await businessPrincipal(c, "authenticated"))),
+);
+upgradeRoutes.put(
+  "/admin/site-upgrade/channel",
+  bodyLimit({ maxSize: 512 }),
+  async (c) =>
+    c.json(
+      await saveReleasePolicy(
+        c.env,
+        await businessPrincipal(c, "authenticated"),
+        await body(c, releasePolicySchema),
+      ),
+    ),
 );
 upgradeRoutes.put(
   "/admin/site-upgrade/patches",
@@ -45,6 +61,12 @@ upgradeRoutes.post(
 
 // Build receipts must survive session loss and use a separate, site-scoped secret.
 export const buildCallback = new Hono<AppEnv>();
+buildCallback.get("/release-allowed", async (c) => {
+  c.header("Cache-Control", "no-store");
+  const v = releaseVersionSchema.safeParse(c.req.query("version"));
+  if (!v.success) return c.body(null, 400);
+  return c.json({ allowed: await permitsRelease(c.env, v.data) });
+});
 buildCallback.post("/site-upgrade", bodyLimit({ maxSize: 1024 }), async (c) => {
   c.header("Cache-Control", "no-store");
   return c.json(

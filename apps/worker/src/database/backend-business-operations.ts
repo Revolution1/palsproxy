@@ -8,6 +8,7 @@ const operations = [
   "PATCH /api/v1/admin/limits",
   "GET /api/v1/admin/database-budget",
   "GET /api/v1/admin/site-upgrade",
+  "PUT /api/v1/admin/site-upgrade/channel",
   "PUT /api/v1/admin/site-upgrade/patches",
   "POST /api/v1/admin/site-upgrade",
   "GET /api/v1/admin/agent-rollout",

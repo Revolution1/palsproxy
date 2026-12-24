@@ -31,9 +31,62 @@ export function trialTarget(target, tag, version) {
 export function personalBuild(env = process.env) {
   return (
     env.WORKERS_CI_BRANCH === "production" &&
-    env.INSTANCE_BRANCH === "production" &&
-    env.PP_TRIAL_ENABLED === "true"
+    env.INSTANCE_BRANCH === "production"
   );
+}
+
+// There is no live endpoint on a first stable install. An exact rebuild
+// may change instance settings without changing either release.
+export async function checkUpstreamRelease(
+  revision,
+  release,
+  checkLive,
+  decide,
+) {
+  if (revision === undefined) {
+    if (release.channel !== "stable")
+      throw Error("Trial requires an existing connected site");
+    return true;
+  }
+  const { panel } = await checkLive();
+  if (
+    [
+      "channel",
+      "version",
+      "commit",
+      "deployment_sha256",
+      "agent_version",
+      "agent_commit",
+    ].every((key) => release[key] && panel[key] === release[key])
+  )
+    return true;
+  return decide();
+}
+
+// The previous Worker selects the channel. Only the first build without
+// policy support may import the old opt-in. Never fall back on HTTP errors.
+export async function followsRelease(
+  origin,
+  info,
+  previous,
+  legacy,
+  request = fetch,
+) {
+  if (!previous) return info.channel === "stable" || legacy === "true";
+  if (!["preview", "stable"].includes(previous))
+    throw Error("Invalid upstream channel");
+  const url = new URL("/api/internal/release-allowed", origin);
+  url.searchParams.set("version", info.version);
+  const res = await request(url, {
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (res.ok) {
+    const data = await res.json();
+    if (typeof data?.allowed === "boolean") return data.allowed;
+  }
+  throw Error("Cannot verify the site release policy");
 }
 
 export async function verifyTrial(target, preview) {

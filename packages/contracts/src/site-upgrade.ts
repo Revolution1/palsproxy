@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { releaseVersionSchema } from "./release.ts";
 import { pair } from "./recommendations.ts";
 
 const commit = z.string().regex(/^[a-f0-9]{40}$/);
@@ -67,14 +68,37 @@ export const upgradeReceiptSchema = z.strictObject({
   ]),
 });
 export type UpgradeReceipt = z.infer<typeof upgradeReceiptSchema>;
+export const releasePolicySchema = z
+  .strictObject({
+    channel: z.enum(["stable", "preview"]),
+    mode: z.enum(["automatic", "manual"]),
+    approved: releaseVersionSchema.nullable(),
+    revision: z.uuid().nullable(),
+  })
+  .refine(
+    (p) =>
+      !p.approved ||
+      (p.mode === "manual" &&
+        (!p.approved.includes("-") ||
+          (p.channel === "preview" && /-rc\.[1-9]\d*$/.test(p.approved)))),
+  );
+export type ReleasePolicy = z.infer<typeof releasePolicySchema>;
+
 export const siteUpgradeSchema = z.strictObject({
   current: upgradeSourceSchema.nullable(),
+  upstream: z
+    .strictObject({
+      version: releaseVersionSchema,
+      agent: releaseVersionSchema,
+      policy: releasePolicySchema,
+    })
+    .optional(),
   patch_policy: patchPolicySchema.optional(),
   manual_reason: z
     .enum(["d1", "unlocked", "configuration", "agent", "path"])
     .optional(),
   patch_eligible: z.boolean().optional(),
-  status: z.enum(["manual", "current", "unavailable", "ready", "busy"]),
+  status: z.enum(["upstream", "manual", "current", "unavailable", "ready", "busy"]),
   plan: upgradePlanSchema.nullable(),
   receipt: upgradeReceiptSchema.nullable(),
 });

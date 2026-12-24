@@ -34,6 +34,15 @@ test("browser setup, recovery file, SQL integrity, takeover and owner maintenanc
       .status,
     400,
   );
+  for (const actor of ["alice", "admin", "owner"]) {
+    const res = await f.request("/admin/site-upgrade/channel", actor, "PUT", {
+      channel: "preview",
+      mode: "automatic",
+      approved: null,
+      revision: null,
+    });
+    assert.equal(res.status, actor === "owner" ? 409 : 403);
+  }
   for (const lang of ["zh-CN", "en"]) {
     const en = lang === "en";
     const context = await spaContext(browser, f, origin, lang, "owner");
@@ -48,7 +57,12 @@ test("browser setup, recovery file, SQL integrity, takeover and owner maintenanc
       );
       if (process.env.PALSPROXY_UI_AUDIT === "1")
         await page.screenshot({
-          path: "work/install-1224/" + name + "-" + lang + ".png",
+          path:
+            (process.env.PALSPROXY_UI_DIR ?? "work/install-1224/") +
+            name +
+            "-" +
+            lang +
+            ".png",
           fullPage: true,
         });
     }
@@ -233,6 +247,69 @@ test("browser setup, recovery file, SQL integrity, takeover and owner maintenanc
       .waitFor();
     await snap("window");
     assert.equal(policy.hour_utc, 3);
+    const releasePath = origin + "/api/v1/admin/site-upgrade";
+    let release = {
+      channel: "preview",
+      mode: "automatic",
+      approved: null,
+      revision: null as string | null,
+    };
+    await context.route(releasePath, async (r: any) =>
+      r.fulfill({
+        json: {
+          status: "upstream",
+          current: null,
+          receipt: null,
+          plan: null,
+          upstream: {
+            version: "1.0.1-rc.2",
+            agent: agent.version,
+            policy: release,
+          },
+        },
+      }),
+    );
+    await context.route(releasePath + "/channel", async (r: any) => {
+      const input = r.request().postDataJSON();
+      assert.deepEqual(input, { ...release, channel: "stable" });
+      release = { ...input, revision: crypto.randomUUID() };
+      await r.fulfill({ json: release });
+    });
+    await page.reload();
+    await page.locator("#release-channel").click();
+    await page
+      .getByRole("option", {
+        name: en ? "Stable only" : "仅正式版",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("button", {
+        name: en ? "Save setting" : "保存设置",
+        exact: true,
+      })
+      .click();
+    await page
+      .getByText(en ? /This preview will stay/ : /正在使用预览版/)
+      .waitFor();
+    await page.reload();
+    await page
+      .getByText(en ? /This preview will stay/ : /正在使用预览版/)
+      .waitFor();
+    await snap("channel");
+    await page.locator("#release-mode").click();
+    await page
+      .getByRole("option", {
+        name: en ? "Manual approval" : "手动确认",
+        exact: true,
+      })
+      .click();
+    await page.locator("#release-approval").fill("1.0.1-rc.3");
+    assert.ok(
+      await page.locator("#release-approval[aria-invalid=true]").count(),
+    );
+    await page.locator("#release-approval").fill("1.0.1");
+    await snap("manual");
     await context.close();
   }
 });

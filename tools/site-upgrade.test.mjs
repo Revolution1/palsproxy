@@ -4,6 +4,8 @@ import { checkInstall } from "./site-install.mjs";
 import assert from "node:assert/strict";
 import {
   apiRelease,
+  releasePolicySchema,
+  siteUpgradeSchema,
   buildEventSchema,
   recommendationsSchema,
   upgradePlanSchema,
@@ -12,6 +14,8 @@ import {
 } from "../packages/contracts/src/index.ts";
 import {
   savePatchPolicy,
+  saveReleasePolicy,
+  permitsRelease,
   siteUpgrade,
   reportBuild,
 } from "../apps/worker/src/services/site-upgrade.ts";
@@ -159,6 +163,54 @@ function fixture(t, upstream = catalog, gate = null) {
     },
   };
 }
+test("upstream builds read the owner's channel and exact manual approval independently of stable patch schedules", async (t) => {
+  const { env, owner } = fixture(t);
+  const off = {
+    channel: "stable",
+    mode: "automatic",
+    approved: null,
+    revision: null,
+  };
+  await assert.rejects(saveReleasePolicy(env, owner, off), { status: 409 });
+  delete env.SITE_UPGRADE_HOOK;
+  env.PP_UPSTREAM_CHANNEL = "preview";
+  const rc = "999.1.0-rc.2",
+    stable = "999.1.0";
+  const check = (version) => permitsRelease(env, version);
+  const current = async () =>
+    siteUpgradeSchema.parse(await siteUpgrade(env, owner)).upstream;
+  assert.equal((await current()).version, apiRelease);
+  assert.equal((await current()).policy.channel, "preview");
+  assert.equal(await check(rc), true);
+  assert.equal(await check(stable), true);
+  assert.equal(await check(apiRelease), false);
+  assert.equal(await check("0.0.1"), false);
+  await assert.rejects(
+    saveReleasePolicy(env, { ...owner, role: "admin" }, off),
+    { status: 403 },
+  );
+  const saved = await saveReleasePolicy(env, owner, off);
+  await assert.rejects(saveReleasePolicy(env, owner, off), { status: 409 });
+  assert.equal(await check(rc), false);
+  assert.equal(await check(stable), true);
+  assert.deepEqual((await current()).policy, saved);
+  assert.equal(
+    releasePolicySchema.safeParse({ ...saved, mode: "manual", approved: rc })
+      .success,
+    false,
+  );
+  const manual = await saveReleasePolicy(env, owner, {
+    ...saved,
+    mode: "manual",
+    channel: "preview",
+    approved: rc,
+  });
+  assert.equal(await check(rc), true);
+  assert.equal(await check("999.1.0-rc.3"), false);
+  assert.equal(await check(stable), false);
+  await saveReleasePolicy(env, owner, { ...manual, approved: null });
+  assert.equal(await check(rc), false);
+});
 test("daily approval never authorizes maintenance, another owner or a disabled window", async (t) => {
   const next = apiRelease.replace(/\d+$/, (n) => String(Number(n) + 1));
   const patch = { ...target, panel: component(next, "f") };

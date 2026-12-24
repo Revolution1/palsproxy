@@ -1,11 +1,19 @@
 import { useState } from "react";
 import { SelectField } from "../../components/fields";
+import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { patchPolicySchema, type PatchPolicy } from "@palsproxy/contracts";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { siteUpgradeSchema, type VersionPair } from "@palsproxy/contracts";
+import {
+  releasePolicySchema,
+  releaseVersionSchema,
+  newer,
+  siteUpgradeSchema,
+  type SiteUpgrade,
+  type VersionPair,
+} from "@palsproxy/contracts";
 import { siteDateTimeFormat } from "../../i18n";
 import { Button } from "../../components/ui/button";
 import { Feedback, QueryView } from "./common";
@@ -16,6 +24,123 @@ function Versions({ pair }: { pair: VersionPair }) {
     <div className="space-y-1 font-mono text-sm">
       <div>PalsProxy v{pair.panel.version}</div>
       <div>Agent v{pair.agent.version}</div>
+    </div>
+  );
+}
+function ReleaseSettings({
+  site,
+}: {
+  site: NonNullable<SiteUpgrade["upstream"]>;
+}) {
+  const { t } = useTranslation();
+  const { policy, version, agent } = site;
+  const command = useCircleCommand(releasePolicySchema);
+  const [channel, selectChannel] = useState<string>(policy.channel);
+  const [mode, selectMode] = useState<string>(policy.mode);
+  const previous =
+    policy.approved && newer(policy.approved, version) ? policy.approved : "";
+  const [target, setTarget] = useState(previous);
+  const approved =
+    mode === "manual" ? target.trim().replace(/^v/, "") || null : null;
+  const input = releasePolicySchema.safeParse({
+    channel,
+    mode,
+    approved,
+    revision: policy.revision,
+  });
+  const invalid = !input.success || (!!approved && !newer(approved, version));
+  const changed =
+    channel !== policy.channel ||
+    mode !== policy.mode ||
+    (approved ?? "") !== previous;
+  return (
+    <div className="space-y-4 leading-relaxed">
+      <div className="rounded-xl border bg-card p-5 space-y-2">
+        <h2 className="font-medium text-muted-foreground">
+          {t("siteUpgrade.serving")}
+        </h2>
+        <div className="font-mono">
+          PalsProxy v{version} · Agent v{agent}
+        </div>
+        {version.includes("-") && policy.channel === "stable" && (
+          <p>{t("channel.wait")}</p>
+        )}
+      </div>
+      <section className="space-y-4 rounded-xl border bg-card p-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="release-channel">{t("channel.title")}</Label>
+            <SelectField
+              id="release-channel"
+              value={channel}
+              disabled={command.isPending}
+              onChange={(e) => {
+                selectChannel(e.target.value);
+                if (target.includes("-")) setTarget("");
+              }}
+            >
+              <option value="stable">{t("channel.stable")}</option>
+              <option value="preview">{t("channel.preview")}</option>
+            </SelectField>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="release-mode">{t("channel.mode")}</Label>
+            <SelectField
+              id="release-mode"
+              value={mode}
+              disabled={command.isPending}
+              onChange={(e) => {
+                selectMode(e.target.value);
+                setTarget("");
+              }}
+            >
+              <option value="automatic">{t("channel.auto")}</option>
+              <option value="manual">{t("channel.manual")}</option>
+            </SelectField>
+          </div>
+        </div>
+        <p className="text-muted-foreground">
+          {t(
+            channel === "preview"
+              ? "channel.previewHelp"
+              : "channel.stableHelp",
+          )}
+        </p>
+        {mode === "manual" ? (
+          <div className="grid gap-2">
+            <Label htmlFor="release-approval">{t("channel.approval")}</Label>
+            <Input
+              id="release-approval"
+              disabled={command.isPending}
+              value={target}
+              aria-invalid={invalid}
+              maxLength={49}
+              onChange={(e) => setTarget(e.target.value)}
+            />
+            {invalid && (
+              <p role="alert" className="text-destructive">
+                {t("channel.invalid")}
+              </p>
+            )}
+            <p className="text-muted-foreground">{t("channel.manualHelp")}</p>
+          </div>
+        ) : (
+          <p className="text-muted-foreground">{t("channel.autoHelp")}</p>
+        )}
+        <Button
+          disabled={invalid || !changed || command.isPending}
+          onClick={() =>
+            command.mutate({
+              method: "PUT",
+              path: "/admin/site-upgrade/channel",
+              input: input.data,
+            })
+          }
+        >
+          {t(approved ? "channel.confirm" : "patch.save")}
+        </Button>
+        <Feedback error={command.error} />
+      </section>
     </div>
   );
 }
@@ -116,7 +241,13 @@ export default function Updates() {
         </Button>
       </div>
       <QueryView query={q} layout="form">
-        {data && (
+        {data?.upstream && (
+          <ReleaseSettings
+            key={data.upstream.policy.revision ?? "initial"}
+            site={data.upstream}
+          />
+        )}
+        {data && !data.upstream && (
           <div className="space-y-4 leading-relaxed">
             <div className="grid items-center gap-4 rounded-xl border bg-card p-5 sm:grid-cols-[1fr_auto_1fr]">
               <div className="space-y-2">
