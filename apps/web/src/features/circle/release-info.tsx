@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { RecommendedRelease } from "../instance/recommended-release";
-import { History, ChevronRight } from "lucide-react";
+import { useAvailableUpdate, updateVersion } from "./available-update";
+import { History, ChevronRight, RefreshCw, ArrowUpCircle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +30,11 @@ export function ReleaseInfo({ owner = false }: { owner?: boolean }) {
     releaseSchema,
   );
   const build = __PP_BUILD__;
+  const query = useAvailableUpdate(owner);
+  const result = query.data;
+  const failed = query.isError || result?.source === "unavailable";
+  const version = failed ? null : updateVersion(result);
+  const recommendation = result?.source === "recommended" ? result : null;
   const date = siteDateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "medium",
@@ -40,12 +46,78 @@ export function ReleaseInfo({ owner = false }: { owner?: boolean }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold">{t("release.title")}</h2>
-        <Badge variant="secondary">{t("release." + build.channel)}</Badge>
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-mr-2 text-muted-foreground"
+            >
+              <History aria-hidden />
+              {t("release.changes")}
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl" aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>{t("release.changes")}</DialogTitle>
+            </DialogHeader>
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label={t("release.changes")}
+              className="max-h-[min(65dvh,36rem)] min-w-0 divide-y overflow-y-auto overscroll-contain pr-3 text-sm"
+            >
+              {notes.map((entry, index) => (
+                <section
+                  key={entry.version}
+                  className="space-y-2 py-4 first:pt-0 last:pb-0"
+                >
+                  <h3 className="flex items-center gap-2 font-mono font-medium">
+                    v{entry.version}
+                    {entry.version === build.version && (
+                      <Badge variant="secondary" className="font-sans">
+                        {t("release.running")}
+                      </Badge>
+                    )}
+                  </h3>
+                  <ul className="list-disc space-y-1.5 pl-5 leading-relaxed text-muted-foreground">
+                    {entry.en.map((_, n) => (
+                      <li key={n}>{t(`release.notes.${index}.${n}`)}</li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
-      <dl className="space-y-3">
+      <div className="flex items-center gap-3">
+        <img
+          src="/brand/palsproxy-icon.svg"
+          alt=""
+          width="40"
+          height="40"
+          className="rounded-xl"
+        />
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold">PalsProxy</span>
+            <Badge variant="secondary">{t("release." + build.channel)}</Badge>
+          </div>
+          <div className="break-all font-mono text-lg font-medium">
+            v{build.version}
+          </div>
+        </div>
+      </div>
+      <dl className="grid gap-2 border-y py-3 text-xs leading-5">
         <div className="flex flex-wrap justify-between gap-x-2">
-          <dt className="text-muted-foreground">PalsProxy</dt>
-          <dd className="font-mono">v{build.version}</dd>
+          <dt className="text-muted-foreground">{t("release.agent")}</dt>
+          <dd className="font-mono">
+            {build.agent_version
+              ? "v" + build.agent_version
+              : t("release.unbundled")}
+          </dd>
         </div>
         <div className="flex flex-wrap justify-between gap-x-2">
           <dt className="text-muted-foreground">{t("release.commit")}</dt>
@@ -70,20 +142,70 @@ export function ReleaseInfo({ owner = false }: { owner?: boolean }) {
             )}
           </dd>
         </div>
-        <div className="flex flex-wrap justify-between gap-x-2">
-          <dt className="text-muted-foreground">{t("release.agent")}</dt>
-          <dd>
-            {build.agent_version ? (
-              <span className="font-mono">v{build.agent_version}</span>
-            ) : (
-              t("release.unbundled")
-            )}
-          </dd>
-        </div>
       </dl>
-      <RecommendedRelease />
+      {!owner || result?.source === "unverified" ? (
+        <RecommendedRelease />
+      ) : (
+        <div className="space-y-2">
+          {recommendation?.withdrawn && (
+            <p role="alert" className="text-destructive">
+              {t("release.withdrawn")}{" "}
+              {
+                recommendation.withdrawn[
+                  i18n.language === "en" ? "en" : "zh-CN"
+                ]
+              }
+            </p>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <div role="status" className="min-w-0 break-words">
+              {failed ? (
+                t("updates.failed")
+              ) : query.isPending ? (
+                <Skeleton className="h-5 w-36" />
+              ) : version ? (
+                <span className="flex items-center gap-2 font-medium">
+                  <ArrowUpCircle className="size-4 shrink-0" aria-hidden />
+                  {t(
+                    recommendation?.status === "agentUpdate"
+                      ? "updates.newAgent"
+                      : "updates.newVersion",
+                    { version },
+                  )}
+                </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  {t(
+                    recommendation
+                      ? "release." + recommendation.status
+                      : "updates.current",
+                  )}
+                </span>
+              )}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("updates.refresh")}
+              title={t("updates.refresh")}
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              <RefreshCw
+                aria-hidden
+                className={query.isFetching ? "motion-safe:animate-spin" : ""}
+              />
+            </Button>
+          </div>
+        </div>
+      )}
       {owner && (
-        <Button asChild variant="outline" className="w-full">
+        <Button
+          asChild
+          variant={version ? "default" : "outline"}
+          className="w-full"
+        >
           <Link to="/admin/updates">
             {t("siteUpgrade.title")}
             <ChevronRight aria-hidden className="ml-auto" />
@@ -101,47 +223,6 @@ export function ReleaseInfo({ owner = false }: { owner?: boolean }) {
           {t("release.mismatch", { version: data.release })}
         </p>
       )}
-      <Dialog>
-        <DialogTrigger asChild>
-          <Button type="button" variant="outline" className="w-full">
-            <History aria-hidden />
-            {t("release.changes")}
-            <ChevronRight aria-hidden className="ml-auto" />
-          </Button>
-        </DialogTrigger>
-        <DialogContent className="max-w-2xl" aria-describedby={undefined}>
-          <DialogHeader>
-            <DialogTitle>{t("release.changes")}</DialogTitle>
-          </DialogHeader>
-          <div
-            tabIndex={0}
-            role="region"
-            aria-label={t("release.changes")}
-            className="max-h-[min(65dvh,36rem)] min-w-0 divide-y overflow-y-auto overscroll-contain pr-3 text-sm"
-          >
-            {notes.map((entry, index) => (
-              <section
-                key={entry.version}
-                className="space-y-2 py-4 first:pt-0 last:pb-0"
-              >
-                <h3 className="flex items-center gap-2 font-mono font-medium">
-                  v{entry.version}
-                  {entry.version === build.version && (
-                    <Badge variant="secondary" className="font-sans">
-                      {t("release.running")}
-                    </Badge>
-                  )}
-                </h3>
-                <ul className="list-disc space-y-1.5 pl-5 leading-relaxed text-muted-foreground">
-                  {entry.en.map((_, n) => (
-                    <li key={n}>{t(`release.notes.${index}.${n}`)}</li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }

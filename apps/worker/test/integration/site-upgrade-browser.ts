@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { circleFixture } from "../fixtures/circle.ts";
 import { launchBrowser, spaContext } from "../fixtures/spa-browser.ts";
+import type { Request as MiniflareRequest } from "miniflare";
 import type { SiteUpgrade } from "@palsproxy/contracts";
 
 test("owner sees manual fallback, confirms once, reopens progress and stops on uncertainty", async (t) => {
@@ -148,4 +149,84 @@ test("owner sees manual fallback, confirms once, reopens progress and stops on u
     assert.equal(posts, 1);
     await context.close();
   }
+});
+
+test("owner click reaches the Worker and durable release gate for only the returned build", async (t) => {
+  const origin = "http://127.0.0.1:18832";
+  const hook =
+    "https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/synthetic";
+  const build = crypto.randomUUID(),
+    version = "999.0.0-rc.1",
+    deployment = "b".repeat(40);
+  let calls = 0;
+  const f = await circleFixture(t, {
+    origin,
+    backgroundRuntime: true,
+    bundledAgentVersion: "1.0.0",
+    upstreamBuild: {
+      PP_UPSTREAM_CHANNEL: "preview",
+      PP_UPSTREAM_DEPLOY_HOOK: hook,
+    },
+    outboundService: async (req: MiniflareRequest) => {
+      assert.equal(req.headers.has("authorization"), false);
+      const url = new URL(req.url);
+      if (url.pathname.endsWith("/releases"))
+        return Response.json([
+          { tag_name: "v" + version, draft: false, prerelease: true },
+        ]);
+      if (url.pathname.endsWith("/commits"))
+        return Response.json([{ sha: deployment }]);
+      assert.equal(req.url, hook);
+      assert.equal(req.method, "POST");
+      calls++;
+      return Response.json({ success: true, result: { build_uuid: build } });
+    },
+  });
+  const path = "/admin/site-upgrade";
+  const saved = await f.request(path + "/channel", "owner", "PUT", {
+    mode: "manual",
+    channel: "preview",
+    approved: null,
+    revision: null,
+  });
+  assert.equal(saved.status, 200);
+  const { revision } = await saved.json();
+  const input = { revision, version, deployment };
+  assert.equal(
+    (await f.request(path + "/upstream", "admin", "POST", input)).status,
+    403,
+  );
+  const browser = await launchBrowser();
+  t.after(() => browser.close());
+  const context = await spaContext(browser, f, origin, "zh-CN", "owner");
+  const page = await context.newPage();
+  page.setDefaultTimeout(12000);
+  await page.goto(origin + "/#/admin/updates");
+  await page.getByRole("button", { name: "立即升级至 v" + version }).click();
+  const running = page.getByText("正在等待 v" + version + " 上线");
+  await running.waitFor();
+  await page.reload();
+  await running.waitFor();
+  assert.equal(
+    (await f.request(path + "/upstream", "owner", "POST", input)).status,
+    409,
+  );
+  const gate = async (id: string) => {
+    const res = await f.dispatch(
+      origin + "/api/internal/release-allowed?version=" + version,
+      {
+        method: "GET",
+        headers: { "PalsProxy-Build": id, "PalsProxy-Deployment": deployment },
+      },
+    );
+    assert.equal(res.status, 200);
+    return (await res.json()).allowed;
+  };
+  assert.equal(await gate(crypto.randomUUID()), false);
+  assert.equal(await gate(build), true);
+  await page.getByRole("button", { name: "撤销许可" }).click();
+  await running.waitFor({ state: "hidden" });
+  assert.equal(await gate(build), false);
+  assert.equal(calls, 1);
+  await context.close();
 });

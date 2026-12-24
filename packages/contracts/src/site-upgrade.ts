@@ -84,6 +84,42 @@ export const releasePolicySchema = z
   );
 export type ReleasePolicy = z.infer<typeof releasePolicySchema>;
 
+export const upstreamRequestSchema = z.strictObject({
+  version: releaseVersionSchema,
+  deployment: commit,
+  revision: z.uuid(),
+});
+export type UpstreamRequest = z.infer<typeof upstreamRequestSchema>;
+export const upstreamBuildSchema = z.strictObject({
+  version: releaseVersionSchema,
+  state: z.enum(["running", "failed", "expired", "succeeded"]),
+  started_at: z.int().nonnegative(),
+});
+export type UpstreamBuild = z.infer<typeof upstreamBuildSchema>;
+
+// Discovery is advisory. Only the upgrade plan or the production build can deploy.
+export const availableUpdateSchema = z.discriminatedUnion("source", [
+  z.strictObject({
+    source: z.literal("upstream"),
+    current: releaseVersionSchema,
+    channel: z.enum(["stable", "preview"]),
+    version: releaseVersionSchema.nullable(),
+    // Missing means the production hook is not configured. Null means not ready.
+    deployment: commit.nullable().optional(),
+  }),
+  z.strictObject({
+    source: z.literal("recommended"),
+    status: z.enum(["current", "upgrade", "agentUpdate", "review", "paused"]),
+    target: pair.nullable(),
+    withdrawn: z
+      .strictObject({ "zh-CN": z.string(), en: z.string() })
+      .optional(),
+  }),
+  z.strictObject({ source: z.literal("unverified") }),
+  z.strictObject({ source: z.literal("unavailable") }),
+]);
+export type AvailableUpdate = z.infer<typeof availableUpdateSchema>;
+
 export const siteUpgradeSchema = z.strictObject({
   current: upgradeSourceSchema.nullable(),
   upstream: z
@@ -91,6 +127,7 @@ export const siteUpgradeSchema = z.strictObject({
       version: releaseVersionSchema,
       agent: releaseVersionSchema,
       policy: releasePolicySchema,
+      build: upstreamBuildSchema.optional(),
     })
     .optional(),
   patch_policy: patchPolicySchema.optional(),

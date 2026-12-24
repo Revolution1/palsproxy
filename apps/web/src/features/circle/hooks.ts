@@ -62,7 +62,7 @@ export function useCircleQuery<T>(
 }
 export function useCircleCommand<T>(
   schema: ResponseSchema<T>,
-  options: { gcTime?: number } = {},
+  options: { gcTime?: number; timeoutMs?: number } = {},
 ) {
   const client = useQueryClient();
   const pending = useRef<{ signature: string; key: string } | null>(null);
@@ -83,6 +83,7 @@ export function useCircleCommand<T>(
       if (!pending.current || pending.current.signature !== signature)
         pending.current = { signature, key: crypto.randomUUID() };
       return api("/api/v1" + path, schema, {
+        timeoutMs: options.timeoutMs,
         method,
         headers: {
           "Content-Type": "application/json",

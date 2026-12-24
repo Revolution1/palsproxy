@@ -1,19 +1,13 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { SelectField } from "../../components/fields";
-import { Input } from "../../components/ui/input";
+import { useAvailableUpdate } from "./available-update";
+import { ReleaseSettings } from "./release-settings";
 import { Label } from "../../components/ui/label";
 import { patchPolicySchema, type PatchPolicy } from "@palsproxy/contracts";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import {
-  releasePolicySchema,
-  releaseVersionSchema,
-  newer,
-  siteUpgradeSchema,
-  type SiteUpgrade,
-  type VersionPair,
-} from "@palsproxy/contracts";
+import { siteUpgradeSchema, type VersionPair } from "@palsproxy/contracts";
 import { siteDateTimeFormat } from "../../i18n";
 import { Button } from "../../components/ui/button";
 import { Feedback, QueryView } from "./common";
@@ -24,123 +18,6 @@ function Versions({ pair }: { pair: VersionPair }) {
     <div className="space-y-1 font-mono text-sm">
       <div>PalsProxy v{pair.panel.version}</div>
       <div>Agent v{pair.agent.version}</div>
-    </div>
-  );
-}
-function ReleaseSettings({
-  site,
-}: {
-  site: NonNullable<SiteUpgrade["upstream"]>;
-}) {
-  const { t } = useTranslation();
-  const { policy, version, agent } = site;
-  const command = useCircleCommand(releasePolicySchema);
-  const [channel, selectChannel] = useState<string>(policy.channel);
-  const [mode, selectMode] = useState<string>(policy.mode);
-  const previous =
-    policy.approved && newer(policy.approved, version) ? policy.approved : "";
-  const [target, setTarget] = useState(previous);
-  const approved =
-    mode === "manual" ? target.trim().replace(/^v/, "") || null : null;
-  const input = releasePolicySchema.safeParse({
-    channel,
-    mode,
-    approved,
-    revision: policy.revision,
-  });
-  const invalid = !input.success || (!!approved && !newer(approved, version));
-  const changed =
-    channel !== policy.channel ||
-    mode !== policy.mode ||
-    (approved ?? "") !== previous;
-  return (
-    <div className="space-y-4 leading-relaxed">
-      <div className="rounded-xl border bg-card p-5 space-y-2">
-        <h2 className="font-medium text-muted-foreground">
-          {t("siteUpgrade.serving")}
-        </h2>
-        <div className="font-mono">
-          PalsProxy v{version} · Agent v{agent}
-        </div>
-        {version.includes("-") && policy.channel === "stable" && (
-          <p>{t("channel.wait")}</p>
-        )}
-      </div>
-      <section className="space-y-4 rounded-xl border bg-card p-5">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-2">
-            <Label htmlFor="release-channel">{t("channel.title")}</Label>
-            <SelectField
-              id="release-channel"
-              value={channel}
-              disabled={command.isPending}
-              onChange={(e) => {
-                selectChannel(e.target.value);
-                if (target.includes("-")) setTarget("");
-              }}
-            >
-              <option value="stable">{t("channel.stable")}</option>
-              <option value="preview">{t("channel.preview")}</option>
-            </SelectField>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="release-mode">{t("channel.mode")}</Label>
-            <SelectField
-              id="release-mode"
-              value={mode}
-              disabled={command.isPending}
-              onChange={(e) => {
-                selectMode(e.target.value);
-                setTarget("");
-              }}
-            >
-              <option value="automatic">{t("channel.auto")}</option>
-              <option value="manual">{t("channel.manual")}</option>
-            </SelectField>
-          </div>
-        </div>
-        <p className="text-muted-foreground">
-          {t(
-            channel === "preview"
-              ? "channel.previewHelp"
-              : "channel.stableHelp",
-          )}
-        </p>
-        {mode === "manual" ? (
-          <div className="grid gap-2">
-            <Label htmlFor="release-approval">{t("channel.approval")}</Label>
-            <Input
-              id="release-approval"
-              disabled={command.isPending}
-              value={target}
-              aria-invalid={invalid}
-              maxLength={49}
-              onChange={(e) => setTarget(e.target.value)}
-            />
-            {invalid && (
-              <p role="alert" className="text-destructive">
-                {t("channel.invalid")}
-              </p>
-            )}
-            <p className="text-muted-foreground">{t("channel.manualHelp")}</p>
-          </div>
-        ) : (
-          <p className="text-muted-foreground">{t("channel.autoHelp")}</p>
-        )}
-        <Button
-          disabled={invalid || !changed || command.isPending}
-          onClick={() =>
-            command.mutate({
-              method: "PUT",
-              path: "/admin/site-upgrade/channel",
-              input: input.data,
-            })
-          }
-        >
-          {t(approved ? "channel.confirm" : "patch.save")}
-        </Button>
-        <Feedback error={command.error} />
-      </section>
     </div>
   );
 }
@@ -199,13 +76,32 @@ export default function Updates() {
     path,
     siteUpgradeSchema,
     "",
-    (data) => (data?.receipt?.state === "running" ? 10000 : false),
+    (data) =>
+      data?.receipt?.state === "running" ||
+      data?.upstream?.build?.state === "running"
+        ? 10000
+        : false,
     { refetchOnWindowFocus: "always" },
   );
+  const discovery = useAvailableUpdate();
   const start = useCircleCommand(siteUpgradeSchema);
   const data = q.data,
     receipt = data?.receipt,
     plan = data?.plan;
+  const watching = useRef<string | undefined>(undefined);
+  const build = data?.upstream?.build;
+  useEffect(() => {
+    if (build?.state === "running") watching.current = build.version;
+    else {
+      if (
+        build?.state === "succeeded" &&
+        watching.current === build.version &&
+        __PP_BUILD__.version !== build.version
+      )
+        window.location.reload();
+      watching.current = undefined;
+    }
+  }, [build?.state, build?.version]);
   const date = siteDateTimeFormat(i18n.language, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -230,14 +126,22 @@ export default function Updates() {
         </h1>
         <Button
           variant="outline"
-          disabled={q.isFetching || start.isPending}
-          onClick={() => void q.refetch()}
+          aria-label={t("siteUpgrade.refresh")}
+          disabled={q.isFetching || discovery.isFetching || start.isPending}
+          onClick={() => {
+            void q.refetch();
+            void discovery.refetch();
+          }}
         >
           <RefreshCw
-            className={q.isFetching ? "motion-safe:animate-spin" : ""}
+            className={
+              q.isFetching || discovery.isFetching
+                ? "motion-safe:animate-spin"
+                : ""
+            }
             aria-hidden
           />
-          {t("siteUpgrade.refresh")}
+          <span className="hidden sm:inline">{t("siteUpgrade.refresh")}</span>
         </Button>
       </div>
       <QueryView query={q} layout="form">
@@ -245,6 +149,8 @@ export default function Updates() {
           <ReleaseSettings
             key={data.upstream.policy.revision ?? "initial"}
             site={data.upstream}
+            discovery={discovery.isError ? undefined : discovery.data}
+            busy={q.isFetching || q.isError || discovery.isFetching}
           />
         )}
         {data && !data.upstream && (
@@ -377,6 +283,17 @@ export default function Updates() {
                 </p>
               )
             )}
+            {data.status === "manual" &&
+              !discovery.isError &&
+              discovery.data?.source === "recommended" &&
+              discovery.data.target && (
+                <p className="font-medium">
+                  {t("release.recommendedPair", {
+                    panel: discovery.data.target.panel.version,
+                    agent: discovery.data.target.agent.version,
+                  })}
+                </p>
+              )}
             {data.manual_reason && <p>{t("takeover." + data.manual_reason)}</p>}
             <Feedback error={start.error} />
             {data.patch_policy && (

@@ -3,6 +3,8 @@ import {
   newer,
   releasePolicySchema,
   type ReleasePolicy,
+  type UpstreamRequest,
+  type UpstreamBuild,
   type BuildEvent,
   type SiteUpgrade,
   type UpgradePlan,
@@ -31,7 +33,7 @@ async function send<T = UpgradeReceipt | null>(env: Bindings, message: object) {
 }
 
 // Production builds and the self-hosted installer are distinct deployment authorities.
-function upstream(env: Bindings) {
+export function upstream(env: Bindings) {
   return (
     env.BACKGROUND_RUNNER &&
     !env.SITE_UPDATER &&
@@ -41,12 +43,15 @@ function upstream(env: Bindings) {
   );
 }
 
-async function releasePolicy(env: Bindings): Promise<ReleasePolicy> {
+async function upstreamState(env: Bindings) {
   if (!upstream(env)) conflict();
-  const { channel } = await send<{ channel?: ReleasePolicy }>(env, {
+  const { channel, build } = await send<{
+    channel?: ReleasePolicy;
+    build?: UpstreamBuild;
+  }>(env, {
     action: "read",
   });
-  return releasePolicySchema.parse(
+  const policy = releasePolicySchema.parse(
     channel ?? {
       channel: env.PP_UPSTREAM_CHANNEL,
       mode: "automatic",
@@ -54,6 +59,21 @@ async function releasePolicy(env: Bindings): Promise<ReleasePolicy> {
       revision: null,
     },
   );
+  return { policy, build };
+}
+export async function releasePolicy(env: Bindings) {
+  return (await upstreamState(env)).policy;
+}
+
+export async function requestBuild(
+  env: Bindings,
+  p: Principal,
+  input: UpstreamRequest,
+) {
+  const { kind, id, hash } = p;
+  if (p.role !== "owner" || !upstream(env)) conflict();
+  await send(env, { action: "trigger", input, approval: { kind, id, hash } });
+  return siteUpgrade(env, p);
 }
 
 export async function saveReleasePolicy(
@@ -73,7 +93,12 @@ export async function saveReleasePolicy(
 
 // Read-only decision. No release metadata, URLs or commands supplied here are
 // trusted by the builder. It independently verifies the tag, CI, lock and live pair.
-export async function permitsRelease(env: Bindings, version: string) {
+export async function permitsRelease(
+  env: Bindings,
+  version: string,
+  build?: string,
+  deployment?: string,
+) {
   const policy = await releasePolicy(env);
   if (
     version.includes("-") &&
@@ -81,7 +106,15 @@ export async function permitsRelease(env: Bindings, version: string) {
   )
     return false;
   if (!newer(version, apiRelease)) return false;
-  return policy.mode === "automatic" || policy.approved === version;
+  if (policy.mode === "automatic" || policy.approved === version) return true;
+  if (!build || !deployment) return false;
+  return send<boolean>(env, {
+    action: "permitted",
+    version,
+    build,
+    deployment,
+    revision: policy.revision,
+  });
 }
 
 export async function siteUpgrade(
@@ -101,7 +134,7 @@ export async function siteUpgrade(
       upstream: {
         version: apiRelease,
         agent: env.BUNDLED_AGENT_VERSION!,
-        policy: await releasePolicy(env),
+        ...(await upstreamState(env)),
       },
     };
   }

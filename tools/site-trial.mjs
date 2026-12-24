@@ -71,6 +71,7 @@ export async function followsRelease(
   previous,
   legacy,
   request = fetch,
+  build = process.env.WORKERS_CI_BUILD_UUID,
 ) {
   if (!previous) return info.channel === "stable" || legacy === "true";
   if (!["preview", "stable"].includes(previous))
@@ -78,6 +79,14 @@ export async function followsRelease(
   const url = new URL("/api/internal/release-allowed", origin);
   url.searchParams.set("version", info.version);
   const res = await request(url, {
+    ...(build && info.deployment_commit
+      ? {
+          headers: {
+            "PalsProxy-Build": build,
+            "PalsProxy-Deployment": info.deployment_commit,
+          },
+        }
+      : {}),
     cache: "no-store",
     redirect: "error",
     signal: AbortSignal.timeout(15000),

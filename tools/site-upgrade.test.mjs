@@ -1,4 +1,9 @@
 import test from "node:test";
+import {
+  availableUpdate,
+  startUpstreamBuild,
+  publishedPanel,
+} from "../apps/worker/src/services/available-update.ts";
 import { createHash } from "node:crypto";
 import { checkInstall } from "./site-install.mjs";
 import assert from "node:assert/strict";
@@ -163,6 +168,172 @@ function fixture(t, upstream = catalog, gate = null) {
     },
   };
 }
+test("release discovery respects the channel and promotes the same RC series without using Latest", () => {
+  const release = (tag_name, prerelease = false) => ({
+    tag_name,
+    prerelease,
+    draft: false,
+  });
+  const rows = [
+    release("agent-v9.0.0"),
+    release("v1.2.4-rc.10", true),
+    release("v1.2.4-rc.9", true),
+    release("v1.2.3"),
+    release("v1.2.3-rc.3", true),
+    release("v1.2.5-preview.1", true),
+    release("v2.0.0", true),
+    release("v2.0.1-rc.1"),
+    { ...release("v3.0.0"), draft: true },
+  ];
+  assert.equal(publishedPanel(rows, "1.2.3-rc.3", "stable"), "1.2.3");
+  assert.equal(publishedPanel(rows, "1.2.3", "stable"), null);
+  assert.equal(publishedPanel(rows, "1.2.3", "preview"), "1.2.4-rc.10");
+  assert.equal(publishedPanel(rows, "1.2.4", "preview"), null);
+  assert.throws(() => publishedPanel({}, "1.2.3", "stable"));
+});
+
+test("owner discovery uses verified paths for self-hosted sites and never triggers a hook", async (t) => {
+  const f = fixture(t);
+  await assert.rejects(availableUpdate(f.env, { ...f.owner, role: "admin" }), {
+    status: 403,
+  });
+  const update = await availableUpdate(f.env, f.owner);
+  assert.equal(update.source, "recommended");
+  assert.equal(update.status, "upgrade");
+  assert.equal(update.target.panel.version, target.panel.version);
+  delete f.env.SITE_UPGRADE_HOOK;
+  f.env.PP_UPSTREAM_CHANNEL = "stable";
+  globalThis.fetch.mock.mockImplementation(async (url, init) => {
+    assert.equal(
+      new URL(url).pathname,
+      "/repos/Revolution1/palsproxy/releases",
+    );
+    assert.equal(new Headers(init.headers).has("authorization"), false);
+    return Response.json([
+      { tag_name: "v999.0.0", draft: false, prerelease: false },
+    ]);
+  });
+  assert.deepEqual(await availableUpdate(f.env, f.owner), {
+    source: "upstream",
+    current: apiRelease,
+    channel: "stable",
+    version: "999.0.0",
+  });
+  globalThis.fetch.mock.mockImplementation(
+    async () => new Response(null, { status: 429 }),
+  );
+  assert.deepEqual(await availableUpdate(f.env, f.owner), {
+    source: "unavailable",
+  });
+  assert.equal(f.hooks, 0);
+});
+
+test("manual upstream build is reserved once and bound to its production revision, owner and hook response", async (t) => {
+  const f = fixture(t);
+  const { env, owner } = f;
+  const deployment = "d".repeat(40),
+    version = "999.1.2",
+    tag = "e".repeat(40);
+  const hook = env.SITE_UPGRADE_HOOK;
+  delete env.SITE_UPGRADE_HOOK;
+  env.PP_UPSTREAM_CHANNEL = "stable";
+  env.PP_UPSTREAM_DEPLOY_HOOK = hook;
+  let triggers = 0,
+    ready = false,
+    fail = false;
+  const remote = globalThis.fetch.mock;
+  remote.mockImplementation(async (url, options) => {
+    if (url === hook) {
+      triggers++;
+      assert.equal(options.method, "POST");
+      assert.equal(options.redirect, "manual");
+      if (fail) throw Error("uncertain");
+      return Response.json({
+        success: true,
+        result: { build_uuid: build, already_exists: true },
+      });
+    }
+    const { pathname, searchParams } = new URL(url);
+    if (pathname.endsWith("/releases"))
+      return Response.json([
+        { tag_name: "v" + version, draft: false, prerelease: false },
+      ]);
+    if (pathname.endsWith("/commits"))
+      return Response.json([
+        { sha: searchParams.get("sha") === "production" ? deployment : tag },
+      ]);
+    if (pathname.endsWith("/package.json")) return Response.json({ version });
+    assert.ok(pathname.endsWith("/" + deployment + "/pp.lock.json"));
+    return Response.json({
+      panel: { version: ready ? version : apiRelease, commit: tag },
+    });
+  });
+  const { revision } = await saveReleasePolicy(env, owner, {
+    mode: "manual",
+    channel: "stable",
+    approved: null,
+    revision: null,
+  });
+  const input = { version, deployment, revision };
+  const trigger = () => startUpstreamBuild(env, owner, input);
+  const permit = () => permitsRelease(env, version, build, deployment);
+  assert.equal((await availableUpdate(env, owner)).deployment, null);
+  await assert.rejects(trigger(), { status: 409 });
+  await assert.rejects(
+    startUpstreamBuild(env, { ...owner, role: "admin" }, input),
+    { status: 403 },
+  );
+  ready = true;
+  assert.equal((await availableUpdate(env, owner)).deployment, deployment);
+  await assert.rejects(
+    startUpstreamBuild(env, owner, { ...input, deployment: tag }),
+    { status: 409 },
+  );
+  assert.equal(triggers, 0);
+  const started = siteUpgradeSchema.parse(await trigger()).upstream;
+  assert.equal(started.build.state, "running");
+  assert.equal(started.policy.approved, null);
+  assert.ok(!JSON.stringify(started).includes(hook));
+  await assert.rejects(trigger(), { status: 409 });
+  await assert.rejects(
+    startUpstreamBuild(env, owner, {
+      ...input,
+      revision: started.policy.revision,
+    }),
+    { status: 409 },
+  );
+  assert.equal(triggers, 1);
+  assert.equal(await permit(), true);
+  assert.equal(
+    await permitsRelease(env, version, crypto.randomUUID(), deployment),
+    false,
+  );
+  assert.equal(await permitsRelease(env, version, build, tag), false);
+  assert.equal(await permitsRelease(env, version), false);
+  f.revoked = true;
+  assert.equal(await permit(), false);
+  f.revoked = false;
+  const saved = await saveReleasePolicy(env, owner, started.policy);
+  assert.equal(await permit(), false);
+  fail = true;
+  const failed = (
+    await startUpstreamBuild(env, owner, { ...input, revision: saved.revision })
+  ).upstream;
+  assert.equal(failed.build.state, "failed");
+  assert.equal(await permit(), false);
+  fail = false;
+  const retry = (
+    await startUpstreamBuild(env, owner, {
+      ...input,
+      revision: failed.policy.revision,
+    })
+  ).upstream;
+  assert.equal(retry.build.state, "running");
+  t.mock.method(Date, "now", () => retry.build.started_at + 1800001);
+  assert.equal(await permit(), false);
+  assert.equal((await siteUpgrade(env, owner)).upstream.build.state, "expired");
+});
+
 test("upstream builds read the owner's channel and exact manual approval independently of stable patch schedules", async (t) => {
   const { env, owner } = fixture(t);
   const off = {

@@ -47,6 +47,8 @@ import {
   Megaphone,
 } from "lucide-react";
 import type { z, sessionSchema } from "@palsproxy/contracts";
+import { useAvailableUpdate, updateVersion } from "./available-update";
+import { Badge } from "../../components/ui/badge";
 import { ActorContext } from "./hooks";
 import { Skeleton } from "../../components/ui/common";
 import { Button } from "../../components/ui/button";
@@ -202,6 +204,9 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
   const [menu, setMenu] = useState(false);
   const manager = session.member.role !== "member";
   const admin = location.pathname.startsWith("/admin");
+  const update = useAvailableUpdate(session.member.role === "owner" && !admin);
+  const version =
+    session.member.role === "owner" && !update.isError && updateVersion(update.data);
   const layout =
     /\/(new|site|updates|routing-rules|limits|access|account)$/.test(location.pathname) ||
     location.search.includes("tab=settings")
@@ -303,10 +308,22 @@ function WorkspaceLayout({ session, passwordEnabled }: Props) {
       </nav>
       <div className="sidebar-bottom">
         {manager && (
-          <Link to={admin ? "/subscriptions" : "/admin/users"}>
-            {admin ? <ArrowLeft size={17} /> : <Settings2 size={17} />}{" "}
-            {t(admin ? "shell.backPersonal" : "circle.admin")}
-          </Link>
+          <div className="admin-entry">
+            <Link to={admin ? "/subscriptions" : "/admin/users"}>
+              {admin ? <ArrowLeft size={17} /> : <Settings2 size={17} />}{" "}
+              {t(admin ? "shell.backPersonal" : "circle.admin")}
+            </Link>
+            {!admin && version && (
+              <Link
+                to="/admin/updates"
+                className="inline-flex min-h-11 items-center"
+                title={t(update.data?.source === "recommended" && update.data.status === "agentUpdate"
+                  ? "updates.newAgent" : "updates.newVersion", { version })}
+              >
+                <Badge variant="info" className="whitespace-nowrap">{t("updates.badge")}</Badge>
+              </Link>
+            )}
+          </div>
         )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

@@ -24,6 +24,7 @@ export async function circleFixture(
     resourceProfile?: "free" | "paid";
     bundledAgentVersion?: string;
     backgroundRuntime?: boolean;
+    upstreamBuild?: Pick<Bindings, "PP_UPSTREAM_CHANNEL" | "PP_UPSTREAM_DEPLOY_HOOK">;
     databaseBudget?: string;
     siteDNS?: Pick<
       Bindings,
@@ -95,6 +96,7 @@ export async function circleFixture(
       : {}),
     ...options.siteDNS,
     ...options.github,
+    ...options.upstreamBuild,
     ...options.issuer,
     APP_ORIGIN: origin,
     BUNDLED_AGENT_VERSION: options.bundledAgentVersion ?? "",
