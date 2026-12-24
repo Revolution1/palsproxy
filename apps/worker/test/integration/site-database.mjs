@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { identityDatabase } from "../fixtures/identity-database.ts";
 import { upgradeDatabase } from "../../../../tools/site-database.mjs";
-import { execFileSync } from "node:child_process";
+import { restoreTestBackup } from "../fixtures/restore-postgres.mjs";
 import { backupSite, unpackBackup } from "../../../../tools/site-backup.mjs";
 
 test("TLS schema backup, partial commit, RPC-only retry and read-only checks", async (t) => {
@@ -79,36 +79,7 @@ test("TLS schema backup, partial commit, RPC-only retry and read-only checks", a
     digestBeforeMigration,
   );
   assert.equal(restored.rpc.marker, "palsproxy identity v1 " + schema);
-  const dbURL = new URL(url);
-  assert.equal(dbURL.hostname, "127.0.0.1");
-  const options = {
-    env: {
-      PATH: process.env.PATH,
-      PGHOST: dbURL.hostname,
-      PGPORT: dbURL.port,
-      PGUSER: "postgres",
-      PGPASSWORD: dbURL.password,
-      PGDATABASE: "restore_test",
-      PGSSLMODE: "verify-full",
-      PGSSLROOTCERT: join(dirname(path), "supabase-ca.crt"),
-    },
-    stdio: "pipe",
-  };
-  execFileSync(
-    "pg_restore",
-    ["-e", "-1", "--no-owner", "-d", "restore_test", join(dir, "schema.dump")],
-    options,
-  );
-  const version = execFileSync("psql", ["-XAtq", "-v", "ON_ERROR_STOP=1"], {
-    ...options,
-    input:
-      restored.rpc.definition +
-      ";\nSELECT max(version) FROM " +
-      schema +
-      ".palsproxy_migrations;\n",
-  })
-    .toString()
-    .trim();
+  const version = restoreTestBackup({ url, path, dir, restored });
   assert.equal(version, "113");
   await run();
   assert.deepEqual(events.splice(0), [

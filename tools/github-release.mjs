@@ -84,7 +84,7 @@ if (!publish && !checkRC) {
   );
   if (!origin) throw Error("A GitHub origin is required");
   if (checkRC) {
-    checkCandidate(origin[1], build, "promote");
+    await checkCandidate(origin[1], build, "promote");
     process.exit(0);
   }
   const ref = "refs/tags/" + tag;
@@ -101,7 +101,7 @@ if (!publish && !checkRC) {
       throw Error(
         "Use pnpm release:rc to derive a candidate from the stable source",
       );
-    checkCandidate(origin[1], build, prerelease ? "publish" : "promote");
+    await checkCandidate(origin[1], build, prerelease ? "publish" : "promote");
   }
   execFileSync(
     "gh",

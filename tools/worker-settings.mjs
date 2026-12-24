@@ -1,5 +1,10 @@
 import { isSupabaseProject } from "../apps/worker/src/adapters/supabase-project.ts";
-import { canUpgrade } from "../packages/contracts/src/recommendations.ts";
+import { candidateVersion } from "./candidate.mts";
+import { newer } from "../packages/contracts/src/release.ts";
+import {
+  canUpgrade,
+  samePair,
+} from "../packages/contracts/src/recommendations.ts";
 // Workers Builds supplies the connected name or script tag to Wrangler.
 // Never infer a production target from the repository name or an unrelated project.
 export async function inheritWorker(
@@ -72,6 +77,26 @@ export async function inheritWorker(
     throw new Error(
       "D1 binding detected. Migrate the instance before deploying.",
     );
+  if (
+    mode === "upgrade" &&
+    config.no_bundle &&
+    !bindings.some(
+      (b) => b.name === "DATA_ENCRYPTION_KEY" && b.type === "secret_text",
+    )
+  )
+    throw Error("Missing DATA_ENCRYPTION_KEY on existing Worker");
+  const updater = bindings.find((b) => b.name === "SITE_UPDATER");
+  if (updater) {
+    if (
+      updater.type !== "service" ||
+      !/^[a-z0-9][a-z0-9-]+$/.test(updater.service) ||
+      updater.entrypoint ||
+      (updater.environment && updater.environment !== "production") ||
+      config.services
+    )
+      throw Error("Unsupported updater binding");
+    config.services = [{ binding: "SITE_UPDATER", service: updater.service }];
+  }
   const vars = {};
   for (const binding of bindings) {
     if (!Object.hasOwn(config.vars, binding.name)) continue;
@@ -131,7 +156,10 @@ export function configureProject(config, env) {
   if (
     env.INSTANCE_D1_ID ||
     config.d1_databases ||
-    config.main !== "apps/worker/src/entry-supabase.ts"
+    (config.main !== "apps/worker/src/entry-supabase.ts" &&
+      !(
+        config.main === "modules/entry-supabase.js" && config.no_bundle === true
+      ))
   )
     throw new Error("Expected a Supabase deployment");
   const vars = config.vars;
@@ -224,7 +252,13 @@ export function applySite(config, site) {
 
 // Live state is a guard, never a version selector. Accept an exact retry as well
 // as the reviewed starting pair, including the original combined PP releases.
-export async function checkDeploymentTarget(origin, lock, request = fetch, record) {
+export async function checkDeploymentTarget(
+  origin,
+  lock,
+  request = fetch,
+  record,
+  personal,
+) {
   async function read(path) {
     const res = await request(new URL(path, origin), {
       redirect: "error",
@@ -241,16 +275,134 @@ export async function checkDeploymentTarget(origin, lock, request = fetch, recor
   ]);
   if (
     panel.dirty !== false ||
-    panel.channel !== "stable" ||
     agent.channel !== "stable" ||
     api.release !== panel.version ||
     api.bundled_agent_version !== panel.agent_version ||
     agent.version !== panel.agent_version ||
     agent.commit !== (panel.agent_commit ?? panel.commit) ||
-    !canUpgrade({panel,agent},lock,record)
+    !(personal
+      ? matchesPersonalSite({ panel, agent }, lock, personal)
+      : panel.channel === "stable" &&
+        canUpgrade({ panel, agent }, lock, record))
   )
     throw Error(
       "Live panel, Worker and Agent must agree with a verified starting or target pair",
     );
-  return {panel,agent};
+  return { panel, agent };
+}
+
+// This exception is scoped to the upstream site. A fork or subscription
+// updater may never promote a preview to a trusted starting version.
+export function matchesPersonalSite(live, lock, target) {
+  const { panel, agent } = live;
+  const trial = target.channel === "preview";
+  if (panel.channel === "stable")
+    return trial
+      ? samePair(live, lock) &&
+          panel.deployment_sha256 === target.deployment_sha256
+      : canUpgrade(live, lock);
+  if (
+    panel.channel !== "preview" ||
+    panel.deployment_commit !== panel.commit ||
+    agent.commit !== lock.agent.commit ||
+    agent.version !== lock.agent.version
+  )
+    return false;
+  const stable = target.version.split("-")[0];
+  try {
+    candidateVersion("v" + panel.version, stable);
+  } catch {
+    return false;
+  }
+  if (!trial) return panel.commit === target.commit;
+  return (
+    panel.deployment_sha256 === target.deployment_sha256 &&
+    (newer(target.version, panel.version) ||
+      (target.version === panel.version && target.commit === panel.commit))
+  );
+}
+
+export function configureOrigin(config) {
+  const origin = new URL(config.vars.APP_ORIGIN);
+  if (
+    origin.protocol !== "https:" ||
+    origin.port ||
+    origin.origin !== config.vars.APP_ORIGIN ||
+    origin.hostname.endsWith(".example.com") ||
+    !/^[a-z0-9][a-z0-9-]*$/.test(config.name)
+  )
+    throw new Error("Configure a Worker name and canonical HTTPS APP_ORIGIN");
+  if (!origin.hostname.endsWith(".workers.dev")) {
+    config.workers_dev = false;
+    config.routes = [{ pattern: origin.hostname, custom_domain: true }];
+  } else if (!origin.hostname.startsWith(config.name + ".")) {
+    throw new Error("Worker name does not match workers.dev origin");
+  }
+
+  return origin;
+}
+export function validateInstallSecrets(vars, data) {
+  const keys = ["DATA_ENCRYPTION_KEY", "SETUP_SECRET", "SUPABASE_SECRET_KEY"];
+  if (vars.AUTH_GITHUB_ENABLED === "true")
+    keys.push("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET");
+  if (
+    !data ||
+    Object.keys(data).length !== keys.length ||
+    keys.some((k) => typeof data[k] !== "string" || !data[k].trim()) ||
+    !data.SUPABASE_SECRET_KEY.startsWith("sb_secret_") ||
+    !/^[a-f0-9]{64}$/.test(data.DATA_ENCRYPTION_KEY) ||
+    data.SETUP_SECRET.length < 32 ||
+    data.SETUP_SECRET.length > 256 ||
+    data.SETUP_SECRET === data.DATA_ENCRYPTION_KEY
+  )
+    throw new Error(
+      "Invalid first-install secrets. Check keys for the selected login mode.",
+    );
+}
+
+export async function servingVersion(env, request = fetch) {
+  const {
+    INSTANCE_NAME: name,
+    CLOUDFLARE_ACCOUNT_ID: account,
+    CLOUDFLARE_API_TOKEN: token,
+  } = env;
+  if (
+    !/^[a-f0-9]{32}$/i.test(account) ||
+    !/^[a-z0-9][a-z0-9-]*$/.test(name) ||
+    !token
+  )
+    throw Error("Missing site");
+  const response = await request(
+    "https://api.cloudflare.com/client/v4/accounts/" +
+      account +
+      "/workers/scripts/" +
+      name +
+      "/deployments",
+    {
+      headers: { Authorization: "Bearer " + token },
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+    },
+  );
+  const data = await response.json();
+  if (!response.ok || !data.success) throw Error("Cannot verify traffic");
+  if (
+    data.result.deployments.some(
+      (d) => !Number.isFinite(Date.parse(d.created_on)),
+    )
+  )
+    throw Error("Unknown deployment order");
+  const [latest, previous] = data.result.deployments.sort(
+    (a, b) => Date.parse(b.created_on) - Date.parse(a.created_on),
+  );
+  if (
+    previous &&
+    Date.parse(previous.created_on) === Date.parse(latest.created_on)
+  )
+    throw Error("Unknown deployment order");
+  if (latest?.versions?.length !== 1 || latest.versions[0].percentage !== 100)
+    throw Error("Unconfirmed traffic");
+  const worker = latest.versions[0].version_id;
+  if (!worker) throw Error("Unknown Worker version");
+  return worker;
 }

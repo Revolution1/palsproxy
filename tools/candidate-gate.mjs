@@ -20,72 +20,111 @@ export function latestCandidate(stable, refs) {
   return { tag, commit: candidates.get(tag) };
 }
 
+export const upstreamRepo = "Revolution1/palsproxy";
+const remote = "https://github.com/" + upstreamRepo + ".git";
+const week = 7 * 86400_000;
+
 export function requireAcceptance({
   tag,
   commit,
   release,
   runs,
   jobs,
+  rehearsalOnly = false,
   now = Date.now(),
 }) {
-  const run = runs.find((row) => row.display_title === tag);
-  const job = jobs.find((row) => row.name === "accept");
-  const completed = Date.parse(job?.completed_at);
-  if (
-    !run ||
-    run.event !== "workflow_dispatch" ||
-    run.head_sha !== commit ||
-    run.status !== "completed" ||
-    run.conclusion !== "success" ||
-    !Number.isSafeInteger(run.id) ||
-    !Number.isSafeInteger(run.run_attempt) ||
-    !job ||
-    job.run_id !== run.id ||
-    job.run_attempt !== run.run_attempt ||
-    job.head_sha !== commit ||
-    job.conclusion !== "success" ||
-    !job.steps?.some(
-      (s) =>
-        s.name === "Verify isolated upgrade paths" &&
-        s.conclusion === "success",
-    ) ||
-    !(
-      Date.parse(release.published_at) <= Date.parse(job.started_at) &&
-      Date.parse(job.started_at) <= completed &&
-      completed <= now &&
-      now - completed <= 7 * 86400_000
+  function completed(stage, step, after) {
+    const run = runs.find((r) => r.display_title === stage + " " + tag);
+    const job = jobs.find(
+      (j) => j.name === "candidate" && j.run_id === run?.id,
+    );
+    const end = Date.parse(job?.completed_at);
+    if (
+      !run ||
+      run.event !== "workflow_dispatch" ||
+      run.head_sha !== commit ||
+      run.status !== "completed" ||
+      run.conclusion !== "success" ||
+      !Number.isSafeInteger(run.id) ||
+      !Number.isSafeInteger(run.run_attempt) ||
+      !job ||
+      job.run_attempt !== run.run_attempt ||
+      job.head_sha !== commit ||
+      job.conclusion !== "success" ||
+      !job.steps?.some((s) => s.name === step && s.conclusion === "success") ||
+      !(
+        after <= Date.parse(run.created_at) &&
+        Date.parse(run.created_at) <= Date.parse(job.started_at) &&
+        Date.parse(job.started_at) <= end &&
+        end <= now &&
+        now - end <= week
+      ) ||
+      (stage === "Confirm" &&
+        (run.actor?.login !== "Revolution1" || run.run_attempt !== 1))
     )
-  )
-    throw Error("Missing, failed or expired cloud acceptance for " + tag);
+      throw Error(
+        "Missing, failed or expired " + stage + " acceptance for " + tag,
+      );
+    return end;
+  }
+  const tested = completed(
+    "Rehearse",
+    "Rehearse candidate on disposable PostgreSQL",
+    Date.parse(release.published_at),
+  );
+  if (!rehearsalOnly)
+    completed(
+      "Confirm",
+      "Verify owner confirmation and live candidate",
+      tested,
+    );
 }
 
-export function checkCandidate(repo, build, mode) {
-  const api = (path) =>
-    JSON.parse(
-      execFileSync("gh", ["api", "repos/" + repo + "/" + path], {
-        encoding: "utf8",
-      }),
-    );
+export function productionHead() {
+  return git("ls-remote", "--heads", remote, "refs/heads/production").split(
+    "\t",
+  )[0];
+}
+
+export async function checkCandidate(repo, build, mode) {
+  if (repo !== upstreamRepo)
+    throw Error("Candidate checks require the upstream repository");
+  async function api(path) {
+    const route = "repos/" + repo + "/" + path;
+    if (!process.env.WORKERS_CI_BRANCH)
+      return JSON.parse(
+        execFileSync("gh", ["api", route], { encoding: "utf8" }),
+      );
+    // Public metadata only. Workers Builds needs no GitHub credential.
+    const res = await fetch("https://api.github.com/" + route, {
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) throw Error("Cannot verify upstream candidate status");
+    return res.json();
+  }
   const stable = build.version.split("-")[0],
     commit = build.commit;
   const refs = () =>
-    git("ls-remote", "--tags", "origin", "refs/tags/v" + stable + "-rc.*");
+    git("ls-remote", "--tags", remote, "refs/tags/v" + stable + "-rc.*");
   const latest = latestCandidate(stable, refs());
   const { tag } = latest;
   if (
     latest.commit !== commit ||
-    (mode !== "promote" && tag !== "v" + build.version)
+    (mode !== "promote" && mode !== "trial" && tag !== "v" + build.version)
   )
     throw Error("Latest candidate tag must point to this exact commit: " + tag);
-  const ci = api(
-    "actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=" +
-      commit +
-      "&per_page=1",
+  const ci = (
+    await api(
+      "actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=" +
+        commit +
+        "&per_page=1",
+    )
   ).workflow_runs[0];
   if (
     ci?.conclusion !== "success" ||
     ci.head_sha !== commit ||
-    !api("actions/runs/" + ci.id + "/jobs?filter=latest").jobs.some(
+    !(await api("actions/runs/" + ci.id + "/jobs?filter=latest")).jobs.some(
       (j) =>
         j.name === "verify" &&
         j.head_sha === commit &&
@@ -93,13 +132,16 @@ export function checkCandidate(repo, build, mode) {
     )
   )
     throw Error("Missing successful main verify for " + commit);
-  if (mode === "publish") {
-    if (git("ls-remote", "--tags", "origin", "refs/tags/v" + stable))
-      throw Error("Stable tag already exists. Prepare the next version.");
-    return;
-  }
-  const release = api("releases/tags/" + tag);
-  const expected = build.agent_version === null ? [] : agentFiles;
+  if (
+    mode !== "promote" &&
+    git("ls-remote", "--tags", remote, "refs/tags/v" + stable)
+  )
+    throw Error("Stable tag already exists. Prepare the next version.");
+  if (mode === "publish") return;
+  const release = await api("releases/tags/" + tag);
+  const bundled =
+    mode === "trial" ? release.assets.length > 0 : build.agent_version !== null;
+  const expected = bundled ? agentFiles : [];
   if (
     release.tag_name !== tag ||
     release.prerelease !== true ||
@@ -111,19 +153,36 @@ export function checkCandidate(repo, build, mode) {
     )
   )
     throw Error("Expected a matching published GitHub prerelease: " + tag);
-  if (mode === "accept") return;
-  const runs = api(
-    "actions/workflows/candidate.yml/runs?event=workflow_dispatch&head_sha=" +
-      commit +
-      "&per_page=100",
+  if (mode === "ci") return;
+  const runs = (
+    await api(
+      "actions/workflows/candidate.yml/runs?event=workflow_dispatch&head_sha=" +
+        commit +
+        "&per_page=100",
+    )
   ).workflow_runs;
-  const run = runs.find((r) => r.display_title === tag);
-  const jobs = run
-    ? api("actions/runs/" + run.id + "/jobs?filter=latest").jobs
-    : [];
-  requireAcceptance({ tag, commit, release, runs, jobs });
+  const jobs = [];
+  for (const stage of mode === "promote"
+    ? ["Rehearse", "Confirm"]
+    : ["Rehearse"]) {
+    const run = runs.find((r) => r.display_title === stage + " " + tag);
+    if (run)
+      jobs.push(
+        ...(await api("actions/runs/" + run.id + "/jobs?filter=latest")).jobs,
+      );
+  }
+  requireAcceptance({
+    tag,
+    commit,
+    release,
+    runs,
+    jobs,
+    rehearsalOnly: mode !== "promote",
+  });
   const current = latestCandidate(stable, refs());
   if (current.tag !== tag || current.commit !== commit)
-    throw Error("Candidate changed during promotion");
-  console.log("Verified cloud acceptance for " + tag + " at " + commit);
+    throw Error("Candidate changed during verification");
+  if (mode === "promote" && productionHead() !== commit)
+    throw Error("The approved trial is no longer the production head");
+  return tag;
 }

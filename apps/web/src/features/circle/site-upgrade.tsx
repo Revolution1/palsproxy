@@ -86,7 +86,10 @@ export default function Updates() {
     timeStyle: "short",
   });
   const manual =
-    "https://github.com/Revolution1/palsproxy/blob/main/docs/self-hosting.md#站点所有者确认升级";
+    "https://github.com/Revolution1/palsproxy/blob/main/docs/self-hosting.md#" +
+    ((plan ?? receipt?.plan)?.worker_sha256
+      ? "独立升级-worker"
+      : "站点所有者确认升级");
   return (
     <section className="mx-auto max-w-3xl space-y-5 text-sm">
       <Link
@@ -166,7 +169,13 @@ export default function Updates() {
                 </p>
                 {receipt.reason && (
                   <p className="break-words">
-                    {t("siteUpgrade.reason." + receipt.reason)}{" "}
+                    {t(
+                      receipt.plan.worker_sha256 &&
+                        receipt.state === "failed" &&
+                        receipt.reason === "cutover"
+                        ? "siteUpgrade.original"
+                        : "siteUpgrade.reason." + receipt.reason,
+                    )}{" "}
                     <code className="text-xs">{receipt.reason}</code>
                   </p>
                 )}
@@ -176,7 +185,13 @@ export default function Updates() {
                   </p>
                 )}
                 <p className="text-muted-foreground">
-                  {t("siteUpgrade." + receipt.state + "Help")}
+                  {t(
+                    receipt.plan.worker_sha256 && receipt.state === "unknown"
+                      ? "siteUpgrade.inspect"
+                      : receipt.plan.worker_sha256 && receipt.state === "failed"
+                        ? "siteUpgrade.stopped"
+                        : "siteUpgrade." + receipt.state + "Help",
+                  )}
                 </p>
                 <p className="break-all text-xs text-muted-foreground">
                   {date.format(new Date(receipt.updated_at))} · {receipt.id}
@@ -198,9 +213,11 @@ export default function Updates() {
                 <h2 className="font-semibold">{t("siteUpgrade.impact")}</h2>
                 <p>
                   {t(
-                    plan.target.panel.commit === plan.source.panel.commit
-                      ? "siteUpgrade.agent"
-                      : "siteUpgrade.panel",
+                    plan.worker_sha256
+                      ? "siteUpgrade.independent"
+                      : plan.target.panel.commit === plan.source.panel.commit
+                        ? "siteUpgrade.agent"
+                        : "siteUpgrade.panel",
                   )}
                 </p>
                 <p className="text-muted-foreground">

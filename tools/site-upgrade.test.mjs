@@ -8,6 +8,7 @@ import {
   recommendationsSchema,
   upgradePlanSchema,
   recommendationsURL,
+  workerUpdateURL,
 } from "../packages/contracts/src/index.ts";
 import {
   savePatchPolicy,
@@ -82,7 +83,7 @@ const plan = upgradePlanSchema.parse({
     deployment_sha256: target.deployment_sha256,
   },
 });
-function fixture(t, upstream = catalog) {
+function fixture(t, upstream = catalog, gate = null) {
   const slots = new Map();
   let alarm,
     hooks = 0,
@@ -137,6 +138,7 @@ function fixture(t, upstream = catalog) {
   };
   t.mock.method(globalThis, "fetch", async (url) => {
     if (url === recommendationsURL) return Response.json(upstream);
+    if (url === workerUpdateURL) return Response.json(gate);
     assert.equal(url, env.SITE_UPGRADE_HOOK);
     hooks++;
     return Response.json({ success: true, result: { build_uuid: build } });
@@ -430,4 +432,57 @@ test("build checks approval, live digest, exact traffic and project", async () =
       "postgresql://test:test@db.example.invalid/postgres",
     ),
   );
+});
+
+test("private updater binds the approved digest and rechecks the owner before cutover", async (t) => {
+  const gate = {
+    source: start.deployment_sha256,
+    target: target.deployment_sha256,
+    sha256: "6".repeat(64),
+  };
+  const f = fixture(
+    t,
+    {
+      ...catalog,
+      deployments: [target, { ...start, deployment_commit: tool_commit }],
+    },
+    gate,
+  );
+  const { env, owner } = f;
+  let job;
+  delete env.SITE_UPGRADE_HOOK;
+  env.SITE_UPDATER = {
+    fetch: async (req) => {
+      job = await req.json();
+      return new Response(null, { status: 202 });
+    },
+  };
+  const preview = await siteUpgrade(env, owner);
+  assert.equal(preview.patch_policy, undefined);
+  assert.equal(preview.plan.worker_sha256, gate.sha256);
+  await assert.rejects(
+    savePatchPolicy(env, owner, { hour_utc: 0, revision: null }),
+    { status: 409 },
+  );
+  gate.sha256 = "7".repeat(64);
+  await assert.rejects(siteUpgrade(env, owner, preview.plan), { status: 409 });
+  gate.sha256 = preview.plan.worker_sha256;
+  const { receipt } = await siteUpgrade(env, owner, preview.plan);
+  assert.deepEqual(job, { id: receipt.id, plan: preview.plan });
+  const send = (action, build = receipt.id) =>
+    reportBuild(env, "Bearer " + env.SITE_UPGRADE_TOKEN, {
+      action,
+      id: receipt.id,
+      build,
+      tool_commit,
+      worker_version,
+    });
+  await assert.rejects(send("claim", crypto.randomUUID()), { status: 409 });
+  await send("claim");
+  await assert.rejects(send("backup"), { status: 409 });
+  await send("checking");
+  f.revoked = true;
+  await assert.rejects(send("switching"), { status: 409 });
+  await send("failed");
+  assert.equal((await siteUpgrade(env, owner)).receipt.state, "failed");
 });

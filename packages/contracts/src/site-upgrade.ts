@@ -8,7 +8,9 @@ export const upgradeSourceSchema = pair.extend({
   deployment_sha256: sha,
   tool_commit: commit,
 });
+export type UpgradeSource = z.infer<typeof upgradeSourceSchema>;
 export const upgradePlanSchema = z.strictObject({
+  worker_sha256: sha.optional(),
   source: upgradeSourceSchema,
   target: pair.extend({ deployment_commit: commit, deployment_sha256: sha }),
   previous: z.uuid().nullable(),

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  servingVersion,
   applySite,
   checkDeploymentTarget,
   configureProject,
@@ -341,4 +342,19 @@ test("live checks allow only the reviewed starting pair or an exact retry", asyn
     check(first, current, { bundled_agent_version: "0.1.2" }),
   );
   await assert.rejects(check(first, rolled, {}, { commit: panel.commit }));
+});
+
+test("equal deployment times cannot establish which version serves traffic", async () => {
+  const deployments = ["old", "new"].map((version_id) => ({
+    created_on: new Date(0).toISOString(),
+    versions: [{ version_id, percentage: 100 }],
+  }));
+  for (const order of [deployments, [...deployments].reverse()]) {
+    await assert.rejects(
+      servingVersion({ ...env, INSTANCE_NAME: "circle" }, async () =>
+        ok({ deployments: order }),
+      ),
+      /Unknown deployment order/,
+    );
+  }
 });

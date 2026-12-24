@@ -11,29 +11,24 @@
 - [推进生产分支](deployment.md#上游生产分支)前记录原流量版本、数据库迁移和回退条件。上线后逐项比对目标提交、构建提交、实际承载流量的 Worker 与站点版本。发现不一致先查构建和流量，不临时从开发目录上传。
 - 线上记录和实例标识保留在本地忽略目录。公开 PR 与发布说明只写通用结论。
 
-## 隔离候选验收
+## 个人站点验收
 
-[版本与发布](../versioning.md#面板候选与晋级)给出操作顺序。常规 PR 和主线 CI 不持有验收密钥。[候选工作流](../../.github/workflows/candidate.yml)仅接受上游仓库手动指定的候选标签，不推送提交、不发版、不操作生产分支。
+[版本与发布](../versioning.md#面板候选与晋级)列出每次操作的命令。个人站点承接真实流量，使用真实数据库。试用会影响所有访问该站点的成员。常规 PR 和候选演练均无需云端账号、数据库连接串或站点登录凭据。
 
 ### 一次性准备
 
-使用无生产资源的 Cloudflare 测试账号和独立空白 Supabase 项目。启用 workers.dev 子域、Supabase Data API 和 public schema 的 RPC 访问。在测试项目执行一次 `CREATE SCHEMA palsproxy_rc_sandbox;` 标记用途。脚本在创建临时对象前检查该标记、连接项目标识，并拒绝检测到默认业务 schema 或固定公共 RPC 的数据库。标记不能证明资源归属，仍需人工核对独立账号和项目。
+- 在上游个人站点的 [Workers Builds 构建变量](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) 设置 `PP_TRIAL_ENABLED=true`。保持生产分支和 `INSTANCE_BRANCH` 均为 `production`，沿用原构建和部署命令。只给这个站点启用。自托管清单不参与试用。
+- 在上游仓库 Settings → Secrets and variables → Actions 添加仓库 Secret `PP_TRIAL_ORIGIN`，填个人站点的规范 HTTPS 地址，例如 `https://panel.example.invalid`。不带结尾斜杠、路径、查询参数或凭据。确认任务需要能从 GitHub 访问该地址。无需额外 Worker 或 Supabase 项目。
 
-在 GitHub 创建 `release-candidate` Environment，仅允许受保护的候选标签进入，启用环境审核。放行前核对标签指向已审查的主线提交，工作流和运行脚本也在审核范围内。以下值只放在该环境的 Secrets。禁止使用仓库级通用凭据、生产凭据或浏览器可见变量。
+### 先演练，再试用
 
-| 环境密钥 | 用途 |
-| --- | --- |
-| `RC_CF_ACCOUNT_ID`、`RC_CF_API_TOKEN` | 仅能管理测试账号的临时 Worker、读取子域并清理测试脚本 |
-| `RC_DATABASE_URL`、`RC_DATABASE_CA` | 对应项目的 Supabase Session pooler PostgreSQL URL 和 PEM 根证书。连接用户为 `postgres.<项目标识>`，使用 `postgresql://` 和编码后的密码 |
-| `RC_SUPABASE_URL`、`RC_SUPABASE_SECRET_KEY` | 同一项目的 HTTPS 根地址和服务端密钥。临时 Worker 只通过 HTTPS 调用测试 RPC，无数据库管理密码 |
+[候选工作流](../../.github/workflows/candidate.yml)从指定的预发布标签构建，核对主线检查、GitHub 预发布、版本、OpenAPI 和 Worker 打包结果。[演练用例](../../apps/worker/test/integration/candidate-rehearsal.ts)用临时 TLS PostgreSQL 分别从空库、清单中的稳定版和 v0.1.12 迁移，验证重复执行、登录、权限拒绝、规则更新与回退、预览和原订阅链接。数据全部合成，RPC 以服务角色执行，Data API 传输由本地适配器模拟。
 
-### 测试结果
+按[试用部署](deployment.md#个人站点试用)切换后，维护者核实 Workers Builds 和实际流量，在浏览器登录，检查日常来源、预览、原链接在客户端的更新及 Agent 新心跳。只做已授权的业务操作。需要造数、破坏性故障演练或恢复备份的场景留在临时库。发现问题不确认，先按[回退流程](deployment.md#回退与结束)恢复兼容版本，修复后使用下一个候选。
 
-[验收用例](../../apps/worker/test/integration/candidate-cloud.ts)分别从空库、当前清单指定的稳定版迁移前缀和已知问题版本 0113 开始。先比对稳定版迁移文件与当前源码的 Git 对象，再用当前代码生成合成所有者、节点和订阅。保存原链接后应用剩余迁移，重复安装 RPC，并验证无待执行迁移。没有运行历史 Worker 二进制，也没有替换真实用户配置。
+所有者用完整候选标签新建确认运行。[只读检查](../../tools/confirm-trial.mjs)核对生产分支、站点版本与提交、稳定清单摘要、API、Agent 和初始化状态。它无法代替人工检查登录、流量、心跳或客户端。两次运行必须依次成功，各自从任务结束起有效 7 天。最新一次对应运行失败、跳过、排队中、过期或候选变更都会阻止晋级。过期的演练需重新执行，确认必须新建，不能重跑旧确认。
 
-每组使用随机的 schema、公共函数和临时 Worker。只绑定候选构建静态资源和测试项目，关闭调度、通知、Agent 放行和用户脚本。经真实 Data API 检查版本、登录、匿名拒绝、规则修改与回退、订阅预览以及同一链接下载内容的变化。仅对只读就绪检查重试。环境初始化失败、业务错误或清理失败均不能晋级。意外中断后在独立账号按本次执行时间与资源归属核查残留的 `palsproxy-rc-*`、`palsproxy_test_*` 和 `palsproxy_identity_test_*_v1`，禁止按前缀批量删除。
-
-本地 `--test` 使用临时 PostgreSQL、真实业务路由和 SQL 服务角色，替换 Data API 传输。云端尚未完成首次实测，本地结果不能放行正式版。晋级检查依赖 GitHub Actions 记录，无法读取时停止。生产验收、真实客户端和 Agent 另行记录。
+本流程不开放浏览器新装、站点托管升级或自动补丁。它们保留各自的云端验收要求。
 
 ## 构建与来源
 

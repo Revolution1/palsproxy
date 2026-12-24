@@ -1,5 +1,7 @@
 import {
   apiRelease,
+  workerApproval,
+  workerUpdateURL,
   recommendationsSchema,
   recommendationsURL,
   recommendedDeployment,
@@ -49,9 +51,11 @@ export function enabled(env: Bindings) {
     env.DATABASE_PROVIDER === "postgres" &&
     env.PG_IDENTITY_RPC &&
     env.BACKGROUND_RUNNER &&
-    /^https:\/\/api\.cloudflare\.com\/client\/v4\/workers\/builds\/deploy_hooks\/[a-zA-Z0-9_-]+$/.test(
-      env.SITE_UPGRADE_HOOK ?? "",
-    ) &&
+    (env.SITE_UPDATER
+      ? !env.SITE_UPGRADE_HOOK
+      : /^https:\/\/api\.cloudflare\.com\/client\/v4\/workers\/builds\/deploy_hooks\/[a-zA-Z0-9_-]+$/.test(
+          env.SITE_UPGRADE_HOOK ?? "",
+        )) &&
     /^[0-9a-f]{64}$/.test(env.SITE_UPGRADE_TOKEN ?? "")
   );
 }
@@ -75,7 +79,7 @@ export async function inspectUpgrade(
     else if (!enabled(env)) result.manual_reason = "configuration";
     else {
       const res = await fetch(recommendationsURL, {
-        redirect: "error",
+        redirect: "manual",
         cache: "no-store",
         signal: AbortSignal.timeout(8000),
       });
@@ -95,7 +99,23 @@ export async function inspectUpgrade(
         (target.agent.commit === current.agent.commit ||
           env.AGENT_ROLLOUT_ENABLED === "true")
       ) {
+        let worker_sha256;
+        if (env.SITE_UPDATER) {
+          const gate = await fetch(workerUpdateURL, {
+            redirect: "manual",
+            cache: "no-store",
+            signal: AbortSignal.timeout(8000),
+          });
+          if (!gate.ok) throw Error();
+          const approval = workerApproval(data, current, await gate.json());
+          if (!approval) {
+            result.manual_reason = "path";
+            return result;
+          }
+          worker_sha256 = approval.sha256;
+        }
         result.plan = upgradePlanSchema.parse({
+          ...(worker_sha256 ? { worker_sha256 } : {}),
           source: current,
           previous: receipt?.id ?? null,
           target: {
@@ -106,9 +126,11 @@ export async function inspectUpgrade(
           },
         });
         result.status = "ready";
-        result.patch_eligible = !!target.automatic_patch_from?.some((source) =>
-          samePair(source, current),
-        );
+        result.patch_eligible =
+          !env.SITE_UPDATER &&
+          !!target.automatic_patch_from?.some((source) =>
+            samePair(source, current),
+          );
       } else
         result.manual_reason =
           target &&

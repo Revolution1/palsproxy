@@ -1,3 +1,4 @@
+import { parseEnv } from "node:util";
 import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -17,12 +18,7 @@ import { SubscriptionService } from "../../src/services/subscriptions.ts";
 import { SupabaseIdentity } from "../../src/adapters/supabase-identity.ts";
 import app from "../../src/index.ts";
 import type { Bindings } from "../../src/types.ts";
-import {
-  candidateDatabase,
-  candidateWorker,
-} from "../fixtures/candidate-worker.ts";
 
-const local = process.argv.includes("--local");
 const git = (...args: string[]) =>
   execFileSync("git", args, { encoding: "utf8" }).trim();
 const build = JSON.parse(readFileSync("apps/web/dist/release.json", "utf8"));
@@ -131,8 +127,10 @@ function localWorker(env: Bindings, fn: string) {
 }
 
 async function verify(t: TestContext, through?: number) {
-  if (!local) t.diagnostic("Verifying isolated database before migration");
-  if (!local) await candidateDatabase(t);
+  const file = process.env.PALSPROXY_TEST_POSTGRES_ENV;
+  assert.ok(file && !process.env.PALSPROXY_TEST_PG_PROXY);
+  const { DATABASE_URL } = parseEnv(readFileSync(file, "utf8"));
+  assert.ok(DATABASE_URL && new URL(DATABASE_URL).hostname === "127.0.0.1");
   const f = await identityDatabase(t, "postgres", { postgresThrough: through });
   const { env, installRpc } = f;
   assert.ok(installRpc);
@@ -140,33 +138,15 @@ async function verify(t: TestContext, through?: number) {
   env.SETUP_SECRET = id();
   env.BUNDLED_AGENT_VERSION = build.agent_version ?? undefined;
   const old = await seed(env);
-  if (!local)
-    t.diagnostic("Upgrading synthetic subscription and installing RPC");
   await f.upgrade();
   const fn = await installRpc();
   assert.equal((await f.upgrade()).applied, 0);
   assert.equal(await installRpc(), fn);
-  if (!local) t.diagnostic("Starting isolated Worker");
-  const site = local
-    ? { origin, send: localWorker(env, fn) }
-    : await candidateWorker(t, env, fn);
+  const site = { origin, send: localWorker(env, fn) };
   const send = (path: string, init?: RequestInit) =>
     site.send(new Request(site.origin + path, { ...init, redirect: "error" }));
-  if (!local) {
-    for (let n = 0; n < 30; n++) {
-      const ready = await send("/api/v1/system/status")
-        .then(async (r) => r.ok && (await r.json()).initialized)
-        .catch(() => false);
-      if (ready) break;
-      if (n === 29) throw Error("Worker or Data API not ready");
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-    }
-    const release = await (await send("/release.json")).json();
-    assert.deepEqual(release, build);
-  }
   let cookie = "";
   async function api(path: string, body?: unknown, revision?: number) {
-    if (!local) t.diagnostic("Checking " + path);
     const r = await send("/api/v1" + path, {
       method: revision ? "PUT" : body ? "POST" : "GET",
       headers: {
@@ -196,7 +176,6 @@ async function verify(t: TestContext, through?: number) {
   const before = await api("/routing-rules");
   const domain = "ticker.example.invalid";
   async function originalLink(hasRule: boolean) {
-    if (!local) t.diagnostic("Checking original subscription download");
     const response = await send(old.path);
     assert.equal(response.status, 200);
     const config = await response.text();
@@ -230,14 +209,5 @@ for (const [name, through] of [
   ["stable " + stable.version, baseline.length],
   ["0.1.12", 113],
 ] as const) {
-  test((local ? "local " : "cloud ") + name, { timeout: 360000 }, async (t) => {
-    try {
-      await verify(t, through);
-    } catch (e) {
-      if (local) throw e;
-      throw Error(
-        "Candidate acceptance failed at " + name + " (details suppressed)",
-      );
-    }
-  });
+  test("isolated " + name, { timeout: 360000 }, (t) => verify(t, through));
 }

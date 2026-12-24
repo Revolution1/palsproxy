@@ -52,6 +52,19 @@ function readMigrations(base) {
     });
 }
 
+export async function inspectRPC(tx, signature) {
+  return tx.first(
+    `SELECT pg_get_functiondef(oid) AS definition,proacl::text AS acl,pg_get_userbyid(proowner) AS owner,
+ obj_description(oid,'pg_proc') AS marker,prosrc AS body,
+ NOT EXISTS (SELECT 1 FROM aclexplode(proacl) a
+   WHERE a.grantee<>proowner AND (a.grantee<>'service_role'::regrole OR a.is_grantable)) AS exclusive,
+ NOT prosecdef AND has_function_privilege('service_role',oid,'EXECUTE')
+ AND NOT has_function_privilege('anon',oid,'EXECUTE') AND NOT has_function_privilege('authenticated',oid,'EXECUTE') AS restricted
+ FROM pg_proc WHERE oid=to_regprocedure($1)`,
+    [signature],
+  );
+}
+
 export async function upgradeDatabase({
   db,
   base,
@@ -87,14 +100,7 @@ export async function upgradeDatabase({
         )
       )
         throw failure("migration_history", "Migration history differs");
-      const rpc = await tx.first(
-        `SELECT pg_get_functiondef(oid) AS definition,proacl::text AS acl,pg_get_userbyid(proowner) AS owner,
- obj_description(oid,'pg_proc') AS marker,prosrc AS body,
- NOT prosecdef AND has_function_privilege('service_role',oid,'EXECUTE')
- AND NOT has_function_privilege('anon',oid,'EXECUTE') AND NOT has_function_privilege('authenticated',oid,'EXECUTE') AS restricted
- FROM pg_proc WHERE oid=to_regprocedure($1)`,
-        [signature],
-      );
+      const rpc = await inspectRPC(tx, signature);
       if (!rpc || rpc.marker !== "palsproxy identity v1 " + schema || !rpc.acl)
         throw failure("rpc_ownership", "Unverified RPC ownership");
       return {

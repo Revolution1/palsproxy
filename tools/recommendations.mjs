@@ -83,6 +83,18 @@ export function verifyHistory(data, production) {
   for (const record of data.deployments) {
     const commit = record.deployment_commit;
     git("merge-base", "--is-ancestor", commit, production);
+    if (
+      git(
+        "log",
+        "--first-parent",
+        "-1",
+        "--format=%H",
+        commit,
+        "--",
+        "pp.lock.json",
+      ) !== commit
+    )
+      throw Error("Recommend a stable manifest commit, never a trial");
     const bytes = execFileSync("git", ["show", commit + ":pp.lock.json"], {
       cwd: root,
     });

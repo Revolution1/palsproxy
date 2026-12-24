@@ -19,16 +19,19 @@ import {
 } from "./release.mts";
 
 import { parseArgs } from "node:util";
+import { agentAssets, checkReleases, checkTags } from "./deployment.mjs";
+import { buildTarget } from "./site-trial.mjs";
 import {
-  agentAssets,
-  checkReleases,
-  checkTags,
-  deployment,
-} from "./deployment.mjs";
+  candidateFile,
+  candidateFiles,
+  checkDerivedFiles,
+} from "./candidate.mts";
 
 if (import.meta.main) {
   const { values } = parseArgs({ options: { locked: { type: "boolean" } } });
-  await buildPanel(deployment(values.locked));
+  await buildPanel(
+    await buildTarget(values.locked, !!process.env.PP_PREFLIGHT_RC_TAG),
+  );
 }
 export async function buildPanel(target, buildEnv = process.env) {
   const info = target?.info ?? buildInfo(true);
@@ -55,10 +58,14 @@ export async function buildPanel(target, buildEnv = process.env) {
     }
     if (
       git("-C", panel, "rev-parse", "HEAD") !== info.commit ||
-      git("-C", panel, "status", "--porcelain", "--untracked-files=normal")
+      (!target.trial &&
+        git("-C", panel, "status", "--porcelain", "--untracked-files=normal"))
     )
       throw Error("Expected a clean isolated checkout of v" + info.version);
   }
+  if (target?.trial && git("-C", panel, "status", "--porcelain"))
+    checkDerivedFiles(panel, target.trial);
+
   async function prepareAgent() {
     if (target) return agentAssets(target.lock);
     await run("bash", ["tools/package-agent.sh"]);
@@ -72,6 +79,18 @@ export async function buildPanel(target, buildEnv = process.env) {
         ["install", "--frozen-lockfile", "--prefer-offline"],
         panel,
       );
+    if (target?.trial) {
+      if (!git("-C", panel, "status", "--porcelain")) {
+        for (const name of candidateFiles) {
+          const path = join(panel, name);
+          writeFileSync(
+            path,
+            candidateFile(readFileSync(path, "utf8"), target.trial),
+          );
+        }
+      }
+      checkDerivedFiles(panel, target.trial);
+    }
     // The pinned Vite config imports buildInfo from its own checkout. Supply the
     // verified pair during the web build, then restore the original build helper.
     // No application, Worker, contract or migration file is overlaid.

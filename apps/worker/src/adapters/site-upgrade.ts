@@ -92,7 +92,11 @@ export function advance(
     return {
       ...next,
       step: action,
-      database: agentOnly ? "skipped" : "verified",
+      database: agentOnly
+        ? "skipped"
+        : r.plan.worker_sha256
+          ? "unchanged"
+          : "verified",
     };
   if (action === "verifying" && step === "switching")
     return { ...next, step: action };
@@ -173,6 +177,11 @@ async function runCommand(
     return changed ? Response.json(policy) : conflict();
   }
   if (cmd.action === "start") {
+    if (
+      !!env.SITE_UPDATER !== !!cmd.plan.worker_sha256 ||
+      (env.SITE_UPDATER && cmd.approval.kind === "schedule")
+    )
+      return conflict();
     const now = Date.now();
     const receipt: UpgradeReceipt = {
       id: crypto.randomUUID(),
@@ -199,15 +208,46 @@ async function runCommand(
           !["failed", "succeeded"].includes(expire(old.receipt, now).state))
       )
         return false;
-      await tx.put("upgrade", { receipt, approval: cmd.approval });
+      await tx.put("upgrade", {
+        receipt,
+        approval: cmd.approval,
+        ...(env.SITE_UPDATER ? { build: receipt.id } : {}),
+      });
       return true;
     });
     if (!reserved) return conflict();
+    if (env.SITE_UPDATER) {
+      try {
+        const reply = await env.SITE_UPDATER.fetch(
+          new Request("https://updater.internal/start", {
+            method: "POST",
+            body: JSON.stringify({ id: receipt.id, plan: receipt.plan }),
+            signal: AbortSignal.timeout(10000),
+          }),
+        );
+        if (reply.ok) return Response.json(receipt);
+      } catch {
+        /* A lost response must not cancel a claimed task. */
+      }
+      const current = await storage.transaction(async (tx) => {
+        const slot = await tx.get<Slot>("upgrade");
+        if (slot?.receipt.id !== receipt.id || slot.receipt.step !== "queued")
+          return slot?.receipt;
+        const failed = {
+          ...receipt,
+          state: "failed" as const,
+          reason: "trigger" as const,
+        };
+        await tx.put("upgrade", { receipt: failed });
+        return failed;
+      });
+      return current ? Response.json(current) : conflict();
+    }
     let build: string | undefined;
     try {
       const response = await fetch(env.SITE_UPGRADE_HOOK!, {
         method: "POST",
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(10000),
       });
       const data = (await response.json()) as {
@@ -246,6 +286,16 @@ async function runCommand(
     return conflict();
   const r = expire(slot.receipt, Date.now());
   const recovery = r.state === "unknown" && e.id === r.id;
+  if (r.plan.worker_sha256) {
+    if (
+      !env.SITE_UPDATER ||
+      e.build !== slot.build ||
+      e.id !== r.id ||
+      ["backup", "migrating", "rpc"].includes(e.action)
+    )
+      return conflict();
+    if (e.action === "inspect") return Response.json(r);
+  }
   if (e.action === "inspect") return recovery ? Response.json(r) : conflict();
   if (
     (!recovery && slot.build !== e.build) ||

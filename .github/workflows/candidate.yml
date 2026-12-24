@@ -1,5 +1,5 @@
 name: Release candidate
-run-name: ${{ github.ref_name }}
+run-name: ${{ inputs.confirm && 'Confirm' || 'Rehearse' }} ${{ github.ref_name }}
 on:
   workflow_dispatch:
     inputs:
@@ -7,6 +7,10 @@ on:
         description: Test a full release including the Agent
         type: boolean
         default: false
+      confirm:
+        description: Leave blank to rehearse. After testing the live site, enter the exact RC tag to approve it.
+        type: string
+        required: false
 permissions:
   contents: read
   actions: read
@@ -15,18 +19,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  accept:
+  candidate:
     if: github.repository == 'Revolution1/palsproxy' && github.ref_type == 'tag' && contains(github.ref_name, '-rc.')
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: release-candidate
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: inputs.bundle
+        if: inputs.bundle && !inputs.confirm
         with:
           go-version-file: apps/agent/go.mod
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -35,17 +38,19 @@ jobs:
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: pnpm install --frozen-lockfile
-      - name: Verify isolated upgrade paths
+      - name: Rehearse candidate on disposable PostgreSQL
+        if: ${{ !inputs.confirm }}
         env:
           GH_TOKEN: ${{ github.token }}
-          RC_CF_ACCOUNT_ID: ${{ secrets.RC_CF_ACCOUNT_ID }}
-          RC_CF_API_TOKEN: ${{ secrets.RC_CF_API_TOKEN }}
-          RC_DATABASE_URL: ${{ secrets.RC_DATABASE_URL }}
-          RC_DATABASE_CA: ${{ secrets.RC_DATABASE_CA }}
-          RC_SUPABASE_URL: ${{ secrets.RC_SUPABASE_URL }}
-          RC_SUPABASE_SECRET_KEY: ${{ secrets.RC_SUPABASE_SECRET_KEY }}
           RC_BUNDLE: ${{ inputs.bundle }}
         run: |
           flags=()
           if [[ "$RC_BUNDLE" == true ]]; then flags+=(--bundle); fi
-          pnpm release:rc "$GITHUB_REF_NAME" --accept "${flags[@]}"
+          pnpm release:rc "$GITHUB_REF_NAME" --ci "${flags[@]}"
+      - name: Verify owner confirmation and live candidate
+        if: inputs.confirm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PP_TRIAL_ORIGIN: ${{ github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && github.run_attempt == '1' && inputs.confirm == github.ref_name && secrets.PP_TRIAL_ORIGIN || '' }}
+          RC_CONFIRM: ${{ inputs.confirm }}
+        run: node tools/confirm-trial.mjs
